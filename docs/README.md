@@ -58,12 +58,36 @@
 | --- | --- | --- | --- |
 | L0 单元/契约 | `npm run test:unit` | < 30 秒 | 每次提交（pre-commit 已接入） |
 | L0 覆盖率 | `npm run test:coverage` | < 40 秒 | 每个 PR / 发版前 |
+| L0 静态门禁 | `npm run test:registry` / `test:fixture-reuse` / `test:tb-binding` | < 3 秒 | 每次提交 |
 | L1 集成 | `npm run test:bridge-longrun`、`npm run test:migrate:schema` 等 | < 2 分钟 | 每个 PR |
 | L2 E2E 冒烟 | `npm run test:fast` / `npm run test:smoke` | < 5 分钟 | 每次推送 |
 | L3 E2E 深度 | `npm run test:chain`（76 段） | 夜间 | 每日 / 发版前 |
 | L4 真实模型 | `npm run test:real-provider-smoke` 等 | 手动 | 发版前 |
 
 覆盖率门禁由 `c8` 执行，阈值写死在 `test:coverage`（当前 lines 72 / functions 77 / branches 74，实测基线 73.4 / 78.2 / 75.6）。补测试后应上调阈值——**只允许棘轮上调，不允许下调**。覆盖率产物在 `coverage/`，已 gitignore。
+
+### 共享测试夹具
+
+新套件请用 `test/_harness.js`，不要再手写引导：
+
+```js
+const h = await harness.create({ token: 'my-suite', page: true });
+try {
+  await h.api('notes', { title: 'x', content_md: 'y' });   // 带 token，非 2xx 抛错
+  await page.locator('#bInput').fill('...');                // h.openPage() 已注入 token
+} finally { await h.close(); }                              // 杀桥接 + 删夹具目录
+```
+
+它替换掉过去每个套件各写一遍的四件事：
+
+| 手写引导的问题 | harness 的做法 |
+| --- | --- |
+| `cpSync` 复制 41.7MB（vendor+bn-assets）→ 50 个套件单轮约 **2GB** 纯 I/O | 默认**符号链接**指向仓库（实测 68ms → 0.7ms/次，静态资源照常 200） |
+| `listen(0)` → `close()` → 子进程绑定，存在 **TOCTOU 抢端口**（表现为 `bridge startup failed` 或连到别人的 bridge 拿 401） | `_ports.freePort()` bind 探测 + 进程内租约 |
+| 就绪判断只要「拿到任意 200」 | `waitForBridge()` 校验 token 真的属于本实例 |
+| 60 个套件不清理临时目录（曾累积 **41GB**） | `t.after()` / `h.close()` 必删；截图用 `h.artifacts()` 单独留存、由 `test:clean` 按 TTL 回收 |
+
+`npm run test:fixture-reuse` 把这件事变成门禁：已迁移的套件退回手写引导会失败，新增手写引导超过基线（当前 102）也会失败。`--report` 看完整清单。
 
 测试临时目录长期不清理会吃满磁盘并让后续套件随机失败：
 

@@ -12,6 +12,9 @@
 - 11 个孤儿测试完成定夺：`regression-vendor-import.js`（31 断言）与 `ocr-browser.js` 接入链内（`test:vendor-import`、`test:ocr`）；其余 9 个在 `docs/README.md` 与 `scripts/check-test-registry.cjs` 显式登记用途；`regression-multipage-proposals.js` 与 `regression-workspace-ui.js` 记录了具体冲突原因与修复方向。
 - 新增 `npm run test:clean` / `test:clean:all`：清理回归套件在系统临时目录的残留（本轮清出 1523 个目录、41 GB）。
 - pre-push 触发面新增 `test:materials-layout`（侧栏版式）与 `test:vendor-import`（Word 导入），共 5 个套件 × 36 个触发路径。
+- 新增 `test/_harness.js` 共享测试夹具：静态资源改用符号链接（41.7MB→0.7ms/次，50 套件单轮少写约 2GB）、`freePort()`+`waitForBridge()` 消除端口竞态、`close()`/`t.after()` 必清理临时目录。已迁移 4 个套件（riso/inbox/materials-layout/toolbar-toggles），源码净减约 40 行引导。
+- 新增 `npm run test:fixture-reuse` 门禁：已迁移套件退回手写引导即失败；新增手写引导超过基线（102）也失败。接入 pre-commit 与 `test:chain`。
+- pre-push 支持一条规则展开多个套件：改动 `_harness`/`_ports`/`_server-files` 会自动跑全部 4 个消费者。
 - 新增 `test/_ports.js` 共享端口租约：消除「`listen(0)` → `close()` → 子进程绑定」的 TOCTOU 竞态。此前并行跑批时空窗被别的套件抢占，会表现为 `bridge startup failed` 或「拿到别人的 bridge 后返回 401」的无关失败（实测复现）。8 个自起桥接的单测改用 `freePort()` + `waitForBridge()`。
 
 ## [1.6.1] — 2026-10-19

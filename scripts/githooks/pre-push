@@ -41,6 +41,11 @@ const SUITES = [
   { script: "test:vendor-import", why: "Word/DOCX 导入与多厂商脚本加载",
     files: ["src/host/word.js", "src/host/workspace.js", "alongside-notes.html",
       "test/regression-vendor-import.js"] },
+  /* 共享夹具本身被改动：已迁移的套件必须全部复跑，避免一处改坏、全部静默失效。
+     一条规则覆盖四个消费者；缺任何一个都等于放宽了夹具改动的影响面。 */
+  { script: "shared-fixtures", why: "共享夹具（_harness/_ports）的四个消费者",
+    files: ["test/_harness.js", "test/_ports.js", "test/_server-files.js"],
+    suites: ["test:riso", "test:inbox", "test:materials-layout", "test:toggles"] },
 ];
 const ZERO = "0".repeat(40), EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904", SUITE_TIMEOUT = 20 * 60 * 1000;
 const sh = (cmd) => execSync(cmd, { encoding: "utf8" }).trim();
@@ -69,10 +74,13 @@ function main() {
   }
   const hits = SUITES.map(s => ({ ...s, hit: s.files.filter(f => changed.has(f)) })).filter(s => s.hit.length);
   if (!hits.length) { console.log(`▸ push 门禁：${changed.size} 个改动文件未触及高回归面，无需跑套件`); return; }
-  console.log(`▸ push 门禁：改动面命中 ${hits.length} 个套件`);
+  /* 一条规则可以展开成多个套件（共享夹具的 N 个消费者），按名字去重后再跑。 */
+  const toRun = [...new Set(hits.flatMap(h => h.suites || [h.script]))];
+  console.log(`▸ push 门禁：改动面命中 ${hits.length} 条规则 → ${toRun.length} 个套件`);
   for (const h of hits) {
     const shown = h.hit.length > 6 ? [...h.hit.slice(0, 6), `…共${h.hit.length}个`] : h.hit;
-    console.log(`    ${h.script}（${h.why}） ← ${shown.join("、")}`);
+    const label = h.suites ? `${h.suites.join(" + ")}（${h.why}）` : `${h.script}（${h.why}）`;
+    console.log(`    ${label} ← ${shown.join("、")}`);
   }
 
   /* 分歧拦截（与 pre-commit 同源）：套件跑的是工作区，推送树在这些文件上与工作区不一致时，
@@ -87,13 +95,13 @@ function main() {
   if (process.env.ALONGSIDE_PUSH_SUITES_DRY) { console.log("▸ push 门禁：DRY RUN（ALONGSIDE_PUSH_SUITES_DRY=1），不执行套件"); return; }
 
   let fail = 0;
-  for (const h of hits) {
-    console.log(`▸ ${h.script}（${h.why}）…`);
+  for (const name of toRun) {
+    console.log(`▸ ${name} …`);
     try {
-      execSync(`npm run ${h.script}`, { stdio: "inherit", timeout: SUITE_TIMEOUT });
-      console.log(`  ✓ ${h.script} 通过`);
+      execSync(`npm run ${name}`, { stdio: "inherit", timeout: SUITE_TIMEOUT });
+      console.log(`  ✓ ${name} 通过`);
     } catch (e) {
-      console.log(`  ✗ ${h.script} ${e.signal ? `被中断（${e.signal}）` : "失败"}`);
+      console.log(`  ✗ ${name} ${e.signal ? `被中断（${e.signal}）` : "失败"}`);
       fail = 1;
     }
   }

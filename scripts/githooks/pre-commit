@@ -34,6 +34,7 @@ run("build (pm+md+host)", "npm run build");
 run("bundle-sync (git diff --exit-code)", "git diff --exit-code -- alongside-pm.js alongside-md.js alongside-host.js");
 run("tb-binding (静态门禁)", "node scripts/check-tb-binding.cjs");
 run("测试入口登记 (静态门禁)", "node scripts/check-test-registry.cjs");
+run("夹具复用 (静态门禁)", "node scripts/check-fixture-reuse.cjs");
 run("push 触发表 (静态门禁)", "node scripts/check-push-suites.cjs");
 run("unit (node:test)", "npm run test:unit");
 process.exit(fail);

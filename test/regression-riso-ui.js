@@ -1,38 +1,23 @@
 'use strict';
 // Riso Companion Zine: verify the warm visual system and the three-region
 // composition (paper, companion margin, materials supplement) in real Chrome.
-const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
-const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=require('./_tb');
-const assert=require('node:assert/strict');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const harness = require('./_harness');
 
-(async()=>{
-  const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-riso-ui-'));
-  const files=[...fs.readdirSync(root).filter(f=>/^alongside-.*\.(?:js|css|html)$/.test(f)),'bn-assets','vendor'];
-  for(const file of files)fs.cpSync(path.join(root,file),path.join(tmp,file),{recursive:true});
-  const port=await new Promise(resolve=>{const server=net.createServer();server.listen(0,'127.0.0.1',()=>{const value=server.address().port;server.close(()=>resolve(value));});});
-  const base='http://127.0.0.1:'+port,token='riso-ui-fixture';
-  const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_DATA_DIR:tmp},stdio:'ignore'});
-  const api=async(route,body)=>fetch(base+'/api/'+route,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)}).then(r=>r.json());
-  let browser;
-  try{
-    let bridgeReady=false;
-    for(let i=0;i<100;i++){
-      const response=await fetch(base+'/api/session').catch(()=>null);
-      if(response?.status===401){bridgeReady=true;break;}
-      await new Promise(r=>setTimeout(r,50));
-    }
-    if(!bridgeReady)throw new Error('Riso UI bridge failed to start');
-    await api('guide',{welcomed:true});
-    await api('notes',{title:'深夜情感',session:'riso-ui-primary',content_md:'# 深夜情感\n\n我想把那些没有说完整的话，慢慢写成自己的声音。'});
-    const shelves=await api('bookshelves'),shelf=shelves.bookshelves[0];
-    await api('notes',{title:'共读金瓶梅',session:'riso-ui-second',content_md:'# 共读金瓶梅\n\n资料、讨论和正文放在同一位陪伴者身边。',bookshelf_uid:shelf.bookshelf_uid,icon:'compass'});
-    browser=await tb.launchBrowser();
-    const page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'});
-    const errors=[];page.on('pageerror',e=>errors.push(e.message));
-    await page.addInitScript(t=>{localStorage.setItem('alongside_bridge_token',t);localStorage.setItem('alongside.mode','quiet');},token);
-    await page.goto(base+'/alongside-notes.html',{waitUntil:'domcontentloaded'});
-    await page.waitForFunction(()=>window.__alongsideBN?.ready()&&window.pmView&&!document.querySelector('#tokModal'),null,{timeout:20000});
+(async () => {
+  /* 共享夹具：符号链接静态资源 + bind 探测端口 + token 校验就绪 + 自动清理。 */
+  const h = await harness.create({ token: 'riso-ui-fixture' });
+  const tmp = h.artifacts('alongside-riso-ui-');
+  const api = h.api;
+  let page;
+  try {
+    await api('notes', { title: '深夜情感', session: 'riso-ui-primary', content_md: '# 深夜情感\n\n我想把那些没有说完整的话，慢慢写成自己的声音。' });
+    const shelves = await api('bookshelves'), shelf = shelves.bookshelves[0];
+    await api('notes', { title: '共读金瓶梅', session: 'riso-ui-second', content_md: '# 共读金瓶梅\n\n资料、讨论和正文放在同一位陪伴者身边。', bookshelf_uid: shelf.bookshelf_uid, icon: 'compass' });
+    page = await h.openPage();
     await page.waitForTimeout(600);
+    const errors = page.errors;
     const favicon=await page.evaluate(()=>document.querySelector('link[rel="icon"]')?.getAttribute('href')||'');
     check(favicon.includes("fill='%23b34831'")&&favicon.includes("rotate(22 24 24)")
       &&favicon.includes("x='17.4'")&&favicon.includes("x='25.7'")
@@ -92,10 +77,8 @@ const assert=require('node:assert/strict');
     await page.screenshot({path:path.join(tmp,'riso-mobile.png'),fullPage:true});
     assert.deepEqual(errors,[]);
     console.log('PASS riso UI: warm workspace, right companion margin, left yield to materials, night/bookshelf/mobile');
-    console.log('Artifacts: '+tmp);
   }finally{
-    await browser?.close();
-    child.kill();
+    await h.close();
   }
 })().catch(e=>{console.error(e);process.exitCode=1});
 

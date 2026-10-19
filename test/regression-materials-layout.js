@@ -2,39 +2,26 @@
 'use strict';
 /* 资料与任务侧栏版式回归：真实 Chrome + 隔离桥接，逐一打开五个页签，
    检查导航常驻、尺度一致、无横向溢出、关键控件达到可点击尺寸。 */
-const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
-const {spawn}=require('node:child_process');
-const tb=require('./_tb');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const assert=require('node:assert/strict');
+const harness=require('./_harness'),tb=require('./_tb');
 
 (async()=>{
-  const root=path.resolve(__dirname,'..');
-  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-materials-layout-'));
-  const home=path.join(tmp,'home');
-  for(const f of fs.readdirSync(root).filter(f=>/^alongside-.*\.(js|css|html)$/.test(f)).concat(['vendor','bn-assets']))
-    fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
+  /* 共享夹具。技能目录落在夹具目录内的 home，随 close() 一起清理。 */
+  const home=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'alongside-materials-home-')),'home');
+  const h=await harness.create({token:'materials-layout-fixture',env:{HOME:home},prefix:'alongside-materials-layout-'});
+  h.onCleanup(()=>fs.rmSync(path.dirname(home),{recursive:true,force:true}));
   for(const id of ['layout-skill-a','layout-skill-b']){
     const dir=path.join(home,'.agents','skills',id);
     fs.mkdirSync(dir,{recursive:true});
     fs.writeFileSync(path.join(dir,'SKILL.md'),'---\nname: '+id+'\ndescription: 侧栏版式回归用的技能说明。\n---\n只读说明。');
   }
-  const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
-  const base='http://127.0.0.1:'+port, token='materials-layout-fixture';
-  const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{
-    cwd:tmp,env:{...process.env,HOME:home,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_DATA_DIR:tmp,ALONGSIDE_TLS_KEY:'',ALONGSIDE_TLS_CERT:''},stdio:'ignore'
-  });
-  const api=async(p,b)=>{const r=await fetch(base+'/api/'+p,{method:b===undefined?'GET':'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},body:b===undefined?undefined:JSON.stringify(b)});const data=await r.json().catch(()=>null);assert.equal(r.status,200,p+' '+JSON.stringify(data));return data;};
-  let browser;
+  const tmp=h.artifacts('alongside-materials-layout-'), base=h.base;
+  const api=h.api;
+  let page;
   try{
-    for(let i=0;i<200;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,50));}
-    await api('guide',{welcomed:true});
-    browser=await tb.launchBrowser();
-    const page=await browser.newPage({viewport:{width:1440,height:1000}});
-    const errors=[]; page.on('pageerror',e=>errors.push(e.message));
-    await tb(page,token);
-    await page.addInitScript(()=>localStorage.setItem('alongside.mode','quiet'));
-    await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
-    await page.goto(base,{waitUntil:'commit'}); await tb.waitSettled(page);
+    page=await h.openPage();
+    const errors=page.errors;
     await page.evaluate(()=>setEditorHTML('<h1>侧栏版式</h1><p>正文保持安静，右栏负责整理。</p>'));
     await page.evaluate(()=>toolSaveNote(null,true));
     await page.locator('#referenceFile').setInputFiles({name:'版式素材.md',mimeType:'text/markdown',buffer:Buffer.from('# 版式素材\n\n一段可引用的资料。')});
@@ -160,9 +147,7 @@ const assert=require('node:assert/strict');
     assert.deepEqual(errors,[]);
     fs.writeFileSync(path.join(tmp,'metrics.json'),JSON.stringify(report,null,2));
     console.log('PASS 资料与任务侧栏：5 个常驻页签、统一尺度、无溢出、夜间与窄屏');
-    console.log('Artifacts: '+tmp);
   }finally{
-    await browser?.close();
-    if(child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await done;}
+    await h.close();
   }
 })().catch(e=>{console.error(e);process.exitCode=1;});

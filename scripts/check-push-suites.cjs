@@ -21,7 +21,10 @@ if (!Array.isArray(SUITES) || SUITES.length < 2) {
   bad('解析不到 pre-push 触发表（钩子结构变了？require 导出的 SUITES 缺失或过少）——请同步本检查');
 } else {
   for (const s of SUITES) {
-    if (!scripts[s.script]) bad(`触发表引用了 package.json 里不存在的套件脚本：${s.script}`);
+    /* 一条规则要么给单个 script，要么给 suites 数组（共享夹具的多个消费者）。 */
+    const names = s.suites || [s.script];
+    if (!Array.isArray(names) || !names.length) bad(`套件规则缺少 script 或 suites：${JSON.stringify(s.why || s)}`);
+    for (const name of names) if (!scripts[name]) bad(`触发表引用了 package.json 里不存在的套件脚本：${name}`);
     if (!Array.isArray(s.files) || !s.files.length) { bad(`套件 ${s.script} 的触发路径为空`); continue; }
     if (new Set(s.files).size !== s.files.length) bad(`套件 ${s.script} 的触发路径有重复`);
     for (const f of s.files)
@@ -34,4 +37,5 @@ try {
 
 if (fail) process.exit(1);
 const paths = new Set(SUITES.flatMap(s => s.files));
-console.log(`✓ push 触发表完整：${SUITES.length} 个套件（${SUITES.map(s => s.script).join("、")}）× ${paths.size} 个触发路径，钩子可执行`);
+const allSuites = [...new Set(SUITES.flatMap(s => s.suites || [s.script]))];
+console.log(`✓ push 触发表完整：${SUITES.length} 条规则 / ${allSuites.length} 个套件（${allSuites.join("、")}）× ${paths.size} 个触发路径，钩子可执行`);
