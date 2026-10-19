@@ -223,12 +223,17 @@ const waitPort = async (port, tries = 50) => {
      T8 通过后 T9 失败仍先按真回归报；若失败详情呈配额特征（聊天区 429/限流文案）再兜底跳过。 */
   const strictReal = process.env.ALONGSIDE_STRICT_REAL === "1";
   const isQuotaError = s => /429|限流|太频繁|rate.?limit|too many requests|quota|额度/i.test(String(s));
+  /* 外部依赖不可达（DNS/连接/超时）与被测行为失败是两件事：前者记跳过并写明原因，
+     否则一次网络抖动就会让整条链报红，把「环境不可用」伪装成「产品回归」。
+     ALONGSIDE_STRICT_REAL=1（手动验收档）时跳过仍判失败。 */
+  const isUnreachable = s => /fetch failed|ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|socket hang up|network|无法连接兼容接口/i.test(String(s));
   let realSkipped = 0;
-  const quotaSkip = name => {
+  const realSkip = (name, why) => {
     realSkipped++;
-    if(strictReal) check(name, false, "模型配额不可用（ALONGSIDE_STRICT_REAL=1：跳过也判失败）");
-    else console.log("  ⚠ " + name + " —— 跳过（模型配额不可用，未计入失败）");
+    if(strictReal) check(name, false, why + "（ALONGSIDE_STRICT_REAL=1：跳过也判失败）");
+    else console.log("  ⚠ " + name + " —— 跳过（" + why + "，未计入失败）");
   };
+  const quotaSkip = name => realSkip(name, "模型配额不可用");
   if(cfg){
     try{
       const r = await page.evaluate(() => new Promise((resolve) => {
@@ -242,12 +247,13 @@ const waitPort = async (port, tries = 50) => {
       }));
       if(r.err){
         if(isQuotaError(r.err)) quotaSkip("T8 真实模型流式（" + cfg.model + "）");
+        else if(isUnreachable(r.err)) realSkip("T8 真实模型流式（" + cfg.model + "）", "模型接口不可达：" + r.err);
         else check("T8 真实模型流式（" + cfg.model + "）", false, r.err);
       } else {
         check("T8a 流式回复无 <think> 泄漏", !r.leaked && !r.body.includes("<think"), r.body.slice(0, 60));
         check("T8b 回复非空", r.body && r.body.length > 4, JSON.stringify(r.body || "").slice(0, 60));
       }
-      if(!r.err || !isQuotaError(r.err)){
+      if(!r.err || !(isQuotaError(r.err) || isUnreachable(r.err))){
         const marker = "真实链路-" + Date.now();
         const e2e = await page.evaluate(async marker => {
           if(!state.bookshelfUid){
@@ -278,13 +284,16 @@ const waitPort = async (port, tries = 50) => {
           else check("T9 真模型 new_note 后屏幕/提示/数据库 UID 与书架角色一致", false, JSON.stringify({beforeUid:e2e.beforeUid,beforeShelf:e2e.beforeShelf,title:e2e.title,uid:e2e.uid,storedUid:e2e.storedUid,storedShelf:e2e.storedShelf,storedTitle:e2e.storedTitle,thread:e2e.thread}).slice(0,700));
         }
       }
-    }catch(e){ check("T8/T9 真实模型链路", false, String(e).slice(0, 160)); }
+    }catch(e){
+      if(isUnreachable(e)) realSkip("T8/T9 真实模型链路", "模型接口不可达：" + String(e).slice(0, 120));
+      else check("T8/T9 真实模型链路", false, String(e).slice(0, 160));
+    }
   }
 
   await browser.close();
   child.kill();
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log("[隔离桥接] 已销毁");
-  console.log(`\n结果: ${pass} 通过, ${fail} 失败${realSkipped ? ", " + realSkipped + " 项因模型配额跳过（未计入失败）" : ""}`);
+  console.log(`\n结果: ${pass} 通过, ${fail} 失败${realSkipped ? ", " + realSkipped + " 项因模型不可用跳过（未计入失败）" : ""}`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error("脚本失败:", e); process.exit(2); });
