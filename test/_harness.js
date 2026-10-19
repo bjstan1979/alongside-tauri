@@ -84,7 +84,6 @@ async function startBridge({ cwd, token, port, env = {}, nodeArgs = [], readyPat
       /* token 为 undefined 时不设该键：桥接回落到读 .alongside-token 文件
         （regression-audit-fixes 需要这条路径来测「启动收紧已有宽权限凭据」）。 */
       ...(token === undefined ? {} : { ALONGSIDE_TOKEN: token }),
-      ALONGSIDE_DATA_DIR: cwd,
       /* 空串必须显式覆盖：继承外层 shell 的 ALONGSIDE_TLS_* 会让桥接尝试 HTTPS 并失败。 */
       ALONGSIDE_TLS_KEY: "",
       ALONGSIDE_TLS_CERT: "",
