@@ -131,10 +131,17 @@ phase('bookshelves',shelvesStarted);
        导入后原文件改名 .migrated 留作本机备份（含个人信息，不入 git）。
        库中已有该用户记忆则跳过——数据库自此为唯一权威，文件形态退役。 ---- */
 for(const [memUser, memFile] of (() => {
-  const out = [["owner", path.join(ROOT, "memory.md")]];
-  for(const f of fs.readdirSync(ROOT)){
-    const m = /^memory-(.+)\.md$/.exec(f);
-    if(m && m[1].toLowerCase() !== "owner") out.push([m[1], path.join(ROOT, f)]);   // 名为 owner 的子用户已吊销，其遗留文件跳过
+  /* 旧版文件与代码同目录（当年没有 DATA 分离）；桌面版把数据挪到 DATA 后，
+     兼容两边都查——ROOT 优先（老部署/回归夹具语义），其次 DATA。 */
+  const legacyDirs = [...new Set([ROOT, DATA])];
+  const out = [];
+  for(const dir of legacyDirs){
+    if(out.some(([, f]) => f === path.join(dir, "memory.md"))) continue;
+    out.push(["owner", path.join(dir, "memory.md")]);
+    for(const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []){
+      const m = /^memory-(.+)\.md$/.exec(f);
+      if(m && m[1].toLowerCase() !== "owner") out.push([m[1], path.join(dir, f)]);   // 名为 owner 的子用户已吊销，其遗留文件跳过
+    }
   }
   return out;
 })()){

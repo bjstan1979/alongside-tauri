@@ -685,7 +685,9 @@ const waitPort = async (port, tries = 50) => {
       if(!up) break;
       await new Promise(r => setTimeout(r, 100));
     }
-    await restartBridgeAt();
+    const restarted = await restartBridgeAt();
+    /* restartBridgeAt 换了端口：API 需要跟随（G6 起查询打到新实例）。 */
+    API = "http://127.0.0.1:" + restarted.port;
     const g6 = await revApi("/api/memory");
     check("G6 重启后记忆仍在（迁移幂等，库为唯一权威）", g6.status === 200 && g6.json.content === "新记忆：用户爱用搜索", JSON.stringify(g6).slice(0, 200));
     try{ child.kill("SIGTERM"); }catch(e){}
