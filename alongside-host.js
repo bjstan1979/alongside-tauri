@@ -28597,6 +28597,14 @@ ${d.content || ""}` };
   function suspendProposalGuard() {
     setEditGuard(null);
   }
+  async function withGuardSuspended(fn) {
+    suspendProposalGuard();
+    try {
+      return await fn();
+    } finally {
+      restoreProposalGuard();
+    }
+  }
   function restoreProposalGuard() {
     if (activeProposal && activeProposal.owner !== proposalOwner()) {
       activeProposal = null;
@@ -28760,6 +28768,12 @@ ${d.content || ""}` };
         },
         get beginProposal() {
           return beginProposal;
+        },
+        get prepareProposalMutation() {
+          return prepareProposalMutation;
+        },
+        get withGuardSuspended() {
+          return withGuardSuspended;
         },
         get applyProposal() {
           return applyProposal;

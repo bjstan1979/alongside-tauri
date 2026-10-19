@@ -58,16 +58,20 @@ const record=(k,v)=>{results[k]=v;fs.writeFileSync(tmp+'/results.json',JSON.stri
   }));
   record('guard_marks',await page.evaluate(async()=>{
    await setEditorHTML('<h1>Guard fixture</h1><p>agent section</p><p>untouched paragraph</p>');
+   await toolSaveNote(null,true);   /* 先落库原文，prepare 快照官方页才有「未改」基线 */
    const ed=__alongsideBN._editor,allowed=ed.document[1].id,blocked=ed.document[2].id;
-   const beforeSig=blocksSignature(),beforeHtml=workspaceHTML();
-   ed.updateBlock(allowed,{content:'agent changed section'});
-   beginProposal({beforeSig,beforeHtml,agentSig:blocksSignature(),summary:'fixture'});
+   /* de3d049 起时序：prepare（冻结+快照官方页）→ agent 改动（守卫挂起窗口）→
+      beginProposal（快照 agentSig + diff 装允许集）；review 关闭时 prepare 返回 null。 */
+   await savePreference('review',true);
+   try{ await prepareProposalMutation(); }catch(e){ throw new Error('prepare 失败: '+e.message); }
+   await withGuardSuspended(()=>ed.updateBlock(allowed,{content:'agent changed section'}));
+   await beginProposal({beforeSig:blocksSignature(),beforeHtml:workspaceHTML(),agentSig:blocksSignature(),summary:'fixture'});
    const v=ed._tiptapEditor.view;let pos;v.state.doc.descendants((n,p)=>{if(n.isText&&n.text==='untouched paragraph')pos=p;});
    const tr=v.state.tr.addMark(pos,pos+9,v.state.schema.marks.bold.create());
    const maps=tr.steps.map(s=>s.getMap().toString());v.dispatch(tr);
    await new Promise(r=>setTimeout(r,100));
    const result={allowed,blocked,guardActive:__alongsideEditGuard.active,maps,block:__alongsideBN.getBlock(blocked),buttons:Array.from(document.querySelectorAll('#proposalBar button'),b=>b.textContent)};
-   confirmProposal('test_cleanup');return result;
+   confirmProposal('test_cleanup');await savePreference('review',false);return result;
   }));
   record('nested_focus',await page.evaluate(async()=>{
    await setEditorHTML('<h1>Focus fixture</h1><p>tail</p>');const ed=__alongsideBN._editor;
@@ -145,15 +149,20 @@ const record=(k,v)=>{results[k]=v;fs.writeFileSync(tmp+'/results.json',JSON.stri
    return {before,md,saved,loaded,after:JSON.stringify(__alongsideBN.getDocument())};
   }));
   record('long_proposal',await page.evaluate(async()=>{
-   await setEditorHTML('<h1>Long fixture</h1><p>'+'甲'.repeat(410)+'原文</p>');
-   const ed=__alongsideBN._editor,b=ed.document[1];const beforeHtml=workspaceHTML(),beforeSig=blocksSignature();
-   ed.updateBlock(b.id,{content:'甲'.repeat(410)+'改文'});
-   beginProposal({beforeHtml,beforeSig,agentSig:blocksSignature(),summary:'edit after 400'});
-   const ids=Array.from(__alongsideEditGuard.allowedIds);
+   /* 用新笔记：同页已确认的旧提案会让 prepare 走 existing→hydrate 旧 beforeSig */
+   await commitWorkspace({session:'long-fixture',note_uid:createNoteUid(),id:null,version:null},'<h1>Long fixture</h1><p>'+'甲'.repeat(410)+'原文</p>');
+   await toolSaveNote(null,true);
+   await savePreference('review',true);
+   const ed=__alongsideBN._editor,b=ed.document[1];
+   try{ await prepareProposalMutation(); }catch(e){ throw new Error('prepare 失败: '+e.message); }
+   await withGuardSuspended(()=>ed.updateBlock(b.id,{content:'甲'.repeat(410)+'改文'}));
+   await beginProposal({beforeHtml:workspaceHTML(),beforeSig:blocksSignature(),agentSig:blocksSignature(),summary:'edit after 400'});
+   const ids=Array.from(__alongsideEditGuard.allowedIds||[]);
+   if(!ids.length) throw new Error('allowedIds 为空');
    const v=ed._tiptapEditor.view;let pos;v.state.doc.descendants((n,p)=>{if(n.isText&&n.text.startsWith('甲'))pos=p+411;});
    v.dispatch(v.state.tr.insertText('用户续写',pos));
    const userEditAccepted=JSON.stringify(ed.getBlock(b.id)).includes('用户续写');
-   confirmProposal('test_cleanup');return {editedBlock:b.id,allowedIds:ids,userEditAccepted};
+   confirmProposal('test_cleanup');await savePreference('review',false);return {editedBlock:b.id,allowedIds:ids,userEditAccepted};
   }));
   record('external_401',await page.evaluate(async()=>{
    const original=window.fetch;window.fetch=async()=>new Response('{}',{status:401});
@@ -165,10 +174,16 @@ const record=(k,v)=>{results[k]=v;fs.writeFileSync(tmp+'/results.json',JSON.stri
    await setEditorHTML('<h1>Structural signature</h1><p>format only</p>');const ed=__alongsideBN._editor;
    ed.insertBlocks([{id:'sig-parent',type:'bulletListItem',content:'parent',children:[{id:'sig-child',type:'bulletListItem',content:'old child'}]}],ed.document[1],'after');
    const beforeHtml=workspaceHTML(),beforeSig=blocksSignature(ed.document,true),id=ed.document[1].id;
-   ed.updateBlock(id,{content:[{type:'text',text:'format only',styles:{bold:true}}]});ed.updateBlock('sig-child',{content:'new child'});
-   beginProposal({beforeHtml,beforeSig,agentSig:blocksSignature(),summary:'structure'});
+   await toolSaveNote(null,true);   /* 结构基线先落库 */
+   await savePreference('review',true);
+   try{ await prepareProposalMutation(); }catch(e){ throw new Error('prepare 失败: '+e.message); }
+   await withGuardSuspended(async()=>{
+     ed.updateBlock(id,{content:[{type:'text',text:'format only',styles:{bold:true}}]});
+     ed.updateBlock('sig-child',{content:'new child'});
+   });
+   await beginProposal({beforeHtml:workspaceHTML(),beforeSig:blocksSignature(ed.document,true),agentSig:blocksSignature(),summary:'structure'});
    const result={markAllowed:__alongsideEditGuard.allowedIds.has(id),parentAllowed:__alongsideEditGuard.allowedIds.has('sig-parent')};
-   confirmProposal('test_cleanup');return result;
+   confirmProposal('test_cleanup');await savePreference('review',false);return result;
   }));
   record('history_race',await page.evaluate(async()=>{
    const original=apiFetch, session=state.session;let release,started;

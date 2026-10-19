@@ -198,6 +198,9 @@ export async function prepareProposalMutation({force=false}={}){
   restoreProposalGuard();showProposalBar(p);return p;
 }
 export function suspendProposalGuard(){ setEditGuard(null); }
+/* 工具改动窗口：挂起守卫执行 fn，结束后 restoreProposalGuard 依据 activeProposal 重装。
+   供回归测试从页面侧模拟「agent 已动过的块」时复用同一协议。 */
+export async function withGuardSuspended(fn){ suspendProposalGuard(); try{ return await fn(); } finally{ restoreProposalGuard(); } }
 export function restoreProposalGuard(){
   if(activeProposal && activeProposal.owner!==proposalOwner()){
     activeProposal=null;hideProposalBar();state.persistenceBlocked='登录身份已变化，请重新打开笔记。';
@@ -293,6 +296,8 @@ if(typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST
   get activeProposal(){ return activeProposal; },
   get blocksSignature(){ return blocksSignature; },
   get beginProposal(){ return beginProposal; },
+  get prepareProposalMutation(){ return prepareProposalMutation; },
+  get withGuardSuspended(){ return withGuardSuspended; },
   get applyProposal(){ return applyProposal; },
   get confirmProposal(){ return confirmProposal; },
   get undoProposal(){ return undoProposal; },
