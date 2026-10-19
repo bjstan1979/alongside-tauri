@@ -1,26 +1,20 @@
 'use strict';
 // Isolated bridge/database + real Chrome; no production data or paid model calls.
-const fs=require('node:fs'), path=require('node:path'), os=require('node:os');
-const {spawn}=require('node:child_process'), net=require('node:net');
-const assert=require('node:assert/strict'), {chromium}=require('playwright');
-const tb=require('./_tb');
+const fs=require('node:fs'), path=require('node:path');
+const assert=require('node:assert/strict');
 const {COMPANION_FOUNDATION}=require('../alongside-core.js');
 const harness=require('./_harness');
+const tb=require('./_tb');
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
-const root=path.resolve(__dirname,'..');
 const check=s=>console.log('PASS: '+s);
 async function until(fn){const end=Date.now()+15000;while(!await fn()){assert.ok(Date.now()<end,'fixture timeout');await new Promise(r=>setTimeout(r,50));}}
 (async()=>{
-  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-identity-'));
-  for(const f of require('./_server-files.js').ALL)fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
-  const port=await new Promise(resolve=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});
-  const base='http://127.0.0.1:'+port, token='identity-isolated-owner';
-  const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{cwd:tmp,env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_TLS_KEY:'',ALONGSIDE_TLS_CERT:''},stdio:['ignore','pipe','pipe']});
-  const log=fs.createWriteStream(path.join(tmp,'bridge.log'));child.stdout.pipe(log);child.stderr.pipe(log);
+  /* 夹具/桥接/清理全部走 harness：freePort 探测 + token 校验就绪 + finally 统一回收。 */
+  const h=await harness.create({ token:'identity-isolated-owner', stdio:'ignore' });
+  const tmp=h.dir, base=h.base, token=h.token, child=h.child;
   const api=(route,data,auth=token)=>fetch(base+(route||'/api/companion-profile'),{method:data===undefined?'GET':'POST',headers:{'X-Alongside-Token':auth,'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data)});
   let browser;
   try{
-    await until(()=>fetch(base).then(r=>r.ok).catch(()=>false));
     assert.equal((await api('/api/companion-profile',undefined,'')).status,401);
     /* 笔记级人格：先建档，后续读写都带 note_uid */
     const uid=(await (await api('/api/notes',{title:'身份测试',content_md:'# 身份测试',session:'identity-s1'})).json()).note_uid;
@@ -34,7 +28,7 @@ async function until(fn){const end=Date.now()+15000;while(!await fn()){assert.ok
     assert.equal((await api(profileUrl,undefined,other)).status,401,'错误令牌不可读人格');
     assert.equal((await api('/api/companion-profile',{name:'越权',persona:'',expected_version:0,note_uid:uid},other)).status,401,'错误令牌不可写人格');
     check('profile authentication and field validation');
-    browser=await tb.launchBrowser();
+    browser=await harness.launchBrowser();
     const errors=[];
     async function newPage(auth=token,legacy='旧人格：耐心而坦诚。'){
       const context=await browser.newContext({viewport:{width:1440,height:960},reducedMotion:'reduce'});
@@ -181,5 +175,5 @@ async function until(fn){const end=Date.now()+15000;while(!await fn()){assert.ok
     await form(filePage);assert.equal(await filePage.locator('#personaEditor').inputValue(),defaultPersona);
     assert.deepEqual(errors,[]);check('offline reset and cold reload show full default persona');
     console.log('Evidence: '+tmp);
-  }finally{await browser?.close();child.kill('SIGTERM');if(child.exitCode===null)await new Promise(r=>child.once('exit',r));log.end();}
+  }finally{await browser?.close();await h.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

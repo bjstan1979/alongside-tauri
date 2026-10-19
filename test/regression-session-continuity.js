@@ -1,15 +1,14 @@
-const fs=require('fs'),os=require('os'),path=require('path'),net=require('net'),assert=require('assert/strict');
-const {spawn}=require('child_process'),{chromium}=require('playwright'),tb=require('./_tb');
+const path=require('path');
+const assert=require('assert/strict');
+const tb=require('./_tb');
 const harness=require('./_harness');
 (async()=>{
- const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-session-audit-')),token='isolated-session-audit';
- for(const f of [...fs.readdirSync(root).filter(f=>/^alongside-.*\.(js|css|html)$/.test(f)),'bn-assets','vendor'])fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
- const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});}),base='http://127.0.0.1:'+port;
- const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:'ignore'});let browser;
+ /* 夹具/桥接/清理走 harness。 */
+ const h=await harness.create({ token:'isolated-session-audit', stdio:'ignore' });
+ const tmp=h.dir, base=h.base, token=h.token, child=h.child;let browser;
  const api=async(p,body)=>{const r=await fetch(base+'/api/'+p,{method:body?'POST':'GET',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});return {status:r.status,...await r.json()};};
  try{
-  for(let i=0;i<100;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
-  browser=await tb.launchBrowser();const page=await browser.newPage({viewport:{width:1440,height:960}});await tb(page,token);
+  browser=await harness.launchBrowser();const page=await browser.newPage({viewport:{width:1440,height:960}});await tb(page,token);
   await page.addInitScript(()=>localStorage.setItem('alongside.cfg',JSON.stringify({base:location.origin+'/model',key:'fixture',model:'fixture'})));
   const requests=[];await page.route('**/api/chat/completions*',async route=>{const b=route.request().postDataJSON();requests.push(b);const message={role:'assistant',content:'AUDIT-ANSWER-ORIGINAL-'+requests.length};await route.fulfill(b.stream?{contentType:'text/event-stream',body:'data: '+JSON.stringify({choices:[{delta:{content:message.content},finish_reason:'stop'}]})+'\n\ndata: [DONE]\n\n'}:{json:{choices:[{message,finish_reason:'stop'}]}});});
   await page.goto(base,{waitUntil:'commit'});await tb.waitSettled(page);await page.evaluate(async()=>{await setEditorHTML('<h1>隔离审阅</h1><p>本次只测试会话。</p>');await toolSaveNote(null,true);});
@@ -83,5 +82,5 @@ const harness=require('./_harness');
   await page.keyboard.press('Escape');
   console.log('PASS idempotent delivery; grouped export/download/outside/Escape/mobile');
   console.log('Evidence',tmp);
- }finally{await browser?.close();child.kill();}
+ }finally{await browser?.close();await h.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -4,14 +4,11 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=
 const {spawn}=require('node:child_process'),{chromium}=require('playwright'),assert=require('node:assert/strict');
 const tb=require('./_tb');
 const harness=require('./_harness');
-const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-bookshelf-ui-'));
-for(const f of fs.readdirSync(root).filter(f=>/^alongside-.*\.(?:js|css|html)$/.test(f)).concat(['bn-assets','vendor']))fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
 const token='bookshelf-ui-fixture';
 (async()=>{
-  const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
-  const base='http://127.0.0.1:'+port;
-  const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:['ignore','pipe','pipe']});
-  const log=fs.createWriteStream(path.join(tmp,'bridge.log'));child.stdout.pipe(log);child.stderr.pipe(log);
+  /* 夹具/桥接/清理走 harness。 */
+  const h=await harness.create({ token, stdio:'ignore' });
+  const tmp=h.dir, base=h.base, child=h.child;
   const api=async(url,body)=>{
     const r=await fetch(base+url,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
     return {status:r.status,data:await r.json()};
@@ -19,7 +16,7 @@ const token='bookshelf-ui-fixture';
   let browser;
   try{
     for(let i=0;i<100;i++){if(await api('/api/session').then(r=>r.status===200).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
-    browser=await tb.launchBrowser();
+    browser=await harness.launchBrowser();
     const page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await tb(page,token);
@@ -239,6 +236,6 @@ const token='bookshelf-ui-fixture';
     console.log('PASS: bookshelf UI migration, note search/load/delete, tiles, icon metadata, shared role, navigation and responsive layout');
   }finally{
     await browser?.close();
-    child.kill('SIGTERM');
+    await h.close();
   }
 })().catch(e=>{console.error(e);process.exitCode=1;});

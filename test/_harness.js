@@ -67,10 +67,10 @@ function fixtureDir({ kind = "full", prefix = "alongside-harness-", link = true 
    关键：ALONGSIDE_DATA_DIR 必须指向夹具目录。不传的话桥接会把 db/token/images
    落进 cwd（也就是夹具目录），但**偏好与笔记来自哪里取决于数据目录**——漏掉这一项
    会让排障时的进程读到开发机真实数据库（实测曾把 stone 主题和真实书架读进测试）。 */
-async function startBridge({ cwd, token, port, env = {}, readyPath, readyKind = "json", timeoutMs = 20000, stdio = "ignore" }) {
+async function startBridge({ cwd, token, port, env = {}, nodeArgs = [], readyPath, readyKind = "json", timeoutMs = 20000, stdio = "ignore" }) {
   const { spawn } = require("node:child_process");
   const chosen = port || await freePort();
-  const child = spawn(process.execPath, [path.join(cwd, "alongside-bridge.js"), String(chosen)], {
+  const child = spawn(process.execPath, [...nodeArgs, path.join(cwd, "alongside-bridge.js"), String(chosen)], {
     cwd,
     env: {
       ...process.env,

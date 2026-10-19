@@ -1,23 +1,19 @@
 'use strict';
 // Real isolated bridge + Chrome; no production records or paid model calls.
-const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=require('node:net');
-const {spawn}=require('node:child_process'),assert=require('node:assert/strict'),{chromium}=require('playwright');
+const path=require('node:path');
+const assert=require('node:assert/strict');
 const tb=require('./_tb');
 const harness=require('./_harness');
-const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-companion-memory-'));
 const check=s=>console.log('PASS: '+s);
 async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok(Date.now()<end,'fixture timeout');await new Promise(r=>setTimeout(r,50));}}
 (async()=>{
-  for(const f of fs.readdirSync(root).filter(f=>/^alongside-.*\.(js|css|html)$/.test(f)).concat(['vendor','bn-assets']))fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
-  const port=await new Promise(resolve=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});
-  const base='http://127.0.0.1:'+port,token='memory-fixture-owner';
-  const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{cwd:tmp,env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_TLS_KEY:'',ALONGSIDE_TLS_CERT:''},stdio:['ignore','pipe','pipe']});
-  const log=fs.createWriteStream(path.join(tmp,'bridge.log'));child.stdout.pipe(log);child.stderr.pipe(log);
+  /* 夹具/桥接/清理走 harness；token/TLS/数据目录语义与旧手写引导一致。 */
+  const h=await harness.create({ token:'memory-fixture-owner', stdio:'ignore' });
+  const tmp=h.dir, base=h.base, token=h.token, child=h.child;
   const api=(url,data,auth=token)=>fetch(base+url,{method:data===undefined?'GET':'POST',headers:{'X-Alongside-Token':auth,'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data)});
   const get=async url=>{const r=await api(url);assert.equal(r.status,200,url);return r.json();};
   let browser;
   try{
-    await until(()=>fetch(base).then(r=>r.ok).catch(()=>false));
     const create=async(title,session)=>{const d=await (await api('/api/notes',{title,session,content_md:'# '+title})).json();return {uid:d.note_uid,session:d.session,shelf:d.bookshelf_uid};};
     const a=await create('小雨的陪伴','memory-a');
     const b=await create('老周的陪伴','memory-b');
@@ -65,7 +61,7 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
     assert.equal((await (await api('/api/notes/search',{q:'面试'})).json()).messages.length,0);
     check('pure conversation archive, literal search, source ownership, pagination and complete long-message reads');
     await api('/api/session',{action:'set',session:a.session,note_uid:a.uid});
-    browser=await tb.launchBrowser();
+    browser=await harness.launchBrowser();
     const context=await browser.newContext({viewport:{width:1280,height:900},reducedMotion:'reduce'}),page=await context.newPage(),errors=[];
     page.on('pageerror',e=>errors.push(e.message));await tb(page,token);
     await page.addInitScript(()=>localStorage.setItem('alongside.mode','quiet'));
@@ -221,5 +217,5 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
     check('memory ledger keeps the latest 100 versions with versioned retention');
     assert.deepEqual(errors,[]);
     console.log('Artifacts: '+tmp);
-  }finally{await browser?.close();child.kill();}
+  }finally{await browser?.close();await h.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,22 +1,22 @@
 'use strict';
 // Real isolated bridge, Chrome and generic subprocesses.
-const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=require('node:net');
-const {spawn}=require('node:child_process'),assert=require('node:assert/strict'),{chromium}=require('playwright'),tb=require('./_tb');
+const fs=require('node:fs'),path=require('node:path');
+const assert=require('node:assert/strict'),tb=require('./_tb');
 const harness=require('./_harness');
 (async()=>{
   const until=async(fn)=>{for(let i=0;i<250;i++){if(await fn())return;await new Promise(r=>setTimeout(r,100));}throw new Error('condition timed out');};
-  const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-skills-ui-')),home=path.join(tmp,'home');
-  for(const f of fs.readdirSync(root).filter(f=>/^alongside-.*\.(js|css|html)$/.test(f)).concat(['vendor','bn-assets']))fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
+  /* 技能目录必须在桥接启动前就位：两阶段夹具（fixtureDir → 写 SKILL.md → startBridge）。 */
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-skills-ui-' });
+  const home=path.join(tmp,'home');
   for(const id of ['echo-skill','second-skill']){const dir=path.join(home,'.agents','skills',id);fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'SKILL.md'),'---\nname: '+id+'\ndescription: 通用命令测试技能\n---\n运行 node -e 或 bash 命令验证技能。');}
-  const port=await new Promise(resolve=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});
-  const token='skills-ui-fixture',base='http://127.0.0.1:'+port;
-  const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{cwd:tmp,env:{...process.env,HOME:home,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_TLS_KEY:'',ALONGSIDE_TLS_CERT:''},stdio:['ignore','pipe','pipe']});
-  const log=fs.createWriteStream(path.join(tmp,'bridge.log'));child.stdout.pipe(log);child.stderr.pipe(log);
+  const token='skills-ui-fixture';
+  const bridge=await harness.startBridge({ cwd:tmp, token, stdio:'ignore', env:{HOME:home} });
+  const base=bridge.base, child=bridge.child;
+  const h={ dir:tmp, close:async()=>{ if(child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await done;} fs.rmSync(tmp,{recursive:true,force:true}); } };
   const api=async(p,b)=>{const r=await fetch(base+'/api/'+p,{method:b===undefined?'GET':'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},body:b===undefined?undefined:JSON.stringify(b)});assert.equal(r.status,200,p);return r.json();};
   let browser;const errors=[];
   try{
-    for(let i=0;i<200;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,50));}
-    browser=await tb.launchBrowser();const page=await browser.newPage({viewport:{width:1280,height:1000}});page.on('pageerror',e=>errors.push(e.message));await tb(page,token);
+    browser=await harness.launchBrowser();const page=await browser.newPage({viewport:{width:1280,height:1000}});page.on('pageerror',e=>errors.push(e.message));await tb(page,token);
     await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());await page.goto(base);await tb.waitSettled(page);await page.evaluate(()=>setEditorHTML('<p>陪伴者的私人笔记，不可擅自公开。</p>'));await page.evaluate(()=>toolSaveNote(null,true));
     const uid=await page.evaluate(()=>state.noteUid);
     await page.evaluate(()=>document.dispatchEvent(new CustomEvent('alongside:open-materials')));await page.locator('#skillsTab').click();
@@ -52,5 +52,5 @@ const harness=require('./_harness');
     await page.locator('#skillsTab').click();await page.getByLabel('echo-skill',{exact:true}).waitFor();assert.equal(await page.getByLabel('echo-skill',{exact:true}).isChecked(),false);
     assert.equal((await fetch(base+'/alongside-skills.js')).status,404);assert.equal((await fetch(base+'/api/skills?note_uid='+uid)).status,401);
     assert.deepEqual(errors,[]);console.log('PASS: skill library, real model tool loop, approval, two generic skills, command output and companion isolation; '+tmp);
-  }finally{await browser?.close();if(child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await done;}log.end();}
+  }finally{await browser?.close();await h.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

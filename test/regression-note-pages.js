@@ -1,17 +1,18 @@
 'use strict';
-const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net'),assert=require('node:assert/strict');
-const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'),{chromium}=require('playwright'),tb=require('./_tb');
+const fs=require('node:fs'),path=require('node:path');
+const {DatabaseSync}=require('node:sqlite');
+const assert=require('node:assert/strict'),tb=require('./_tb');
 const harness=require('./_harness');
 (async()=>{
-  const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-note-pages-'));
-  for(const f of [...fs.readdirSync(root).filter(f=>/^alongside-.*\.(?:js|css|html)$/.test(f)),'bn-assets','vendor'])fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
-  const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});}),base='http://127.0.0.1:'+port,token='note-pages-fixture';
-  let child,browser,page;const requests=[],errors=[];
+  /* 夹具/桥接走 harness（note-pages 会重启桥接：startBridge 可重复调用换端口）。 */
+  const token='note-pages-fixture';
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-note-pages-' });
+  let bridge=await harness.startBridge({ cwd:tmp, token, stdio:'ignore' });
+  let base=bridge.base, child=bridge.child, browser,page;const requests=[],errors=[];
+  const h={ dir:tmp, close:async()=>{ if(child.exitCode===null){try{const done=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await done;}catch(e){}} fs.rmSync(tmp,{recursive:true,force:true}); } };
   const api=async(p,body,auth=token)=>{const r=await fetch(base+'/api/'+p,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':auth,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});return {status:r.status,...await r.json()};};
   try{
-    child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:'ignore'});
-    for(let i=0;i<100;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
-    browser=await tb.launchBrowser();page=await browser.newPage({viewport:{width:1440,height:960}});page.on('pageerror',e=>errors.push(e.message));await tb(page,token);
+    browser=await harness.launchBrowser();page=await browser.newPage({viewport:{width:1440,height:960}});page.on('pageerror',e=>errors.push(e.message));await tb(page,token);
     await page.addInitScript(()=>localStorage.setItem('alongside.cfg',JSON.stringify({base:location.origin+'/model',key:'fixture',model:'test'})));
     await page.route('**/api/chat/completions*',async route=>{
       const b=route.request().postDataJSON();requests.push(b);const text=b.messages.findLast(m=>m.role==='user')?.content||'',old=text.includes('请处理旧页内容'),fresh=text.includes('请安排后续内容');
@@ -193,5 +194,5 @@ const harness=require('./_harness');
     await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(tmp,'pages-mobile.png'),fullPage:true});await harness.assertNoHorizontalOverflow(page,{label:'no horizontal overflow'});await page.locator('[data-workspace-view="note"]').click();assert.equal(await page.locator('#pageJumpSelect').isVisible(),false,'手机端写作工具栏整体收起（1.5.1 布局），不显示页选择');
     assert.deepEqual(errors,[]);console.log('PASS: leave and return restores page/session; desktop/night/mobile controls');console.log('Evidence: '+tmp);
   }catch(e){console.error('Evidence: '+tmp);if(page)await page.screenshot({path:path.join(tmp,'failure.png')}).catch(()=>{});throw e;}
-  finally{await browser?.close();child?.kill();}
+  finally{await browser?.close();await h.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

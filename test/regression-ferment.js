@@ -1,20 +1,17 @@
 'use strict';
 // Isolated bridge database and real Chrome. Synthetic outcomes; no model calls.
-const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=require('node:net');
-const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite');
-const assert=require('node:assert/strict'),{chromium}=require('playwright'),tb=require('./_tb');
+const fs=require('node:fs'),path=require('node:path');
+const {DatabaseSync}=require('node:sqlite');
+const assert=require('node:assert/strict'),tb=require('./_tb');
 const harness=require('./_harness');
 (async()=>{
-  const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-ferment-ui-'));
-  for(const f of fs.readdirSync(root).filter(f=>/^alongside-.*\.(js|css|html)$/.test(f)).concat(['vendor','bn-assets']))fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
-  const port=await new Promise(resolve=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});
-  const token='ferment-test-only',base='http://127.0.0.1:'+port;
-  const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{cwd:tmp,env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_TLS_KEY:'',ALONGSIDE_TLS_CERT:''},stdio:['ignore','pipe','pipe']});
-  const log=fs.createWriteStream(path.join(tmp,'bridge.log'));child.stdout.pipe(log);child.stderr.pipe(log);
-  let browser,db;const errors=[];
+  /* 夹具/桥接/清理走 harness；ferment 还要直读 db（finally 里 db?.close()），从句柄取路径。 */
+  const h=await harness.create({ token:'ferment-test-only', stdio:'ignore' });
+  const tmp=h.dir, base=h.base, token=h.token, child=h.child;
+  let db=null;   /* 桥接就绪后才打开（测试体内重新赋值） */
+  let browser;const errors=[];
   try{
-    for(let i=0;i<200;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,50));}
-    browser=await tb.launchBrowser();
+    browser=await harness.launchBrowser();
     const page=await browser.newPage({viewport:{width:1200,height:950}});page.on('pageerror',e=>errors.push(e.message));
     await tb(page,token);await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());await page.goto(base);await tb.waitSettled(page);
     await page.evaluate(()=>setEditorHTML('<p>发酵界面测试</p>'));await page.evaluate(()=>toolSaveNote(null,true));
@@ -80,5 +77,5 @@ const harness=require('./_harness');
     await harness.assertNoHorizontalOverflow(page,{label:'no horizontal overflow'});
     await page.screenshot({path:path.join(tmp,'ferment-night-mobile.png'),fullPage:true});
     assert.deepEqual(errors,[]);console.log('PASS: legacy unknown, nine outcomes, four attribution labels, refresh, history, offline account, next time, quote-to-chat without memory write and mobile layout; '+tmp);
-  }finally{db?.close();await browser?.close();if(child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await done;}log.end();}
+  }finally{db?.close();await browser?.close();await h.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
