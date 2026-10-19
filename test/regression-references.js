@@ -6,21 +6,20 @@ const harness=require('./_harness');
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
 async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new Promise(r=>setTimeout(r,100));}throw new Error('Reference fixture condition timed out');}
 (async()=>{
-  const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-references-'));
-  for(const f of require('./_server-files.js').ALL)fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
+  /* 夹具/桥接走 harness：google-fixture 经 nodeArgs 预载进桥接进程（两阶段）。 */
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-references-' });
   fs.copyFileSync(path.join(__dirname,'references-google-fixture.cjs'),path.join(tmp,'google-fixture.cjs'));
-  const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
-  const base='http://127.0.0.1:'+port,token='reference-isolated-token';
-  const child=spawn(process.execPath,['--require',path.join(tmp,'google-fixture.cjs'),path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:['ignore','pipe','pipe']});
-  const log=fs.createWriteStream(path.join(tmp,'bridge.log'));child.stdout.pipe(log);child.stderr.pipe(log);
+  const token='reference-isolated-token';
+  const bridge=await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'], nodeArgs:['--require',path.join(tmp,'google-fixture.cjs')] });
+  const base=bridge.base, child=bridge.child;
+  const h={ dir:tmp, close:async()=>{ if(child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await done;} fs.rmSync(tmp,{recursive:true,force:true}); } };
   let browser;
   const api=async(p,body,auth=token)=>{const r=await fetch(base+'/api/'+p,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':auth,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});return {status:r.status,data:await r.json()};};
   const check=s=>console.log('PASS: '+s);
   try{
-    await until(()=>fetch(base).then(r=>r.ok).catch(()=>false));
     const login=await api('antigravity/login',{}),state=new URL(login.data.url).searchParams.get('state');
     assert.equal((await api('antigravity/complete',{callback:'http://localhost:51121/oauth-callback?state='+state+'&code=reference-code'})).status,200);
-    browser=await tb.launchBrowser();
+    browser=await harness.launchBrowser();
     const page=await browser.newPage({viewport:{width:1520,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
     await tb(page,token);await page.addInitScript(()=>{localStorage.setItem('alongside.mode','quiet');localStorage.setItem('alongside.cfg',JSON.stringify({provider:'antigravity',model:'gemini-3.8-flash'}));});
     await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
@@ -209,5 +208,5 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     assert.notEqual(newUid,uid);check('late reader and upload results stay bound to their original bookshelf');
     assert.deepEqual(errors,[]);
     console.log('Evidence: '+tmp);
-  }finally{await browser?.close();child.kill('SIGTERM');log.end();}
+  }finally{await browser?.close();await h.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

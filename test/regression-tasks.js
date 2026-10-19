@@ -6,14 +6,18 @@ const harness=require('./_harness');
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
 async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new Promise(r=>setTimeout(r,100));}throw new Error('Task condition timed out');}
 (async()=>{
-  const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-tasks-'));
-  for(const f of require('./_server-files.js').ALL)fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
-  require('esbuild').buildSync({entryPoints:[path.join(root,'src/entry-host.js')],bundle:true,format:'iife',outfile:path.join(tmp,'alongside-host.js'),loader:{'.woff2':'file'},assetNames:'bn-assets/[name]-[hash]'});
+  /* 夹具/桥接走 harness。本套件要重启桥接（worker 持久化验证），start/stop
+     直接换绑 harness 返回的 child/base；fixture 经 nodeArgs 预载，host bundle
+     用仓库预构建版（harness 符号链接），省掉每次的 esbuild。 */
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-tasks-' });
   fs.copyFileSync(path.join(__dirname,'antigravity-fixture.cjs'),path.join(tmp,'fixture.cjs'));
-  const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
-  const base='http://127.0.0.1:'+port,token='tasks-test-only-token',errors=[];
-  let child,browser,page;
-  function start(){child=spawn(process.execPath,['--require',path.join(tmp,'fixture.cjs'),path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:['ignore','pipe','pipe']});const log=fs.createWriteStream(path.join(tmp,'bridge.log'),{flags:'a'});child.stdout.pipe(log);child.stderr.pipe(log);}
+  const token='tasks-test-only-token',errors=[];
+  let child=null,browser,page;
+  let base=null;
+  async function start(){
+    const bridge=await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'], nodeArgs:['--require',path.join(tmp,'fixture.cjs')] });
+    child=bridge.child; base=bridge.base;
+  }
   async function stop(){if(child&&child.exitCode===null){const exit=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await exit;}}
   const api=async(p,body,auth=token)=>{const r=await fetch(base+'/api/'+p,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':auth,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});return {status:r.status,data:await r.json()};};
   const check=s=>console.log('PASS: '+s);
@@ -24,10 +28,10 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
     await page.waitForFunction(()=>document.querySelector('#taskForm details.task-options')?.open===true);
   };
   try{
-    start();await until(()=>fetch(base).then(r=>r.ok).catch(()=>false));
+    await start();
     const login=await api('antigravity/login',{}),state=new URL(login.data.url).searchParams.get('state');
     assert.equal((await api('antigravity/complete',{callback:'http://localhost:51121/oauth-callback?state='+state+'&code=task-code'})).status,200);
-    browser=await tb.launchBrowser();const context=await browser.newContext({viewport:{width:1520,height:1000}});
+    browser=await harness.launchBrowser();const context=await browser.newContext({viewport:{width:1520,height:1000}});
     const openPage=async()=>{const p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));await tb(p,token);await p.addInitScript(()=>{localStorage.setItem('alongside.mode','quiet');localStorage.setItem('alongside.cfg',JSON.stringify({provider:'antigravity',model:'gemini-test'}));});await p.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());await p.goto(base,{waitUntil:'commit'});await tb.waitSettled(p);return p;};
     page=await openPage();await page.evaluate(()=>setEditorHTML('<h1>共读研究</h1><p>我继续写我的笔记。</p>'));await page.evaluate(()=>toolSaveNote(null,true));
     const uid=await page.evaluate(()=>state.noteUid),before=await page.evaluate(()=>noteToMarkdown()),session=await page.evaluate(()=>state.session);
@@ -137,10 +141,10 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
     check('editable zoned daily/weekly schedules, pause/resume, explicit inherited follow-up, immutable lineage and safe periodic diff');
     await page.close();
     const create=async(extra={})=>(await api('tasks',{note_uid:uid,title:'后台验证',instruction:'报告',reference_ids:[],model:'gemini-test',effort:'',web:false,...extra})).data;
-    const scheduled=await create({due_at:Date.now()+5000});await stop();start();await until(()=>fetch(base).then(r=>r.ok).catch(()=>false));await until(async()=>(await api('tasks/run?id='+scheduled.run_id)).data.status==='completed');
+    const scheduled=await create({due_at:Date.now()+5000});await stop();await start();await until(async()=>(await api('tasks/run?id='+scheduled.run_id)).data.status==='completed');
     const stopped=await create({instruction:'task-stop'});await until(async()=>(await api('tasks/run?id='+stopped.run_id)).data.report.includes('整理'));await api('tasks/cancel',{id:stopped.run_id});await until(async()=>(await api('tasks/run?id='+stopped.run_id)).data.status==='cancelled');assert.equal((await api('tasks/run?id='+stopped.run_id)).data.reference_id,null);
     const interrupted=await create({instruction:'task-stop'});await until(async()=>(await api('tasks/run?id='+interrupted.run_id)).data.report.includes('整理'));
-    await stop();start();await until(()=>fetch(base).then(r=>r.ok).catch(()=>false));const interruptedRun=(await api('tasks/run?id='+interrupted.run_id)).data;assert.equal(interruptedRun.status,'awaiting_confirmation');assert.equal(interruptedRun.recoverable,true);assert.equal(interruptedRun.tool_count,1);assert.equal((await api('tasks/resume',{id:interrupted.run_id})).status,409);
+    await stop();await start();const interruptedRun=(await api('tasks/run?id='+interrupted.run_id)).data;assert.equal(interruptedRun.status,'awaiting_confirmation');assert.equal(interruptedRun.recoverable,true);assert.equal(interruptedRun.tool_count,1);assert.equal((await api('tasks/resume',{id:interrupted.run_id})).status,409);
     page=await openPage();if(await page.locator('#materialsPanel').isHidden())await tb.openMaterials(page);await page.locator('#tasksTab').click();await page.waitForSelector('.task-item');const interruptedRow=page.locator('.task-item').filter({hasText:'等待确认'});await interruptedRow.locator('summary').click();await interruptedRow.getByRole('button',{name:'查看记录'}).click();await page.waitForSelector('#taskRunView .task-error');
     /* askConfirm 应用内对话框：取消=不续跑，确认=续跑 */
     await page.getByRole('button',{name:'继续执行',exact:true}).click();await page.locator('.ask-confirm-dialog').getByRole('button',{name:'取消'}).click();assert.equal((await api('tasks/run?id='+interrupted.run_id)).data.status,'awaiting_confirmation');
@@ -217,5 +221,5 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
     console.log('Task regression artifacts: '+tmp);
   }catch(e){try{if(page){const dump=await page.evaluate(()=>{const ask=document.querySelector('.ask-confirm-dialog');const info=a=>{if(!a)return null;const r=a.getBoundingClientRect(),cs=getComputedStyle(a);return {open:a.open,connected:a.isConnected,rect:{x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height)},display:cs.display,vis:cs.visibility,opacity:cs.opacity,backdrop:getComputedStyle(a,'::backdrop').display};};return {dialogs:[...document.querySelectorAll('dialog')].map(d=>({cls:d.className,open:d.open})),ask:info(ask),askBtns:ask?[...ask.querySelectorAll('button')].map(b=>({t:b.textContent,off:b.offsetWidth+'x'+b.offsetHeight})):[]};});console.error('DOM-DUMP:',JSON.stringify(dump));}}catch(e2){console.error('dump fail',e2.message);}
   console.error('Task regression artifacts: '+tmp);if(page&&!page.isClosed())await page.screenshot({path:path.join(tmp,'failure.png'),fullPage:true}).catch(()=>{});throw e;}
-  finally{await browser?.close();await stop();}
+  finally{await browser?.close();await stop();fs.rmSync(tmp,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

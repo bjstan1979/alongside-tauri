@@ -6,20 +6,20 @@ const harness=require('./_harness');
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
 async function until(fn){for(let i=0;i<200;i++){if(await fn())return;await new Promise(r=>setTimeout(r,100));}throw Error('PDF fixture timed out');}
 (async()=>{
-  const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-pdf-'));
-  for(const f of require('./_server-files.js').ALL)fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
+  /* 夹具/桥接走 harness：google-fixture 经 nodeArgs 预载进桥接进程（两阶段）。 */
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-pdf-' });
   fs.copyFileSync(path.join(__dirname,'references-google-fixture.cjs'),path.join(tmp,'google-fixture.cjs'));
-  const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
-  const base='http://127.0.0.1:'+port,token='pdf-isolated-token';
-  const child=spawn(process.execPath,['--require',path.join(tmp,'google-fixture.cjs'),path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:['ignore','pipe','pipe']});
-  const log=fs.createWriteStream(path.join(tmp,'bridge.log'));child.stdout.pipe(log);child.stderr.pipe(log);let browser;
+  const token='pdf-isolated-token';
+  const bridge=await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'], nodeArgs:['--require',path.join(tmp,'google-fixture.cjs')] });
+  const base=bridge.base, child=bridge.child;
+  const h={ dir:tmp, close:async()=>{ if(child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await done;} fs.rmSync(tmp,{recursive:true,force:true}); } };
+  let browser;
   const api=async(p,body)=>{const r=await fetch(base+'/api/'+p,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});assert.equal(r.status,200,await r.clone().text());return r.json();};
   const check=s=>console.log('PASS: '+s);
   try{
-    await until(()=>fetch(base).then(r=>r.ok).catch(()=>false));
     const login=await api('antigravity/login',{}),state=new URL(login.url).searchParams.get('state');
     await api('antigravity/complete',{callback:'http://localhost:51121/oauth-callback?state='+state+'&code=reference-code'});
-    browser=await tb.launchBrowser();
+    browser=await harness.launchBrowser();
     const context=await browser.newContext({viewport:{width:1500,height:1000}}),page=await context.newPage(),errors=[],remote=[];
     page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')console.log('BROWSER: '+m.text());});
     await context.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>{remote.push(r.request().url());r.abort();});
@@ -87,5 +87,5 @@ async function until(fn){for(let i=0;i<200;i++){if(await fn())return;await new P
     await page.locator('#referenceFile').setInputFiles({name:'损坏.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.7 broken')});await page.waitForFunction(()=>document.querySelector('#referenceStatus').textContent.includes('PDF 无法读取'));
     assert.deepEqual(remote.filter(url=>!url.startsWith('https://unpkg.com/@phosphor-icons/')&&!url.startsWith('https://fonts.loli.net/')),[],'PDF JavaScript must not run or fetch external resources');assert.deepEqual(errors,[]);
     check('mobile layout, original-fetch race isolation, invalid PDFs and inert PDF JavaScript');console.log('Evidence: '+tmp);
-  }finally{await browser?.close();child.kill('SIGTERM');log.end();}
+  }finally{await browser?.close();await h.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

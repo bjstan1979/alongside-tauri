@@ -2,18 +2,21 @@
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=require('node:net'),assert=require('node:assert/strict'),{spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=require('./_tb');
 const harness=require('./_harness');
 (async()=>{
- const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-auth-ui-')),portable=path.join(dir,'portable'),token='auth-ui-fixture',secret='synthetic-zhihu-ui-secret',master='synthetic-master-ui-password';
+ /* 两阶段夹具：便携 CLI 目录必须在桥接启动前就位（桥接启动时扫描清单）。
+   ALONGSIDE_DATA_DIR 指到夹具内 data/ 子目录，与旧手写语义一致。 */
+ const dir=harness.fixtureDir({ kind:'full', prefix:'alongside-auth-ui-' });
+ const portable=path.join(dir,'portable'),token='auth-ui-fixture',secret='synthetic-zhihu-ui-secret',master='synthetic-master-ui-password';
  for(const name of ['zhihu','rdt'])fs.mkdirSync(path.join(portable,'cli',name),{recursive:true});
  const z=path.join(portable,'cli','zhihu');fs.writeFileSync(path.join(z,'alongside-tool.json'),JSON.stringify({version:1,name:'Fixture Zhihu',runtime:'node',entry:'cli.cjs',args:[],auth:'zhihu'}));
  fs.writeFileSync(path.join(z,'cli.cjs'),`if(process.argv.includes('--verify'))console.log(JSON.stringify({ok:true,verification:process.env.ZHIHU_ACCESS_SECRET==='${secret}'?'valid':'invalid'}));else console.log(process.env.ZHIHU_ACCESS_SECRET);`);
  const rdt=path.join(portable,'cli','rdt');fs.writeFileSync(path.join(rdt,'alongside-tool.json'),JSON.stringify({version:1,name:'Fixture Reddit',runtime:'python',entry:'cli.py',args:[],auth:'rdt'}));
  fs.mkdirSync(path.join(rdt,'rdt_cli'));fs.writeFileSync(path.join(rdt,'rdt_cli','__init__.py'),'');fs.writeFileSync(path.join(rdt,'rdt_cli','auth.py'),'class Credential:\n @classmethod\n def from_dict(cls, value): return value\n');
  fs.writeFileSync(path.join(rdt,'cli.py'),"import json\nfrom rdt_cli import auth\nprint(json.dumps({'authenticated':auth.get_credential()['cookies']['reddit_session']=='synthetic-reddit-cookie'}))\n");
- const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});}),base='http://127.0.0.1:'+port;
- const child=spawn(process.execPath,[path.join(root,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_DATA_DIR:path.join(dir,'data'),PORTABLE_EXECUTABLE_DIR:portable,ALONGSIDE_TOKEN:token,ALONGSIDE_HOST:'127.0.0.1'},stdio:'ignore'});let browser;
+ const bridge=await harness.startBridge({ cwd:dir, token, stdio:'ignore', env:{PORTABLE_EXECUTABLE_DIR:portable,ALONGSIDE_DATA_DIR:path.join(dir,'data')} });
+ const base=bridge.base, child=bridge.child;let browser;
  const api=async(p,b)=>{const r=await fetch(base+'/api/skills'+p,{method:b?'POST':'GET',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});return {status:r.status,...await r.json()};};
- try{for(let i=0;i<150;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,50));}
- browser=await tb.launchBrowser();const page=await browser.newPage({viewport:{width:1280,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await tb(page,token);await page.goto(base);await tb.waitSettled(page);await page.evaluate(()=>toolSaveNote(null,true));const uid=await page.evaluate(()=>state.noteUid);
+ try{
+ browser=await harness.launchBrowser();const page=await browser.newPage({viewport:{width:1280,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await tb(page,token);await page.goto(base);await tb.waitSettled(page);await page.evaluate(()=>toolSaveNote(null,true));const uid=await page.evaluate(()=>state.noteUid);
  const discovered=await api('/commands?note_uid='+uid);assert.equal(discovered.status,200);for(const name of ['Fixture Zhihu','Fixture Reddit'])assert.ok(discovered.templates.some(t=>t.name===name),'fixture manifest must be discovered: '+name);
  await page.evaluate(()=>document.dispatchEvent(new CustomEvent('alongside:open-commands')));
  // Discovered/configured tools are intentionally collapsed: exercise their visible summaries.
@@ -33,5 +36,5 @@ const harness=require('./_harness');
  await page.locator('.command-card').first().getByRole('button',{name:'退出登录',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.command-card')?.textContent.includes('尚未配置凭据。'));await expandConfigured();await page.locator('.command-card').first().getByText('尚未配置凭据。',{exact:true}).waitFor();
  await page.getByRole('button',{name:'忘记主密码 / 重置凭据库',exact:true}).click();await page.getByRole('button',{name:'删除工具凭据',exact:true}).click();await page.getByRole('button',{name:'创建凭据库',exact:true}).waitFor();
  assert.deepEqual(errors,[]);console.log('PASS auth UI: manifest discovery, master password, invalid/valid verification, Cookie file import, output redaction, lock/unlock, logout, reset, night mobile; '+dir);
- }finally{await browser?.close();child.kill();}
+ }finally{await browser?.close();if(child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await done;}fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

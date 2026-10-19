@@ -3,17 +3,18 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=
 const {spawn}=require('node:child_process'),assert=require('node:assert/strict'),{chromium}=require('playwright'),tb=require('./_tb');
 const harness=require('./_harness');
 (async()=>{
- const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-command-ui-')),home=path.join(tmp,'home');
- for(const f of fs.readdirSync(root).filter(f=>/^alongside-.*\.(js|css|html)$/.test(f)).concat(['vendor','bn-assets']))fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
+ /* 两阶段夹具：commands.json 与便携 CLI 必须在桥接启动前就位（启动时扫描）。 */
+ const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-command-ui-' });
+ const home=path.join(tmp,'home');
  fs.mkdirSync(path.join(home,'.agents'),{recursive:true});fs.writeFileSync(path.join(home,'.agents','commands.json'),JSON.stringify([{id:'echo',name:'Echo CLI',description:'用 node 输出结果，不需要技能文件',program:process.execPath,runtime:'native'}]));
  const portable=path.join(tmp,'portable');fs.mkdirSync(path.join(portable,'cli','hello'),{recursive:true});fs.writeFileSync(path.join(portable,'cli','hello','hello.exe'),'#!/bin/sh\nprintf portable-ui\n',{mode:0o755});
- const port=await new Promise(resolve=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});}),base='http://127.0.0.1:'+port,token='commands-fixture';
- const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{cwd:tmp,env:{...process.env,HOME:home,PORTABLE_EXECUTABLE_DIR:portable,ALONGSIDE_TOKEN:token,ALONGSIDE_TLS_KEY:'',ALONGSIDE_TLS_CERT:''},stdio:['ignore','pipe','pipe']});const log=fs.createWriteStream(path.join(tmp,'bridge.log'));child.stdout.pipe(log);child.stderr.pipe(log);
+ const token='commands-fixture';
+ const bridge=await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'], env:{HOME:home,PORTABLE_EXECUTABLE_DIR:portable} });
+ const base=bridge.base, child=bridge.child;
  const api=async(p,b)=>{const r=await fetch(base+'/api/'+p,{method:b===undefined?'GET':'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},body:b===undefined?undefined:JSON.stringify(b)});assert.equal(r.status,200,p);return r.json();};
  let browser;const errors=[];
  try{
-  for(let i=0;i<200;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,50));}
-  browser=await tb.launchBrowser();const page=await browser.newPage({viewport:{width:1280,height:1000}});page.on('pageerror',e=>errors.push(e.message));await tb(page,token);await page.goto(base);await tb.waitSettled(page);
+  browser=await harness.launchBrowser();const page=await browser.newPage({viewport:{width:1280,height:1000}});page.on('pageerror',e=>errors.push(e.message));await tb(page,token);await page.goto(base);await tb.waitSettled(page);
   await page.evaluate(()=>toolSaveNote(null,true));const uid=await page.evaluate(()=>state.noteUid);
   assert.ok((await api('skills/commands?note_uid='+uid)).templates.some(t=>t.name==='Echo CLI'),'fixture CLI must be discovered');
   // Tool sections are collapsed by default; exercise the visible summary controls.
@@ -45,5 +46,5 @@ const harness=require('./_harness');
   const local=(await api('skills/commands?note_uid='+uid)).config.tools.find(t=>t.program.startsWith('portable:'));assert.equal(local.program,'portable:cli/hello/hello.exe');assert.equal(local.policy,'ask');
   const queued=await api('skills/commands/run',{note_uid:uid,tool_id:local.id,args:[]});await api('skills/approve',{note_uid:uid,id:queued.id});const localDone=await api('skills/run?note_uid='+uid+'&id='+queued.id+'&wait_ms=10000');assert.equal(localDone.stdout,'portable-ui');
   assert.equal(fs.existsSync(path.join(home,'.agents','skills')),false);assert.deepEqual(errors,[]);console.log('PASS: independent CLI template/configuration, model tool registration/invocation, approval, real subprocess output, reload, paper/night/mobile; '+tmp);
- }finally{await browser?.close();child.kill('SIGTERM');}
+ }finally{await browser?.close();if(child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await done;}fs.rmSync(tmp,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1});

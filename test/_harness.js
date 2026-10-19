@@ -68,6 +68,12 @@ function fixtureDir({ kind = "full", prefix = "alongside-harness-", link = true 
    落进 cwd（也就是夹具目录），但**偏好与笔记来自哪里取决于数据目录**——漏掉这一项
    会让排障时的进程读到开发机真实数据库（实测曾把 stone 主题和真实书架读进测试）。 */
 async function startBridge({ cwd, token, port, env = {}, nodeArgs = [], readyPath, readyKind = "json", timeoutMs = 20000, stdio = "ignore" }) {
+  /* 铁律：ALONGSIDE_DATA_DIR 必须显式传入（本函数已强制）。
+     symlink 夹具里 alongside-bridge.js 指向仓库源码，桥接的 __dirname 解析到
+     真实工作区 → DATA=ROOT=工作区 → 套件会读写开发数据库（2026-10-19 实测：
+     regression-cross-note/inbox 在真实库写下 4 篇笔记 + 3 个书架）。
+     env 显式传值不经过 __dirname，从根上断开这条路径。 */
+  /* （强制注入在下方 env 展开之后再做，防调用方 env 覆盖） */
   const { spawn } = require("node:child_process");
   const chosen = port || await freePort();
   const child = spawn(process.execPath, [...nodeArgs, path.join(cwd, "alongside-bridge.js"), String(chosen)], {
@@ -85,22 +91,31 @@ async function startBridge({ cwd, token, port, env = {}, nodeArgs = [], readyPat
       ALONGSIDE_HTTPS_PORT: "",
       ALONGSIDE_HTTP_DISABLED: "0",
       ...env,
+      /* 铁律强制注入（放在最后：不可被调用方 env 覆盖，见上方根因说明）。 */
+      ALONGSIDE_DATA_DIR: env.ALONGSIDE_DATA_DIR !== undefined ? env.ALONGSIDE_DATA_DIR : cwd,
     },
     stdio: typeof stdio === "string" ? [stdio, stdio, stdio] : stdio,
   });
   const base = "http://127.0.0.1:" + chosen;
-  /* token undefined：桥接从 .alongside-token 文件读令牌，这里读回同一个文件用于探活，
-     避免 waitForBridge 无令牌探活被 401 卡死。 */
-  const probeToken = token === undefined
-    ? fs.readFileSync(path.join(cwd, ".alongside-token"), "utf8").trim()
-    : token;
+  /* token undefined：桥接从 .alongside-token 文件读令牌（首启时生成），这里轮询
+     读回同一个文件用于探活——文件由桥接启动后写出，不能在 spawn 后同步读。 */
+  let probeToken = token;
+  if (token === undefined) {
+    const tokenPath = path.join(cwd, ".alongside-token");
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      try { probeToken = fs.readFileSync(tokenPath, "utf8").trim(); if (probeToken) break; } catch { /* 尚未生成 */ }
+      if (Date.now() > deadline) throw new Error("桥接未在时限内生成 .alongside-token: " + tokenPath);
+      await new Promise(r => setTimeout(r, 100));
+    }
+  }
   try {
     await waitForBridge({ base, token: probeToken, timeoutMs, ...(readyPath ? { path: readyPath } : {}), kind: readyKind });
   } catch (error) {
     try { child.kill("SIGTERM"); } catch { /* 已经退出 */ }
     throw error;
   }
-  return { child, base, port: chosen, token };
+  return { child, base, port: chosen, token: probeToken };
 }
 
 /* 带 token 的 API 助手。默认返回解析后的 JSON，非 2xx 抛错并带上状态与正文。 */

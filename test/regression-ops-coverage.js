@@ -16,7 +16,8 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const __tb = require("./_tb");
-const ROOT = path.join(__dirname, "..");
+const harness = require("./_harness");
+const ROOT = harness.ROOT;
 let pass = 0, fail = 0;
 const check = (name, ok, extra) => {
   if(ok){ pass++; console.log("  ✓ " + name); }
@@ -32,20 +33,27 @@ const waitPort = async (port, tries = 50) => {
 };
 
 (async () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-opstest-"));
-  for(const f of require('./_server-files.js').FILES)
-    fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
-  fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), { recursive: true });
-  fs.cpSync(path.join(ROOT, "bn-assets"), path.join(tmp, "bn-assets"), { recursive: true });
-  /* G 组前置：预放旧版文件形态的长期记忆（验证启动迁移入库） */
+  /* 夹具/桥接走 harness（kind:'full' 含 vendor/bn-assets 符号链接与预构建 bundle）。
+     G 组前置的旧版记忆文件在 startBridge 前落盘。token 从文件读回：harness
+     startBridge 传 undefined 即走文件令牌路径并返回探活 token。 */
+  const tmp = harness.fixtureDir({ kind: "full", prefix: "alongside-opstest-" });
   fs.writeFileSync(path.join(tmp, "memory.md"), "旧版主用户记忆：偏好深色主题", "utf8");
   fs.writeFileSync(path.join(tmp, "memory-alice.md"), "旧版 alice 记忆：喜欢表格", "utf8");
-  let port = 8900 + Math.floor(Math.random() * 90);
-  let child = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(port)], { cwd: tmp, stdio: "ignore" });
+  let child = null;
+  const startBridgeAt = async () => {
+    const bridge = await harness.startBridge({ cwd: tmp, token: undefined, stdio: "ignore" });
+    child = bridge.child;
+    return bridge;
+  };
+  const restartBridgeAt = async () => {
+    if(child && child.exitCode === null){ const done = new Promise(r => child.once("exit", r)); child.kill("SIGKILL"); await done; }
+    return startBridgeAt();
+  };
+  const first = await startBridgeAt();
+  let port = first.port;
   let BASE = "http://localhost:" + port + "/alongside-notes.html";
-  if(!await waitPort(port)){ console.error("隔离桥接启动失败"); process.exit(2); }
-  /* token 文件与 HTTP 就绪不同步（偶发 ENOENT）：就绪后轮询等待 */
-  let TOKEN = "";
+  /* token 文件由桥接首启生成，harness 已读回校验过 */
+  let TOKEN = first.token;
   /* BASE 是页面完整 URL（含 /alongside-notes.html），API 要用纯源 */
   let API = "http://localhost:" + port;
   const revApi = async (pathSuffix, init) => {
@@ -62,22 +70,8 @@ const waitPort = async (port, tries = 50) => {
     try{ TOKEN = fs.readFileSync(path.join(tmp, ".alongside-token"), "utf8").trim(); if(TOKEN) break; }catch(e){}
     await new Promise(r => setTimeout(r, 100));
   }
-  if(!TOKEN){ console.error("令牌文件未生成"); process.exit(2); }
-  /* 防旧实例串台：waitPort 可能探到残留旧桥接（token 不匹配 → 全程 401）。
-     用 TOKEN 实探一次 API，401 说明活着的不是本实例，换端口重试 */
-  for(let attempt = 0; attempt < 3; attempt++){
-    const probe = await fetch(API + "/api/notes?limit=1", { headers: { "X-Alongside-Token": TOKEN } }).catch(() => null);
-    if(probe && probe.ok) break;
-    console.log("[实例自检] " + (probe ? "HTTP " + probe.status : "网络失败") + "——疑似残留旧实例，换端口重启");
-    try{ child.kill("SIGKILL"); }catch(e){}
-    port = 8900 + Math.floor(Math.random() * 90);
-    const child2 = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(port)], { cwd: tmp, stdio: "ignore" });
-    child = child2; BASE = "http://localhost:" + port + "/alongside-notes.html";
-    API = "http://localhost:" + port;
-    for(let i = 0; i < 60; i++){ if(await fetch(API + "/").then(r => r.ok).catch(() => false)) break; await new Promise(r => setTimeout(r, 100)); }
-    TOKEN = "";
-    for(let i = 0; i < 50; i++){ try{ TOKEN = fs.readFileSync(path.join(tmp, ".alongside-token"), "utf8").trim(); if(TOKEN) break; }catch(e){} await new Promise(r => setTimeout(r, 100)); }
-  }
+  /* 防旧实例串台：startBridge 的 waitForBridge 已用本夹具 token 校验就绪，
+     不会探到别人的实例；harness 的端口租约机制天然防端口复用冲突。 */
   console.log("[隔离桥接] 端口 " + port + "，令牌 " + TOKEN.slice(0, 8) + "…，目录 " + tmp);
 
   const browser = await firefox.launch({ headless: true });
@@ -691,15 +685,14 @@ const waitPort = async (port, tries = 50) => {
       if(!up) break;
       await new Promise(r => setTimeout(r, 100));
     }
-    const childG = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(port)], { cwd: tmp, stdio: "ignore" });
-    for(let i = 0; i < 60; i++){ if(await fetch(API + "/").then(r => r.ok).catch(() => false)) break; await new Promise(r => setTimeout(r, 100)); }
+    await restartBridgeAt();
     const g6 = await revApi("/api/memory");
     check("G6 重启后记忆仍在（迁移幂等，库为唯一权威）", g6.status === 200 && g6.json.content === "新记忆：用户爱用搜索", JSON.stringify(g6).slice(0, 200));
-    try{ childG.kill("SIGTERM"); }catch(e){}
+    try{ child.kill("SIGTERM"); }catch(e){}
   }
 
   await browser.close();
-  try{ process.kill(child.pid, "SIGTERM"); }catch(e){}
+  try{ if(child && child.exitCode === null) child.kill("SIGTERM"); }catch(e){}
   try{ fs.rmSync(tmp, { recursive: true, force: true }); }catch(e){}
   console.log("结果: " + pass + " 通过, " + fail + " 失败");
   process.exit(fail ? 1 : 0);
