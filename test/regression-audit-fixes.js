@@ -1,37 +1,25 @@
 #!/usr/bin/env node
 "use strict";
-/* 审计修复隔离回归：临时桥接/数据库 + 真实 Firefox + 假 SSE 服务，不接触工作区数据。 */
+/* 审计修复隔离回归：临时桥接/数据库 + 真实 Firefox + 假 SSE 服务，不接触工作区数据。
+   夹具/桥接/浏览器经 test/_harness.js 统一供给；需要「重启桥接」的用例用 startBridge
+   两连发。唯一保留的手写点：预置过宽权限的 token 文件（0o644）——这正是本套件
+   第一个断言的对象（启动收紧已有凭据），harness 的自动 token 管理会把它归位。 */
 const { firefox } = require("playwright");
-const { spawn } = require("child_process");
 const { DatabaseSync } = require("node:sqlite");
 const fs = require("fs");
 const http = require("http");
 const os = require("os");
 const path = require("path");
-const ROOT = path.join(__dirname, "..");
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-audit-fixes-"));
-for(const f of require('./_server-files.js').FILES)
-  fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
-fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), { recursive: true });
-require('esbuild').buildSync({entryPoints:[path.join(ROOT,'src/entry-host.js')],bundle:true,format:'iife',outfile:path.join(tmp,'alongside-host.js'),loader:{'.woff2':'file'},assetNames:'bn-assets/[name]-[hash]'});
-const TOKEN = "AUDIT_FIX_TOKEN";
-fs.writeFileSync(path.join(tmp, ".alongside-token"), TOKEN + "\n", { mode:0o600 });
-fs.chmodSync(path.join(tmp, ".alongside-token"), 0o644);   // 模拟旧版/手工留下的过宽权限
-const bridgePort = 22300 + Math.floor(Math.random() * 200);
-const modelPort = 22600 + Math.floor(Math.random() * 200);
-const BASE = `http://127.0.0.1:${bridgePort}`;
-let bridge = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(bridgePort)], { cwd:tmp, stdio:"ignore" });
+const harness = require("./_harness");
+const ROOT = harness.ROOT;
 let pass = 0, fail = 0;
 function check(name, ok, detail=""){
   if(ok){ pass++; console.log("  ✓ " + name); }
   else { fail++; console.error("  ✗ " + name + (detail ? " —— " + detail : "")); }
 }
-const api = (p, token=TOKEN, options={}) => fetch(BASE + p, { ...options, headers:{ "X-Alongside-Token":token, ...(options.headers || {}) } });
-const waitBridge = async () => {
-  for(let i=0;i<80;i++){ try{ if((await fetch(BASE + "/")).ok) return; }catch(e){} await new Promise(r=>setTimeout(r,100)); }
-  throw new Error("隔离桥接启动超时");
-};
-let browserRef = null;   /* IIFE 内 launch 后回填；FATAL 时 finally 仍能关掉浏览器 */
+let browserRef = null;   /* FATAL 时 finally 仍能关掉浏览器 */
+let bridge = null, BASE = null, tmp = null;
+const TOKEN = "AUDIT_FIX_TOKEN";
 const modelRequests = [];
 const model = http.createServer((req, res) => {
   const origin = req.headers.origin || "*";
@@ -54,8 +42,20 @@ const model = http.createServer((req, res) => {
   });
 });
 (async () => {
+  const modelPort = await require("./_ports").freePort();
   await new Promise((resolve, reject) => model.once("error", reject).listen(modelPort, "127.0.0.1", resolve));
-  await waitBridge();
+  /* 夹具 + 首个桥接：full 夹具（含预构建 host bundle 与 vendor/bn-assets 符号链接）。
+     token 文件在桥接启动前预置为 0o644，模拟旧版/手工留下的过宽权限。 */
+  const fixture = await harness.create({ token: TOKEN, stdio: "ignore" });
+  tmp = fixture.dir; BASE = fixture.base; bridge = fixture.child;
+  /* ALONGSIDE_TOKEN 模式下桥接不落 token 文件，这里手动预置并放开权限（0o644），
+     模拟旧版/手工留下的过宽凭据；随后不带 env 重启，让启动路径读文件并收紧。 */
+  fs.writeFileSync(path.join(tmp, ".alongside-token"), TOKEN + "\n", { mode: 0o644 });
+  await new Promise(resolve => { bridge.once("exit", resolve); bridge.kill("SIGTERM"); });
+  /* token 传 undefined：让 ALONGSIDE_TOKEN 键从 env 里消失，桥接才会读文件令牌。 */
+  const restarted = await harness.startBridge({ cwd: tmp, token: undefined, stdio: "ignore" });
+  bridge = restarted.child; BASE = restarted.base;
+  const api = (p, token=TOKEN, options={}) => fetch(BASE + p, { ...options, headers:{ "X-Alongside-Token":token, ...(options.headers || {}) } });
 
   // 后端安全边界与租户隔离
   check("启动会收紧已有令牌文件权限", (fs.statSync(path.join(tmp, ".alongside-token")).mode & 0o777) === 0o600);
@@ -70,9 +70,9 @@ const model = http.createServer((req, res) => {
   check("错误令牌读日志一律 401", (await api("/api/logs?limit=-1", "not-a-valid-token")).status === 401);
   const sameNote = (token, content) => api("/api/notes", token, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({session:"same",title:"同名",content_md:content}) });
   await sameNote(TOKEN, "owner-content");
-  bridge.kill("SIGTERM"); await new Promise(resolve => bridge.once("exit", resolve));
-  bridge = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(bridgePort)], { cwd:tmp, stdio:"ignore" });
-  await waitBridge();
+  await new Promise(resolve => { bridge.once("exit", resolve); bridge.kill("SIGTERM"); });
+  const reRestarted = await harness.startBridge({ cwd: tmp, token: TOKEN, stdio: "ignore" });
+  bridge = reRestarted.child; BASE = reRestarted.base;
   const ownerSame = await api("/api/notes/get", TOKEN, { method:"POST", headers:{"Content-Type":"application/json"}, body:'{"title":"同名"}' }).then(x => x.json());
   check("重启迁移不丢失同名笔记", ownerSame.note?.content_md === "owner-content");
   r = await api("/api/notes", TOKEN, { method:"POST", headers:{"Content-Type":"application/json"}, body:"{" });
@@ -869,9 +869,7 @@ const model = http.createServer((req, res) => {
   await browser.close();
 
   // 真实旧 schema 迁移：重复非空 UID 与缺失 UID 都只能重新编号，任何笔记行都不能被删除。
-  const migDir = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-uid-migration-"));
-  for(const f of require('./_server-files.js').FILES)
-    fs.copyFileSync(path.join(ROOT, f), path.join(migDir, f));
+  const migDir = harness.fixtureDir({ kind: "files", prefix: "alongside-uid-migration-" });
   const legacy = new DatabaseSync(path.join(migDir, "alongside.db"));
   legacy.exec(`CREATE TABLE notes (
     id INTEGER PRIMARY KEY AUTOINCREMENT, note_uid TEXT, session TEXT NOT NULL, title TEXT NOT NULL,
@@ -882,18 +880,17 @@ const model = http.createServer((req, res) => {
   const duplicateUid = "n-20200101-010101-deadbeef";
   legacyInsert.run(duplicateUid,"old","旧一","一"); legacyInsert.run(duplicateUid,"old","旧二","二"); legacyInsert.run(null,"old","旧三","三");
   legacy.close();
-  fs.writeFileSync(path.join(migDir, ".alongside-token"), TOKEN + "\n", {mode:0o600});
-  const migPort = 22900 + Math.floor(Math.random()*200);
-  const migBridge = spawn(process.execPath, [path.join(migDir,"alongside-bridge.js"), String(migPort)], {cwd:migDir,stdio:"ignore"});
-  let migReady = false;
-  for(let i=0;i<80;i++){ try{ if((await fetch(`http://127.0.0.1:${migPort}/`)).ok){migReady=true;break;} }catch(e){} await new Promise(r=>setTimeout(r,100)); }
+  const migBridge = await harness.startBridge({ cwd: migDir, token: TOKEN, stdio: "ignore" });
   let migrated = {count:0,uniqueCount:0};
-  if(migReady){
+  try {
     const migratedDb = new DatabaseSync(path.join(migDir,"alongside.db"));
-    migrated = migratedDb.prepare("SELECT count(*) count, count(DISTINCT note_uid) uniqueCount FROM notes").get(); migratedDb.close();
+    migrated = migratedDb.prepare("SELECT count(*) count, count(DISTINCT note_uid) uniqueCount FROM notes").get();
+    migratedDb.close();
+  } finally {
+    await new Promise(resolve => { migBridge.child.once("exit", resolve); migBridge.child.kill("SIGTERM"); });
+    fs.rmSync(migDir,{recursive:true,force:true});
   }
-  check("旧库重复/缺失 UID 迁移不删行且全部唯一", migReady && migrated.count === 3 && migrated.uniqueCount === 3, JSON.stringify(migrated));
-  migBridge.kill("SIGTERM"); fs.rmSync(migDir,{recursive:true,force:true});
+  check("旧库重复/缺失 UID 迁移不删行且全部唯一", migrated.count === 3 && migrated.uniqueCount === 3, JSON.stringify(migrated));
 
   console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
   if(fail) process.exitCode = 1;
@@ -901,6 +898,7 @@ const model = http.createServer((req, res) => {
   .finally(async () => {
     /* FATAL 路径也要关浏览器：firefox 子进程会吊住 node 事件循环，失败用例会变成无限挂死 */
     try{ await browserRef?.close(); }catch(e){}
-    bridge.kill("SIGTERM"); model.close();
-    setTimeout(() => fs.rmSync(tmp, {recursive:true,force:true}), 100);
+    try{ model.close(); }catch(e){}
+    try{ if(bridge && bridge.exitCode === null) bridge.kill("SIGTERM"); }catch(e){}
+    try{ if(tmp) fs.rmSync(tmp, {recursive:true,force:true}); }catch(e){}
   });

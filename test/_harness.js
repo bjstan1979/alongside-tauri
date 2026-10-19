@@ -75,7 +75,9 @@ async function startBridge({ cwd, token, port, env = {}, readyPath, readyKind = 
     env: {
       ...process.env,
       ALONGSIDE_HOST: "127.0.0.1",
-      ALONGSIDE_TOKEN: token,
+      /* token 为 undefined 时不设该键：桥接回落到读 .alongside-token 文件
+        （regression-audit-fixes 需要这条路径来测「启动收紧已有宽权限凭据」）。 */
+      ...(token === undefined ? {} : { ALONGSIDE_TOKEN: token }),
       ALONGSIDE_DATA_DIR: cwd,
       /* 空串必须显式覆盖：继承外层 shell 的 ALONGSIDE_TLS_* 会让桥接尝试 HTTPS 并失败。 */
       ALONGSIDE_TLS_KEY: "",
@@ -87,8 +89,13 @@ async function startBridge({ cwd, token, port, env = {}, readyPath, readyKind = 
     stdio: typeof stdio === "string" ? [stdio, stdio, stdio] : stdio,
   });
   const base = "http://127.0.0.1:" + chosen;
+  /* token undefined：桥接从 .alongside-token 文件读令牌，这里读回同一个文件用于探活，
+     避免 waitForBridge 无令牌探活被 401 卡死。 */
+  const probeToken = token === undefined
+    ? fs.readFileSync(path.join(cwd, ".alongside-token"), "utf8").trim()
+    : token;
   try {
-    await waitForBridge({ base, token, timeoutMs, ...(readyPath ? { path: readyPath } : {}), kind: readyKind });
+    await waitForBridge({ base, token: probeToken, timeoutMs, ...(readyPath ? { path: readyPath } : {}), kind: readyKind });
   } catch (error) {
     try { child.kill("SIGTERM"); } catch { /* 已经退出 */ }
     throw error;
