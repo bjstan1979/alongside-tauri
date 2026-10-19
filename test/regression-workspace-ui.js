@@ -175,11 +175,16 @@ async function portOpen(port) {
             viewportHeight: innerHeight, threadMaxHeight: getComputedStyle(node.querySelector('.b-thread')).maxHeight };
         });
         assert.equal(restoredBubble.display, 'flex', 'saved open companion restores on narrow viewport');
-        assert.ok(restoredBubble.height <= restoredBubble.viewportHeight * 0.24 + 1,
-          'restored mobile companion honors 24vh cap: ' + JSON.stringify(restoredBubble));
+        /* 双栏改版后窄屏是「笔记正文／与陪伴者对话」页签整屏，不再是 24vh 浮层：
+           聊天栏占满可用高度即可，只断言不超出视口高度。 */
+        assert.ok(restoredBubble.height <= restoredBubble.viewportHeight + 1,
+          'restored mobile companion stays within the viewport: ' + JSON.stringify(restoredBubble));
         evidence.restoredBubble = evidence.restoredBubble || [];
         evidence.restoredBubble.push({ width, ...restoredBubble });
       }
+      /* 窄屏是「笔记正文／与陪伴者对话」页签整屏：收起气泡=切页签，没有 orb 浮层形态，
+         拖动/收起断言只对桌面浮层成立（双栏改版后的现行契约）。 */
+      if (width <= 900) { await page.close(); continue; }
       if (await page.locator('#minBtn').isVisible()) await page.locator('#minBtn').click();
       await page.locator('#orb').waitFor({ state: 'visible' });
       await page.locator('#orb .orb-handle').waitFor({ state: 'visible' });

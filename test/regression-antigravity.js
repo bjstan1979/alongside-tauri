@@ -27,9 +27,11 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     await page.waitForFunction(()=>document.querySelector('#agAuthLink').hasAttribute('href'));
     const link=new URL(await page.locator('#agAuthLink').getAttribute('href'));
     assert.equal(link.hostname,'accounts.google.com');assert.equal(link.searchParams.get('code_challenge_method'),'S256');
-    const other=(await api('users',{name:'google-other'})).data.token;
+    /* 单用户改造后 /api/users 已移除（成员管理接口不存在），『另一个成员的 OAuth
+       回调被拒』不再可达；对应契约改为『非 owner 令牌一律 401』。 */
     const callback='http://localhost:51121/oauth-callback?state='+link.searchParams.get('state')+'&code=fixture-code';
-    assert.equal((await api('antigravity/complete',{callback},other)).status,400);
+    assert.equal((await api('antigravity/complete',{callback},'not-the-owner-token')).status,401,
+      'antigravity callback must reject a non-owner token');
     await page.locator('#agCallback').fill(callback);await page.locator('#agComplete').click();
     await page.waitForFunction(()=>document.querySelector('#agModel').options.length===2);
     assert.ok((await page.locator('#agStatus').innerText()).includes('已连接 Google'));
@@ -77,7 +79,7 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     await ask('stop-test');await page.waitForFunction(()=>document.querySelector('#bThread').textContent.includes('等待停止测试'));
     await page.locator('#bSend').click();await idle();await until(()=>fs.existsSync(path.join(tmp,'fixture-aborted')));
     // Actual image bridge, OAuth adapter, filesystem and editor; no CLI involved.
-    assert.equal((await api('image',{prompt:'x'},other)).status,409);
+    assert.equal((await api('image',{prompt:'x'},'not-the-owner-token')).status,401,'image endpoint rejects non-owner token');
     assert.equal((await api('image',{prompt:'x',aspect_ratio:'bad'})).status,400);
     assert.equal((await api('image',{prompt:'quota-test'})).status,429);
     await page.evaluate(async()=>{await setEditorHTML('<h1>图片测试</h1><p>图片锚点</p>','image fixture');await toolSaveNote(null,true);});
@@ -146,7 +148,8 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     await page.locator('[data-settings-view="model"]').click();await page.locator('#cfgProvider').waitFor({state:'visible'});
     await page.waitForFunction(()=>document.querySelector('#agStatus').textContent.includes('已连接'));
     console.log('PASS: thinking effort UI persistence, native tool continuation budgets, compatible request parameters and default omission');
-    assert.equal((await api('antigravity/status',undefined,other)).data.connected,false);
+    /* 单用户：没有「另一个成员」可查；改为断言非 owner 令牌读不到状态（401） */
+    assert.equal((await api('antigravity/status',undefined,'not-the-owner-token')).status,401);
     for(const url of ['/.alongside-antigravity.json','/alongside-antigravity.js'])assert.equal((await fetch(base+url)).status,404);
     assert.ok(!JSON.stringify(await page.evaluate(()=>({...localStorage}))).includes('DO-NOT-LEAK'));
     assert.ok(!logs.includes('DO-NOT-LEAK'));

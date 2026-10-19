@@ -73,7 +73,13 @@ token='intent-fixture';
     assert.match(await page.evaluate(()=>buildSystemPrompt()),/【自定义陪伴方式】/);
     await page.clock.install();
     const idleCount=requests.length;
-    await page.locator('#pmHost .bn-inline-content').last().fill('写写停停也不意味着要 AI 评论。');
+    /* .bn-inline-content 现在是普通 <p>（不可 fill）；用真实键盘输入复现「打字」路径 */
+    await page.evaluate(()=>{
+      const ed=__alongsideBN._editor,last=ed.document.at(-1);
+      ed.setTextCursorPosition(last.id,'end');
+      ed._tiptapEditor.view.focus();
+    });
+    await page.keyboard.type('写写停停也不意味着要 AI 评论。');
     await page.clock.fastForward(10*60*1000);
     assert.equal(requests.length,idleCount,'typing and idle never trigger requests, even with legacy active preference');
     assert.deepEqual(errors,[]);
