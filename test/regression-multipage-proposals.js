@@ -1,13 +1,9 @@
 #!/usr/bin/env node
 'use strict';
-/* ⚠️ 当前不可运行（登记为待重写，不属于 test:chain）。
-   63aae8f 引入「待审提案期间禁止翻页/新建页」的产品规则后，本脚本在同一轮里
-   open_page → edit_workspace → open_page 的步骤序列会撞上该守卫并返回
-   「请先应用或撤销当前修改，再翻页或新建页」。脚本断言的旧行为（提案期间仍可
-   继续翻页）已被有意废弃，因此它现在稳定失败，而不是环境抖动。
-   若要恢复：改写 steps 序列为先应用/撤销再翻页，或改测「跨页提案在逐页应用后
-   仍保持独立暂存」这一现行契约。参见 docs/README.md「手动验收素材」。
-   现状记录：2026-10-19 复跑，第 2 步 open_page 返回 ok:false。
+/* 多页提案：陪伴者在一轮内连续修改多页，每页提案独立暂存，响应结束即完成，
+   之后用户逐页审阅并应用（turnNotePage 对 agent 翻页做 park 而非拒绝）。
+   覆盖：单轮三页各自独立 base/draft、同页多次编辑合并版本、第二轮对话合并草稿、
+   自动保存/重载/翻页都不隐式应用、人类审阅前无 agent 修订。
    Bash: node test/regression-multipage-proposals.js */
 // Shared actual-bridge/browser harness. Does not build or patch production.
 // node test/regression-multipage-proposals.js

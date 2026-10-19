@@ -18,7 +18,7 @@
     "test:pages": "node scripts/test-parallel.cjs test:pages-core test:pages-media test:pages-misc",
     "test:pages-core": "node test/regression-note-pages.js && node test/regression-foreign-envelope.js && node test/regression-draft-base.js && node test/regression-cross-note.js && node test/regression-load-midturn.js && node test/regression-timeout-retry.js",
     "test:pages-media": "node test/regression-review-staged-save.js && node test/regression-note-audio.js && node test/regression-media-review.js && node test/regression-media-guard.js && node test/regression-image-paste.js && node test/regression-file-paste.js && node test/regression-table-paste.js && node test/regression-media-menu.js",
-    "test:pages-misc": "node test/regression-title-xss.js && node test/regression-session-switch.js && node test/regression-outbox-window.js",
+    "test:pages-misc": "node test/regression-title-xss.js && node test/regression-session-switch.js && node test/regression-outbox-window.js && node test/regression-multipage-proposals.js",
     "test:page-move": "node test/regression-page-move.js",
     "test:voice": "node test/regression-voice-local.js",
     "test:bookshelves": "node --test test/bookshelves.test.js && node test/regression-bookshelves.js",
@@ -121,7 +121,8 @@
     "test:gen-lock": "node test/regression-generate-lock.js",
     "test:gen-lock-e2e": "node test/e2e/real-gen-lock.js",
     "test:proposal-autosave-e2e": "node test/e2e/real-proposal-autosave.js",
-    "test:tenant": "node scripts/tenant-audit.cjs"
+    "test:tenant": "node scripts/tenant-audit.cjs",
+    "test:multipage-proposals": "node test/regression-multipage-proposals.js"
   },
   "engines": {
     "node": ">=22.16"

@@ -117,7 +117,7 @@ node test/revisions-recent.js <id> --detail
 | `test/ocr-electron.js` | 真实 Electron 主进程外链拦截 | `node test/ocr-electron.js`（需桌面会话，较慢） |
 | `test/e2e-human-features.js` | 真人视角全流程走查 | `node test/e2e-human-features.js`（含真实打字时序，偏慢） |
 | `test/regression-mmx-real.js` | 真实 mmx CLI 语音链路 | 需本机 mmx；不存在时跳过 |
-| `test/regression-multipage-proposals.js` | 多页提案连续修改 | **当前与"待审提案期间禁止翻页"产品规则冲突，待重写** |
+| `test/regression-multipage-proposals.js` | 多页提案连续修改 | 已纳入 `test:pages-misc`（agent 单轮多页暂存契约） |
 
 `test/regression-workspace-ui.js` 同样不在链内：它的移动端气泡高度断言（24vh cap）与当前双栏布局不一致，需先修断言再接入。已接入链内的孤儿修复见 `test:vendor-import`（Word/DOCX 导入，31 断言）与 `test:ocr`（移动端浮层、夜间打印、SVG 转 PNG 安全）。
 
