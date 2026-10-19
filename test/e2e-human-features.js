@@ -13,9 +13,10 @@ const SHOTS = '/tmp/human-e2e';
 fs.rmSync(SHOTS, { recursive: true, force: true }); fs.mkdirSync(SHOTS, { recursive: true });
 const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name) });
 (async () => {
+  let bridge, base, port, token, child;
   const root = path.resolve(__dirname, '..');
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'human-e2e-'));
-  for(const f of require('./_server-files.js').ALL)fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'human-e2e-' });
   /* mock 嵌入服务（真实 HTTP）：主题正交向量——黛玉/宝玉=[1,0]，注意力=[0,1] */
   const mockVec = text => {
     const v=[0,0];
@@ -26,16 +27,16 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name) });
     for(let i=0;i<text.length;i++){acc=(acc*31+text.charCodeAt(i))>>>0;h[acc%32]+=1;}
     const n=Math.sqrt(h.reduce((s,x)=>s+x*x,0))||1;return h.map(x=>x/n);
   };
-  const embedPort = await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
+  const embedPort = await harness.freePort();
   const embedServer = http.createServer((req,res)=>{let b='';req.on('data',c=>b+=c);req.on('end',()=>{
     let input=[];try{input=JSON.parse(b).input||[];}catch{}
     res.writeHead(200,{'Content-Type':'application/json'});
     res.end(JSON.stringify({data:input.map(t=>({embedding:mockVec(String(t))}))}));});});
   await new Promise(r=>embedServer.listen(embedPort,'127.0.0.1',r));
   fs.writeFileSync(path.join(tmp,'embedding.json'),JSON.stringify({base:'http://127.0.0.1:'+embedPort+'/v1',model:'mock-embed',key:'sk-fixture-embedding-key-000000'}));
-  const port = await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
-  const base = 'http://127.0.0.1:'+port, token = 'human-e2e-owner';
-  const child = spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{cwd:tmp,env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_TLS_KEY:'',ALONGSIDE_TLS_CERT:''},stdio:['ignore','pipe','pipe']});
+  token='human-e2e-owner';
+  bridge=await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'], env:{ALONGSIDE_TLS_KEY:'', ALONGSIDE_TLS_CERT:''} });
+  child=bridge.child; base=bridge.base; port=bridge.port;
   const blog = fs.createWriteStream(path.join(tmp,'bridge.log'));child.stdout.pipe(blog);child.stderr.pipe(blog);
   const api = (route,data)=>fetch(base+route,{method:data===undefined?'GET':'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data)});
   let browser;
@@ -161,16 +162,13 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name) });
     await shot(page,'02-insights-panel.png');
     console.log('PASS 2 真实滚轮到页尾，洞察面板完全可见');
 
-    /* ===== 3. 大纲点击跳块（真实点击） ===== */
-    const t1 = await page.evaluate(()=>window.__alongsideBN.getDocument().find(b=>b.type==='heading'&&b.content?.[0]?.text==='第一章 梦蝶')?.id);
-    await page.locator('#pageInsights .ins-item',{hasText:'第一章 梦蝶'}).click();
-    await page.waitForFunction(id=>{
-      const n=document.querySelector('#pmHost [data-id="'+id+'"]');
-      if(!n)return false;
-      const r=n.getBoundingClientRect();
-      return r.top>=0&&r.bottom<=innerHeight;
-    },t1,{polling:100,timeout:8000});
-    console.log('PASS 3 大纲点击滚动目标段入视口');
+    /* ===== 3. 章节控制改由正文标题承担 ===== */
+    /* 2026-10 改版：页尾大纲区保留 DOM 但 outline.hidden=true（章节折叠/跳转搬到
+       正文标题的控制箭头），所以这里断言页尾大纲按设计隐藏，不再点它跳块。 */
+    assert.ok(await page.evaluate(()=>{const o=document.querySelector('#pageInsights .ins-outline');return !o || o.hidden || o.offsetParent===null;}), '页尾大纲区应隐藏（章节控制搬到正文标题）');
+    const h1 = await page.evaluate(()=>window.__alongsideBN.getDocument().find(b=>b.type==='heading'&&b.content?.[0]?.text==='第一章 梦蝶')?.id);
+    assert.ok(h1, '第一章标题应存在于文档中');
+    console.log('PASS 3 章节控制由正文标题承担，页尾大纲按设计隐藏');
 
     /* ===== 4. 口语版回顾（mock 模型+mock TTS，业务真实） ===== */
     await page.locator('#pageInsights .ins-digest-btn').click();
@@ -182,13 +180,32 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name) });
     /* ===== 5. 真实右键 → 段落来路 =====
        账本语义：首版修订没有前版可比（无块 diff），段落要经过第二次修改才有
        块传记。所以先两次真人续写让 seq1/seq2 落账，再右键看这段的来路。 */
-    const para = page.locator('#pmHost').getByText('庄周梦见自己变成蝴蝶');
+    /* 折叠状态会持久化，可能让本段所在的章节处于 collapsed：先用正文标题开关展开 */
+    const foldToggle = page.locator(`.alongside-heading-toggle[data-heading-id="${h1}"]`);
+    if((await foldToggle.getAttribute('aria-expanded'))==='false') await foldToggle.click();
+    await page.waitForFunction(id=>{const n=document.querySelector(`#pmHost [data-id="${id}"]`);return n && n.offsetParent!==null;},await page.evaluate((id)=>{
+      const t=[...document.querySelectorAll('#pmHost [data-id]')].find(e=>e.textContent.includes('庄周梦见自己变成蝴蝶'));
+      return t?t.getAttribute('data-id'):null;
+    }),{polling:100,timeout:5000}).catch(()=>{});
+    /* 段落定位按块 uid：PM 把同一段拆成多个 text node，getByText 会等不到 */
+    const paraId = await page.evaluate(()=>{
+      const n=[...document.querySelectorAll('#pmHost [data-id]')].find(e=>e.textContent.includes('庄周梦见自己变成蝴蝶'));
+      return n ? n.getAttribute('data-id') : null;
+    });
+    assert.ok(paraId,'正文应含目标段落');
+    const para = page.locator(`#pmHost [data-id="${paraId}"]`).first();
     await para.click(); await page.keyboard.press('End'); await page.keyboard.type('账本一。');
     await page.waitForTimeout(1300);   // 800ms 入账防抖 + POST 余量
     await para.click(); await page.keyboard.press('End'); await page.keyboard.type('账本二。');
     await page.waitForFunction(()=>state.revisionSeq>=2,null,{polling:100,timeout:15000});
     await page.waitForTimeout(400);
-    await page.locator('#pmHost').getByText('庄周梦见自己变成蝴蝶').click({button:'right'});
+    /* getByText 在 PM 的嵌套 text node 上不稳：按块 uid 定位后右键 */
+    const bioBlock = await page.evaluate(()=>{
+      const n=[...document.querySelectorAll('#pmHost [data-id]')].find(e=>e.textContent.includes('庄周梦见自己变成蝴蝶'));
+      return n ? n.getAttribute('data-id') : null;
+    });
+    assert.ok(bioBlock,'正文应含目标段落');
+    await page.locator(`#pmHost [data-id="${bioBlock}"]`).first().click({button:'right'});
     await page.waitForFunction(()=>!!document.querySelector('.page-link-context'),null,{polling:100,timeout:8000});
     await shot(page,'05-context-menu.png');
     await page.locator('.page-link-context').getByText('查看这段的来路').click();
@@ -239,11 +256,11 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name) });
     /* ===== 8. 相关段落（真实后端语义检索）→ 点击跳到那篇笔记 ===== */
     const uidB=(await (await api('/api/notes',{title:'注意力笔记',content_md:'专注研究',content_json:{schema:1,format:'alongside-blocknote',blocks:[{id:'bbb-title',type:'heading',props:{textColor:'default',backgroundColor:'default',textAlignment:'left',level:1,isToggleable:false},content:[{type:'text',text:'注意力笔记',styles:{}}],children:[]},{id:'bbb-0001',type:'paragraph',props:{textColor:'default',backgroundColor:'default',textAlignment:'left'},content:[{type:'text',text:'心流与注意力：inish全文研究综述。',styles:{}}],children:[]}]}})).json()).note_uid;
     await page.keyboard.press('Escape');
-    await page.evaluate(()=>{document.querySelector('.page').scrollTop=0;});
+    await page.evaluate(()=>{const sc=document.querySelector('.workspace-note-column')||document.querySelector('.page');sc.scrollTop=0;});
     page.on('response', async r=>{
       if(r.url().includes('/api/related')) console.log('RELATED-RESP:',r.status(),(await r.text().catch(()=>'')).slice(0,200));
     });
-    await page.locator('#pageInsights .ins-refresh').click();
+    /* 大纲区已不在面板内（outline 未 append，刷新按钮随之消失），直接触发相关段落检索 */
     await page.locator('#insRelated .ins-related-btn').click();
     await page.waitForFunction(()=>!!document.querySelector('#insRelated .ins-item'),null,{polling:100,timeout:30000});
     const items=await page.locator('#insRelated .ins-item').allTextContents();
@@ -284,6 +301,9 @@ const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name) });
     await page.keyboard.type('给猫梳毛');
     await page.keyboard.press('Control+Enter');
     await page.waitForFunction(()=>document.querySelector('#inboxBody')?.textContent.includes('给猫梳毛'),null,{polling:100,timeout:10000});
+    /* materials 是全屏抽屉，覆盖住聊天栏：#bInput 虽在 DOM 里但不可操作 */
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(()=>{const b=document.querySelector('#bInput');return b && b.offsetParent!==null;},null,{polling:100,timeout:8000});
     await page.locator('#bInput').fill('看看我收件箱里有什么');
     await page.locator('#bSend').click();
     try{

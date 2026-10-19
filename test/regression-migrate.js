@@ -4,46 +4,32 @@
    覆盖：管理员门、损坏包拒收、报告不动数据、暂存自检、收编前旧库备份、
    owner/成员数据按用户键迁移语义（成员需同名重建账号）、图片替换、
    收编失败保现场（.migrate-corrupt）。纯 Node API 级，不启浏览器。 */
-const { spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const ROOT = path.join(__dirname, "..");
-const FILES = require('./_server-files.js').FILES;
 let pass = 0, fail = 0;
 const check = (name, ok, detail = "") => { ok ? pass++ : (fail++, console.error("  ✗ " + name + (detail ? " —— " + detail : ""))); if(ok) console.log("  ✓ " + name); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-function instance(name, token, base){
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-migrate-" + name + "-"));
-  for(const f of FILES) fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
-  const port = base + Math.floor(Math.random() * 60);
-  const env = { ...process.env, ALONGSIDE_TOKEN: token, ALONGSIDE_HOST: "127.0.0.1" };
-  let child = null, errTail = [];
-  const start = () => {
+const harness = require('./_harness');
+/* 迁移测试需要两个互相独立的库：fixtureDir 提供目录，startBridge 提供端口/就绪/停止。
+   原来这里自己拼 mkdtemp + 固定端口段（23100/23250 + rand），既会撞端口也重复了
+   harness 的就绪探测。 */
+function instance(name, token){
+  const tmp = harness.fixtureDir({ kind:'full', prefix: "alongside-migrate-" + name + "-" });
+  let boot = null, errTail = [];
+  const start = async () => {
     errTail = [];
-    child = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(port)], { env, stdio: ["ignore", "ignore", "pipe"] });
-    child.stderr.on("data", c => { errTail.push(String(c)); if(errTail.length > 8) errTail.shift(); });
-    child.on("exit", code => { if(code && code !== 0) errTail.push("进程退出码 " + code); });
-    return (async () => {
-      for(let i = 0; i < 100; i++){
-        try{
-          /* 纯 API 测试不拷静态文件：/api/session 无令牌回 401 即服务在线 */
-          const s = await fetch("http://127.0.0.1:" + port + "/api/session");
-          if(s.status === 401 || s.ok) return;
-        }catch(e){}
-        if(child.exitCode) throw new Error("实例 " + name + " 桥接进程启动即退出：\n" + errTail.join(""));
-        await sleep(80);
-      }
-      throw new Error("实例 " + name + " 启动超时：" + errTail.join(""));
-    })();
+    boot = await harness.startBridge({ cwd: tmp, token, stdio: ["ignore", "ignore", "pipe"] });
+    boot.child.stderr.on("data", c => { errTail.push(String(c)); if(errTail.length > 8) errTail.shift(); });
+    boot.child.on("exit", code => { if(code && code !== 0) errTail.push("进程退出码 " + code); });
   };
-  const stop = () => new Promise(r => { try{ child.once("exit", r).kill("SIGTERM"); }catch(e){ r(); } });
-  const api = (p, options = {}, tok = token) => fetch("http://127.0.0.1:" + port + p, { ...options, headers: { "X-Alongside-Token": tok, ...(options.headers || {}) } });
-  return { tmp, port, start, stop, api };
+  const stop = async () => { if(boot) { await boot.stop(); boot = null; } };
+  const api = (p, options = {}, tok = token) => fetch(boot.base + p, { ...options, headers: { "X-Alongside-Token": tok, ...(options.headers || {}) } });
+  return { tmp, get port(){ return boot.port; }, start, stop, api };
 }
 const saveNote = (inst, tok, session, title, md) => inst.api("/api/notes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session, title, content_md: md }) }, tok).then(r => r.json());
 (async () => {
-  const A = instance("a", "MIG_A_TOKEN", 23100), B = instance("b", "MIG_B_TOKEN", 23250);
+  const A = instance("a", "MIG_A_TOKEN"), B = instance("b", "MIG_B_TOKEN");
   globalThis.__instA = A; globalThis.__instB = B;
   await A.start();
   /* 种子：owner 笔记 + 修订 + 约定 + 记忆 + 图片；成员 alice 及其笔记 */

@@ -21,24 +21,24 @@ const path = require("path");
 const ROOT = path.join(__dirname, "..");
 const CORPUS = path.join(__dirname, "md-roundtrip-corpus.json");
 const BLESS = process.argv.includes("--bless");
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-md-roundtrip-"));
-for(const f of require('./_server-files.js').FILES)
-  fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
-fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), { recursive: true });
+const harness = require('./_harness');
+const tmp = harness.fixtureDir({ kind:'full', prefix:'alongside-md-roundtrip-' });
 const TOKEN = "MD_ROUNDTRIP_TOKEN";
-fs.writeFileSync(path.join(tmp, ".alongside-token"), TOKEN + "\n", { mode: 0o600 });
-const bridgePort = 22900 + Math.floor(Math.random() * 90);
-const BASE = `http://127.0.0.1:${bridgePort}`;
-const bridge = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(bridgePort)], { cwd: tmp, stdio: "ignore" });
+/* 端口/令牌/就绪统一交给 harness（原来手写 22900+rand 段并自己写 token 文件） */
+let boot = null;
+const bootBridge = () => harness.startBridge({ cwd: tmp, token: TOKEN, stdio: "ignore" });
 let pass = 0, fail = 0, blessed = 0;
 const problems = [];
 function check(name, ok, detail = ""){
   if(ok){ pass++; console.log("  ✓ " + name); }
   else { fail++; console.error("  ✗ " + name + (detail ? " —— " + detail : "")); problems.push(name + (detail ? "： " + detail : "")); }
 }
+/* BASE/bridge 由 IIFE 内的 startBridge 得到（CJS 不允许顶层 await） */
+let BASE = "", bridge = null;
 const waitBridge = async () => {
-  for(let i = 0; i < 80; i++){ try{ if((await fetch(BASE + "/")).ok) return; }catch(e){} await new Promise(r => setTimeout(r, 100)); }
-  throw new Error("隔离桥接启动超时");
+  boot = await bootBridge();
+  BASE = boot.base;
+  bridge = boot.child;
 };
 const firstDiff = (a, b) => {
   const n = Math.min(a.length, b.length);
@@ -51,7 +51,7 @@ const firstDiff = (a, b) => {
 (async () => {
   await waitBridge();
   const corpus = JSON.parse(fs.readFileSync(CORPUS, "utf8"));
-  const browser = await tb.launchBrowser();
+  const browser = await harness.launchBrowser();
   const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
   await require("./_tb").hostHarness(page);
   const pageErrors = [];

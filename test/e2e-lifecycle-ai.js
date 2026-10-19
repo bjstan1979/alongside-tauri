@@ -1,7 +1,6 @@
 /* 真实模型 E2E：生命周期一期闭环验收（MiniMax-M3 实测）。
    配置：~/.config/alongside/test.env（ALONGSIDE_API_BASE/KEY/MODEL）或同名环境变量。
    隔离实例跑真实请求，验证：改前必读纪律 / 修订入账归因 / 回合绑定 / 历史问答查账本 / 微状态。 */
-const { firefox } = require("playwright");
 const { spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");
@@ -16,22 +15,23 @@ console.log("模型:", cfg.model, "| base:", cfg.base);
 let pass = 0, fail = 0;
 const check = (name, ok, detail) => { ok ? pass++ : fail++; console.log((ok ? "  ✓ " : "  ✗ ") + name + (detail ? " —— " + String(detail).slice(0, 180) : "")); };
 
-const ROOT = path.resolve(__dirname, "..");
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-e2e-life-"));
-/* 全量 glob 拷贝（交接单 P1-2）：显式清单曾遗漏 11 个模块（tasks/context-store/
-   ferment-context/backup-data 等），bridge 顶层 require 缺一即崩；glob 一劳永逸。 */
-for(const f of [...fs.readdirSync(ROOT).filter(f=>/^alongside-.*\.(?:js|css|html)$/.test(f)),"bn-assets","vendor"])
-  fs.cpSync(path.join(ROOT,f),path.join(tmp,f),{recursive:true});
+const harness = require("./_harness");
+/* 夹具用 harness 的 full 种类（与生产一致的 glob 全量：显式清单曾漏掉 11 个
+   alongside-* 模块，bridge 顶层 require 缺一即崩）。端口/就绪/令牌全部交给
+   startBridge，不再自己猜端口与轮询。 */
+const tmp = harness.fixtureDir({ kind: "full", prefix: "alongside-e2e-life-" });
 const TOKEN = "e2e-life";
-fs.writeFileSync(path.join(tmp, ".alongside-token"), TOKEN + "\n", {mode:0o600});
-const port = 2090 + Math.floor(Math.random()*90);
-const BASE = `http://127.0.0.1:${port}`;
-const bridge = spawn(process.execPath, [path.join(tmp,"alongside-bridge.js"), String(port)], {cwd:tmp,stdio:"ignore"});
-for(let i=0;i<80;i++){ try{ if((await fetch(BASE + "/")).ok) break; }catch(e){} await new Promise(r=>setTimeout(r,100)); }
+const boot = await harness.startBridge({ cwd: tmp, token: TOKEN, stdio: "ignore" });
+const port = boot.port;
+const BASE = boot.base;
+const bridge = boot.child;
 
-const browser = await firefox.launch();
+const browser = await harness.launchBrowser();
 const page = await browser.newPage({ viewport:{width:1000, height:800} });
 const toolCalls = [];   // 页面侧记录工具调用序列（观察纪律遵守情况）
+/* 产品在正常页面里不安装任何 legacy 全局，只提供 opt-in 注入口：
+   把它映射到 window 上，套件才能调用 executeToolCall 等内部函数。 */
+await page.addInitScript(() => { window.__ALONGSIDE_TEST_HOOK__ = b => Object.defineProperties(window, Object.getOwnPropertyDescriptors(b)); });
 await page.addInitScript(t => {
   try{ localStorage.setItem("alongside_bridge_token", t); }catch(e){}
 }, TOKEN);

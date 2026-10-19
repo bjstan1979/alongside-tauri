@@ -19,14 +19,12 @@ async function until(fn){
   }
 }
 (async()=>{
-  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),"alongside-controls-"));
-  for(const f of require('./_server-files.js').ALL)
-    fs.cpSync(path.join(__dirname,"..",f),path.join(tmp,f),{recursive:true});
-  const probe=http.createServer();const port=await listen(probe);await new Promise(r=>probe.close(r));
-  const token="controls-isolated-test", base="http://127.0.0.1:"+port;
-  const child=spawn(process.execPath,[path.join(tmp,"alongside-bridge.js"),String(port)],{
-    env:{...process.env,ALONGSIDE_HOST:"127.0.0.1",ALONGSIDE_TOKEN:token},stdio:"ignore"
-  });
+  let bridge, base, port, token, child;
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-controls-' });
+  token='controls-isolated-test';
+  bridge=await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'] });
+  child=bridge.child; base=bridge.base; port=bridge.port;
   let mode="normal", calls=[], closed=0, browser,streamChunk,endStream;
   const tools=["read_workspace","set_title"].map((name,index)=>({index,id:"control-"+index,type:"function",function:{name,arguments:JSON.stringify(name==="set_title"?{title:"SHOULD NOT RUN"}:{})}}));
   const mock=http.createServer((req,res)=>{
@@ -57,7 +55,7 @@ async function until(fn){
   const check=(name,ok)=>{assert.ok(ok,name);console.log("PASS: "+name);};
   try{
     await until(()=>fetch(base+"/alongside-notes.html").then(r=>r.ok).catch(()=>false));
-    browser=await tb.launchBrowser();
+    browser=await harness.launchBrowser();
     const page=await browser.newPage({viewport:{width:1440,height:960}});
     page.setDefaultTimeout(15000);
     const errors=[];page.on("pageerror",err=>errors.push(err.message));

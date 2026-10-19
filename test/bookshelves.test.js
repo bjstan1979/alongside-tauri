@@ -2,32 +2,22 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const {spawn}=require('node:child_process'),{once}=require('node:events');
 const {DatabaseSync}=require('node:sqlite');
 
-const {freePort}=require('./_ports');
 
 test('bookshelves migrate note roles once and share identity across notes',async t=>{
-  const root=path.resolve(__dirname,'..');
-  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-bookshelf-unit-'));
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({kind:'full',prefix:'alongside-bookshelf-unit-'});
   t.after(()=>{try{fs.rmSync(tmp,{recursive:true,force:true})}catch{}});
-  for(const file of fs.readdirSync(root).filter(f=>/^alongside-.*\.js$/.test(f)))fs.copyFileSync(path.join(root,file),path.join(tmp,file));
-  const port=await freePort(),base='http://127.0.0.1:'+port,token='bookshelf-unit';
-  let child=null,errTail=[];
+  let base,token='bookshelf-unit',port;
+  let child=null,errTail=[],boot=null;
   const start=async()=>{
     errTail=[];
-    child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:['ignore','ignore','pipe']});
+    boot=await harness.startBridge({cwd:tmp,token,stdio:['ignore','ignore','pipe']});
+    child=boot.child;port=boot.port;base=boot.base;
     child.stderr.on('data',data=>{errTail.push(String(data));if(errTail.length>12)errTail.shift();});
-    for(let i=0;i<100;i++){
-      if(await fetch(base+'/api/session',{headers:{'X-Alongside-Token':token}}).then(r=>r.status===200).catch(()=>false))return;
-      await new Promise(r=>setTimeout(r,50));
-    }
-    throw new Error('bridge failed to start: '+errTail.join(''));
   };
-  const stop=async()=>{
-    if(!child)return;
-    const exited=once(child,'exit');child.kill('SIGTERM');await exited;child=null;
-  };
+  const stop=async()=>{ if(boot){ await boot.stop(); boot=null; child=null; } };
   const api=async(route,body)=>{
     const r=await fetch(base+'/api/'+route,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
     return {status:r.status,data:await r.json()};

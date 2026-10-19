@@ -11,20 +11,12 @@ const { spawn, spawnSync, execFileSync } = require('node:child_process');
 const { chromium } = require('playwright');
 const tb = require('./_tb');
 const root = path.resolve(__dirname, '..');
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'alongside-https-'));
+const harness = require('./_harness');
+const tmp = harness.fixtureDir({ kind:'full', prefix:'alongside-https-' });
 const token = 'isolated-https-token';
 const baseEnv = { ...process.env, ALONGSIDE_HOST:'127.0.0.1', ALONGSIDE_TOKEN:token };
 for(const name of ['ALONGSIDE_TLS_KEY', 'ALONGSIDE_TLS_CERT', 'ALONGSIDE_HTTPS_PORT', 'ALONGSIDE_HTTP_DISABLED', 'ALONGSIDE_ALLOWED_ORIGINS']) delete baseEnv[name];
-const files = require('./_server-files.js').ALL;
-function copyBridge(dir, assets = false){
-  fs.mkdirSync(dir, { recursive:true });
-  for(const file of [...files, ...(assets ? ['alongside-notes.html','alongside-host.js','alongside-host.css','alongside-pm.js','alongside-pm.css','alongside-md.js','bn-assets','vendor'] : [])])
-    fs.cpSync(path.join(root, file), path.join(dir, file), { recursive:true });
-}
-const freePort = () => new Promise(resolve => {
-  const server = net.createServer();
-  server.listen(0, '127.0.0.1', () => { const port = server.address().port; server.close(() => resolve(port)); });
-});
+const freePort = () => harness.freePort();
 async function until(fn){
   for(let i = 0; i < 150; i++) { if(await fn()) return; await new Promise(r => setTimeout(r, 100)); }
   throw new Error('Fixture did not become ready');
@@ -49,8 +41,7 @@ function request(url, options = {}, body){
   });
 }
 (async () => {
-  const dir = path.join(tmp, 'bridge');
-  copyBridge(dir, true);
+  const dir = tmp;
   fs.copyFileSync(path.join(__dirname, 'antigravity-fixture.cjs'), path.join(dir, 'fixture.cjs'));
   const certDir = path.join(dir, '.alongside-tls');
   const generator = path.join(root, 'scripts/create-local-tls.js');
@@ -83,7 +74,7 @@ function request(url, options = {}, body){
     ['no-http-without-tls', {ALONGSIDE_HTTP_DISABLED:'1'}],
   ]){
     const broken = path.join(tmp, name);
-    copyBridge(broken);
+    harness.materialize(broken, harness.KINDS.files);   /* 桥接 + 全部 alongside-*.js */
     const result = spawnSync(process.execPath, [path.join(broken,'alongside-bridge.js')], {env:{...baseEnv,...env}, encoding:'utf8', timeout:5000});
     assert.equal(result.status, 1, name + ': ' + result.stderr);
     assert.match(result.stderr, /HTTPS configuration error/);
@@ -96,15 +87,17 @@ function request(url, options = {}, body){
   while(tlsPort === port) tlsPort = await freePort();
   const httpBase = 'http://127.0.0.1:' + port, base = 'https://127.0.0.1:' + tlsPort;
   const env = {...baseEnv,...tlsEnv,ALONGSIDE_HTTPS_PORT:String(tlsPort)};
-  const start = overrides => {
-    const child = spawn(process.execPath, ['--require',path.join(dir,'fixture.cjs'),path.join(dir,'alongside-bridge.js'),String(port)], {env:{...env,...overrides},stdio:['ignore','pipe','pipe']});
+  /* 多个 TLS 变体都要在同一夹具上重启：startBridge 复用 harness 的端口/就绪逻辑 */
+  let boot = null;
+  const start = async overrides => {
+    boot = await harness.startBridge({ cwd:dir, token, port, nodeArgs:['--require',path.join(dir,'fixture.cjs')], env:{...env,...overrides}, stdio:['ignore','pipe','pipe'], probe:!overrides?.ALONGSIDE_HTTP_DISABLED });
     const log = fs.createWriteStream(path.join(tmp, overrides ? 'tls-only.log' : 'bridge.log'));
-    child.stdout.pipe(log); child.stderr.pipe(log); child.once('close', () => log.end());
-    return child;
+    boot.child.stdout.pipe(log); boot.child.stderr.pipe(log); boot.child.once('close', () => log.end());
+    return boot.child;
   };
   const secure = (pathname, options = {}, body) => request(base + pathname, {ca:cert,...options}, body);
   const auth = {'X-Alongside-Token':token, Origin:base};
-  let child = start(), browser;
+  let child = await start(), browser;
   try{
     await until(() => secure('/').then(r => r.status === 200).catch(() => false));
     await until(() => fetch(httpBase).then(r => r.ok).catch(() => false));
@@ -221,7 +214,7 @@ function request(url, options = {}, body){
     console.log('PASS: HTTPS OAuth manual callback, streaming tool continuation, stop propagation and image delivery (mock Google)');
     await context.close();
     await stop(child);
-    child = start({ALONGSIDE_HTTP_DISABLED:'1'});
+    child = await start({ALONGSIDE_HTTP_DISABLED:'1'});
     await until(() => secure('/').then(r => r.status === 200).catch(() => false));
     await assert.rejects(fetch(httpBase));
     assert.equal((await secure('/api/notes',{headers:auth})).status, 200);

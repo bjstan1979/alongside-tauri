@@ -22,23 +22,27 @@ function makeWav(){
   return Buffer.concat([h,data]);
 }
 (async()=>{
-  const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-wake-voice-'));
-  for(const f of [...fs.readdirSync(root).filter(f=>/^alongside-.*\.(?:js|css|html)$/.test(f)),'bn-assets','vendor'])fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-wake-voice-' });
   fs.copyFileSync(path.join(__dirname,'antigravity-fixture.cjs'),path.join(tmp,'fixture.cjs'));
   /* 唤醒链路专用 fixture：第一次调 list_command_tools，之后 run_command(auto 工具)、command_status、write_wake_page(带 audio)、最终回复 */
   fs.writeFileSync(path.join(tmp,'fixture-wake.cjs'),'');
-  const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
-  const base='http://127.0.0.1:'+port,token='wake-voice-test-token',errors=[];
+  const token='wake-voice-test-token';
+  let base,port;const errors=[];
   process.env.WAKE_WAV_B64=makeWav().toString('base64');
   let child,browser;
-  function start(){child=spawn(process.execPath,['--require',path.join(tmp,'fixture.cjs'),path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:['ignore','pipe','pipe']});const log=fs.createWriteStream(path.join(tmp,'bridge.log'),{flags:'a'});child.stdout.pipe(log);child.stderr.pipe(log);}
+  async function start(){
+    const bridge=await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'], port, nodeArgs:['--require',path.join(tmp,'fixture.cjs')] });
+    child=bridge.child; base=bridge.base; port=bridge.port;
+    const log=fs.createWriteStream(path.join(tmp,'bridge.log'),{flags:'a'});child.stdout.pipe(log);child.stderr.pipe(log);
+  }
   const api=async(p,body,auth=token)=>{const r=await fetch(base+'/api/'+p,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':auth,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});return {status:r.status,data:await r.json()};};
   const check=s=>console.log('PASS: '+s);
   try{
-    start();await until(()=>fetch(base).then(r=>r.ok).catch(()=>false));
+    await start();   /* startBridge 已用本夹具 token 校验就绪 */
     const login=await api('antigravity/login',{}),state=new URL(login.data.url).searchParams.get('state');
     await api('antigravity/complete',{callback:'http://localhost:51121/oauth-callback?state='+state+'&code=wake-voice-code'});
-    browser=await tb.launchBrowser();
+    browser=await harness.launchBrowser();
     const context=await browser.newContext({viewport:{width:1520,height:1000}});
     const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
     await tb(page,token);

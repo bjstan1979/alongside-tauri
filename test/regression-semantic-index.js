@@ -40,7 +40,7 @@ const batch = remaining => ({enabled:true, indexing:{partial:remaining !== 0, re
       await new Promise(r => setTimeout(r, 100));
     }
     assert.ok(ready, 'isolated bridge started; logs: ' + tmp);
-    browser = await tb.launchBrowser();
+    browser = await harness.launchBrowser();
     // Each case gets fresh browser state, independent route queues and a hard request cap.
     const run = async (name, steps, exercise) => {
       const context = await browser.newContext({viewport:{width:1440,height:960}});

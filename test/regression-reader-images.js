@@ -12,12 +12,13 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
 async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new Promise(r=>setTimeout(r,100));}throw new Error('reader-images fixture timed out');}
 const tinyPNG='data:image/png;base64,'+PNG;
 (async()=>{
-  const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-reader-img-'));
-  for(const f of require('./_server-files.js').ALL)fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
+  let bridge, base, port, token, child;
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-reader-img-' });
   fs.copyFileSync(path.join(__dirname,'references-google-fixture.cjs'),path.join(tmp,'google-fixture.cjs'));
-  const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
-  const base='http://127.0.0.1:'+port,token='reader-img-token';
-  const child=spawn(process.execPath,['--require',path.join(tmp,'google-fixture.cjs'),path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:['ignore','pipe','pipe']});
+  token='reader-img-token';
+  bridge=await harness.startBridge({ cwd:tmp, token:'reader-img-token', stdio:['ignore','pipe','pipe'], nodeArgs:['--require',path.join(tmp,'google-fixture.cjs')] });
+  base=bridge.base; child=bridge.child; port=bridge.port;
   const log=fs.createWriteStream(path.join(tmp,'bridge.log'));child.stdout.pipe(log);child.stderr.pipe(log);
   let browser,pass=0,fail=0;
   const check=(name,ok,detail='')=>{if(ok){pass++;console.log('  ✓ '+name);}else{fail++;console.error('  ✗ '+name+(detail?' —— '+detail:''));}};
@@ -26,7 +27,7 @@ const tinyPNG='data:image/png;base64,'+PNG;
     await until(()=>fetch(base).then(r=>r.ok).catch(()=>false));
     const login=await api('antigravity/login',{}),st=new URL(login.data.url).searchParams.get('state');
     assert.equal((await api('antigravity/complete',{callback:'http://localhost:51121/oauth-callback?state='+st+'&code=reader-img-code'})).status,200);
-    browser=await tb.launchBrowser();
+    browser=await harness.launchBrowser();
     const page=await browser.newPage({viewport:{width:1520,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
     await tb(page,token);await page.addInitScript(()=>{localStorage.setItem('alongside.mode','quiet');localStorage.setItem('alongside.cfg',JSON.stringify({provider:'antigravity',model:'gemini-3.8-flash'}));});
     await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
@@ -146,7 +147,7 @@ const tinyPNG='data:image/png;base64,'+PNG;
 
     /* 6) 服务端 images 归一化：无 index 的 images 条目重排为 0..n 且不再被静默丢弃
        （docx 直传 mammoth 产物即此形态——validateDocument 单元路径等价验证） */
-    const {validateDocument}=require(path.join(root,'alongside-references.js'));
+    const {validateDocument}=require(path.join(harness.ROOT,'alongside-references.js'));
     const normalized=validateDocument({title:'t',chapters:[{title:'章一',blocks:[{type:'p',text:'有图'},{type:'p',text:'占位'}],images:[{alt:'图A',block:1,zipPath:tinyPNG},{alt:'图B',block:0,zipPath:tinyPNG}]}]});
     const normImgs=normalized.chapters[0].images||[];
     check('服务端 images 归一化（无 index → 连续 0..n）',normImgs.length===2&&normImgs[0].index===0&&normImgs[1].index===1,JSON.stringify(normImgs));

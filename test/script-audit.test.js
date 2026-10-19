@@ -62,7 +62,8 @@ test('AnySearch honors environment precedence and total deadline over trickling 
     const interval = setInterval(() => res.write(' '), 10);
     res.on('close', () => clearInterval(interval));
   });
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const mockPort = await require('./_harness').freePort();
+  await new Promise(resolve => server.listen(mockPort, '127.0.0.1', resolve));
   t.after(() => server.close());
   const environment = { ANYSEARCH_API_KEY: 'caller', ANYSEARCH_API_BASE_URL: `http://127.0.0.1:${server.address().port}` };
   const sandbox = { require, module: { exports: {} }, __dirname: dir, process: { env: environment, stdout: {} }, Buffer, URL, console, setTimeout, clearTimeout };
@@ -95,8 +96,8 @@ test('favicon parser accepts reversed attributes, embedded markup and base64', (
 });
 
 test('icon renderer scales intrinsic SVG size using the real browser', async () => {
-  const { launchBrowser, renderSvg } = require('../scripts/icon-utils.cjs');
-  const browser = await launchBrowser();
+  const { renderSvg } = require('../scripts/icon-utils.cjs');
+  const browser = await require('./_harness').launchBrowser();
   try {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48"><rect width="48" height="48" fill="red" fill-opacity="0.5"/></svg>';
     for(const size of [16, 128]) {

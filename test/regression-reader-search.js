@@ -3,12 +3,13 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=
 const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=require('./_tb');
 const path2=require('node:path');
 (async()=>{
-  const root=path2.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'e2e-s-'));
-  for(const f of require(root+'/test/_server-files.js').ALL)fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
-  fs.copyFileSync(root+'/test/references-google-fixture.cjs',path.join(tmp,'google-fixture.cjs'));
-  const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
-  const base='http://127.0.0.1:'+port,token='dbg-token';
-  const child=spawn(process.execPath,['--require',path.join(tmp,'google-fixture.cjs'),path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:['ignore','pipe','pipe']});
+  let bridge, base, port, token, child;
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'e2e-s-' });
+  fs.copyFileSync(path.join(harness.ROOT,'test/references-google-fixture.cjs'),path.join(tmp,'google-fixture.cjs'));
+  token='dbg-token';
+  bridge=await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'], nodeArgs:['--require',path.join(tmp,'google-fixture.cjs')] });
+  base=bridge.base; child=bridge.child; port=bridge.port; const errors=[];
   // 合成样本贴近真实形态：同段多命中（旧实现高亮不动）+ 粗体（渲染改写 offset）+ 行内链接
   const row={name:'搜索样本.md'};
   const md=['# 搜索样本',
@@ -28,7 +29,7 @@ const path2=require('node:path');
   let browser,pass=0,fail=0;
   try{
     for(let i=0;i<100;i++){try{if((await fetch(base)).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
-    browser=await tb.launchBrowser();
+    browser=await harness.launchBrowser();
     const page=await browser.newPage({viewport:{width:1520,height:1000}});
     await tb(page,token);
     await page.goto(base,{waitUntil:'commit'});await tb.waitSettled(page);

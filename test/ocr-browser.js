@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname,'..');
 (async()=>{
-  const browser = await require('./_tb').launchBrowser();
+  const browser = await require('./_harness').launchBrowser();
   try{
     const page = await browser.newPage({viewport:{width:1200,height:800}});
     const css = ['src/host/styles.css','src/host/references.css'].map(f=>fs.readFileSync(path.join(root,f),'utf8')).join('\n');

@@ -9,10 +9,8 @@ const assert = require('node:assert/strict');
 const { chromium } = require('playwright'),tb=require('./_tb');
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
 const root = path.resolve(__dirname, '..');
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'alongside-host-modules-'));
-for (const file of require('./_server-files.js').ALL) {
-  fs.cpSync(path.join(root, file), path.join(tmp, file), { recursive: true });
-}
+const harness=require('./_harness');
+const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-host-modules-' });
 const check = label => console.log('PASS: ' + label);
 async function until(fn) {
   const end = Date.now() + 15000;
@@ -23,19 +21,10 @@ async function until(fn) {
   throw new Error('Timed out waiting for fixture');
 }
 (async () => {
-  const port = await new Promise(resolve => {
-    const server = net.createServer();
-    server.listen(0, '127.0.0.1', () => {
-      const port = server.address().port;
-      server.close(() => resolve(port));
-    });
-  });
-  const base = 'http://127.0.0.1:' + port;
-  const token = 'host-modules-isolated-fixture';
-  const child = spawn(process.execPath, [path.join(tmp, 'alongside-bridge.js'), String(port)], {
-    cwd: tmp, env: { ...process.env, ALONGSIDE_HOST: '127.0.0.1', ALONGSIDE_TOKEN: token },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  let bridge, base, port, token, child;
+  token='host-modules-isolated-fixture';
+  bridge=await harness.startBridge({ cwd:tmp, token:'host-modules-isolated-fixture', stdio:['ignore','pipe','pipe'] });
+  child=bridge.child; base=bridge.base; port=bridge.port;
   const log = fs.createWriteStream(path.join(tmp, 'bridge.log'));
   child.stdout.pipe(log); child.stderr.pipe(log);
   let browser;
@@ -53,7 +42,7 @@ async function until(fn) {
       assert.equal((await fetch(base + '/' + file)).status, 404);
     }
     check('shipped host assets are served and cacheable; source and credentials stay private');
-    browser = await tb.launchBrowser();
+    browser = await harness.launchBrowser();
     const context = await browser.newContext({ viewport: { width: 1440, height: 960 }, reducedMotion: 'reduce' });
     const page = await context.newPage();
     const errors = [];

@@ -38,9 +38,10 @@ function wavBytes({rate=16000,channels=1,seconds=1.0,freq=440,format=1}={}){
     process.exitCode=2; /* 非零退出：手动套件未运行必须显性，防止静默假绿（TASK-33） */
     return;
   }
-  const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-voice-'));
-  for(const f of fs.readdirSync(root).filter(f=>/^alongside-.*\.(?:js|css|html)$/.test(f)))fs.cpSync(path.join(root,f),path.join(tmp,f));
-  for(const d of ['bn-assets','vendor'])if(fs.existsSync(path.join(root,d)))fs.cpSync(path.join(root,d),path.join(tmp,d),{recursive:true});
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-voice-' });
+  /* 夹具是符号链接：写 package.json 前必须先断开，否则会写回仓库本体 */
+  fs.rmSync(path.join(tmp,'package.json'),{force:true});
   /* TASK-33：npm 11 allow-scripts 政策两处配合——
      1) 隔离目录写 package.json 并显式 allowScripts（koffi 的 install 脚本，tarball 自带
         prebuilt 二进制，脚本不跑也能加载，此处为显式批准）；
@@ -52,10 +53,9 @@ function wavBytes({rate=16000,channels=1,seconds=1.0,freq=440,format=1}={}){
   const npmEnv={...process.env};
   for(const k of Object.keys(npmEnv))if(/^npm_config_allow_scripts/i.test(k))delete npmEnv[k];
   execSync('npm i transcribe-cpp edge-tts-universal --no-audit --no-fund',{cwd:tmp,stdio:'pipe',env:npmEnv});
-  const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
-  const base='http://127.0.0.1:'+port,token='voice-local-fixture';
-  const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{
-    env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_VOICE_MODEL_DIR:modelDir},stdio:['ignore','ignore','inherit']});
+  const token='voice-local-fixture';
+  const boot=await harness.startBridge({ cwd:tmp, token, env:{ALONGSIDE_VOICE_MODEL_DIR:modelDir}, stdio:['ignore','ignore','inherit'] });
+  const base=boot.base, port=boot.port, child=boot.child;
   let browser;const errors=[];
   const api=async(p,body,opts={})=>{
     const r=await fetch(base+'/api/'+p,{method:body===undefined?'GET':'POST',

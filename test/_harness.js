@@ -67,7 +67,7 @@ function fixtureDir({ kind = "full", prefix = "alongside-harness-", link = true 
    关键：ALONGSIDE_DATA_DIR 必须指向夹具目录。不传的话桥接会把 db/token/images
    落进 cwd（也就是夹具目录），但**偏好与笔记来自哪里取决于数据目录**——漏掉这一项
    会让排障时的进程读到开发机真实数据库（实测曾把 stone 主题和真实书架读进测试）。 */
-async function startBridge({ cwd, token, port, env = {}, nodeArgs = [], readyPath, readyKind = "json", timeoutMs = 20000, stdio = "ignore" }) {
+async function startBridge({ cwd, token, port, env = {}, nodeArgs = [], readyPath, readyKind = "json", timeoutMs = 20000, stdio = "ignore", probe = true }) {
   /* 铁律：ALONGSIDE_DATA_DIR 必须显式传入（本函数已强制）。
      symlink 夹具里 alongside-bridge.js 指向仓库源码，桥接的 __dirname 解析到
      真实工作区 → DATA=ROOT=工作区 → 套件会读写开发数据库（2026-10-19 实测：
@@ -108,13 +108,24 @@ async function startBridge({ cwd, token, port, env = {}, nodeArgs = [], readyPat
       await new Promise(r => setTimeout(r, 100));
     }
   }
+  /* probe:false 用于刻意关掉 HTTP 监听（ALONGSIDE_HTTP_DISABLED=1）的套件：
+     此时 http 探活必然失败，由调用方用 HTTPS/证书自己判就绪。 */
   try {
-    await waitForBridge({ base, token: probeToken, timeoutMs, ...(readyPath ? { path: readyPath } : {}), kind: readyKind });
+    if (probe) await waitForBridge({ base, token: probeToken, timeoutMs, ...(readyPath ? { path: readyPath } : {}), kind: readyKind });
   } catch (error) {
     try { child.kill("SIGTERM"); } catch { /* 已经退出 */ }
     throw error;
   }
-  return { child, base, port: chosen, token: probeToken };
+  /* 优雅停止：SIGTERM → 最多等 3s → SIGKILL。各套件此前各自复制这段
+     （migrate/bookshelves/longrun 都是同一形状），统一在这里实现。 */
+  const stop = async () => {
+    if (child.exitCode !== null || child.signalCode) return;
+    const exited = new Promise((resolve) => child.once("exit", resolve));
+    try { child.kill("SIGTERM"); } catch { return; }
+    const escalate = setTimeout(() => { try { child.kill("SIGKILL"); } catch { /* 已退出 */ } }, 3000);
+    try { await exited; } finally { clearTimeout(escalate); }
+  };
+  return { child, base, port: chosen, token: probeToken, stop };
 }
 
 /* 带 token 的 API 助手。默认返回解析后的 JSON，非 2xx 抛错并带上状态与正文。 */
@@ -293,4 +304,6 @@ async function assertNoHorizontalOverflow(page, { label = "page", tolerance = 0 
   return result;
 }
 
-module.exports = { setup, create, fixtureDir, materialize, startBridge, apiClient, openPage, launchBrowser, assertNoHorizontalOverflow, KINDS, ROOT };
+/* freePort 也对外暴露：套件自建的 mock 服务（embedding/LLM/代理）不该再各写一遍
+   net.createServer().listen(0) 探测，否则每处都在复制同一段端口竞态代码。 */
+module.exports = { setup, create, fixtureDir, materialize, startBridge, apiClient, openPage, launchBrowser, assertNoHorizontalOverflow, freePort, waitForBridge, KINDS, ROOT };

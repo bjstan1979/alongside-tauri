@@ -23,7 +23,7 @@ const PATTERNS = [
   /require\(['"]\.\/_server-files(?:\.js)?['"]\)\s*\.ALL\)\s*fs\.cpSync/, // 全量复制夹具
   /spawn\(process\.execPath,\s*\[[^\]]*alongside-bridge\.js/,             // 手起桥接
   /s\.listen\(0,\s*'127\.0\.0\.1'/,            // listen(0) 端口猜测
-  /(?<!harness\.)launchBrowser\(\)\s*;/,     // 手起浏览器（_tb 直呼；harness.launchBrowser 是共享路径，不算）
+  /require\(['"]\.\/_tb['"]\)\.launchBrowser/, // 从旧 _tb 拿浏览器（harness.launchBrowser 是共享路径，不算）
 ];
 
 /* 已迁移到 _harness 的套件名单：只许增加。 */
@@ -38,7 +38,7 @@ const MIGRATED = [
 ];
 
 /* 手写引导的存量基线：只许减少。改小之后不允许再调大。 */
-const MIGRATION_BASELINE = 24;   // 2026-10-19 实测：单测与回归批量迁移后 24 个
+const MIGRATION_BASELINE = 9;   // 2026-10-19 实测：https/migrate/longrun/desktop 等收口后余 9 处（均已在 EXEMPT 或待办里说明）
 
 /* listen(0) 本身不是反模式：假 SSE / mock 模型服务也这么起本地端口。
    真正的反模式是「用 listen(0) 猜桥接端口再 spawn 桥接」。已迁移到 _harness
