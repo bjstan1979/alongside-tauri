@@ -25,7 +25,6 @@ const MANUAL = {
   "ocr-electron.js": "真实 Electron 主进程外链拦截，需桌面会话，耗时不可控",
   "regression-adopt-import.js": "adopt-import.test.js 的历史独立入口，单元 glob 已覆盖同一批断言",
   "regression-mmx-real.js": "真实 mmx CLI 语音链路，依赖本机二进制，缺失时跳过",
-  "regression-workspace-ui.js": "移动端 24vh 断言与当前双栏布局不一致，修好断言后再接入",
   "revisions-recent.js": "修订账本只读抽查工具，人工排障用，无自动化断言",
 };
 

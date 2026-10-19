@@ -182,10 +182,13 @@ const check = (name, ok, detail) => { ok ? pass++ : fail++; console.log((ok ? " 
   await ask('请完成多步骤写作，不要在第六轮停下');
   check('超过原六轮限制仍完成真实修改和最终回复',(await page.locator('#bThread').innerText()).includes('长写作顺利完成')&&(await page.evaluate(()=>noteToMarkdown())).includes('长写作唯一落笔'));
 
-  script.push(...Array.from({length:32},readStep),editStep('预算继续唯一落笔'),{text:'预算继续完成'});
+  /* 轮次预算由 tool-budget.js 定义（当前 64 轮）：这里要越过它才会触发暂停，
+     所以用 65 步 —— 硬编码 32 会在预算提高后静默变成「根本没暂停」。 */
+  const roundsOverBudget=(await import('../src/host/tool-budget.js')).TOOL_RUN_LIMITS.rounds+1;
+  script.push(...Array.from({length:roundsOverBudget},readStep),editStep('预算继续唯一落笔'),{text:'预算继续完成'});
   await ask('请继续完成更长的分步任务');
   const pauseButton=page.getByRole('button',{name:'继续完成',exact:true}).last();
-  check('32轮后保留进度并出现继续按钮',await pauseButton.isVisible()&&!(await page.evaluate(()=>noteToMarkdown())).includes('预算继续唯一落笔'));
+  check('越过轮次预算后保留进度并出现继续按钮',await pauseButton.isVisible()&&!(await page.evaluate(()=>noteToMarkdown())).includes('预算继续唯一落笔'));
   await pauseButton.click();await page.waitForFunction(()=>!state.generating);
   check('继续仅执行未执行步骤，保持原会话上下文',(await page.evaluate(()=>noteToMarkdown())).split('预算继续唯一落笔').length===2&&(await page.locator('#bThread').innerText()).includes('预算继续完成')&&calls.at(-1).messages.some(m=>msgText(m).includes('我是老肖')));
   check('继续按钮防止重复执行',await pauseButton.isDisabled());
