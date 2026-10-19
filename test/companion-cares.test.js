@@ -1,14 +1,15 @@
 'use strict';
 const {test}=require('node:test');
+const {freePort}=require('./_ports');
 const assert=require('node:assert/strict');
-const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {spawn}=require('node:child_process'),{once}=require('node:events');
 const {DatabaseSync}=require('node:sqlite');
 
 test('authorized cares: real bridge/SQLite isolation, CAS, privacy and validation',async t=>{
   const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-cares-'));
   for(const f of fs.readdirSync(root).filter(f=>/^alongside-.*\.js$/.test(f)))fs.copyFileSync(path.join(root,f),path.join(tmp,f));
-  const port=await new Promise(resolve=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});
+  const port=await freePort();
   const base='http://127.0.0.1:'+port,token='cares-owner';
   let child,logs='',db;
   t.after(async()=>{db?.close();if(child&&child.exitCode===null){const done=once(child,'exit');child.kill();await done;}fs.rmSync(tmp,{recursive:true,force:true});});

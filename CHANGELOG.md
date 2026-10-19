@@ -12,6 +12,7 @@
 - 11 个孤儿测试完成定夺：`regression-vendor-import.js`（31 断言）与 `ocr-browser.js` 接入链内（`test:vendor-import`、`test:ocr`）；其余 9 个在 `docs/README.md` 与 `scripts/check-test-registry.cjs` 显式登记用途；`regression-multipage-proposals.js` 与 `regression-workspace-ui.js` 记录了具体冲突原因与修复方向。
 - 新增 `npm run test:clean` / `test:clean:all`：清理回归套件在系统临时目录的残留（本轮清出 1523 个目录、41 GB）。
 - pre-push 触发面新增 `test:materials-layout`（侧栏版式）与 `test:vendor-import`（Word 导入），共 5 个套件 × 36 个触发路径。
+- 新增 `test/_ports.js` 共享端口租约：消除「`listen(0)` → `close()` → 子进程绑定」的 TOCTOU 竞态。此前并行跑批时空窗被别的套件抢占，会表现为 `bridge startup failed` 或「拿到别人的 bridge 后返回 401」的无关失败（实测复现）。8 个自起桥接的单测改用 `freePort()` + `waitForBridge()`。
 
 ## [1.6.1] — 2026-10-19
 

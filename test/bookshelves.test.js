@@ -1,16 +1,11 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {spawn}=require('node:child_process'),{once}=require('node:events');
 const {DatabaseSync}=require('node:sqlite');
 
-async function freePort(){
-  return new Promise(resolve=>{
-    const server=net.createServer();
-    server.listen(0,'127.0.0.1',()=>{const port=server.address().port;server.close(()=>resolve(port));});
-  });
-}
+const {freePort}=require('./_ports');
 
 test('bookshelves migrate note roles once and share identity across notes',async t=>{
   const root=path.resolve(__dirname,'..');

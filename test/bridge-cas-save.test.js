@@ -7,17 +7,19 @@
    pages.write() 先 UPDATE note_pages（触发器推进 version），再执行条件
    UPDATE notes WHERE version=?——两者不同表，触发器的推进必然让后者落空。 */
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {spawn}=require('node:child_process'),{once}=require('node:events'),{DatabaseSync}=require('node:sqlite');
+const {freePort,waitForBridge}=require('./_ports');
 
 test('save route rolls back and returns 409 when the conditional version update misses',async t=>{
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-cas-')),root=path.resolve(__dirname,'..');
   for(const f of fs.readdirSync(root).filter(x=>/^alongside-.*\.js$/.test(x)))fs.copyFileSync(path.join(root,f),path.join(tmp,f));
-  const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
+  const port=await freePort();   /* 见 _ports.js：避免 listen(0)→close→spawn 的抢端口竞态 */
   const base='http://127.0.0.1:'+port,token='cas-owner';let child,db;
   const start=async()=>{
     child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_TLS_KEY:'',ALONGSIDE_TLS_CERT:'',ALONGSIDE_HTTPS_PORT:'',ALONGSIDE_HTTP_DISABLED:'0'},stdio:'ignore'});
-    for(let i=0;i<100;i++){try{await fetch(base);return;}catch{}await new Promise(r=>setTimeout(r,50));}throw Error('bridge startup failed');
+    /* 等到自己的 token 真的生效，而不是「拿到任意 200」——后者可能连到别人的 bridge。 */
+    await waitForBridge({base,token,timeoutMs:15000});
   };
   const stop=async()=>{const exited=once(child,'exit');child.kill('SIGTERM');await exited;};
   t.after(async()=>{db?.close();if(child?.exitCode===null&&child?.signalCode===null)await stop();});

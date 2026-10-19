@@ -1,7 +1,8 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {spawn}=require('node:child_process'),{once}=require('node:events'),{DatabaseSync}=require('node:sqlite');
+const {freePort}=require('./_ports');
 const {snapshot:backup,verify,prepare}=require('../alongside-backup-data.js');
 const {createPages}=require('../alongside-pages.js'),{installProposals}=require('../alongside-proposals.js');
 const doc=text=>({format:'alongside-blocknote',schema:1,blocks:[{id:'b-one',type:'paragraph',props:{},content:[{type:'text',text,styles:{}}],children:[]}]});
@@ -9,7 +10,7 @@ const snap=p=>({title:p.title,content_md:p.content_md,content_html:p.content_htm
 async function server(t){
   const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-proposals-'));
   for(const file of fs.readdirSync(root).filter(f=>/^alongside-.*\.js$/.test(f)))fs.copyFileSync(path.join(root,file),path.join(tmp,file));
-  const port=await new Promise(resolve=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});
+  const port=await freePort();
   const base='http://127.0.0.1:'+port,token='proposals-test';let child,errors='';
   const stop=async()=>{if(!child)return;const exited=once(child,'exit');child.kill('SIGTERM');await exited;child=null;};
   t.after(async()=>{await stop();fs.rmSync(tmp,{recursive:true,force:true});});

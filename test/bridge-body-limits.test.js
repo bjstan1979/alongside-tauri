@@ -7,12 +7,13 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
 const {spawn}=require('node:child_process'),{once}=require('node:events');
+const {freePort}=require('./_ports');
 
 /* 起一个临时 bridge，env 里的 BODY_IDLE_MS / BODY_DEADLINE_MS 让超时在秒级可测。 */
 async function startBridge(t, env={}){
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-body-')),root=path.resolve(__dirname,'..');
   for(const f of fs.readdirSync(root).filter(x=>/^alongside-.*\.js$/.test(x)))fs.copyFileSync(path.join(root,f),path.join(tmp,f));
-  const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
+  const port=await freePort();
   const base='http://127.0.0.1:'+port,token='body-token';
   const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{
     ...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_TLS_KEY:'',ALONGSIDE_TLS_CERT:'',
@@ -25,7 +26,7 @@ async function startBridge(t, env={}){
 /* 裸 socket：能明确看到状态行、响应体与“连接被关断”这三件事。
    按 UTF-8 解码，否则中文错误说明会变成乱码（上一版用 latin1 导致断言假失败）。 */
 function rawRequest(port, {path, body='', total=5000}){
-  return new Promise((resolve,reject)=>{
+  return new Promise(resolve=>{
     const s=net.connect(port,'127.0.0.1',()=>{
       s.write(`POST ${path} HTTP/1.1\r\nHost: h\r\nX-Alongside-Token: body-token\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(body)}\r\nConnection: close\r\n\r\n`);
       s.write(Buffer.from(body,'utf8'));

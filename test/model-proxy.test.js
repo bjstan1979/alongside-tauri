@@ -6,15 +6,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const net = require('node:net');
 const http = require('node:http');
 const { spawn } = require('node:child_process');
+const {freePort}=require('./_ports');
 
 const root = path.resolve(__dirname, '..');
-const freePort = () => new Promise(resolve => {
-  const server = net.createServer();
-  server.listen(0, '127.0.0.1', () => { const port = server.address().port; server.close(() => resolve(port)); });
-});
 const wait = async (fn, ms = 20000) => {
   const until = Date.now() + ms;
   while (Date.now() < until) {
