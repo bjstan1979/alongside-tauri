@@ -20979,7 +20979,8 @@
     if (action2 === "open" && (typeof pageId !== "string" || !pageId || pageId.length > 100)) throw new Error("\u8BF7\u63D0\u4F9Bread_page\u76EE\u5F55\u4E2D\u7684\u6709\u6548page_id");
     if (!state.booted || !getBN() || !getView()) throw new Error("\u7F16\u8F91\u5668\u5C1A\u672A\u5C31\u7EEA\uFF0C\u8BF7\u7A0D\u540E\u518D\u7FFB\u9875\u3002");
     if (state.turningPage || state.switchingWorkspace || state.restoringRevision) throw new Error("\u6B63\u5728\u5207\u6362\uFF0C\u8BF7\u7A0D\u540E\u518D\u7FFB\u9875\u3002");
-    if (activeProposal) throw new Error("\u8BF7\u5148\u5E94\u7528\u6216\u64A4\u9500\u5F53\u524D\u4FEE\u6539\uFF0C\u518D\u7FFB\u9875\u6216\u65B0\u5EFA\u9875\u3002");
+    if (activeProposal && !agent) throw new Error("\u8BF7\u5148\u5E94\u7528\u6216\u64A4\u9500\u5F53\u524D\u4FEE\u6539\uFF0C\u518D\u7FFB\u9875\u6216\u65B0\u5EFA\u9875\u3002");
+    const pendingPark = !!activeProposal && agent;
     if (state.generating && !agent) throw new Error("\u8BF7\u7B49\u56DE\u590D\u7ED3\u675F\uFF0C\u6216\u505C\u6B62\u751F\u6210\u540E\u518D\u7FFB\u9875\u3002");
     if (action2 === "open" && pageId === state.pageId) return { ok: true, page_id: state.pageId, pages: state.pageList, session: state.session, summary: "\u5DF2\u5728\u76EE\u6807\u9875\uFF0C\u4FDD\u7559\u5F53\u524D\u672A\u4FDD\u5B58\u5185\u5BB9\uFF1B\u8BF7read_workspace\u540E\u7F16\u8F91\u3002" };
     if (!bridgeAvailable()) throw new Error("\u5206\u9875\u9700\u8981\u8FDE\u63A5\u6865\u63A5\u670D\u52A1\uFF1B\u5F53\u524D\u9875\u4ECD\u53EF\u7EE7\u7EED\u5199\u3002");
@@ -20994,6 +20995,7 @@
       }
       const saved = await toolSaveNote(null, true);
       if (!/^已(保存|更新|暂存)/.test(saved)) throw new Error(saved);
+      if (pendingPark) await parkCurrentProposal();
       const sameSurface = state.noteUid === scope2.noteUid && state.pageId === scope2.pageId && state.docEpoch === scope2.docEpoch && state.workspaceGeneration === scope2.workspaceGeneration && state.workspaceRevision === scope2.workspaceRevision;
       const adoptedFirstNote = !scope2.noteUid && !!state.noteUid && state.pageId === scope2.pageId && state.docEpoch === scope2.docEpoch && state.workspaceGeneration === scope2.workspaceGeneration && state.workspaceRevision === scope2.workspaceRevision;
       if (!scope2.current() && !sameSurface && !adoptedFirstNote) throw new Error("\u4FDD\u5B58\u671F\u95F4\u6B63\u6587\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u7FFB\u9875\u3002");

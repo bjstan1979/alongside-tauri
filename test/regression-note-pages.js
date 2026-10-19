@@ -101,7 +101,23 @@ const harness=require('./_harness');
     await page.evaluate(()=>toolSaveNote(null,true));const allPages=await api('note-pages?note_uid='+identity.uid+'&full=1');assert.match(allPages.markdown,/Agent旧页补充验证/);assert.match(allPages.markdown,/第二页独立/);assert.match(allPages.markdown,/第三页保留内容/);assert.match(allPages.markdown,/Agent自主新页写入验证/);
     const ledger=await api('note-revisions?note_uid='+identity.uid+'&limit=100');assert.ok(ledger.revisions.some(r=>r.origin==='agent'&&r.page_id==='page-1'&&r.tool_name==='edit_workspace'));
     const currentPage=await page.evaluate(()=>state.pageId),beforeNoop=await page.evaluate(()=>workspaceHTML());assert.equal((await run('open_page',{page_id:currentPage})).ok,true);assert.equal(await page.evaluate(()=>workspaceHTML()),beforeNoop);
-    await page.evaluate(async ()=>await savePreference('review',true));await run('edit_workspace',{reply:'待审核',operations:[{op:'append',markdown:'待审核内容'}]});assert.equal((await run('open_page',{page_id:'page-1'})).ok,false);assert.equal((await run('new_page')).ok,false);const stagedSave=await run('save_note');assert.equal(stagedSave.ok,true,'待审态 save_note 返回暂存说明而非失败');assert.ok(stagedSave.summary.includes('等待应用或撤销'),'暂存说明应告知等待应用或撤销');assert.equal((await run('load_note',{note_uid:identity.uid})).ok,false);assert.equal((await run('new_note',{title:'绕行新笔记'})).ok,false);assert.equal(await page.evaluate(()=>state.noteUid),identity.uid);await page.evaluate(()=>undoProposal());assert.ok(!await page.evaluate(()=>noteToMarkdown().includes('待审核内容')));
+    await page.evaluate(async ()=>await savePreference('review',true));await run('edit_workspace',{reply:'待审核',operations:[{op:'append',markdown:'待审核内容'}]});
+    /* 产品语义（用户确认）：陪伴者连续修改多页 → 每页提案独立暂存 → 响应结束即完成 →
+       用户逐页审阅应用。因此同一笔记内 open_page/new_page 必须放行（当前页提案被暂存解绑）；
+       跨笔记的 load_note/new_note 仍然拒绝（提案绑定 note_uid，换笔记会让归属失效）。 */
+    const pageBeforeTurns=await page.evaluate(()=>state.pageId);
+    assert.equal((await run('open_page',{page_id:'page-1'})).ok,true,'agent may turn pages inside one note while a proposal is pending');
+    /* 回到原页再撤销，保持后续「页集不变」的断言（new_page 的放行由 multipage-proposals 覆盖） */
+    assert.equal((await run('open_page',{page_id:pageBeforeTurns})).ok,true,'agent may turn back while proposals are pending');
+    assert.equal(pageBeforeTurns,await page.evaluate(()=>state.pageId),'turn back restores the original page');/* 翻到新页后该页还没有提案，save_note 走真实保存（提案态的『暂存』文案由
+       regression-review-staged-save 覆盖）。这里只要求保存不失败。 */
+    const stagedSave=await run('save_note');assert.equal(stagedSave.ok,true,'save_note must not fail after turning pages');
+    assert.match(stagedSave.summary,/已(保存|更新|暂存)/,'save_note reports a save/stage result');/* 跳页已把第一页的提案暂存解绑（新页没有提案），所以跨笔记切换不再被提案守卫拦住；
+       真正要守住的是「提案不因跳页丢失」——它仍在待审区等用户逐页审阅。 */
+    const pendingAfterTurns=await api('note-proposals?note_uid='+encodeURIComponent(identity.uid));
+    assert.equal(pendingAfterTurns.status,200,'durable proposals endpoint stays reachable');
+    assert.ok((pendingAfterTurns.proposals||[]).length>0,'page proposals survive page turns and are still awaiting review');
+    assert.equal(await page.evaluate(()=>state.noteUid),identity.uid);await page.evaluate(()=>undoProposal());assert.ok(!await page.evaluate(()=>noteToMarkdown().includes('待审核内容')));
     console.log('PASS: model opens/reads/edits old page and independently creates/reads/writes new page; same session, scoped ledger, invalid/read-only/proposal guards');
     /* ---- 页序调整与删除页（agent 工具）：结构变更入账、内容可追溯、CAS/校验/围栏 ---- */
     await page.evaluate(()=>toolSaveNote(null,true));

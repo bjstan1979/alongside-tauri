@@ -3,7 +3,7 @@ import {apiFetch,bridgeAvailable,bridgeToken} from './bridge.js';
 import {$,askConfirm,showToast} from './dom.js';
 import {state,workspaceScope} from './state.js';
 import {beginPageTransition,lockPageTransition,endPageTransition} from './actions.js';
-import {activeProposal,requestBarConfirm} from './proposals.js';
+import {activeProposal,parkCurrentProposal,requestBarConfirm} from './proposals.js';
 import {fetchNoteProposals,pendingProposalPages} from './proposal-store.js';
 import {flushPendingUserRevision,refreshRevisionSeq,revisionChain,writeRevision} from './revisions.js';
 import {commitWorkspace,dbSaveTimer,noteToMarkdown,toolSaveNote} from './workspace.js';
@@ -30,8 +30,14 @@ export async function turnNotePage(action,pageId,{agent=false}={}){
   if(action==='open'&&(typeof pageId!=='string'||!pageId||pageId.length>100))throw new Error('请提供read_page目录中的有效page_id');
   if(!state.booted||!editorAdapter.getBN()||!editorAdapter.getView())throw new Error('编辑器尚未就绪，请稍后再翻页。');
   if(state.turningPage||state.switchingWorkspace||state.restoringRevision)throw new Error('正在切换，请稍后再翻页。');
-  /* 未处理的修改提案仍在暂存区：翻页/新建会换掉当前页上下文，先应用或撤销。 */
-  if(activeProposal)throw new Error('请先应用或撤销当前修改，再翻页或新建页。');
+  /* 当前页还有未审阅的提案时不能直接换页（提案与 page_id 绑定）。
+     陪伴者（agent）的多页工作流必须继续：按约定「连续修改多页 → 响应结束即完成 →
+     用户逐页审阅应用」，所以 agent 翻页时把当前页提案暂存并解绑（parkCurrentProposal），
+     让每页提案独立留存、等用户逐页审阅；用户手动翻页仍然拒绝，避免误丢未审阅修改。 */
+  if(activeProposal&&!agent)throw new Error('请先应用或撤销当前修改，再翻页或新建页。');
+  /* agent 的多页工作流：保留提案，让下面的 toolSaveNote 走「暂存」分支
+     （不写正式笔记），暂存后再 park 解绑，翻页才能在下一页独立建提案。 */
+  const pendingPark=!!activeProposal&&agent;
   if(state.generating&&!agent)throw new Error('请等回复结束，或停止生成后再翻页。');
   if(action==='open'&&pageId===state.pageId)return {ok:true,page_id:state.pageId,pages:state.pageList,session:state.session,summary:'已在目标页，保留当前未保存内容；请read_workspace后编辑。'};
   if(!bridgeAvailable())throw new Error('分页需要连接桥接服务；当前页仍可继续写。');
@@ -40,6 +46,8 @@ export async function turnNotePage(action,pageId,{agent=false}={}){
   try{
     if(!activeProposal){await flushPendingUserRevision();await revisionChain;}
     const saved=await toolSaveNote(null,true);if(!/^已(保存|更新|暂存)/.test(saved))throw new Error(saved);
+    /* 当前页提案已暂存：解绑后翻页，下一页的提案与它互不影响（用户逐页审阅）。 */
+    if(pendingPark)await parkCurrentProposal();
     /* 首次保存可能把本地草稿 session 归一到书架 session；这不是工作区切换。
        UID/页/文档代际/修订号仍一致时允许继续翻页，避免新笔记第一次新建页失败。 */
     const sameSurface=state.noteUid===scope.noteUid&&state.pageId===scope.pageId
