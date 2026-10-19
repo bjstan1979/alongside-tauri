@@ -6,6 +6,11 @@ const fs = require("fs");
 const path = require("path");
 const { tvlyCommand } = require('./alongside-skills.js');
 const { ensureSchema } = require('./alongside-db-schema.js');
+/* 纯函数收集槽：maskModelConfig / preserveStoredSecrets / validateModelConfig /
+   validatePreferences 闭包在 db 附近但自身不碰 db，是「Key 绝不下发浏览器」这条安全
+   契约的核心。挂在导出函数上供单测直接覆盖——本文件此前只能靠起真实桥接的 E2E 间接
+   跑到（行覆盖率 28%），失败信息也远不如直接单测具体。 */
+let pureHelpers = null;
 module.exports = function installRoutesCompanion({ db, route, readBody, json, HttpError, log, antigravity, ProviderError, thinkingEfforts, tasks, ferment, ROOT, secrets }){
 ensureSchema(db, ['companion']);
 route('GET','/api/inbox',async({u,res,USER})=>{
@@ -252,4 +257,26 @@ route("POST", "/api/companion-profile", async ({ req, res, USER }) => {
 });
 
 /* ---- 角色身份属于书架；接口仍以当前 note_uid 定位，避免越权猜测 bookshelf_uid ---- */
+pureHelpers = { maskModelConfig, preserveStoredSecrets, validateModelConfig, validatePreferences };
+};
+
+/* 单测入口：用最小桩跑一次安装，取回闭包内的纯函数。
+   不把 db 依赖搬到模块作用域，也不必为测掩码逻辑起真实桥接。 */
+module.exports.testPure = () => {
+  const noop = () => {};
+  const stubDb = {
+    prepare: () => ({ get: () => undefined, all: () => [], run: () => ({ changes: 0 }) }),
+    exec: noop,
+  };
+  try {
+    module.exports({
+      db: stubDb, route: noop, readBody: async () => "", json: noop,
+      HttpError: class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } },
+      log: noop, antigravity: { status: () => ({}) },
+      ProviderError: class ProviderError extends Error {}, thinkingEfforts: () => [],
+      tasks: { foreground: noop }, ferment: null, ROOT: __dirname, secrets: null,
+    });
+  } catch { /* 桩不完整时忽略安装副作用；纯函数槽在安装体内已填充 */ }
+  if (!pureHelpers) throw new Error("pure helpers were not collected; the installer threw before reaching them");
+  return pureHelpers;
 };

@@ -76,7 +76,7 @@
     "test:integrity": "node test/regression-data-integrity.js",
     "test:persistence": "node test/regression-persistence.js",
     "test:unit": "node --test test/*.test.js",
-    "test:coverage": "c8 --check-coverage --lines 72 --functions 77 --branches 74 --reporter=text-summary node --test test/*.test.js",
+    "test:coverage": "c8 --check-coverage --lines 74 --functions 79 --branches 75 --reporter=text-summary node --test test/*.test.js",
     "test:clean": "node scripts/clean-test-tmp.cjs",
     "test:clean:all": "node scripts/clean-test-tmp.cjs --all",
     "test:tts-transport": "node --test test/tts-transport.test.js",
