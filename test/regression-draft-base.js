@@ -7,10 +7,10 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=
 const {spawn}=require('node:child_process'),assert=require('node:assert/strict');
 const tb=require('./_tb');
 (async()=>{
-  const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-draft-base-'));
-  for(const f of require('./_server-files.js').ALL)fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
-  const port=await new Promise(resolve=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});
-  const base='http://127.0.0.1:'+port,token='draft-base-fixture';let child,browser,page;
+  let bridge, base, port, token;
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-draft-base-' });
+let child,browser,page;
   const api=async(p,body)=>{const r=await fetch(base+'/api/'+p,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});const data=await r.json();assert.equal(r.status,200,JSON.stringify(data));return data;};
   const until=async(fn,ms=15000)=>{const end=Date.now()+ms;while(Date.now()<end){try{if(await fn())return;}catch{}await new Promise(r=>setTimeout(r,75));}throw Error('condition timeout');};
   const ready=async()=>{await page.waitForFunction(()=>window.__alongsideBN?.ready()&&!document.querySelector('#tokModal'));await tb.waitSettled(page);};
@@ -18,9 +18,11 @@ const tb=require('./_tb');
   const text=()=>page.locator('#pmHost').innerText();
   const blockDoc=(doc,title,body)=>{const d=typeof doc==='string'?JSON.parse(doc):JSON.parse(JSON.stringify(doc));const blocks=d.blocks||[];const head=blocks.find(b=>b.type==='heading')||blocks[0];const para=blocks.find(b=>b!==head&&b.type==='paragraph')||blocks[1];if(head)head.content=[{type:'text',text:title,styles:{}}];if(para)para.content=[{type:'text',text:body,styles:{}}];return d;};
   try{
-    child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:'ignore'});
+    token='draft-base-fixture';
+    bridge=await harness.startBridge({ cwd:tmp, token, stdio:'ignore' });
+    base=bridge.base; child=bridge.child; port=bridge.port;
     await until(()=>fetch(base).then(r=>r.ok).catch(()=>false));
-    browser=await tb.launchBrowser();page=await browser.newPage({viewport:{width:1280,height:900}});page.on('pageerror',e=>console.error('PAGEERROR',e.message));page.on('console',m=>{if(m.type()==='error')console.error('CONSOLE',m.text());});
+    browser=await harness.launchBrowser();page=await browser.newPage({viewport:{width:1280,height:900}});page.on('pageerror',e=>console.error('PAGEERROR',e.message));page.on('console',m=>{if(m.type()==='error')console.error('CONSOLE',m.text());});
     await tb(page,token);await page.addInitScript(()=>localStorage.setItem('alongside.mode','quiet'));
     await page.goto(base,{waitUntil:'domcontentloaded'});await ready();
     await page.evaluate(async()=>{await setEditorHTML('<p class="note-title">同步基线</p><p>初始正文</p>');await toolSaveNote(null,true);});

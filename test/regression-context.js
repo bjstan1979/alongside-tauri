@@ -5,15 +5,17 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
 const {groups}=require('../alongside-context.js');
 async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new Promise(r=>setTimeout(r,100));}throw new Error('Context condition timed out');}
 (async()=>{
-  const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-context-'));
-  for(const f of require('./_server-files.js').ALL)fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
-  const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
-  const base='http://127.0.0.1:'+port,token='context-test-only';let child,browser,page,summaryCount=0,mode='normal',pending,arrived,requests=[];
+  let bridge, base, port, token;
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-context-' });
+let child,browser,page,summaryCount=0,mode='normal',pending,arrived,requests=[];
   const api=async(p,body)=>{const r=await fetch(base+'/api/'+p,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});const data=await r.json();assert.equal(r.status,200,JSON.stringify(data));return data;};
   try{
-    child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:'ignore'});
+    token='context-test-only';
+    bridge=await harness.startBridge({ cwd:tmp, token, stdio:'ignore' });
+    base=bridge.base; child=bridge.child; port=bridge.port;
     await until(()=>fetch(base).then(r=>r.ok).catch(()=>false));
-    browser=await tb.launchBrowser();page=await browser.newPage({viewport:{width:1440,height:960}});await tb(page,token);
+    browser=await harness.launchBrowser();page=await browser.newPage({viewport:{width:1440,height:960}});await tb(page,token);
     await page.addInitScript(()=>{localStorage.setItem('alongside.mode','quiet');if(!localStorage.getItem('alongside.cfg'))localStorage.setItem('alongside.cfg',JSON.stringify({base:location.origin+'/synthetic',key:'fixture',model:'context-test'}));});
     await page.route('**/api/chat/completions*',async route=>{
       const b=route.request().postDataJSON();requests.push(b);groups(b.messages);assert.ok(b.messages.every(m=>!m._context));

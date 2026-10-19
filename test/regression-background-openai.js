@@ -2,16 +2,17 @@
 /* 后台任务走用户配置的 OpenAI 兼容接口（1.5.1 审计项）：
    不连 Google、不读浏览器密钥，任务调度→模型请求→报告落库全链路。
    本地 mock /chat/completions，不触真实供应商。 */
-const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
-const { spawn } = require('node:child_process'), net = require('node:net'), http = require('node:http');
+const fs = require('node:fs'), path = require('node:path');
+const http = require('node:http');
 const { DatabaseSync } = require('node:sqlite');
 const assert = require('node:assert/strict');
-const root = path.resolve(__dirname, '..');
+const { freePort } = require('./_ports');
 const check = s => console.log('PASS: ' + s);
 const until = (fn, ms = 60000) => new Promise((resolve, reject) => { const end = Date.now() + ms; const t = setInterval(async () => { try { if (await fn()) { clearInterval(t); resolve(); } } catch {} if (Date.now() > end) { clearInterval(t); reject(new Error('fixture timeout')); } }, 100); });
-async function freePort() { return new Promise(resolve => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); }); }); }
+
 
 (async () => {
+  let bridge, base, token, child;
   const seen = [];
   const modelPort = await freePort();
   const modelServer = http.createServer((req, res) => {
@@ -23,10 +24,11 @@ async function freePort() { return new Promise(resolve => { const s = net.create
     });
   });
   await new Promise(r => modelServer.listen(modelPort, '127.0.0.1', r));
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'alongside-bg-openai-'));
-  for (const f of require('./_server-files.js').ALL) fs.cpSync(path.join(root, f), path.join(tmp, f), { recursive: true });
-  const port = await freePort(), base = 'http://127.0.0.1:' + port, token = 'bg-openai-fixture-owner';
-  const child = spawn(process.execPath, [path.join(tmp, 'alongside-bridge.js'), String(port)], { cwd: tmp, env: { ...process.env, ALONGSIDE_HOST: '127.0.0.1', ALONGSIDE_TOKEN: token, ALONGSIDE_TLS_KEY: '', ALONGSIDE_TLS_CERT: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-bg-openai-' });
+token='bg-openai-fixture-owner';
+  bridge=await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'] });
+  base=bridge.base; child=bridge.child;
   const log = fs.createWriteStream(path.join(tmp, 'bridge.log')); child.stdout.pipe(log); child.stderr.pipe(log);
   const api = (route, data) => fetch(base + route, { method: data === undefined ? 'GET' : 'POST', headers: { 'X-Alongside-Token': token, 'Content-Type': 'application/json' }, body: data === undefined ? undefined : JSON.stringify(data) });
   try {
