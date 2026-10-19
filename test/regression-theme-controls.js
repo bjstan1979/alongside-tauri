@@ -4,18 +4,19 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=
 const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=require('./_tb'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
 (async()=>{
-  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-theme-controls-'));
-  for(const f of fs.readdirSync(root).filter(f=>/^alongside-.*\.(?:js|css|html)$/.test(f)))fs.copyFileSync(path.join(root,f),path.join(tmp,f));
-  for(const dir of ['vendor','bn-assets'])fs.cpSync(path.join(root,dir),path.join(tmp,dir),{recursive:true});
-  const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
-  const base='http://127.0.0.1:'+port,token='theme-controls-fixture';
-  const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:['ignore','pipe','pipe']});
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-theme-controls-' });
+
+
+  const token='theme-controls-fixture';
+  const bridge=await harness.startBridge({ cwd:tmp, token:'theme-controls-fixture', stdio:['ignore','pipe','pipe'] });
+  const base=bridge.base, child=bridge.child, port=bridge.port;
   const log=fs.createWriteStream(path.join(tmp,'bridge.log'));child.stdout.pipe(log);child.stderr.pipe(log);
   const api=async(route,body)=>{const r=await fetch(base+'/api/'+route,{method:'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw new Error(JSON.stringify(d));return d;};
   let browser;
   try{
-    for(let i=0;i<100;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
-    browser=await tb.launchBrowser();
+
+    browser=await harness.launchBrowser();
     const page=await (await browser.newContext({viewport:{width:1440,height:960},reducedMotion:'reduce'})).newPage();
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.route(/https?:\/\/(?!127\.0\.0\.1|localhost)/,r=>r.abort());

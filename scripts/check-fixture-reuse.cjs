@@ -38,7 +38,7 @@ const MIGRATED = [
 ];
 
 /* 手写引导的存量基线：只许减少。改小之后不允许再调大。 */
-const MIGRATION_BASELINE = 79;   // 2026-10-19 实测：persistence/formatting/insights/data-integrity/protection/admin/antigravity 迁移后 79 个
+const MIGRATION_BASELINE = 68;   // 2026-10-19 实测：批量迁移 11 套（voice-player/title-xss/timeout-retry/skills-offline/session-switch/review-staged/outbox-window/page-move/theme-controls/page-links/turn-withdrawal）后 68 个
 
 function inspect(name) {
   const source = fs.readFileSync(path.join(TEST_DIR, name), "utf8");

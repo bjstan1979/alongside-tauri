@@ -7,14 +7,19 @@
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=require('./_tb');
 (async()=>{
-  const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-skills-offline-'));
-  for(const f of [...fs.readdirSync(root).filter(f=>/^alongside-.*\.(?:js|css|html)$/.test(f)),'bn-assets','vendor'])fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
-  const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});}),base='http://127.0.0.1:'+port,token='skills-offline-fixture';
-  let child,browser,page;const errors=[];
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-skills-offline-' });
+
+
+  let browser,page;const errors=[];
   try{
-    child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:'ignore'});
-    for(let i=0;i<100;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
-    browser=await tb.launchBrowser();page=await browser.newPage({viewport:{width:1440,height:960}});page.on('pageerror',e=>errors.push(e.message));await tb(page,token);
+    const token='skills-offline-fixture';
+
+
+ const bridge=await harness.startBridge({ cwd:tmp, token:'skills-offline-fixture', stdio:'ignore' });
+    const base=bridge.base, child=bridge.child, port=bridge.port;
+
+    browser=await harness.launchBrowser();page=await browser.newPage({viewport:{width:1440,height:960}});page.on('pageerror',e=>errors.push(e.message));await tb(page,token);
     await page.addInitScript(()=>localStorage.setItem('alongside.cfg',JSON.stringify({base:location.origin+'/model',key:'fixture',model:'test'})));
     await page.route('**/api/chat/completions*',route=>route.fulfill({json:{choices:[{message:{role:'assistant',content:'好。'},finish_reason:'stop'}]}}));
     await page.goto(base,{waitUntil:'commit'});await tb.waitSettled(page);
@@ -36,7 +41,8 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
     assert.deepEqual(errors,[], '页面无脚本错误');
     console.log('PASS: 技能库环境失联降级——错误可见、运行环境下拉仍在、可切回本机并载入列表；evidence: '+tmp);
   }finally{
-    await browser?.close();child?.kill();
+    await browser?.close();
+    try{ if(bridge.child.exitCode===null){const done=new Promise(r=>bridge.child.once('exit',r));bridge.child.kill('SIGTERM');await done;} }catch{}
     try{fs.rmSync(tmp,{recursive:true,force:true});}catch(e){}
   }
 })().catch(e=>{console.error('FAIL:',e.message);process.exit(1);});

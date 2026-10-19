@@ -6,18 +6,19 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),ass
 const tb=require('./_tb');
 const root=path.resolve(__dirname,'..');
 (async()=>{
-  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-page-move-'));
-  for(const f of fs.readdirSync(root).filter(f=>/^alongside-.*\.(?:js|css|html)$/.test(f)))fs.copyFileSync(path.join(root,f),path.join(tmp,f));
-  for(const dir of ['vendor','bn-assets'])fs.cpSync(path.join(root,dir),path.join(tmp,dir),{recursive:true});
-  const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
-  const base='http://127.0.0.1:'+port,token='page-move-fixture';
-  const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:['ignore','pipe','pipe']});
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-page-move-' });
+
+
+  const token='page-move-fixture';
+  const bridge=await harness.startBridge({ cwd:tmp, token:'page-move-fixture', stdio:['ignore','pipe','pipe'] });
+  const base=bridge.base, child=bridge.child, port=bridge.port;
   const log=fs.createWriteStream(path.join(tmp,'bridge.log'));child.stdout.pipe(log);child.stderr.pipe(log);
   const api=async(route,body)=>{const r=await fetch(base+'/api/'+route,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});return {status:r.status,data:await r.json()};};
   let browser;
   try{
-    for(let i=0;i<100;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
-    browser=await tb.launchBrowser();
+
+    browser=await harness.launchBrowser();
     const page=await (await browser.newContext({viewport:{width:1280,height:900},reducedMotion:'reduce'})).newPage();
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await tb(page,token);

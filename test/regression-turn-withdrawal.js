@@ -4,15 +4,20 @@ const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'
 const {groups}=require('../alongside-context.js');
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
- const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-withdraw-'));
- for(const f of fs.readdirSync(root).filter(f=>/^alongside-.*\.(js|css|html)$/.test(f)).concat(['vendor','bn-assets']))fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
- const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});}),base='http://127.0.0.1:'+port,token='withdraw-fixture';
+  const token='withdraw-fixture';
+  let base, port;
+ const harness=require('./_harness');
+ const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-withdraw-' });
+
+
  let child,browser;const requests=[];
- async function start(){child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:'ignore'});for(let i=0;i<100;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))return;await delay(100);}throw Error('bridge failed');}
+ let fixedPort=null;
+ const start=async()=>{const b=await harness.startBridge({ cwd:tmp, token, stdio:'ignore', port:fixedPort });fixedPort=b.port;child=b.child;base=b.base;port=b.port;};
+
  async function api(route,body,expected=200,auth=token){const r=await fetch(base+'/api/'+route,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':auth,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});const d=await r.json();assert.equal(r.status,expected,JSON.stringify(d));return d;}
  async function stop(){const stopped=new Promise(r=>child.once('exit',r));child.kill();await stopped;}
  try{
-  await start();browser=await tb.launchBrowser();
+  await start();browser=await harness.launchBrowser();
   async function open(){const p=await browser.newPage({viewport:{width:1280,height:900}});await tb(p,token);await p.addInitScript(()=>localStorage.setItem('alongside.mode','quiet'));await p.route('**/api/chat/completions*',async route=>{const b=route.request().postDataJSON();groups(b.messages);requests.push(b);await route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({choices:[{delta:{content:'下一轮正常回复'},finish_reason:'stop'}]})+'\n\ndata: [DONE]\n\n'});});await p.goto(base,{waitUntil:'domcontentloaded'});await tb.waitSettled(p);return p;}
   const p=await open();await p.evaluate(async()=>{await toolNewNote('撤回测试');await setEditorHTML('<h1>撤回测试</h1><p>已经完成的正文修改必须保留。</p>');await toolSaveNote(null,true);await saveModelConfig({base:location.origin+'/withdraw-model',key:'synthetic',model:'fixture'});});
   const scope=await p.evaluate(()=>({note_uid:state.noteUid,session:state.session}));

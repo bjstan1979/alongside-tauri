@@ -3,15 +3,17 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=
 const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=require('./_tb');
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
- const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-page-links-'));
- for(const f of fs.readdirSync(root).filter(f=>/^alongside-.*\.(js|css|html)$/.test(f)).concat(['vendor','bn-assets']))fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
- const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});}),base='http://127.0.0.1:'+port,token='links-fixture';
+  let base, port, token='links-fixture';
+ const harness=require('./_harness');
+ const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-page-links-' });
+
+
  let child,browser;const errors=[];
  async function api(route,body){const r=await fetch(base+'/api/'+route,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});assert.equal(r.status,200);return r.json();}
  try{
- child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:'ignore'});
- for(let i=0;i<100;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await delay(100);}
- browser=await tb.launchBrowser();const p=await browser.newPage({viewport:{width:1280,height:900}});await tb(p,token);p.on('pageerror',e=>errors.push(e.message));await p.goto(base,{waitUntil:'domcontentloaded'});await tb.waitSettled(p);await tb.toggleTail(p);/*尾部面板默认收起,开启后再测*/
+ const bridge=await harness.startBridge({ cwd:tmp, token:'links-fixture', stdio:'ignore' });
+  base=bridge.base; child=bridge.child; port=bridge.port;
+ browser=await harness.launchBrowser();const p=await browser.newPage({viewport:{width:1280,height:900}});await tb(p,token);p.on('pageerror',e=>errors.push(e.message));await p.goto(base,{waitUntil:'domcontentloaded'});await tb.waitSettled(p);await tb.toggleTail(p);/*尾部面板默认收起,开启后再测*/
  const a=await p.evaluate(async()=>{await toolNewNote('甲本');await setEditorHTML('<h1>甲本</h1><p><strong>选择这句话作为链接</strong></p>');await toolSaveNote(null,true);const uid=state.noteUid;await turnNotePage('create');await setEditorHTML('<h1>甲的第二页</h1><p>本页目标</p>');await toolSaveNote(null,true);return {uid,page:state.pageId};});
  const b=await p.evaluate(async()=>{await toolNewNote('乙本');await setEditorHTML('<h1>乙本</h1><p>乙首页</p>');await toolSaveNote(null,true);const uid=state.noteUid;await turnNotePage('create');await setEditorHTML('<h1>乙的第二页</h1><p>跨本目标</p>');await toolSaveNote(null,true);return {uid,page:state.pageId};});
  const loaded=await p.evaluate(uid=>toolLoadNote(uid,'page-1'),a.uid);
