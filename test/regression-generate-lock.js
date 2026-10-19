@@ -9,14 +9,18 @@
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),tb=require('./_tb');
 (async()=>{
-  const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-gen-lock-'));
-  for(const f of [...fs.readdirSync(root).filter(f=>/^alongside-.*\.(?:js|css|html)$/.test(f)),'bn-assets','vendor'])fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
-  const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});}),base='http://127.0.0.1:'+port,token='gen-lock-fixture';
+  let bridge, base, port, token;
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-gen-lock-' });
+
+
   let child,browser,page;const errors=[];
   try{
-    child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:'ignore'});
-    for(let i=0;i<100;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
-    browser=await tb.launchBrowser();
+    token='gen-lock-fixture';
+    bridge=await harness.startBridge({ cwd:tmp, token:'gen-lock-fixture', stdio:'ignore' });
+    base=bridge.base; child=bridge.child; port=bridge.port;
+
+    browser=await harness.launchBrowser();
     page=await browser.newPage({viewport:{width:1440,height:960}});
     page.on('pageerror',e=>errors.push(e.message));
     await tb(page,token);

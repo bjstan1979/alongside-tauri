@@ -4,9 +4,11 @@
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net');
 const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=require('./_tb');
 (async()=>{
-  const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-i18n-'));
-  for(const f of [...fs.readdirSync(root).filter(f=>/^alongside-.*\.(?:js|css|html)$/.test(f)),'bn-assets','vendor'])fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
-  const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});}),base='http://127.0.0.1:'+port,token='i18n-fixture';
+  let bridge, base, port, token;
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-i18n-' });
+
+
   let child,browser,page;const errors=[];let failed=0;
   const check=(name,ok,extra)=>{console.log((ok?'  ✓ ':'  ✗ ')+name+(ok?'':' —— '+JSON.stringify(extra)));if(!ok)failed++;};
   const ui=()=>page.evaluate(()=>({
@@ -19,9 +21,11 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
     localePressed:{zh:document.querySelector('#localeZhBtn')?.getAttribute('aria-pressed'),en:document.querySelector('#localeEnBtn')?.getAttribute('aria-pressed')},
   }));
   try{
-    child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:'ignore'});
-    for(let i=0;i<100;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
-    browser=await tb.launchBrowser();
+    token='i18n-fixture';
+    bridge=await harness.startBridge({ cwd:tmp, token:'i18n-fixture', stdio:'ignore' });
+    base=bridge.base; child=bridge.child; port=bridge.port;
+
+    browser=await harness.launchBrowser();
     page=await browser.newPage({viewport:{width:1280,height:800}});page.on('pageerror',e=>errors.push(e.message));
     await tb(page,token);
     await page.goto(base,{waitUntil:'commit'});await tb.waitSettled(page);await page.waitForTimeout(600);

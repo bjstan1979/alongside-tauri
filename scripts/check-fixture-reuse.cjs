@@ -38,18 +38,26 @@ const MIGRATED = [
 ];
 
 /* 手写引导的存量基线：只许减少。改小之后不允许再调大。 */
-const MIGRATION_BASELINE = 68;   // 2026-10-19 实测：批量迁移 11 套（voice-player/title-xss/timeout-retry/skills-offline/session-switch/review-staged/outbox-window/page-move/theme-controls/page-links/turn-withdrawal）后 68 个
+const MIGRATION_BASELINE = 60;   // 2026-10-19 实测：批量迁移 8 套后 60 个（listen(0) 对 mock 服务豁免后计数）
+
+/* listen(0) 本身不是反模式：假 SSE / mock 模型服务也这么起本地端口。
+   真正的反模式是「用 listen(0) 猜桥接端口再 spawn 桥接」。已迁移到 _harness
+   的套件由 startBridge 统一分配端口，其中的 listen(0) 一律视为 mock 服务。 */
+const HARNESS_EXEMPT = [/s\.listen\(0,\s*'127\.0\.0\.1'/];
 
 function inspect(name) {
   const source = fs.readFileSync(path.join(TEST_DIR, name), "utf8");
   const lines = source.split("\n");
+  const usesHarness = /require\(['"]\.\/_harness['"]\)/.test(source);
   const hits = [];
   for (const pattern of PATTERNS) {
+    const exempt = usesHarness && HARNESS_EXEMPT.some(p => p.source === pattern.source);
+    if (exempt) continue;
     lines.forEach((line, index) => {
       if (pattern.test(line)) hits.push({ line: index + 1, pattern: pattern.source.slice(0, 40), text: line.trim().slice(0, 90) });
     });
   }
-  return { name, hits, usesHarness: /require\(['"]\.\/_harness['"]\)/.test(source) };
+  return { name, hits, usesHarness };
 }
 
 const files = fs.readdirSync(TEST_DIR).filter(name => name.endsWith(".js") && !name.startsWith("_")).sort();

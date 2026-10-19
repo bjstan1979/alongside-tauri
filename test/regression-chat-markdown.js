@@ -5,16 +5,17 @@ const {spawn}=require('node:child_process');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),http=require('node:http');
 const assert=require('node:assert/strict'),tb=require('./_tb');
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
-const listen=s=>new Promise(r=>s.listen(0,'127.0.0.1',()=>r(s.address().port)));
+
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 const markdown='# 一起读这一段\n\n**留住重点**，也给*疑问*一点空间。~~旧想法~~\n下一行仍然保留。读**《书》**后，这是**“重点”**。\n\n> 阅读不是赶路。\n\n1. 看见细节\n   - 回到原文\n2. 留下自己的理解\n\n- [x] 已读\n- [ ] 待讨论\n\n| 线索 | 理解 |\n| --- | --- |\n| 人物 | 细微的转变 |\n\n```js\nconst title = "<红楼梦>";\n'+ 'const long = "'+ '中文 long '.repeat(25)+'";\n```\n\n[资料](https://example.com/book)';
+const listen=s=>new Promise(r=>s.listen(0,'127.0.0.1',()=>r(s.address().port)));
 (async()=>{
-  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-chat-markdown-'));
-  for(const f of require('./_server-files.js').ALL)
-    fs.cpSync(path.join(__dirname,'..',f),path.join(tmp,f),{recursive:true});
-  const probe=http.createServer(),port=await listen(probe);await new Promise(r=>probe.close(r));
-  const token='markdown-isolated-test',base='http://127.0.0.1:'+port;
-  const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:'ignore'});
+  let bridge, base, port, token, child;
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-chat-markdown-' });
+  token='markdown-isolated-test';
+  bridge=await harness.startBridge({ cwd:tmp, token:'markdown-isolated-test', stdio:'ignore' });
+  base=bridge.base; child=bridge.child; port=bridge.port;
   let browser,pending,mode='complete',requests=[];
   const chunk=(res,text)=>res.write('data: '+JSON.stringify({choices:[{delta:{content:text}}]})+'\n\n');
   const mock=http.createServer((req,res)=>{
@@ -31,7 +32,7 @@ const markdown='# 一起读这一段\n\n**留住重点**，也给*疑问*一点�
   const check=(name,ok)=>{assert.ok(ok,name);console.log('PASS: '+name);};
   try{
     for(let i=0;i<100;i++){if(await fetch(base+'/alongside-notes.html').then(r=>r.ok).catch(()=>false))break;await delay(100);}
-    browser=await tb.launchBrowser();
+    browser=await harness.launchBrowser();
     const page=await browser.newPage({viewport:{width:1440,height:960}}),errors=[],remoteImages=[];
     page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(15000);
     await page.route('https://tracking.invalid/**',r=>{remoteImages.push(r.request().url());return r.abort();});

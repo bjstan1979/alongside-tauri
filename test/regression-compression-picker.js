@@ -2,13 +2,17 @@
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=require('node:net'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=require('./_tb');
 (async()=>{
- const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-compression-picker-'));
- for(const f of fs.readdirSync(root).filter(f=>/^alongside-.*\.(js|css|html)$/.test(f)).concat(['vendor','bn-assets']))fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
- const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});}),base='http://127.0.0.1:'+port,token='picker-fixture';let child,browser;
+  let bridge, base, port, token, browser, child;
+ const harness=require('./_harness');
+ const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-compression-picker-' });
+
+
  try{
- child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:'ignore'});
- for(let i=0;i<100;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
- browser=await tb.launchBrowser();const p=await browser.newPage({viewport:{width:1280,height:900}});await tb(p,token);
+ token='picker-fixture';
+ bridge=await harness.startBridge({ cwd:tmp, token:'picker-fixture', stdio:'ignore' });
+ base=bridge.base; child=bridge.child; port=bridge.port;
+
+ browser=await harness.launchBrowser();const p=await browser.newPage({viewport:{width:1280,height:900}});await tb(p,token);
  let connected=true,fail=false,models=[{id:'gemini-fixture-low',name:'Gemini Fixture (Low)',thinking_efforts:['low','high']},{id:'gemini-fixture-high',name:'Gemini Fixture (High)',thinking_efforts:['low','high']}],forced=0;
  await p.route('**/api/antigravity/status',r=>r.fulfill({json:{connected,needsLogin:!connected}}));
  await p.route('**/api/antigravity/models*',r=>{if(r.request().url().includes('refresh=1'))forced++;return r.fulfill(fail?{status:503,json:{error:'暂时不可用'}}:{json:{models}});});
