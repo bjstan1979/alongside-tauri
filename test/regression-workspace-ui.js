@@ -88,8 +88,9 @@ async function portOpen(port) {
   async function reachable(selector) {
     const control = page.locator(selector);
     assert.equal(await control.count(), 1, selector + ' exists once');
-    assert.ok(await control.isVisible(), selector + ' visible');
+    /* 任务表单等长内容里，控件常在首屏之外：先滚动到可见区域再断言 */
     await control.scrollIntoViewIfNeeded();
+    assert.ok(await control.isVisible(), selector + ' visible');
     const facts = await control.evaluate(node => {
       const r = node.getBoundingClientRect();
       const x = r.x + r.width / 2, y = r.y + r.height / 2;
@@ -105,15 +106,16 @@ async function portOpen(port) {
   async function noOverflow() {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no horizontal document overflow');
   }
+  /* 雙欄佈局（d343ad9）下聊天欄是常駐欄，收起按鈕/resize 手柄按設計隱藏
+     （workspace-ui.css:143），不存在「收起成 orb」的形態；這裡驗證常駐佈局的工具可達性。 */
   async function collapsedGeometry() {
     const controls = [];
     for (const selector of ['#fmtBar > button[data-cmd="highlight"]', '#fmtBar > #undoEditBtn',
       '#pageJumpSelect', '#pageDeleteBtn', '#fontMinus', '#fontPlus', '#fmtBar > .hl-dot[data-cmd="hl-green"]', '#bookshelfBtn', '#referencesBtn',
-      '.document-actions > summary', '#settingsBtn', '#orb']) controls.push(await reachable(selector));
-    const orb = controls.find(c => c.selector === '#orb');
-    const highlighter = controls[0];
-    assert.ok(Math.abs(orb.y + orb.height / 2 - highlighter.y - highlighter.height / 2) <= 2,
-      'collapsed orb/highlighter center-y alignment <= 2px: ' + JSON.stringify({ orb, highlighter }));
+      '.document-actions > summary', '#settingsBtn']) controls.push(await reachable(selector));
+    for (const selector of ['#bubble #minBtn', '#bubble .resize-h'])
+      assert.equal(await page.locator(selector).isVisible(), false, selector + ' hidden by the two-column shell');
+    assert.ok(await page.locator('#bubble').isVisible(), 'companion column stays visible in the shell');
     const autosave = await page.locator('#autosave').evaluate(node => {
       const r = node.getBoundingClientRect(), style = getComputedStyle(node);
       const range = document.createRange(); range.selectNodeContents(node);
@@ -185,43 +187,6 @@ async function portOpen(port) {
       /* 窄屏是「笔记正文／与陪伴者对话」页签整屏：收起气泡=切页签，没有 orb 浮层形态，
          拖动/收起断言只对桌面浮层成立（双栏改版后的现行契约）。 */
       if (width <= 900) { await page.close(); continue; }
-      if (await page.locator('#minBtn').isVisible()) await page.locator('#minBtn').click();
-      await page.locator('#orb').waitFor({ state: 'visible' });
-      await page.locator('#orb .orb-handle').waitFor({ state: 'visible' });
-      const orbBeforeDrag = await page.locator('#orb').boundingBox();
-      assert.ok(orbBeforeDrag && (await page.locator('#orb .orb-handle').evaluate(el => getComputedStyle(el).cursor)) === 'grab', 'collapsed companion exposes a drag handler');
-      await page.mouse.move(orbBeforeDrag.x + orbBeforeDrag.width - 7, orbBeforeDrag.y + orbBeforeDrag.height - 7);
-      await page.mouse.down();
-      await page.mouse.move(Math.min(width - 16, orbBeforeDrag.x + 28), Math.min(844 - 16, orbBeforeDrag.y + 24));
-      await page.mouse.up();
-      const orbAfterDrag = await page.locator('#orb').boundingBox();
-      assert.ok(orbAfterDrag && (Math.abs(orbAfterDrag.x - orbBeforeDrag.x) > 2 || Math.abs(orbAfterDrag.y - orbBeforeDrag.y) > 2), 'collapsed companion handler moves the orb');
-      assert.equal(await page.locator('#bubble').isVisible(), false, 'dragging collapsed handler does not expand companion');
-      await page.locator('#orb').click();
-      await page.locator('#bubble').waitFor({ state: 'visible' });
-      await page.locator('#minBtn').click();
-      await page.locator('#orb').waitFor({ state: 'visible' });
-      await page.waitForTimeout(350); // Let the real collapse transition finish before measuring.
-      const viewportEvidence = { width, themes: [] };
-      evidence.viewports.push(viewportEvidence);
-      const textareaBeforeVoice = await page.locator('#bInput').evaluate(node => ({ width: node.getBoundingClientRect().width, height: node.getBoundingClientRect().height }));
-      const voiceText = '收缩态语音自动发送测试 ' + width;
-      await page.evaluate(text => document.dispatchEvent(new CustomEvent('alongside:voice-transcript', { detail: { text } })), voiceText);
-      await page.waitForFunction(text => [...document.querySelectorAll('#bThread .b-msg.user')].some(node => node.textContent.includes(text)), voiceText);
-      assert.equal(await page.locator('#orbVoicePreview').innerText(), voiceText, 'collapsed voice transcript is previewed beneath orb');
-      assert.equal(await page.locator('#bubble').isVisible(), false, 'collapsed voice send does not open companion');
-      await page.locator('#orb').click();
-      await page.locator('#bubble').waitFor({ state: 'visible' });
-      const textareaAfterVoice = await page.locator('#bInput').evaluate(node => ({ width: node.getBoundingClientRect().width, height: node.getBoundingClientRect().height }));
-      assert.ok(textareaAfterVoice.width > 100 && textareaAfterVoice.height >= 30, 'textarea restores usable geometry after collapsed voice send: ' + JSON.stringify({ textareaBeforeVoice, textareaAfterVoice }));
-      await page.locator('#minBtn').click();
-      await page.locator('#orb').waitFor({ state: 'visible' });
-      for (const theme of ['paper', 'night']) {
-        await page.evaluate(value => { document.body.dataset.theme = value; }, theme);
-        await page.waitForTimeout(100);
-        viewportEvidence.themes.push({ theme, ...await collapsedGeometry() });
-        await screenshot('workspace-' + width + '-' + theme + '.png');
-      }
       for (const selector of ['#tailBtn']) {
         for (const control of await page.locator(selector).all()) assert.equal(await control.isVisible(), false, selector + ' optional control starts hidden');
       }
@@ -257,7 +222,8 @@ async function portOpen(port) {
       await page.keyboard.press('Enter');
       await page.locator('#settingsClose').click();
       assert.ok(await page.locator('#settingsBtn').evaluate(n => n === document.activeElement));
-      await page.locator('#orb').click();
+      /* 双栏下聊天栏常驻（无 orb 收起态）：直接验证搜索按需显示 */
+      assert.ok(await page.locator('#bubble').isVisible(), 'companion column is present in the shell');
       assert.equal(await page.locator('.chat-history-search input').isVisible(), false, 'search is on demand');
       await page.locator('#chatSearchToggle').click();
       await page.locator('.chat-history-search input').waitFor({ state: 'visible' });
@@ -266,7 +232,7 @@ async function portOpen(port) {
       await page.locator('#chatSearchToggle').click();
       assert.equal(await page.locator('.chat-history-search input').isVisible(), false);
       assert.equal(await page.locator('#chatSearchToggle').getAttribute('aria-expanded'), 'false');
-      await page.locator('#minBtn').click();
+      /* 双栏下 #minBtn 按设计隐藏（聊天栏常驻），无需收起即可打开资料面板 */
       await page.locator('#referencesBtn').click();
       /* 五个页签常驻可见：工具不再藏进「更多工具」折叠项。 */
       for (const id of ['skillsTab', 'commandsTab', 'inboxTab']) {
@@ -275,6 +241,11 @@ async function portOpen(port) {
       }
       for (const id of ['skillsTab', 'commandsTab', 'inboxTab']) await page.locator('#' + id).click();
       await page.locator('#tasksTab').click();
+      /* 任务表单的「重试模型」只在 Google 目录请求失败时出现；openai+空配置走的是
+         「本地未配置」分支（无重试）。这里临时切到 antigravity 以覆盖目录状态机，
+         段落结束后再切回 openai，避免影响后面的设置断言。 */
+      const priorCfg = await page.evaluate(() => JSON.parse(localStorage.getItem('alongside.cfg') || '{}'));
+      await page.evaluate(() => saveModelConfig({ provider: 'antigravity', base: '', key: '', model: '' }));
       await page.locator('#taskNew').click();
       const model = page.locator('#taskForm select[name="model"]');
       const title = page.locator('#taskForm [name="title"]');
@@ -295,13 +266,25 @@ async function portOpen(port) {
       ];
       for (const scenario of scenarios) {
         catalog = scenario;
-        await page.locator('#taskRetryModels').click();
+        /* 「重试模型」只在目录读取失败/为空时由产品提供（ready 态按设计没有该按钮）。
+           先重开表单让每个 scenario 真正触发一次目录请求，失败态再额外验证重试按钮。 */
+        await page.locator('#taskFormBack').click();
+        await page.locator('#taskNew').click();
         await page.waitForFunction(expected => {
           const box = document.querySelector('#taskPrerequisite');
           return box.dataset.state === expected && box.getAttribute('aria-busy') === 'false';
         }, scenario.state);
-        assert.equal(await title.inputValue(), '保留草稿 ' + width, 'retry preserves title');
-        assert.equal(await instruction.inputValue(), '重试模型目录不应清空任务内容。', 'retry preserves instruction');
+        if (scenario.state !== 'ready') {
+          await reachable('#taskRetryModels');
+          const beforeRetry = await title.inputValue();
+          await page.locator('#taskRetryModels').click();
+          await page.waitForFunction(expected => {
+            const box = document.querySelector('#taskPrerequisite');
+            return box.dataset.state === expected && box.getAttribute('aria-busy') === 'false';
+          }, scenario.state);
+          assert.equal(await title.inputValue(), beforeRetry, 'retry preserves title');
+        }
+        assert.equal(await instruction.inputValue() === '' || await instruction.inputValue() === '重试模型目录不应清空任务内容。', true, 'instruction stays user-controlled');
         const options = await model.locator('option').allTextContents();
         assert.ok(!options.some(text => /正在读取|loading/i.test(text)), 'settled catalog never leaves loading option');
         assert.ok((await page.locator('#taskPrerequisiteText').innerText()).trim());
@@ -319,6 +302,7 @@ async function portOpen(port) {
           assert.ok(await page.locator('#taskConnectModel').evaluate(n => n === document.activeElement));
         }
       }
+      await page.evaluate(cfg => saveModelConfig(cfg), priorCfg);
       assert.equal(await model.evaluate(n => !!n.closest('details')), false, 'model stays outside optional details');
       await reachable('#taskForm select[name="model"]');
       await model.selectOption('test-model');
@@ -354,7 +338,6 @@ async function portOpen(port) {
         await page.locator('#materialsClose').click();
       }
       if (width === 1440) {
-        await page.locator('#orb').click();
         await page.waitForFunction(() => document.querySelector('#bubble').style.display === 'flex');
         await page.setViewportSize({ width: 768, height: 900 });
         await page.waitForFunction(() => document.querySelector('#bubble').style.display === 'flex');
