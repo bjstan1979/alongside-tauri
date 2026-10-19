@@ -17,7 +17,6 @@ const net = require('node:net');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
 const tb = require('./_tb');
-const { ALL } = require('./_server-files');
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function eventually(probe, message) {
@@ -38,33 +37,20 @@ async function portOpen(port) {
 }
 
 (async () => {
-  const root = path.resolve(__dirname, '..');
+  const harness = require('./_harness');
+  /* evidence 目录与夹具分离：截图/evidence.json 留在 evidenceDir，夹具可整体丢弃 */
   const evidenceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'alongside-workspace-ui-'));
-  const fixture = path.join(evidenceDir, 'fixture');
-  fs.mkdirSync(fixture);
-  for (const file of ALL) fs.cpSync(path.join(root, file), path.join(fixture, file), { recursive: true });
+  const fixture = harness.fixtureDir({ kind: 'full', prefix: 'alongside-workspace-fixture-' });
   const home = path.join(fixture, 'home');
-  fs.mkdirSync(home);
-  const port = await new Promise((resolve, reject) => {
-    const server = net.createServer();
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const value = server.address().port;
-      server.close(error => error ? reject(error) : resolve(value));
-    });
-  });
-  const base = 'http://127.0.0.1:' + port;
+  fs.mkdirSync(home, { recursive: true });
   const token = 'workspace-ui-isolated-fixture';
   const evidence = { viewports: [], catalogs: [], screenshots: [], pageErrors: [], blockedModelRequests: [], cleanup: {} };
   const sanitize = value => String(value).split(token).join('[fixture-token]').replace(/Bearer\s+[^\s"']+/gi, 'Bearer [redacted]');
   const record = () => fs.writeFileSync(path.join(evidenceDir, 'evidence.json'), JSON.stringify(evidence, null, 2));
   console.log('Workspace UI evidence: ' + evidenceDir);
-  const child = spawn(process.execPath, [path.join(fixture, 'alongside-bridge.js'), String(port)], {
-    cwd: fixture,
-    env: { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, '.config'),
-      ALONGSIDE_HOST: '127.0.0.1', ALONGSIDE_TOKEN: token, ALONGSIDE_DATA_DIR: fixture },
-    stdio: ['ignore', 'pipe', 'pipe']
-  });
+  const boot = await harness.startBridge({ cwd: fixture, token, stdio: ['ignore', 'pipe', 'pipe'],
+    env: { HOME: home, XDG_CONFIG_HOME: path.join(home, '.config') } });
+  const base = boot.base, port = boot.port, child = boot.child;
   // Keep bounded diagnostics, not raw bridge output (which may contain auth material).
   let bridgeOutput = '', spawnError;
   child.on('error', error => { spawnError = error; });

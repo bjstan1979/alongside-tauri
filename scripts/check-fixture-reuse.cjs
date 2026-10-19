@@ -38,7 +38,15 @@ const MIGRATED = [
 ];
 
 /* 手写引导的存量基线：只许减少。改小之后不允许再调大。 */
-const MIGRATION_BASELINE = 9;   // 2026-10-19 实测：https/migrate/longrun/desktop 等收口后余 9 处（均已在 EXEMPT 或待办里说明）
+const MIGRATION_BASELINE = 0;   // 2026-10-19：全部套件已达 harness 或显式 EXEMPT，新增手写引导一律失败
+
+/* 明确豁免：这些套件的引导形状与 harness 的假设冲突，硬套只会掩盖问题。
+   豁免必须写清原因，并且仍受「新增手写引导」门禁约束（不在名单里的新文件一律算违规）。 */
+const EXEMPT = {
+  "regression-desktop.js": "被测对象就是 Electron server-runner 自己的启动器：它 spawn 后要从 stdout 解析 token 与 port，用 harness 会把待测逻辑替换掉",
+  "regression-multipage-proposals.js": "需要 git archive 取历史 ref 作为运行时副本（对比旧版本的多页提案行为），fixtureDir 只能物化当前工作树",
+  "bridge-longrun.test.js": "长跑 chaos：固定端口供 chaos 代理持续指向，且 SIGKILL 后要在同一端口重启并采样 RSS/stderr",
+};
 
 /* listen(0) 本身不是反模式：假 SSE / mock 模型服务也这么起本地端口。
    真正的反模式是「用 listen(0) 猜桥接端口再 spawn 桥接」。已迁移到 _harness
@@ -62,7 +70,8 @@ function inspect(name) {
 
 const files = fs.readdirSync(TEST_DIR).filter(name => name.endsWith(".js") && !name.startsWith("_")).sort();
 const results = files.map(inspect);
-const manual = results.filter(result => result.hits.length);
+const manual = results.filter(result => result.hits.length && !EXEMPT[result.name]);
+const exempted = results.filter(result => result.hits.length && EXEMPT[result.name]);
 const viaHarness = results.filter(result => result.usesHarness);
 
 const problems = [];
@@ -71,6 +80,11 @@ for (const name of MIGRATED) {
   if (!result) { problems.push(name + "：在 MIGRATED 名单里但文件不存在"); continue; }
   if (!result.usesHarness) problems.push(name + "：已登记迁移到 _harness，但源码里没有 require('./_harness')");
   if (result.hits.length) problems.push(name + "：已迁移到 _harness，却仍有手写引导（第 " + result.hits.map(h => h.line).join("、") + " 行）");
+}
+for (const [name, reason] of Object.entries(EXEMPT)) {
+  const result = results.find(entry => entry.name === name);
+  if (!result) { problems.push("EXEMPT 名单里的 " + name + " 不存在了，请同步删除该豁免"); continue; }
+  if (!result.hits.length) problems.push("EXEMPT 名单里的 " + name + " 已无手写引导，请从豁免中移除（" + reason.slice(0, 20) + "…）");
 }
 if (manual.length > MIGRATION_BASELINE) {
   problems.push("手写引导套件数为 " + manual.length + "，超过基线 " + MIGRATION_BASELINE + "；新套件请用 test/_harness.js");
@@ -82,6 +96,7 @@ if (report) {
   for (const entry of manual.sort((a, b) => b.hits.length - a.hits.length)) {
     console.log("  " + entry.name + "（" + entry.hits.length + " 处）");
   }
+  for (const entry of exempted) console.log("  豁免 " + entry.name + "：" + EXEMPT[entry.name]);
 }
 
 if (problems.length) {

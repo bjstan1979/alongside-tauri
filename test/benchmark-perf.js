@@ -15,36 +15,32 @@
    不是门禁：数字用于对照（docs/perf-baseline.md），回归感知靠对比历史基线。
    用法：node docs/benchmark-perf.js [--json <输出路径>] */
 const { chromium } = require("playwright");
-const { spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { execSync } = require("child_process");
 const ROOT = path.join(__dirname, "..");
 const DocumentCodec = require(path.join(ROOT, "alongside-core.js"));
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-perf-"));
-/* 全量 glob 拷贝（交接单 P1-3）：显式清单唯独遗漏 ferment-context.js，
-   ferment.js 顶层 require 缺它即崩；glob 一劳永逸。 */
-for(const f of [...fs.readdirSync(ROOT).filter(f=>/^alongside-.*\.(?:js|css|html)$/.test(f)),"bn-assets"])
-  fs.cpSync(path.join(ROOT,f),path.join(tmp,f),{recursive:true});
-fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), { recursive: true });
+const harness = require("./_harness");
+/* 全量夹具（含 bn-assets/vendor）：显式清单曾漏掉 ferment-context.js，
+   ferment.js 顶层 require 缺它即崩。 */
+const tmp = harness.fixtureDir({ kind: "full", prefix: "alongside-perf-" });
 const TOKEN = "PERF_TOKEN";
-fs.writeFileSync(path.join(tmp, ".alongside-token"), TOKEN + "\n", { mode: 0o600 });
-let port = 22800 + Math.floor(Math.random() * 150);
-const api = (p, options = {}, p2 = port) => fetch(`http://127.0.0.1:${p2}${p}`, { ...options, headers: { "X-Alongside-Token": TOKEN, ...(options.headers || {}) } });
+let port = null, BASE = "";
+const api = (p, options = {}) => fetch(`${BASE}${p}`, { ...options, headers: { "X-Alongside-Token": TOKEN, ...(options.headers || {}) } });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let bridge = null;
-function startBridge(){
-  bridge = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(port)], { cwd: tmp, stdio: "ignore" });
+/* boot 基准用 startBridge 自身耗时（进程 spawn + 库打开 + 迁移检查 + 就绪），
+   与原先"手起进程再轮询 /api/session"测的是同一段窗口。 */
+async function startBridge(){
+  const t0 = performance.now();
+  bridge = await harness.startBridge({ cwd: tmp, token: TOKEN, stdio: "ignore" });
+  port = bridge.port;
+  BASE = bridge.base;
+  return performance.now() - t0;
 }
-async function waitBridge(deadlineMs){
-  const t0 = Date.now();
-  for(let i = 0; i < 400; i++){
-    try{ const r = await api("/api/session"); if(r.ok) return Date.now() - t0; }catch(e){}
-    await sleep(25);
-  }
-  throw new Error("桥接启动超时");
-}
+/* 兼容旧调用点：startBridge 返回即为就绪耗时 */
+const waitBridge = async () => 0;
 /* ---------- 种子 ---------- */
 const paras = (n, tag) => Array.from({ length: n }, (_, i) =>
   `${tag}段落 ${i + 1}：写作是把这些零散的想法按住，直到它们愿意排成一队。这里混一些 English words 与数字 ${i * 7}，让 LIKE 扫描有现实感。`).join("\n\n");
@@ -93,8 +89,7 @@ const bench = async (name, fn, samples = 20) => {
 };
 const timed = async fn => { const t0 = performance.now(); await fn(); return performance.now() - t0; };
 (async () => {
-  startBridge();
-  await waitBridge();
+  await startBridge();
   console.log("▸ 种子数据（120 篇 ×5 次保存）…");
   const t0 = Date.now();
   const { xl } = await seed();
@@ -103,9 +98,9 @@ const timed = async fn => { const t0 = performance.now(); await fn(); return per
 
   const results = {};
   /* boot：带库冷启动（重启后测，库已满） */
-  child.kill("SIGTERM"); await sleep(400);
-  const t1 = Date.now(); startBridge();
-  results.boot = { n: 1, p50: await waitBridge(), p95: "-", max: "-" };
+  await child.stop(); await sleep(400);
+  const t1 = Date.now(); const bootMs = await startBridge();
+  results.boot = { n: 1, p50: Math.round(bootMs), p95: "-", max: "-" };
   console.log(`  boot           p50=${results.boot.p50}ms（含进程 spawn + 库打开 + 迁移检查）`);
 
   const xlGet = await api("/api/notes/get", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ note_uid: xl.note_uid }) }).then(r => r.json());
@@ -178,6 +173,6 @@ const timed = async fn => { const t0 = performance.now(); await fn(); return per
     fs.writeFileSync(out, JSON.stringify(results, null, 2) + "\n");
     console.log("JSON → " + out);
   }
-  child.kill("SIGTERM");
+  await child.stop();
   process.exit(0);
 })().catch(e => { console.error("FATAL:", e); try{ bridge && bridge.kill("SIGKILL"); }catch(_){} process.exit(2); });
