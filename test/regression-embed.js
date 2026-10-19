@@ -24,15 +24,18 @@ function mockVec(text){
 }
 const doc=blocks=>({schema:1,format:'alongside-blocknote',blocks});
 const P=text=>({id:'b'+Math.random().toString(16).slice(2,8),type:'paragraph',props:{},content:[{type:'text',text,styles:{}}],children:[]});
+const harness=require('./_harness');
 async function startBridge(tmp){
-  const port=await freePort(),base='http://127.0.0.1:'+port,token='embed-isolated-owner';
-  const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{cwd:tmp,env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_TLS_KEY:'',ALONGSIDE_TLS_CERT:''},stdio:['ignore','pipe','pipe']});
+  const token='embed-isolated-owner';
+  const bridge=await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'] });
+  const base=bridge.base, child=bridge.child, port=bridge.port;
   const log=fs.createWriteStream(path.join(tmp,'bridge.log'));child.stdout.pipe(log);child.stderr.pipe(log);
   const api=(route,data)=>fetch(base+route,{method:data===undefined?'GET':'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data)});
   await until(async()=>{try{return (await fetch(base+'/api/embed/status')).status===401;}catch{return false;}});
   return {child,api,base,port,close(){try{child.kill('SIGKILL');}catch{}}};
 }
 (async()=>{
+  let bridge, base, port, token, child, browser;
   const embedPort=await freePort();
   const embedInputs=[];
   const server=http.createServer((req,res)=>{
@@ -44,8 +47,8 @@ async function startBridge(tmp){
     });
   });
   await new Promise(r=>server.listen(embedPort,'127.0.0.1',r));
-  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-embed-'));
-  for(const f of FIXTURE_FILES)fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-embed-' });
   fs.writeFileSync(path.join(tmp,'embedding.json'),JSON.stringify({base:'http://127.0.0.1:'+embedPort+'/v1',model:'mock-embed',key:'sk-embed-fixture-key-000000'}));
   let A,B;
   try{
@@ -122,8 +125,8 @@ async function startBridge(tmp){
     assert.ok(embedInputs.some(t=>t.includes('第二页专写神经网络')),'未指定 page_id 时应用 current_page_id：'+JSON.stringify(embedInputs).slice(0,300));
     check('recall-related：多页上下文（指定页与当前页）');
     /* 停用形态：无 embedding.json 的夹具目录 */
-    const tmp2=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-noembed-'));
-    for(const f of FIXTURE_FILES)fs.cpSync(path.join(root,f),path.join(tmp2,f),{recursive:true});
+    /* 「停用形态」需要一个没有 embedding.json 的完整夹具（服务端模块必须齐备） */
+    const tmp2=harness.fixtureDir({ kind:'full', prefix:'alongside-noembed-' });
     B=await startBridge(tmp2);
     const off=await (await B.api('/api/embed/status')).json();
     assert.equal(off.enabled,false);

@@ -12,14 +12,13 @@ const {spawn}=require('node:child_process'),{once}=require('node:events'),{Datab
 const {freePort,waitForBridge}=require('./_ports');
 
 test('save route rolls back and returns 409 when the conditional version update misses',async t=>{
-  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-cas-')),root=path.resolve(__dirname,'..');
-  for(const f of fs.readdirSync(root).filter(x=>/^alongside-.*\.js$/.test(x)))fs.copyFileSync(path.join(root,f),path.join(tmp,f));
-  const port=await freePort();   /* 见 _ports.js：避免 listen(0)→close→spawn 的抢端口竞态 */
-  const base='http://127.0.0.1:'+port,token='cas-owner';let child,db;
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-cas-' });
+  const token='cas-owner';let child,db,base,fixedPort=null;
   const start=async()=>{
-    child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_TLS_KEY:'',ALONGSIDE_TLS_CERT:'',ALONGSIDE_HTTPS_PORT:'',ALONGSIDE_HTTP_DISABLED:'0'},stdio:'ignore'});
-    /* 等到自己的 token 真的生效，而不是「拿到任意 200」——后者可能连到别人的 bridge。 */
-    await waitForBridge({base,token,timeoutMs:15000});
+    /* startBridge 用本夹具的 token 探活（不会连到别人的 bridge），并复用同一端口。 */
+    const bridge=await harness.startBridge({ cwd:tmp, token, stdio:'ignore', port:fixedPort });
+    fixedPort=bridge.port; child=bridge.child; base=bridge.base;
   };
   const stop=async()=>{const exited=once(child,'exit');child.kill('SIGTERM');await exited;};
   t.after(async()=>{db?.close();if(child?.exitCode===null&&child?.signalCode===null)await stop();});

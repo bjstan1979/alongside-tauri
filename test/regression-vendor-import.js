@@ -8,7 +8,8 @@ const fs = require("node:fs"), os = require("node:os"), path = require("node:pat
 const { spawn } = require("node:child_process");
 const tb = require("./_tb");
 const ROOT = path.join(__dirname, "..");
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-vendor-import-"));
+const harness=require('./_harness');
+const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-harness-' });
 const TOKEN = "VENDOR_IMPORT_REGRESSION_TOKEN";
 const KEEP_ARTIFACTS = process.env.KEEP_ARTIFACTS === "1";
 let bridge, browser, pass = 0, fail = 0;
@@ -48,20 +49,15 @@ async function waitToast(page, pattern) {
   await page.waitForFunction(source => window.__importToasts.some(t => new RegExp(source).test(t)), pattern, { timeout: 12000 });
 }
 (async () => {
-  for (const f of require("./_server-files").FILES) fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
-  for (const dir of ["vendor", "bn-assets"]) fs.cpSync(path.join(ROOT, dir), path.join(tmp, dir), { recursive: true });
+  /* bridge/browser 在模块级声明（finally 也要用），这里只声明局部量 */
+  let base, port, token, child;
   fs.writeFileSync(path.join(tmp, ".alongside-token"), TOKEN + "\n", { mode: 0o600 });
-  const port = await new Promise(resolve=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});
-  bridge = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(port)], { cwd: tmp, env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:TOKEN,ALONGSIDE_TLS_CERT:'',ALONGSIDE_TLS_KEY:''}, stdio: "ignore" });
+  bridge=await harness.startBridge({ cwd:tmp, token:'VENDOR_IMPORT_REGRESSION_TOKEN', stdio:['ignore','pipe','pipe'] });
+  base=bridge.base; child=bridge.child; port=bridge.port;
   const url = `http://127.0.0.1:${port}/`;
-  let ready = false;
-  for (let i = 0; i < 80; i++) {
-    if (bridge.exitCode !== null) throw new Error("isolated bridge exited: " + bridge.exitCode);
-    try { if ((await fetch(url)).ok) { ready = true; break; } } catch {}
-    await new Promise(r => setTimeout(r, 100));
-  }
+  const ready = true;   /* startBridge 已用本夹具 token 校验就绪 */
   if (!ready) throw new Error("isolated bridge did not start");
-  browser = await tb.launchBrowser();
+  browser = await harness.launchBrowser();
   console.log("Browser: " + browser.version() + "; shipped bundle (no build), isolated bridge " + url);
   async function newPage() {
     const context = await browser.newContext({ viewport: { width: 1440, height: 960 } });
@@ -149,9 +145,19 @@ async function waitToast(page, pattern) {
   }
 })().catch(e => { console.error("FATAL", e.stack); fail++; }).finally(async () => {
   if (browser) await browser.close();
-  if (bridge) bridge.kill("SIGTERM");
+  /* bridge 现在是 startBridge 返回的句柄：杀子进程并等它真的退出
+     （不等就退出会留下活跃 handle，node 不会自然结束——实测会挂到外部 timeout）。 */
+  try{
+    const child=bridge?.child;
+    if(child && child.exitCode===null && child.signalCode===null){
+      const exited=new Promise(r=>child.once('exit',r));
+      child.kill("SIGTERM");
+      await Promise.race([exited,new Promise(r=>setTimeout(r,3000))]);
+    }
+  }catch{}
   fs.writeFileSync(path.join(tmp,'result.json'),JSON.stringify({pass,fail},null,2));
   if (KEEP_ARTIFACTS) console.log(`Vendor / Word import regression: ${pass} passed, ${fail} failed; artifacts: ${tmp}`);
   else { fs.rmSync(tmp, { recursive: true, force: true }); console.log(`Vendor / Word import regression: ${pass} passed, ${fail} failed`); }
-  process.exitCode = fail ? 1 : 0;
+  /* 独立脚本：显式退出，避免残留句柄把进程吊住 */
+  process.exit(fail ? 1 : 0);
 });

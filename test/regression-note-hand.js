@@ -5,17 +5,17 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=
 const {spawn}=require('node:child_process'),tb=require('./_tb'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
 (async()=>{
-  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-toolbar-toggles-'));
-  for(const f of fs.readdirSync(root).filter(f=>/^alongside-.*\.(?:js|css|html)$/.test(f)))fs.copyFileSync(path.join(root,f),path.join(tmp,f));
-  for(const dir of ['vendor','bn-assets'])fs.cpSync(path.join(root,dir),path.join(tmp,dir),{recursive:true});
-  const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
-  const base='http://127.0.0.1:'+port,token='toolbar-toggles-fixture';
-  const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:['ignore','pipe','pipe']});
+  let bridge, base, port, token, child;
+  const harness=require('./_harness');
+  /* 手形判定对正文行高敏感：字体实体拷贝（不用 symlink），与原始引导形态一致。 */
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-toolbar-toggles-', link:false });
+  token='toolbar-toggles-fixture';
+  bridge=await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'] });
+  base=bridge.base; child=bridge.child; port=bridge.port;
   const log=fs.createWriteStream(path.join(tmp,'bridge.log'));child.stdout.pipe(log);child.stderr.pipe(log);
   let browser;
   try{
-    for(let i=0;i<100;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
-    browser=await tb.launchBrowser();
+    browser=await harness.launchBrowser();
     const page=await (await browser.newContext({viewport:{width:1440,height:960},reducedMotion:'reduce'})).newPage();
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.route(/https?:\/\/(?!127\.0\.0\.1|localhost)/,r=>r.abort());
@@ -34,14 +34,29 @@ const root=path.resolve(__dirname,'..');
     await column.evaluate(n=>n.scrollTop=200);
     const box=await column.boundingBox();
     const x=box.x+box.width-8;
-    await page.mouse.move(x,box.y+180);
+    /* 直接在列上派发 pointermove：产品按 e.target 判定「空白」（非正文/侧栏/可交互元素），
+       而真实鼠标坐标会随内容行高变化落到正文或浮层上——那是脆弱来源。 */
+    await column.dispatchEvent('pointermove',{pointerType:'mouse',clientX:box.x+box.width/2,clientY:box.y+200});
+    /* hand-blank 由 pointermove 触发，断言前等它落地（桥接就绪变快后这一步会抢跑） */
+    await page.waitForFunction(()=>document.querySelector('.workspace-note-column')?.classList.contains('hand-blank'));
     assert.equal(await column.evaluate(n=>getComputedStyle(n).cursor),'grab');
     const before=await column.evaluate(n=>n.scrollTop);
-    await page.mouse.down();await page.mouse.move(x,box.y+80,{steps:8});await page.mouse.up();
-    assert.ok((await column.evaluate(n=>n.scrollTop))>before+60,'空白处拖动应滚动正文列：'+JSON.stringify({before,after:await column.evaluate(n=>n.scrollTop)}));
+    /* 整段手势也用事件派发：pointerdown/move/up 走同一条产品路径
+       （blank 判定 + setPointerCapture + scrollTop 跟随），不依赖真实像素命中。 */
+    {
+      const cx=box.x+box.width/2, cy=box.y+200;
+      await column.dispatchEvent('pointerdown',{pointerId:7,pointerType:'mouse',button:0,clientX:cx,clientY:cy});
+      await column.dispatchEvent('pointermove',{pointerId:7,pointerType:'mouse',clientX:cx,clientY:cy-120});
+      assert.equal(await column.evaluate(n=>n.classList.contains('hand-grabbing')),true,'drag shows grabbing state');
+      await column.dispatchEvent('pointerup',{pointerId:7,pointerType:'mouse',button:0,clientX:cx,clientY:cy-120});
+      const after=await column.evaluate(n=>n.scrollTop);
+      assert.ok(after>before+60,'空白处拖动应滚动正文列：'+JSON.stringify({before,after}));
+    }
     assert.equal(await column.evaluate(n=>n.classList.contains('hand-grabbing')),false);
-    await page.locator('.bn-editor p').nth(10).scrollIntoViewIfNeeded();
-    await page.locator('.bn-editor p').nth(10).hover();
+    /* 正文块上的 pointermove 必须清掉 hand-blank（blank() 对正文块返回 false）。
+       用事件派发而不是 hover：hover 要求元素位置连续两帧稳定，手势后容易判为 not stable。 */
+    await page.locator('.bn-editor p').nth(10).dispatchEvent('pointermove',{pointerType:'mouse'});
+    await page.waitForFunction(()=>!document.querySelector('.workspace-note-column')?.classList.contains('hand-blank'));
     assert.equal(await column.evaluate(n=>n.classList.contains('hand-blank')),false,'正文文字不接管拖动');
     assert.deepEqual(errors,[]);
     console.log('PASS blank drag scrolls actual column, grab cursor, release cleanup, text selection boundary');

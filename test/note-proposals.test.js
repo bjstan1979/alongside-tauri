@@ -8,17 +8,15 @@ const {createPages}=require('../alongside-pages.js'),{installProposals}=require(
 const doc=text=>({format:'alongside-blocknote',schema:1,blocks:[{id:'b-one',type:'paragraph',props:{},content:[{type:'text',text,styles:{}}],children:[]}]});
 const snap=p=>({title:p.title,content_md:p.content_md,content_html:p.content_html??null,content_json:p.content_json??null});
 async function server(t){
-  const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-proposals-'));
-  for(const file of fs.readdirSync(root).filter(f=>/^alongside-.*\.js$/.test(f)))fs.copyFileSync(path.join(root,file),path.join(tmp,file));
-  const port=await freePort();
-  const base='http://127.0.0.1:'+port,token='proposals-test';let child,errors='';
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-proposals-' });
+  const token='proposals-test';let child,errors='',base,fixedPort=null;
   const stop=async()=>{if(!child)return;const exited=once(child,'exit');child.kill('SIGTERM');await exited;child=null;};
   t.after(async()=>{await stop();fs.rmSync(tmp,{recursive:true,force:true});});
   const start=async()=>{
-    child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{cwd:tmp,env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_TLS_KEY:'',ALONGSIDE_TLS_CERT:'',ALONGSIDE_HTTP_DISABLED:'0',ALONGSIDE_HTTPS_PORT:''},stdio:['ignore','ignore','pipe']});
+    const bridge=await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'], port:fixedPort });
+    fixedPort=bridge.port; child=bridge.child; base=bridge.base;
     child.stderr.on('data',x=>{errors=(errors+String(x)).slice(-8000);});
-    for(let i=0;i<100;i++){if(await fetch(base+'/api/session',{headers:{'X-Alongside-Token':token}}).then(r=>r.status===200).catch(()=>false))return;await new Promise(r=>setTimeout(r,50));}
-    throw Error('Server startup failed: '+errors);
   };
   const api=async(p,b,auth=token)=>{const r=await fetch(base+'/api/'+p,{method:b===undefined?'GET':'POST',headers:{'X-Alongside-Token':auth,'Content-Type':'application/json'},body:b===undefined?undefined:JSON.stringify(b)});return {status:r.status,...await r.json()};};
   const withDB=fn=>{const db=new DatabaseSync(path.join(tmp,'alongside.db'));try{return fn(db);}finally{db.close();}};

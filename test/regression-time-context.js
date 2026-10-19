@@ -4,16 +4,16 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=
 const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite');
 const assert=require('node:assert/strict'),{chromium}=require('playwright'),tb=require('./_tb');
 (async()=>{
-  const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-time-ui-'));
-  for(const f of fs.readdirSync(root).filter(f=>/^alongside-.*\.(js|css|html)$/.test(f)).concat(['vendor','bn-assets']))fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
-  const port=await new Promise(resolve=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});
-  const token='ferment-test-only',base='http://127.0.0.1:'+port;
-  const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{cwd:tmp,env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_TLS_KEY:'',ALONGSIDE_TLS_CERT:''},stdio:['ignore','pipe','pipe']});
+  let bridge, base, port, token, child;
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-time-ui-' });
+  token='ferment-test-only';
+  bridge=await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'] });
+  base=bridge.base; child=bridge.child; port=bridge.port;
   const log=fs.createWriteStream(path.join(tmp,'bridge.log'));child.stdout.pipe(log);child.stderr.pipe(log);
   let browser;const errors=[];
   try{
-    for(let i=0;i<200;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,50));}
-    browser=await tb.launchBrowser();
+    browser=await harness.launchBrowser();
     const page=await browser.newPage({viewport:{width:1200,height:950},timezoneId:'Asia/Shanghai'});page.on('pageerror',e=>errors.push(e.message));
     await tb(page,token);await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());await page.goto(base);await tb.waitSettled(page);
     await page.evaluate(()=>setEditorHTML('<p>发酵界面测试</p>'));await page.evaluate(()=>toolSaveNote(null,true));

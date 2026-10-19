@@ -18,11 +18,12 @@ let pass = 0, fail = 0;
 const check = (name, ok, detail) => { ok ? pass++ : fail++; console.log((ok ? "  ✓ " : "  ✗ ") + name + (detail ? " —— " + String(detail).slice(0, 240) : "")); };
 
 (async () => {
+  let bridge, base, port, token, child;
   const ROOT = __dirname + "/..";
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-toolctx-"));
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-harness-' });
   for(const f of require('./_server-files.js').FILES)
     fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
-  fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), { recursive: true });
   const TOKEN = "toolctx";
   fs.writeFileSync(path.join(tmp, ".alongside-token"), TOKEN + "\n", { mode: 0o600 });
 
@@ -93,17 +94,15 @@ const check = (name, ok, detail) => { ok ? pass++ : fail++; console.log((ok ? " 
     const tryPort=(p)=>{const srv=net.createServer();srv.once('error',()=>tryPort(p+1));srv.listen(p,'127.0.0.1',()=>srv.close(()=>resolve(p)));};
     tryPort(2290+Math.floor(Math.random()*2000));
   });
-  const port = bridgePort;
-  const BASE = "http://127.0.0.1:" + port;
-  const bridge = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(port)], { cwd: tmp, stdio: "ignore" });
+  bridge=await harness.startBridge({ cwd:tmp, token:'toolctx', stdio:['ignore','pipe','pipe'] });
+  base=bridge.base; child=bridge.child; port=bridge.port;
   /* 兜底清理：任何退出路径（含 catch→exit(2)）都不再泄漏桥进程 */
   const cleanupChildren=()=>{try{bridge.kill("SIGKILL");}catch(e){}try{mock.close();}catch(e){}};
   process.once('exit',cleanupChildren);
   process.once('SIGINT',()=>{cleanupChildren();process.exit(130);});
   process.once('SIGTERM',()=>{cleanupChildren();process.exit(143);});
-  for(let i = 0; i < 80; i++){ try{ if((await fetch(BASE + "/")).ok) break; }catch(e){} await new Promise(r => setTimeout(r, 100)); }
 
-  const browser = await tb.launchBrowser();
+  const browser = await harness.launchBrowser();
   const page = await browser.newPage({ viewport: { width: 1000, height: 800 } });
   await require('./_tb').hostHarness(page);
   await page.addInitScript(t => { try{ localStorage.setItem("alongside_bridge_token", t); }catch(e){} }, TOKEN);
@@ -111,7 +110,7 @@ const check = (name, ok, detail) => { ok ? pass++ : fail++; console.log((ok ? " 
     { base: "http://127.0.0.1:" + mockPort + "/v1", key: "mock-key", model: "mock-1" });
   await page.addInitScript(() => { try{ localStorage.setItem("alongside.mode", "quiet"); }catch(e){} });   // 关主动搭话，排除计划外模型调用
   page.on("pageerror", e => console.log("  [pageerror]", String(e).slice(0, 160)));
-  await page.goto(BASE + "/", { waitUntil: "commit" });
+  await page.goto(base + "/", { waitUntil: "commit" });
   await page.waitForFunction(() => !!(window.pmView && window.__alongsideBN && window.__alongsideBN.ready()), null, { timeout: 20000 });
   await page.waitForTimeout(1000);
 

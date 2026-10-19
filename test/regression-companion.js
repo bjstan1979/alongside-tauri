@@ -11,13 +11,12 @@ const tb = require("./_tb");
 // Remote fonts may be unavailable; screenshot the actual fallback instead of timing out.
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
 (async () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-companion-"));
-  for(const f of require('./_server-files.js').ALL)
-    fs.cpSync(path.join(__dirname,"..",f),path.join(tmp,f),{recursive:true});
-  const port = await new Promise(resolve=>{const s=net.createServer();s.listen(0,"127.0.0.1",()=>{const p=s.address().port;s.close(()=>resolve(p));});});
-  const token = "companion-isolated-test";
-  const child = spawn(process.execPath,[path.join(tmp,"alongside-bridge.js"),String(port)],{env:{...process.env,ALONGSIDE_HOST:"127.0.0.1",ALONGSIDE_TOKEN:token},stdio:"ignore"});
-  const base = "http://127.0.0.1:"+port;
+  let bridge, base, port, token, child;
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-harness-' });
+  token="companion-isolated-test";
+  bridge=await harness.startBridge({ cwd:tmp, token:'companion-isolated-test', stdio:['ignore','pipe','pipe'] });
+  base=bridge.base; child=bridge.child; port=bridge.port;
   let browser;
   const api = async (url, body, auth=token) => {
     const res=await fetch(base+url,{method:body===undefined?"GET":"POST",headers:{"X-Alongside-Token":auth,"Content-Type":"application/json"},...(body===undefined?{}:{body:JSON.stringify(body)})});
@@ -26,7 +25,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
   const check = (label, ok) => {assert.ok(ok,label);console.log("PASS: "+label);};
   try{
     for(let i=0;i<80;i++){if(await fetch(base+"/alongside-notes.html").then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
-    browser=await tb.launchBrowser();
+    browser=await harness.launchBrowser();
     const page=await browser.newPage({viewport:{width:1440,height:960}});
     const errors=[];
     page.on("pageerror",e=>errors.push(e.message));

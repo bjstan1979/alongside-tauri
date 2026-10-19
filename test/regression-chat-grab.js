@@ -10,22 +10,21 @@ const assert = require("node:assert/strict");
 const net = require("node:net");
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
 (async () => {
+  let bridge, base, port, token, child;
   const root = path.resolve(__dirname, "..");
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-chat-grab-"));
-  for(const f of require('./_server-files.js').ALL)
-    fs.cpSync(path.join(root, f), path.join(tmp, f), { recursive:true });
-  const port = await new Promise(resolve => { const s = net.createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => resolve(p)); }); });
-  const token = "chat-grab-test-token";
-  const child = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(port)], { env:{ ...process.env, ALONGSIDE_HOST:"127.0.0.1", ALONGSIDE_TOKEN:token }, stdio:"ignore" });
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-harness-' });
+  token="chat-grab-test-token";
+  bridge=await harness.startBridge({ cwd:tmp, token:'chat-grab-test-token', stdio:['ignore','pipe','pipe'] });
+  base=bridge.base; child=bridge.child; port=bridge.port;
   let browser;
-  const base = "http://127.0.0.1:" + port;
   const check = s => console.log("PASS: " + s);
   try{
     for(let i=0;i<80;i++){
       if(await fetch(base + "/alongside-notes.html").then(r=>r.ok).catch(()=>false)) break;
       await new Promise(r=>setTimeout(r,100));
     }
-    browser = await tb.launchBrowser();
+    browser = await harness.launchBrowser();
     const page = await browser.newPage({ viewport:{width:1440,height:960} });
     page.setDefaultTimeout(15000);
     const errors = [];

@@ -10,21 +10,17 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 test('apiFetch keeps upstream abort live through streaming body (real page)',async()=>{
   // 用真实 host bundle 在无头页里验证：SSE fetch 收到首块后 abort 上游 signal，
   // reader.read() 必须在短窗内 reject，且服务端感知断开（fixture-aborted 立即写盘）。
-  const root=path.resolve(__dirname,'..');
+  const harness=require('./_harness');
+  const root=harness.ROOT;
   assert.ok(fs.existsSync(path.join(root,'alongside-host.js')),'host bundle missing');
-  const {chromium}=require('playwright');
-  const {spawn}=require('node:child_process');
-  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'apifetch-abort-'));
-  for(const f of require('./_server-files.js').ALL)fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'apifetch-abort-' });
   fs.copyFileSync(path.join(root,'test/antigravity-fixture.cjs'),path.join(tmp,'fixture.cjs'));
-  const port=await require('./_ports').freePort();   /* 避免 listen(0)→close→spawn 抢端口 */
   const token='apifetch-abort';
-  const child=spawn(process.execPath,['--require',path.join(tmp,'fixture.cjs'),path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:['ignore','pipe','pipe']});
-  const base='http://127.0.0.1:'+port;
+  const bridge=await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'], nodeArgs:['--require',path.join(tmp,'fixture.cjs')] });
+  const child=bridge.child, base=bridge.base;
   try{
-    await require('./_ports').waitForBridge({base,token,timeoutMs:15000,path:'/alongside-notes.html',kind:'html'});
     const tb=require('./_tb.js');
-    const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+    const browser=await harness.launchBrowser();
     const page=await browser.newPage();
     try{
       await tb(page,token);

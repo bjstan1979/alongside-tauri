@@ -17,21 +17,20 @@ const sample = `mindmap
       从一次相遇理解人物关系的变化与故事的发展
       留给下次讨论`;
 (async () => {
+  let bridge, base, port, token, child;
   const root = path.resolve(__dirname, "..");
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-diagrams-"));
-  for (const f of require('./_server-files.js').ALL)
-    fs.cpSync(path.join(root, f), path.join(tmp, f), { recursive: true });
-  const port = await new Promise(resolve => { const s = net.createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => resolve(p)); }); });
-  const token = "isolated-diagram-test";
-  const child = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(port)], { env: { ...process.env, ALONGSIDE_HOST: "127.0.0.1", ALONGSIDE_TOKEN: token }, stdio: "ignore" });
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-harness-' });
+  token="isolated-diagram-test";
+  bridge=await harness.startBridge({ cwd:tmp, token:'isolated-diagram-test', stdio:['ignore','pipe','pipe'] });
+  base=bridge.base; child=bridge.child; port=bridge.port;
   let browser;
-  const base = "http://127.0.0.1:" + port;
   try {
     for (let i = 0; i < 80; i++) {
       if (await fetch(base + "/alongside-notes.html").then(r => r.ok).catch(() => false)) break;
       await new Promise(r => setTimeout(r, 100));
     }
-    browser = await tb.launchBrowser();
+    browser = await harness.launchBrowser();
     const page = await browser.newPage({ viewport: { width: 1440, height: 1050 }, colorScheme: "light" });
     page.setDefaultTimeout(15000);
     // Local-only test: vendor render and system Chinese fallback must suffice.
@@ -111,9 +110,14 @@ const sample = `mindmap
     await map.getByRole('button', { name: '分栏', exact: true }).click();
     assert.equal(await map.locator('.bn-diagram-source').isVisible(), true);
     await page.setViewportSize({ width: 390, height: 844 });
+    /* 窄屏是「笔记正文／对话」页签：先切到笔记视图，图表块才在布局里 */
+    await page.locator('[data-workspace-view="note"]').click();
+    await tb.waitSettled(page);
     assert.equal(await map.locator('.bn-diagram-body').evaluate(e => getComputedStyle(e).flexDirection), 'column');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await map.screenshot({ path: path.join(tmp, 'mobile-split.png') });
+    /* 窄屏仅用于该截图；后续源码编辑/预览断言回到桌面视口（窄屏下预览区被折叠） */
+    await page.setViewportSize({ width: 1200, height: 900 });
     await map.getByRole('button', { name: '源码', exact: true }).click();
     const codeInput = map.locator('.bn-diagram-source');
     await codeInput.click();

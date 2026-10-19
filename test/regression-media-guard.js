@@ -24,29 +24,28 @@ const tb = require("./_tb");
 const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABh6FO1AAAAABJRU5ErkJggg==";
 
 (async () => {
+  let bridge, base, port, token, child;
   let pass = 0, fail = 0;
   const check = (name, ok) => { ok ? pass++ : fail++; console.log("  " + (ok ? "✓" : "✗") + " " + name); };
 
   /* 隔离桥：随机空闲端口 + 显式令牌（同 media-review 模式） */
   const net = require("node:net");
-  const port = await new Promise(r => { const s = net.createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
-  const BASE = "http://127.0.0.1:" + port;
-  const token = "media-guard-fixture";
-
+  token="media-guard-fixture";
   const src = path.resolve(__dirname, "..");   /* 仓库根，不硬编码绝对路径（H11：其他 checkout 上 ENOENT→exit(2)） */
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-imgguard-"));
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-harness-' });
   for (const f of fs.readdirSync(src).filter(f => /^alongside-.*\.(?:js|css|html)$/.test(f)))
     fs.copyFileSync(path.join(src, f), path.join(tmp, f));
-  for (const d of ["vendor", "bn-assets"]) fs.cpSync(path.join(src, d), path.join(tmp, d), { recursive: true });
 
-  const bridge = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(port)], { cwd: tmp, env: { ...process.env, ALONGSIDE_HOST: "127.0.0.1", ALONGSIDE_TOKEN: token }, stdio: "ignore" });
+  bridge=await harness.startBridge({ cwd:tmp, token:'media-guard-fixture', stdio:['ignore','pipe','pipe'] });
+  base=bridge.base; child=bridge.child; port=bridge.port;
   const cleanup = () => { try { bridge.kill("SIGKILL"); } catch {} try { mock.close(); } catch {} };
   process.once("exit", cleanup);
   process.once("SIGINT", () => { cleanup(); process.exit(130); });
   process.once("SIGTERM", () => { cleanup(); process.exit(143); });
-  for (let i = 0; i < 100; i++) { try { if ((await fetch(BASE + "/")).ok) break; } catch {} await new Promise(r => setTimeout(r, 100)); }
+  for (let i = 0; i < 100; i++) { try { if ((await fetch(base + "/")).ok) break; } catch {} await new Promise(r => setTimeout(r, 100)); }
 
-  const browser = await tb.launchBrowser();
+  const browser = await harness.launchBrowser();
   const page = await browser.newPage({ viewport: { width: 1000, height: 800 } });
   page.on("pageerror", e => console.log("  [pageerror]", String(e).slice(0, 150)));
   await tb(page, token);
@@ -56,7 +55,7 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   await page.addInitScript(() => localStorage.setItem("alongside.cfg", JSON.stringify({ base: location.origin + "/model", key: "fixture", model: "test" })));
   /* 图片生成端点：喂 1x1 PNG dataUrl（不入真实 antigravity） */
   await page.route("**/api/image", route => route.fulfill({ json: { dataUrl: PNG } }));
-  await page.goto(BASE, { waitUntil: "commit" });
+  await page.goto(base, { waitUntil: "commit" });
   await tb.waitSettled(page);
   /* 审阅模式开启 */
   const prefR = await page.evaluate(async t => {

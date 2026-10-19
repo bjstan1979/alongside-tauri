@@ -6,13 +6,13 @@ const {freePort}=require('./_ports');
 const {PNG}=require('./reference-fixtures.cjs');
 
 test('bridge privacy, input validation, literal search and atomic note deletion',async t=>{
-  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-safety-')),root=path.resolve(__dirname,'..');
-  for(const f of fs.readdirSync(root).filter(x=>/^alongside-.*\.js$/.test(x)))fs.copyFileSync(path.join(root,f),path.join(tmp,f));
-  const port=await freePort();
-  const base='http://127.0.0.1:'+port,token='safety-owner';let child,db;
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-safety-' });
+  const token='safety-owner';let child,db,base,fixedPort=null;
   const start=async()=>{
-    child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_TLS_KEY:'',ALONGSIDE_TLS_CERT:'',ALONGSIDE_HTTPS_PORT:'',ALONGSIDE_HTTP_DISABLED:'0'},stdio:'ignore'});
-    for(let i=0;i<100;i++){try{await fetch(base);return;}catch{}await new Promise(r=>setTimeout(r,50));}throw Error('bridge startup failed');
+    /* startBridge 用本夹具 token 探活（不是「任意 200」），并复用同一端口重启。 */
+    const bridge=await harness.startBridge({ cwd:tmp, token, stdio:'ignore', port:fixedPort });
+    fixedPort=bridge.port; child=bridge.child; base=bridge.base;
   };
   const stop=async()=>{const exited=once(child,'exit');child.kill('SIGTERM');await exited;};
   t.after(async()=>{db?.close();if(child?.exitCode===null&&child?.signalCode===null)await stop();});

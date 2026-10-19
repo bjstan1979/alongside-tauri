@@ -15,15 +15,16 @@ function wav(){
   return Buffer.concat([h,data]);
 }
 (async()=>{
-  const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-reply-readout-'));
+  let bridge, base, port, token, child;
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-reply-readout-' });
   const evidence=path.join(tmp,'evidence');fs.mkdirSync(evidence);
-  for(const f of require('./_server-files').ALL)fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
-  const port=await new Promise(r=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>r(p));});});
-  const base='http://127.0.0.1:'+port,token='reply-readout-isolated-fixture';
-  // No inherited provider keys/tokens or user data are needed by this bridge.
-  const env={PATH:process.env.PATH,HOME:tmp,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token};
+  token='reply-readout-isolated-fixture';
+  /* 只给 PATH 与隔离 HOME：不继承真实用户目录下的技能/配置。 */
+  const env={PATH:process.env.PATH,HOME:tmp};
   const bridgeLog=fs.openSync(path.join(evidence,'bridge.log'),'w');
-  const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{cwd:tmp,env,stdio:['ignore',bridgeLog,bridgeLog]});
+  bridge=await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'], env });
+  base=bridge.base; child=bridge.child; port=bridge.port;
   let browser,page,mode='wav',modelIndex=0;const tts=[],models=[],checks=[],errors=[];
   const scripts=[];
   const check=(name,ok)=>{assert.ok(ok,name);checks.push(name);console.log('PASS: '+name);};
@@ -42,10 +43,7 @@ function wav(){
     throw new Error('fixture did not drain: '+JSON.stringify(await snapshot()));
   };
   try{
-    let ready=false;
-    for(let i=0;i<100;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false)){ready=true;break;}await new Promise(r=>setTimeout(r,100));}
-    assert.ok(ready,'isolated bridge ready');
-    browser=await tb.launchBrowser({args:['--autoplay-policy=no-user-gesture-required']});
+    browser=await harness.launchBrowser({args:['--autoplay-policy=no-user-gesture-required']});
     page=await browser.newPage({viewport:{width:1440,height:960}});page.setDefaultTimeout(15000);
     page.on('pageerror',e=>errors.push(e.message));await tb(page,token);
     await page.addInitScript(()=>{

@@ -38,7 +38,7 @@ const MIGRATED = [
 ];
 
 /* 手写引导的存量基线：只许减少。改小之后不允许再调大。 */
-const MIGRATION_BASELINE = 46;   // 2026-10-19 实测：批量迁移 7 套（zip-reference/media-menu/media-review/model-config/note-audio/mcp 等）后 46 个
+const MIGRATION_BASELINE = 24;   // 2026-10-19 实测：单测与回归批量迁移后 24 个
 
 /* listen(0) 本身不是反模式：假 SSE / mock 模型服务也这么起本地端口。
    真正的反模式是「用 listen(0) 猜桥接端口再 spawn 桥接」。已迁移到 _harness

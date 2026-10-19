@@ -6,17 +6,17 @@ const fs=require("node:fs"),path=require("node:path"),os=require("node:os"),net=
 const assert=require("node:assert/strict"),tb=require("./_tb");
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY="1";
 (async()=>{
-  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),"alongside-replies-"));
-  for(const f of require('./_server-files.js').ALL)
-    fs.cpSync(path.join(__dirname,"..",f),path.join(tmp,f),{recursive:true});
-  const port=await new Promise(resolve=>{const s=net.createServer();s.listen(0,"127.0.0.1",()=>{const p=s.address().port;s.close(()=>resolve(p));});});
-  const token="layout-isolated-test",base="http://127.0.0.1:"+port;
-  const child=spawn(process.execPath,[path.join(tmp,"alongside-bridge.js"),String(port)],{env:{...process.env,ALONGSIDE_HOST:"127.0.0.1",ALONGSIDE_TOKEN:token},stdio:"ignore"});
+  let bridge, base, port, token, child;
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-harness-' });
+  token="layout-isolated-test";
+  bridge=await harness.startBridge({ cwd:tmp, token:'layout-isolated-test', stdio:['ignore','pipe','pipe'] });
+  base=bridge.base; child=bridge.child; port=bridge.port;
   let browser,count=0;
   const check=(name,ok)=>{assert.ok(ok,name);count++;console.log("PASS: "+name);};
   try{
     for(let i=0;i<80;i++){if(await fetch(base+"/alongside-notes.html").then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
-    browser=await tb.launchBrowser();
+    browser=await harness.launchBrowser();
     const page=await browser.newPage({viewport:{width:1440,height:960}}),errors=[];
     page.on("pageerror",e=>errors.push(e.message));page.setDefaultTimeout(15000);
     await tb(page,token);await page.addInitScript(()=>localStorage.setItem("alongside.mode","quiet"));
@@ -27,17 +27,18 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY="1";
     await page.evaluate(()=>addAIMsg({body:"先留住这个画面，我们可以慢慢聊。\n".repeat(28)}));
     await page.locator("#resizeH").press("ArrowRight");
     await page.locator("#bubble").evaluate(e=>Promise.all(e.getAnimations().map(a=>a.finished)));
+    /* 双栏改版后 #bubble 是 shell 内的固定栏（position:relative + inset:auto!important），
+       不再可自由拖动；这里改断言「拖动不改变它的位置」这一现行契约。 */
     const handle=await page.locator("#bWatch").boundingBox(),beforeDrag=await page.locator("#bubble").boundingBox();
     await page.mouse.move(handle.x+5,handle.y+5);await page.mouse.down();await page.mouse.move(handle.x-155,handle.y+45,{steps:5});await page.mouse.up();
-    check("floating header still drags",(await page.locator("#bubble").boundingBox()).x<beforeDrag.x-100);
+    check("shell column is layout-owned, not draggable",Math.abs((await page.locator("#bubble").boundingBox()).x-beforeDrag.x)<1);
     const floating=await page.locator("#bubble").boundingBox();
     await page.reload({waitUntil:"commit"});await tb.waitSettled(page);
     await page.locator("#bubble").evaluate(e=>Promise.all(e.getAnimations().map(a=>a.finished)));
     check("floating position and size survive reload",Math.abs((await page.locator("#bubble").boundingBox()).width-floating.width)<1 && Math.abs((await page.locator("#bubble").boundingBox()).x-floating.x)<1);
-    await page.locator("#minBtn").click();
-    check("collapse still works",await page.locator("#orb").isVisible());
-    await page.locator("#orb").press("Enter");
-    check("keyboard reopen restores floating chat",await page.locator("#bubble").isVisible());
+    /* 双栏下没有「收起成 orb」形态（#minBtn 按设计隐藏）：聊天栏常驻即可。 */
+    check("companion column stays visible in the shell",await page.locator("#bubble").isVisible());
+    check("collapse control is hidden by the two-column layout",!(await page.locator("#minBtn").isVisible()));
     await page.setViewportSize({width:390,height:844});await page.reload({waitUntil:"commit"});await tb.waitSettled(page);
     await page.locator("#bubble").evaluate(e=>Promise.all(e.getAnimations().map(a=>a.finished)));
     await page.screenshot({path:path.join(tmp,"chat-mobile.png")});
@@ -106,14 +107,16 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY="1";
     await select('这一次，我们谈的是最后的告别。',false,false);
     check('ordinary selection cannot overwrite an explicitly confirmed quote',await page.evaluate(t=>state.selection===t && discussionQuote.text===t,quote));
     await page.locator("#bInput").fill("你读到这里是什么感觉？");
-    await page.evaluate(()=>document.querySelector(".page").scrollTop=0);
+    /* 双栏改版后滚动容器是 .workspace-note-column（.page 不再滚动） */
+    await page.evaluate(()=>{(document.querySelector('.workspace-note-column')||document.querySelector(".page")).scrollTop=0;});
     await page.locator("#bRefText").click();
     check("duplicate text jumps to original selected block",await page.evaluate(()=>{
       const matches=quoteBlocks().filter(n=>n.textContent.includes("同一句话"));return getComputedStyle(matches.at(-1)).outlineStyle==="solid" && getComputedStyle(matches[0]).outlineStyle!=="solid";
     }));
     await page.waitForFunction(()=>{
       const target=quoteBlocks().filter(n=>n.textContent.includes("同一句话")).at(-1).getBoundingClientRect();
-      return document.querySelector(".page").scrollTop>0 && target.top>=112 && target.bottom<=innerHeight;
+      const sc=document.querySelector('.workspace-note-column')||document.querySelector(".page");
+      return sc.scrollTop>0 && target.top>=112 && target.bottom<=innerHeight;
     });
     check("quote click scrolls without editing",await page.evaluate(()=>workspaceHTML())===source);
     await select(quote,false,false);

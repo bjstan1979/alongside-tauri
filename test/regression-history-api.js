@@ -2,15 +2,16 @@
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=require('node:net');
 const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'),assert=require('node:assert/strict');
 (async()=>{
-  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-history-api-'));
-  for(const f of require('./_server-files.js').ROOT_MODULES)fs.copyFileSync(path.join(__dirname,'..',f),path.join(tmp,f));
-  const port=await new Promise(resolve=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});
-  const base='http://127.0.0.1:'+port,token='history-api-fixture';
+  let bridge, base, port, token, browser;
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-history-api-' });
   let child,db,count=0;
+  token='history-api-fixture';
   const check=(name,ok)=>{assert.ok(ok,name);count++;console.log('PASS: '+name);};
   const api=async(url,body,auth=token)=>{if(url.startsWith('/api/note-revisions?'))url+='&limit=100';const r=await fetch(base+url,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':auth,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:r.status,data:await r.json()};};
   const start=async()=>{
-    child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token},stdio:'ignore'});
+    const bridge=await harness.startBridge({ cwd:tmp, token:'history-api-fixture', stdio:'ignore' });
+    base=bridge.base; child=bridge.child; port=bridge.port;
     for(let i=0;i<80;i++){if(await api('/api/session').then(r=>r.status===200).catch(()=>false))return;await new Promise(r=>setTimeout(r,100));}throw new Error('test bridge did not start');
   };
   try{

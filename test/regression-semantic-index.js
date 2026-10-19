@@ -17,17 +17,11 @@ const within = async promise => {
 };
 const batch = remaining => ({enabled:true, indexing:{partial:remaining !== 0, remaining}});
 (async () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'alongside-semantic-index-'));
-  for (const f of require('./_server-files').ALL)
-    fs.cpSync(path.join(__dirname, '..', f), path.join(tmp, f), {recursive:true});
-  const port = await new Promise(resolve => {
-    const s = net.createServer();
-    s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); });
-  });
-  const token = 'semantic-index-isolated-test', base = 'http://127.0.0.1:' + port;
-  const child = spawn(process.execPath, [path.join(tmp, 'alongside-bridge.js'), String(port)], {
-    env:{...process.env, ALONGSIDE_HOST:'127.0.0.1', ALONGSIDE_TOKEN:token}, stdio:['ignore','pipe','pipe']
-  });
+  const harness = require('./_harness');
+  const tmp = harness.fixtureDir({ kind:'full', prefix:'alongside-semantic-index-' });
+  const token = 'semantic-index-isolated-test';
+  const bridge = await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'] });
+  const base = bridge.base, child = bridge.child;
   const log = fs.createWriteStream(path.join(tmp, 'bridge.log'));
   child.stdout.pipe(log); child.stderr.pipe(log);
   const api = async (url, body) => {

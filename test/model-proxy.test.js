@@ -21,7 +21,8 @@ const wait = async (fn, ms = 20000) => {
 };
 
 test('model proxy keeps keys server-side and forwards stream/non-stream', async t => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'alongside-model-proxy-'));
+  const harness=require('./_harness');
+  const tmp = harness.fixtureDir({ kind:'full', prefix:'alongside-model-proxy-' });
   const upstreamPort = await freePort();
   const requests = [];
   const upstream = http.createServer((req, res) => {
@@ -42,14 +43,9 @@ test('model proxy keeps keys server-side and forwards stream/non-stream', async 
     });
   });
   await new Promise(resolve => upstream.listen(upstreamPort, '127.0.0.1', resolve));
-  const port = await freePort();
-  const base = 'http://127.0.0.1:' + port;
   const token = 'model-proxy-fixture';
-  const child = spawn(process.execPath, [path.join(root, 'alongside-bridge.js'), String(port)], {
-    cwd: tmp,
-    env: { ...process.env, ALONGSIDE_DATA_DIR: tmp, ALONGSIDE_HOST: '127.0.0.1', ALONGSIDE_TOKEN: token },
-    stdio: 'ignore',
-  });
+  const bridge = await harness.startBridge({ cwd: tmp, token, stdio: 'ignore' });
+  const base = bridge.base, child = bridge.child;
   t.after(() => {
     upstream.close();
     try { child.kill('SIGKILL'); } catch {}
@@ -60,7 +56,6 @@ test('model proxy keeps keys server-side and forwards stream/non-stream', async 
     headers: { 'X-Alongside-Token': token, 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  await wait(async () => (await fetch(base + '/api/session')).status === 401);
 
   let response = await api('/api/model-config', {
     expected_version: 0,

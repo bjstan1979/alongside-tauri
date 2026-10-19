@@ -11,14 +11,12 @@ const {freePort}=require('./_ports');
 
 /* 起一个临时 bridge，env 里的 BODY_IDLE_MS / BODY_DEADLINE_MS 让超时在秒级可测。 */
 async function startBridge(t, env={}){
-  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-body-')),root=path.resolve(__dirname,'..');
-  for(const f of fs.readdirSync(root).filter(x=>/^alongside-.*\.js$/.test(x)))fs.copyFileSync(path.join(root,f),path.join(tmp,f));
-  const port=await freePort();
-  const base='http://127.0.0.1:'+port,token='body-token';
-  const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{env:{
-    ...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_TLS_KEY:'',ALONGSIDE_TLS_CERT:'',
-    ALONGSIDE_HTTPS_PORT:'',ALONGSIDE_HTTP_DISABLED:'0',...env},stdio:'ignore'});
-  for(let i=0;i<100;i++){try{await fetch(base);break;}catch{await new Promise(r=>setTimeout(r,50));}}
+  const harness=require('./_harness');
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-body-' });
+  const token='body-token';
+  /* 本套件要在 env 里调 BODY_IDLE_MS / BODY_DEADLINE_MS，startBridge 透传 env。 */
+  const bridge=await harness.startBridge({ cwd:tmp, token, stdio:'ignore', env });
+  const port=bridge.port, base=bridge.base, child=bridge.child;
   t.after(async()=>{ if(child.exitCode===null&&child.signalCode===null){const e=once(child,'exit');child.kill('SIGTERM');await e;} fs.rmSync(tmp,{recursive:true,force:true}); });
   return {base,port,token,post:(p,body,hdr)=>fetch(base+'/api/'+p,{method:'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json',...(hdr||{})},body:body===undefined?undefined:JSON.stringify(body)})};
 }

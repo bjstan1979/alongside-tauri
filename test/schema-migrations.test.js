@@ -10,22 +10,16 @@ const {FILES} = require('./_server-files.js');
 const ROOT = path.resolve(__dirname, '..');
 
 function fixture(name){
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `alongside-schema-${name}-`));
-  for(const file of FILES) fs.copyFileSync(path.join(ROOT, file), path.join(dir, file));
-  fs.mkdirSync(path.join(dir, 'images'));
+  const harness=require('./_harness');
+  /* 只拷根模块（kind:'modules' 语义），再补一个 images 目录——比逐文件 copyFileSync 快。 */
+  const dir = harness.fixtureDir({ kind:'modules', prefix:`alongside-schema-${name}-` });
+  fs.mkdirSync(path.join(dir, 'images'), { recursive: true });
   return dir;
 }
 async function bridge(dir, port){
-  const child = spawn(process.execPath, [path.join(dir, 'alongside-bridge.js'), String(port)], {
-    cwd: dir, env:{...process.env, ALONGSIDE_DATA_DIR:dir, ALONGSIDE_HOST:'127.0.0.1', ALONGSIDE_TOKEN:'schema-test'}, stdio:['ignore','ignore','pipe']
-  });
-  let stderr=''; child.stderr.on('data', chunk => { stderr += String(chunk); });
-  for(let i=0;i<120;i++){
-    try{ const r=await fetch(`http://127.0.0.1:${port}/api/session`); if(r.status===200 || r.status===401) return child; }catch{}
-    if(child.exitCode !== null) throw new Error(`bridge exited ${child.exitCode}: ${stderr}`);
-    await new Promise(r=>setTimeout(r,50));
-  }
-  child.kill('SIGTERM'); throw new Error(`bridge startup timeout: ${stderr}`);
+  const harness=require('./_harness');
+  const b = await harness.startBridge({ cwd:dir, token:'schema-test', port, stdio:['ignore','pipe','pipe'] });
+  return b.child;
 }
 async function stop(child){
   if(child.exitCode !== null) return;

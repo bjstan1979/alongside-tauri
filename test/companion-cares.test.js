@@ -7,22 +7,20 @@ const {spawn}=require('node:child_process'),{once}=require('node:events');
 const {DatabaseSync}=require('node:sqlite');
 
 test('authorized cares: real bridge/SQLite isolation, CAS, privacy and validation',async t=>{
-  const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-cares-'));
-  for(const f of fs.readdirSync(root).filter(f=>/^alongside-.*\.js$/.test(f)))fs.copyFileSync(path.join(root,f),path.join(tmp,f));
-  const port=await freePort();
-  const base='http://127.0.0.1:'+port,token='cares-owner';
+  const harness=require('./_harness');
+  const root=harness.ROOT;
+  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-cares-' });
+  const token='cares-owner';
   let child,logs='',db;
   t.after(async()=>{db?.close();if(child&&child.exitCode===null){const done=once(child,'exit');child.kill();await done;}fs.rmSync(tmp,{recursive:true,force:true});});
-  child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{cwd:tmp,env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_TLS_KEY:'',ALONGSIDE_TLS_CERT:''},stdio:['ignore','ignore','pipe']});
+  const bridge=await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'] });
+  child=bridge.child;
+  const base=bridge.base;
   child.stderr.on('data',x=>{logs+=x;});
   const api=async(url,body,auth=token,raw=false)=>{
     const r=await fetch(base+'/api/'+url,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':auth,'Content-Type':'application/json'},body:body===undefined?undefined:raw?body:JSON.stringify(body)});
     return {status:r.status,data:await r.json()};
   };
-  for(let i=0;;i++){
-    if(await api('session').then(r=>r.status===200).catch(()=>false))break;
-    assert.ok(i<100,'bridge startup: '+logs);await new Promise(r=>setTimeout(r,50));
-  }
   db=new DatabaseSync(path.join(tmp,'alongside.db'));
   const make=async(title,auth=token,shelf)=>{const r=await api('notes',{title,session:'input-'+title,content_md:'# '+title,...(shelf?{bookshelf_uid:shelf}:{})},auth);assert.equal(r.status,200);return r.data;};
   const a=await make('A'),b=await make('B'),same=await make('A topic',token,a.bookshelf_uid);
