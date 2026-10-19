@@ -593,11 +593,17 @@ const api = {
         if(typeof it.text !== "string") return "";
         // Escape source punctuation before adding intentional style markers. A cell
         // newline becomes an explicit HTML break so it cannot terminate the row.
+        /* BN 的 tableContent HTML 解析（documentFromHTML → FpA）已经把单元格里的 |
+           存成 \|，导出再无条件转义就会层层叠加（实测每次往返反斜杠翻倍，表格内容
+           逐轮损坏）。最后一步把所有「反斜杠组 + |」折叠成单层 \|：无论输入来自
+           BN 内部（已转义）还是 API content_json（未转义），输出都收敛到同一形态。 */
         let t = it.text
           .replace(/\\/g, "\\\\")
           .replace(/\|/g, "\\|")
           .replace(/\r?\n/g, "<br>")
-          .replace(/[\\*`_=~\[\]]/g, "\\$&");
+          .replace(/[\\*`_=~\[\]]/g, "\\$&")
+          /* 必须放在最后：上面每一步都会再引入反斜杠（含最后的字符类转义） */
+          .replace(/\\+\|/g, "\\|");
         const st = it.styles || {};
         if(st.backgroundColor) t = "==" + t + "=={" + st.backgroundColor + "}";
         if(st.code) t = "`" + t + "`";
