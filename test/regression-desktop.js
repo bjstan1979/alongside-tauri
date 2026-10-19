@@ -44,7 +44,7 @@ const get = async (port, url, token) => {
 };
 
 (async () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'alongside-desktop-'));
+  const tmp = require('./_harness').tempDir('alongside-desktop-');   /* exit 时随进程清理 */
   const code = path.join(tmp, 'code'), data = path.join(tmp, 'data');
   copyServerFiles(code);
 

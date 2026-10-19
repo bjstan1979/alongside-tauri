@@ -15,7 +15,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 function freePort(){ return 26000 + Math.floor(Math.random() * 500); }
 function makeInstance(){
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'alongside-longrun-'));
+  const dir = require('./_harness').tempDir('alongside-longrun-');   /* exit 时随进程清理 */
   for(const file of FILES) fs.copyFileSync(path.join(ROOT, file), path.join(dir, file));
   fs.mkdirSync(path.join(dir, 'images'));
   return {dir, port:freePort()};

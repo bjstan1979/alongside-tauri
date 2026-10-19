@@ -17,7 +17,7 @@ const ROOT=path.resolve(__dirname,"../..");
 const freePort=()=>new Promise(r=>{const s=net.createServer();s.listen(0,"127.0.0.1",()=>{const p=s.address().port;s.close(()=>r(p));});});
 
 (async()=>{
-  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),"alongside-proposal-e2e-"));
+  const tmp=require("../_harness").tempDir("alongside-proposal-e2e-",{keep:true});   /* 证据目录：失败时留现场 */
   for(const f of fs.readdirSync(ROOT).filter(f=>/^alongside-.*\.(js|css|html)$/.test(f)))fs.cpSync(path.join(ROOT,f),path.join(tmp,f));
   fs.cpSync(path.join(ROOT,"bn-assets"),path.join(tmp,"bn-assets"),{recursive:true});
   if(fs.existsSync(path.join(ROOT,"vendor")))fs.cpSync(path.join(ROOT,"vendor"),path.join(tmp,"vendor"),{recursive:true});

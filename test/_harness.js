@@ -64,6 +64,16 @@ const KINDS = {
   modules: serverFiles.ROOT_MODULES, // 只有 alongside-*.js（API 级测试）
 };
 
+/* 受管临时目录：给不走 fixtureDir 的套件（EXEMPT 的 desktop/longrun、证据目录）
+   用同一个 exit 钩子登记，避免它们各自写一份清理代码或干脆不清理。
+   keep:true 表示排障现场（默认保留，除非 ALONGSIDE_TEST_KEEP=0）。 */
+function tempDir(prefix = "alongside-tmp-", { keep = false } = {}) {
+  installExitHook();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  if (!keep || process.env.ALONGSIDE_TEST_KEEP === "0") createdDirs.add(dir);
+  return dir;
+}
+
 /* 链接/复制夹具。默认 symlink；link:false 时退回 cpSync（少数需要写文件的场景）。 */
 function materialize(target, names, { link = true } = {}) {
   fs.mkdirSync(target, { recursive: true });
@@ -338,4 +348,4 @@ async function assertNoHorizontalOverflow(page, { label = "page", tolerance = 0 
 
 /* freePort 也对外暴露：套件自建的 mock 服务（embedding/LLM/代理）不该再各写一遍
    net.createServer().listen(0) 探测，否则每处都在复制同一段端口竞态代码。 */
-module.exports = { setup, create, fixtureDir, materialize, startBridge, apiClient, openPage, launchBrowser, assertNoHorizontalOverflow, freePort, waitForBridge, KINDS, ROOT };
+module.exports = { setup, create, fixtureDir, tempDir, materialize, startBridge, apiClient, openPage, launchBrowser, assertNoHorizontalOverflow, freePort, waitForBridge, KINDS, ROOT };
