@@ -23,13 +23,14 @@ const PATTERNS = [
   /require\(['"]\.\/_server-files(?:\.js)?['"]\)\s*\.ALL\)\s*fs\.cpSync/, // 全量复制夹具
   /spawn\(process\.execPath,\s*\[[^\]]*alongside-bridge\.js/,             // 手起桥接
   /s\.listen\(0,\s*'127\.0\.0\.1'/,            // listen(0) 端口猜测
-  /launchBrowser\(\)\s*;/,                     // 手起浏览器（_tb 别名调用）
+  /(?<!harness\.)launchBrowser\(\)\s*;/,     // 手起浏览器（_tb 直呼；harness.launchBrowser 是共享路径，不算）
 ];
 
 /* 已迁移到 _harness 的套件名单：只许增加。 */
 const MIGRATED = [
   "regression-audit-fixes.js",
   "regression-word.js",
+  "regression-web-search.js",
   "regression-inbox.js",
   "regression-materials-layout.js",
   "regression-riso-ui.js",
@@ -37,7 +38,7 @@ const MIGRATED = [
 ];
 
 /* 手写引导的存量基线：只许减少。改小之后不允许再调大。 */
-const MIGRATION_BASELINE = 100;   // 2026-10-19 实测：audit-fixes/word 迁移后 100 个仍有手写引导，只许减少
+const MIGRATION_BASELINE = 99;   // 2026-10-19 实测：audit-fixes/word/web-search 迁移后 99 个仍有手写引导，只许减少
 
 function inspect(name) {
   const source = fs.readFileSync(path.join(TEST_DIR, name), "utf8");
