@@ -2,6 +2,7 @@
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),{chromium}=require('playwright');
 const tb=require('./_tb'),{pdfFixture}=require('./pdf-fixture.cjs');
+const harness=require('./_harness');
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
 async function until(fn){for(let i=0;i<200;i++){if(await fn())return;await new Promise(r=>setTimeout(r,100));}throw Error('PDF fixture timed out');}
 (async()=>{
@@ -77,7 +78,7 @@ async function until(fn){for(let i=0;i<200;i++){if(await fn())return;await new P
     assert.equal(await page.evaluate(()=>noteToMarkdown()),before);check('model tool reads one page/crop as native Gemini image; image bytes absent from history; source returns to that page');
     const mobile=await context.newPage();await tb(mobile,token);await mobile.setViewportSize({width:390,height:844});await mobile.goto(base+'/#reference='+ref.id+'&chapter=1&block=0',{waitUntil:'commit'});await tb.waitSettled(mobile);
     await mobile.waitForSelector('.reader-pdf-canvas');if(await mobile.locator('#minBtn').isVisible())await mobile.locator('#minBtn').click();
-    assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await mobile.screenshot({path:path.join(tmp,'pdf-mobile.png'),fullPage:true});await mobile.close();
+    await harness.assertNoHorizontalOverflow(mobile,{label:'no horizontal overflow'});await mobile.screenshot({path:path.join(tmp,'pdf-mobile.png'),fullPage:true});await mobile.close();
     // Cancel an in-flight original fetch by switching notes; no stale reader may return.
     await page.locator('#readerBack').click();if(await page.locator('#materialsReopen').isVisible())await page.locator('#materialsReopen').click();let release,started=false;const gate=new Promise(r=>release=r);
     await page.route('**/api/references/original?*',async route=>{const res=await route.fetch();started=true;await gate;await route.fulfill({response:res});});

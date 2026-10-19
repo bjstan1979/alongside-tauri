@@ -2,6 +2,7 @@
 // Real isolated bridge, Chrome and generic subprocesses.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=require('node:net');
 const {spawn}=require('node:child_process'),assert=require('node:assert/strict'),{chromium}=require('playwright'),tb=require('./_tb');
+const harness=require('./_harness');
 (async()=>{
   const until=async(fn)=>{for(let i=0;i<250;i++){if(await fn())return;await new Promise(r=>setTimeout(r,100));}throw new Error('condition timed out');};
   const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-skills-ui-')),home=path.join(tmp,'home');
@@ -45,7 +46,7 @@ const {spawn}=require('node:child_process'),assert=require('node:assert/strict')
     const auto=await page.evaluate(()=>TOOL_REGISTRY.run_skill_command.run({skill_id:'second-skill',program:'bash',args:['-c','printf "second-generic-skill"']}));
     const autoResult=await page.evaluate(id=>TOOL_REGISTRY.skill_command_status.run({id,wait_ms:10000}),auto.id);assert.equal(autoResult.stdout,'second-generic-skill');
     await page.locator('.document-actions > summary').click();await page.locator('.document-actions-menu #historyBtn').click();await page.locator('#historyExternal').click();const externalCard=page.locator('#externalHistoryRows .run-card').first();if((await externalCard.getAttribute('open'))===null)await externalCard.locator('summary').click();await externalCard.locator('button').last().click();await page.locator('#externalHistoryRows').getByText('second-generic-skill',{exact:true}).waitFor();await page.locator('#revisionClose').click();
-    await page.evaluate(()=>document.body.dataset.theme='night');await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(tmp,'library-night-mobile.png'),fullPage:true});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.evaluate(()=>document.body.dataset.theme='night');await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(tmp,'library-night-mobile.png'),fullPage:true});await harness.assertNoHorizontalOverflow(page,{label:'no horizontal overflow'});
     const recalled=await page.evaluate(()=>TOOL_REGISTRY.recall_skill_runs.run({q:'second-generic'}));assert.equal(recalled.records.length,1);
     const other=await api('notes',{title:'另一位陪伴者',session:'other-companion',content_md:''});await page.evaluate(id=>toolLoadNote(id),other.note_uid);const isolated=await api('skills?note_uid='+other.note_uid);assert.deepEqual(isolated.config.enabled,[]);assert.deepEqual((await api('skills/history?note_uid='+other.note_uid)).records,[]);
     await page.locator('#skillsTab').click();await page.getByLabel('echo-skill',{exact:true}).waitFor();assert.equal(await page.getByLabel('echo-skill',{exact:true}).isChecked(),false);

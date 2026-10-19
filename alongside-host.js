@@ -21065,6 +21065,11 @@
     if (!order || !order.every((id) => id && id.length <= 100)) throw new Error("order \u987B\u4E3A read_page \u76EE\u5F55\u4E2D\u9644\u52A0\u9875 page_id \u7684\u5B57\u7B26\u4E32\u6570\u7EC4");
     const extras = state.pageList.length - 1;
     if (order.length !== extras) throw new Error("order \u5FC5\u987B\u6070\u597D\u5305\u542B\u5168\u90E8 " + extras + " \u4E2A\u9644\u52A0\u9875\uFF08\u7B2C 1 \u9875\u6052\u4E3A\u9996\u9875\uFF0C\u4E0D\u53C2\u4E0E\u6392\u5E8F\uFF09");
+    if (order.includes("page-1")) throw new Error("order \u4E0D\u80FD\u5305\u542B\u7B2C 1 \u9875\uFF08\u9996\u9875\u6052\u5728\u9996\u4F4D\uFF0C\u4E0D\u53C2\u4E0E\u6392\u5E8F\uFF09");
+    if (new Set(order).size !== order.length) throw new Error("order \u4E0D\u80FD\u5305\u542B\u91CD\u590D\u9875\uFF1B\u6BCF\u4E2A\u9644\u52A0\u9875\u53EA\u80FD\u51FA\u73B0\u4E00\u6B21");
+    const known = new Set(state.pageList.filter((p) => p.page_id !== "page-1").map((p) => p.page_id));
+    const unknown = order.filter((id) => !known.has(id));
+    if (unknown.length) throw new Error("order \u542B\u4E0D\u5C5E\u4E8E\u672C\u7B14\u8BB0\u9644\u52A0\u9875\u7684 ID\uFF1A" + unknown.join("\u3001") + "\uFF1B\u8BF7\u5148 read_page \u83B7\u53D6\u5F53\u524D\u76EE\u5F55");
     const scope2 = workspaceScope.capture({ revision: true });
     await structSave(scope2);
     const confirmed = await requestBarConfirm("\u5E76\u80A9\u8BF7\u6C42\u91CD\u6392\u672C\u7B14\u8BB0\u9644\u52A0\u9875\u2014\u2014\u5E94\u7528\u540E\u624D\u6539\u53D8\u9875\u5E8F", { signal: state.generationAbort?.signal });

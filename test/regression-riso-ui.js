@@ -50,15 +50,9 @@ const harness = require('./_harness');
     await page.waitForTimeout(350);
     assert.ok(await page.evaluate(()=>document.querySelector('#bubble').getBoundingClientRect().left>0),'conversation rail returns after closing materials');
 
+    /* 夜读色值由 test:theme-controls 统一断言；这里只确认切主题后仍无溢出并留档截图。 */
     await page.evaluate(()=>document.body.dataset.theme='night');await page.waitForTimeout(250);
-    const night=await page.evaluate(()=>({
-      bg:getComputedStyle(document.body).backgroundColor,
-      ink:getComputedStyle(document.body).color,
-      paper:getComputedStyle(document.querySelector('#pmHost')).backgroundColor,
-      accent:getComputedStyle(document.querySelector('.brand-mark')).backgroundColor
-    }));
-    check(night.bg.includes('23, 24, 27')&&night.ink.includes('236, 234, 228')
-      &&night.paper.includes('34, 37, 41')&&night.accent.includes('228, 118, 95'),'night oil palette');
+    await harness.assertNoHorizontalOverflow(page,{label:'night keeps the layout within the viewport'});
     await page.screenshot({path:path.join(tmp,'riso-night.png'),fullPage:true});
     await page.evaluate(()=>{document.body.removeAttribute('data-theme');if(document.querySelector('#bookshelfView').hidden)document.querySelector('#bookshelfBtn').click();});
     await page.locator('.book-card').nth(1).waitFor();
@@ -68,7 +62,7 @@ const harness = require('./_harness');
 
     await page.setViewportSize({width:390,height:844});await page.reload({waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.__alongsideBN?.ready()&&!document.querySelector('#tokModal'),null,{timeout:20000});await page.waitForTimeout(500);
-    check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no mobile horizontal overflow');
+    await harness.assertNoHorizontalOverflow(page,{label:'no mobile horizontal overflow'});
     await page.evaluate(()=>document.dispatchEvent(new CustomEvent('alongside:open-materials')));
     await page.locator('#materialsPanel').waitFor({state:'visible'});
     await page.locator('#skillsTab').click({trial:true});

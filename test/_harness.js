@@ -243,4 +243,33 @@ async function create(options = {}) {
   return setup(null, options);
 }
 
-module.exports = { setup, create, fixtureDir, materialize, startBridge, apiClient, openPage, launchBrowser, KINDS, ROOT };
+/* 响应式契约助手：14 个套件原各自复制 `scrollWidth<=innerWidth` 一行。
+   集中一处，附带可读的失败信息（哪个元素溢出、溢出多少）。 */
+const assert = require("node:assert/strict");
+async function assertNoHorizontalOverflow(page, { label = "page", tolerance = 0 } = {}) {
+  const result = await page.evaluate(() => {
+    const doc = document.documentElement;
+    const overflow = doc.scrollWidth - innerWidth;
+    if (overflow <= 0) return { overflow, culprits: [] };
+    /* 找出真正溢出的元素，失败信息才可行动。只取最右的几个，避免刷屏。 */
+    const culprits = [];
+    for (const element of document.querySelectorAll("body *")) {
+      const rect = element.getBoundingClientRect();
+      if (rect.width && rect.right > innerWidth + 1) {
+        culprits.push({
+          tag: element.tagName.toLowerCase(),
+          id: element.id || null,
+          cls: (element.className || "").toString().slice(0, 40),
+          right: Math.round(rect.right),
+        });
+      }
+    }
+    culprits.sort((a, b) => b.right - a.right);
+    return { overflow, culprits: culprits.slice(0, 5) };
+  });
+  assert.ok(result.overflow <= tolerance,
+    `${label} 出现横向溢出 ${result.overflow}px：` + JSON.stringify(result.culprits));
+  return result;
+}
+
+module.exports = { setup, create, fixtureDir, materialize, startBridge, apiClient, openPage, launchBrowser, assertNoHorizontalOverflow, KINDS, ROOT };

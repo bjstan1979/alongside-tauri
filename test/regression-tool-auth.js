@@ -1,5 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=require('node:net'),assert=require('node:assert/strict'),{spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=require('./_tb');
+const harness=require('./_harness');
 (async()=>{
  const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-auth-ui-')),portable=path.join(dir,'portable'),token='auth-ui-fixture',secret='synthetic-zhihu-ui-secret',master='synthetic-master-ui-password';
  for(const name of ['zhihu','rdt'])fs.mkdirSync(path.join(portable,'cli',name),{recursive:true});
@@ -25,7 +26,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=
  const config=await api('/commands?note_uid='+uid),tool=config.config.tools[0];assert.ok(!JSON.stringify(config).includes(secret));
  const pending=await api('/commands/run',{note_uid:uid,tool_id:tool.id,args:['query']});await api('/approve',{note_uid:uid,id:pending.id});const done=await api('/run?note_uid='+uid+'&id='+pending.id+'&wait_ms=10000');assert.equal(done.stdout.trim(),'[凭据已隐藏]');
  await page.getByLabel('导入 Reddit 凭据文件').setInputFiles({name:'credential.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({cookies:{reddit_session:'synthetic-reddit-cookie'}}))});await page.locator('.command-card').nth(1).getByRole('button',{name:'验证并保存',exact:true}).click();await page.waitForFunction(()=>document.querySelectorAll('.command-card')[1]?.textContent.includes('凭据已保存；上次验证'));await expandConfigured();await page.locator('.command-card').nth(1).getByText(/凭据已保存；上次验证/).waitFor();
- await page.evaluate(()=>document.body.dataset.theme='night');await page.setViewportSize({width:390,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:path.join(dir,'auth-night-mobile.png'),fullPage:true});
+ await page.evaluate(()=>document.body.dataset.theme='night');await page.setViewportSize({width:390,height:844});await harness.assertNoHorizontalOverflow(page,{label:'no horizontal overflow'});await page.screenshot({path:path.join(dir,'auth-night-mobile.png'),fullPage:true});
  assert.ok(!await page.evaluate(s=>JSON.stringify(localStorage).includes(s),secret));assert.ok(!await page.evaluate(s=>JSON.stringify(localStorage).includes(s),master));
  await page.getByRole('button',{name:'锁定凭据库',exact:true}).click();await page.getByText('凭据库已锁定，请输入主密码。',{exact:true}).waitFor();assert.equal(await page.getByLabel('知乎 Access Secret').isDisabled(),true);
  await page.getByLabel('工具凭据库主密码',{exact:true}).fill(master);await page.getByRole('button',{name:'解锁凭据库',exact:true}).click();await page.getByText('凭据库已解锁；闲置 15 分钟自动锁定。',{exact:true}).waitFor();

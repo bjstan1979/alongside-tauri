@@ -31,6 +31,17 @@ const root=path.resolve(__dirname,'..');
     await api('notes',{title:'目标笔记',session:'target-session',content_md:'# 目标笔记',bookshelf_uid:shelf.bookshelf_uid});
     await page.evaluate(()=>document.body.dataset.theme='night');
     assert.equal(await page.evaluate(()=>getComputedStyle(document.body).colorScheme),'dark');
+    /* 夜读基础三色是全局主题契约，集中在这里断言；其它套件只切主题截图，不重复校验色值。 */
+    const palette=await page.evaluate(()=>({
+      bg:getComputedStyle(document.body).backgroundColor,
+      ink:getComputedStyle(document.body).color,
+      paper:getComputedStyle(document.querySelector('#pmHost')).backgroundColor,
+      accent:getComputedStyle(document.querySelector('.brand-mark')).backgroundColor,
+    }));
+    assert.match(palette.bg,/23, 24, 27/,'夜读底色');
+    assert.match(palette.ink,/236, 234, 228/,'夜读正文色');
+    assert.match(palette.paper,/34, 37, 41/,'夜读纸面');
+    assert.match(palette.accent,/228, 118, 95/,'夜读主色');
     const controls=await page.evaluate(()=>[...document.querySelectorAll('select,input,textarea,dialog')].map(e=>({tag:e.tagName,scheme:getComputedStyle(e).colorScheme})));
     assert.ok(controls.length>20);assert.ok(controls.every(x=>x.scheme==='dark'),controls.filter(x=>x.scheme!=='dark').map(x=>x.tag).join(','));
     const nativeOptions=await page.evaluate(()=>[...document.querySelectorAll('select option')].map(e=>getComputedStyle(e).backgroundColor));

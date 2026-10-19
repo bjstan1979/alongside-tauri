@@ -3,6 +3,7 @@
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=require('node:net');
 const {spawn}=require('node:child_process'),assert=require('node:assert/strict'),{chromium}=require('playwright');
 const tb=require('./_tb');
+const harness=require('./_harness');
 const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-companion-memory-'));
 const check=s=>console.log('PASS: '+s);
 async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok(Date.now()<end,'fixture timeout');await new Promise(r=>setTimeout(r,50));}}
@@ -142,7 +143,7 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
     assert.ok(!(await page.locator('#companionHistoryRows').innerText()).includes('秘密'));
     await page.screenshot({path:path.join(tmp,'history-desktop.png')});
     await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(tmp,'history-mobile.png')});
-    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    await harness.assertNoHorizontalOverflow(page,{label:'no horizontal overflow'});
     await page.locator('#revisionClose').click();await page.setViewportSize({width:1280,height:900});
     await page.locator('#settingsBtn').click();await page.locator('[data-settings-view="persona"]').click();
     await page.locator('#createCompanionBtn').click();await page.locator('.ask-input-field').fill('新的伙伴');await page.locator('.ask-confirm-yes').click();

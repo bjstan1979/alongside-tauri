@@ -2,6 +2,7 @@
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),{chromium}=require('playwright');
 const tb=require('./_tb'),{zip,epubEntries,PNG}=require('./reference-fixtures.cjs');
+const harness=require('./_harness');
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
 async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new Promise(r=>setTimeout(r,100));}throw new Error('Reference fixture condition timed out');}
 (async()=>{
@@ -151,7 +152,7 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     await mobile.locator('#pmHost a[href*="'+book.id+'"]').click();await mobile.waitForSelector('#readerContent .reader-block');
     /* 独立浮窗（2026-10-06）：移动端铺满全屏，但正文不再被 hidden（浮窗覆盖其上） */
     assert.ok(await mobile.locator('.page').evaluate(n=>getComputedStyle(n).visibility==='visible'));
-    assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await harness.assertNoHorizontalOverflow(mobile,{label:'no horizontal overflow'});
     await mobile.screenshot({path:path.join(tmp,'mobile-reading.png'),fullPage:true});await mobile.locator('#readerBack').click();
     await mobile.waitForFunction(()=>document.querySelector('#referenceReader').hidden);
     await mobile.screenshot({path:path.join(tmp,'mobile-materials-list.png'),fullPage:true});

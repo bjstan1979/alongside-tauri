@@ -5,6 +5,10 @@
 
 ## [Unreleased]
 
+### 修复
+
+- `reorder_pages` 在 `order` 含重复页 ID 时未做集合校验，直接弹出「并肩请求重排」确认条并等待用户确认（实测空等 120 秒才返回 `cancelled`）。模型看到的是「用户未确认」而非「参数有误」。现在重复/未知/含首页的 ID 在确认条之前就报错，并指明具体是哪个 ID。附带效果：`regression-note-pages` 从 131 秒降到 11 秒。
+
 ### 测试基础设施
 
 - 新增覆盖率门禁 `npm run test:coverage`（c8，阈值 lines 72 / functions 77 / branches 74，实测基线 73.4 / 78.2 / 75.6）；已接入 `test:chain` 与 `test:full:parallel`，只允许棘轮上调。
@@ -15,6 +19,9 @@
 - 新增 `test/_harness.js` 共享测试夹具：静态资源改用符号链接（41.7MB→0.7ms/次，50 套件单轮少写约 2GB）、`freePort()`+`waitForBridge()` 消除端口竞态、`close()`/`t.after()` 必清理临时目录。已迁移 4 个套件（riso/inbox/materials-layout/toolbar-toggles），源码净减约 40 行引导。
 - 新增 `npm run test:fixture-reuse` 门禁：已迁移套件退回手写引导即失败；新增手写引导超过基线（102）也失败。接入 pre-commit 与 `test:chain`。
 - pre-push 支持一条规则展开多个套件：改动 `_harness`/`_ports`/`_server-files` 会自动跑全部 4 个消费者。
+- 拆分 `test:pages` 巨石：17 段串行 → `test:pages-core` / `test:pages-media` / `test:pages-misc` 三组并行，墙钟 238s → 69s；并行跑批里从「一个 237s 的单点」变成 3 个可调度任务。
+- `_harness.assertNoHorizontalOverflow()` 统一 14 个套件各自复制的 `scrollWidth<=innerWidth` 断言，失败时列出真正溢出的元素与溢出行数。
+- 夜读色值断言从 3 个套件收敛到 `test:theme-controls`；其余套件只切主题截图，不再重复校验 `rgb(23,24,27)` 一类色值。
 - 新增 `test/_ports.js` 共享端口租约：消除「`listen(0)` → `close()` → 子进程绑定」的 TOCTOU 竞态。此前并行跑批时空窗被别的套件抢占，会表现为 `bridge startup failed` 或「拿到别人的 bridge 后返回 401」的无关失败（实测复现）。8 个自起桥接的单测改用 `freePort()` + `waitForBridge()`。
 
 ## [1.6.1] — 2026-10-19

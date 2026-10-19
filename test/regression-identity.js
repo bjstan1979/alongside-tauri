@@ -5,6 +5,7 @@ const {spawn}=require('node:child_process'), net=require('node:net');
 const assert=require('node:assert/strict'), {chromium}=require('playwright');
 const tb=require('./_tb');
 const {COMPANION_FOUNDATION}=require('../alongside-core.js');
+const harness=require('./_harness');
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
 const root=path.resolve(__dirname,'..');
 const check=s=>console.log('PASS: '+s);
@@ -163,7 +164,7 @@ async function until(fn){const end=Date.now()+15000;while(!await fn()){assert.ok
     for(const [label,width,height,theme] of [['desktop',1440,960,'paper'],['night',1440,960,'night'],['mobile',390,844,'paper']]){
       await page.setViewportSize({width,height});await page.reload({waitUntil:'domcontentloaded'});await tb.waitSettled(page);
       await page.locator('#settingsBtn').click();await page.locator('[data-settings-view="theme"]').click();await page.locator('#themeGrid [data-theme-set="'+theme+'"]').click();await page.locator('#settingsBtn').click();
-      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+      await harness.assertNoHorizontalOverflow(page,{label:'no horizontal overflow'});
       const watch=await page.locator('#bWatch').boundingBox(),head=await page.locator('#dragHandle').boundingBox();assert.ok(watch.x-head.x<48,'header 左内边距内不应出现额外空白');
       await page.screenshot({path:path.join(tmp,label+'.png'),fullPage:true});
     }

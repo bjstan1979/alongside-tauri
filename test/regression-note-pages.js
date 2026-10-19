@@ -1,6 +1,7 @@
 'use strict';
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'),{chromium}=require('playwright'),tb=require('./_tb');
+const harness=require('./_harness');
 (async()=>{
   const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-note-pages-'));
   for(const f of [...fs.readdirSync(root).filter(f=>/^alongside-.*\.(?:js|css|html)$/.test(f)),'bn-assets','vendor'])fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
@@ -189,7 +190,7 @@ const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'
     if(await page.locator('#minBtn').isVisible())await page.locator('#minBtn').click();await page.screenshot({path:path.join(tmp,'pages-desktop.png'),fullPage:true});await page.evaluate(()=>document.body.dataset.theme='night');await page.screenshot({path:path.join(tmp,'pages-night.png'),fullPage:true});
     await page.setViewportSize({width:1024,height:768});
     await tb.openMaterials(page);await page.locator('#materialsList').waitFor();if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();
-    await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(tmp,'pages-mobile.png'),fullPage:true});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.locator('[data-workspace-view="note"]').click();assert.equal(await page.locator('#pageJumpSelect').isVisible(),false,'手机端写作工具栏整体收起（1.5.1 布局），不显示页选择');
+    await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(tmp,'pages-mobile.png'),fullPage:true});await harness.assertNoHorizontalOverflow(page,{label:'no horizontal overflow'});await page.locator('[data-workspace-view="note"]').click();assert.equal(await page.locator('#pageJumpSelect').isVisible(),false,'手机端写作工具栏整体收起（1.5.1 布局），不显示页选择');
     assert.deepEqual(errors,[]);console.log('PASS: leave and return restores page/session; desktop/night/mobile controls');console.log('Evidence: '+tmp);
   }catch(e){console.error('Evidence: '+tmp);if(page)await page.screenshot({path:path.join(tmp,'failure.png')}).catch(()=>{});throw e;}
   finally{await browser?.close();child?.kill();}

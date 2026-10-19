@@ -1,5 +1,6 @@
 const fs=require('fs'),os=require('os'),path=require('path'),net=require('net'),assert=require('assert/strict');
 const {spawn}=require('child_process'),{chromium}=require('playwright'),tb=require('./_tb');
+const harness=require('./_harness');
 (async()=>{
  const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-session-audit-')),token='isolated-session-audit';
  for(const f of [...fs.readdirSync(root).filter(f=>/^alongside-.*\.(js|css|html)$/.test(f)),'bn-assets','vendor'])fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
@@ -65,7 +66,7 @@ const {spawn}=require('child_process'),{chromium}=require('playwright'),tb=requi
   await page.screenshot({path:path.join(tmp,'export-menu.png')});
   const download=page.waitForEvent('download');await page.locator('[data-exp="html"]').click();await download;assert.equal(await page.locator('.document-actions').evaluate(e=>e.open),false);
   await page.locator('.document-actions > summary').click();await page.locator('#pmHost').click();assert.equal(await page.locator('.document-actions').evaluate(e=>e.open),false);
-  await page.setViewportSize({width:390,height:844});await page.locator('.document-actions > summary').click();await page.screenshot({path:path.join(tmp,'export-mobile.png')});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.keyboard.press('Escape');assert.equal(await page.locator('.document-actions').evaluate(e=>e.open),false);
+  await page.setViewportSize({width:390,height:844});await page.locator('.document-actions > summary').click();await page.screenshot({path:path.join(tmp,'export-mobile.png')});await harness.assertNoHorizontalOverflow(page,{label:'no horizontal overflow'});await page.keyboard.press('Escape');assert.equal(await page.locator('.document-actions').evaluate(e=>e.open),false);
   // Narrow screens keep the trigger uncovered and the entire menu reachable.
   for(const [width,height] of [[320,568],[844,390]]){
     await page.setViewportSize({width,height});

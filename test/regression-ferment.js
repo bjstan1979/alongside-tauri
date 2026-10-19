@@ -3,6 +3,7 @@
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=require('node:net');
 const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite');
 const assert=require('node:assert/strict'),{chromium}=require('playwright'),tb=require('./_tb');
+const harness=require('./_harness');
 (async()=>{
   const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-ferment-ui-'));
   for(const f of fs.readdirSync(root).filter(f=>/^alongside-.*\.(js|css|html)$/.test(f)).concat(['vendor','bn-assets']))fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
@@ -76,7 +77,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright'),tb=r
     await section.getByText(/下次最早运行：/).waitFor();
     await page.screenshot({path:path.join(tmp,'ferment-paper.png'),fullPage:true});
     await page.evaluate(()=>document.body.dataset.theme='night');await page.setViewportSize({width:390,height:844});
-    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await harness.assertNoHorizontalOverflow(page,{label:'no horizontal overflow'});
     await page.screenshot({path:path.join(tmp,'ferment-night-mobile.png'),fullPage:true});
     assert.deepEqual(errors,[]);console.log('PASS: legacy unknown, nine outcomes, four attribution labels, refresh, history, offline account, next time, quote-to-chat without memory write and mobile layout; '+tmp);
   }finally{db?.close();await browser?.close();if(child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await done;}log.end();}

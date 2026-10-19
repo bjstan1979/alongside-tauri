@@ -1,6 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=require('node:net');
 const {spawn}=require('node:child_process'),assert=require('node:assert/strict'),{chromium}=require('playwright'),tb=require('./_tb');
+const harness=require('./_harness');
 (async()=>{
  const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-command-ui-')),home=path.join(tmp,'home');
  for(const f of fs.readdirSync(root).filter(f=>/^alongside-.*\.(js|css|html)$/.test(f)).concat(['vendor','bn-assets']))fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
@@ -23,7 +24,7 @@ const {spawn}=require('node:child_process'),assert=require('node:assert/strict')
   const helpSizes=await page.locator('#commandsBody .materials-help').evaluateAll(nodes=>[...new Set(nodes.map(n=>parseFloat(getComputedStyle(n).fontSize)))]);
   assert.ok(helpSizes.every(size=>size>=11&&size<=13.5),'说明文字在侧栏尺度内：'+JSON.stringify(helpSizes));
   await page.screenshot({path:path.join(tmp,'commands-paper.png'),fullPage:true});
-  await page.evaluate(()=>document.body.dataset.theme='night');await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(tmp,'commands-mobile.png'),fullPage:true});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.evaluate(()=>document.body.dataset.theme='night');await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(tmp,'commands-mobile.png'),fullPage:true});await harness.assertNoHorizontalOverflow(page,{label:'no horizontal overflow'});
   await page.setViewportSize({width:1280,height:900});
   await page.setViewportSize({width:1280,height:1000});await page.evaluate(()=>document.body.dataset.theme='paper');
   let round=0;const requests=[];const call=(name,args)=>({id:'cli-'+round,type:'function',function:{name,arguments:JSON.stringify(args)}});

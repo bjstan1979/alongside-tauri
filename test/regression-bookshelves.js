@@ -3,6 +3,7 @@
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=require('node:net');
 const {spawn}=require('node:child_process'),{chromium}=require('playwright'),assert=require('node:assert/strict');
 const tb=require('./_tb');
+const harness=require('./_harness');
 const root=path.resolve(__dirname,'..'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-bookshelf-ui-'));
 for(const f of fs.readdirSync(root).filter(f=>/^alongside-.*\.(?:js|css|html)$/.test(f)).concat(['bn-assets','vendor']))fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
 const token='bookshelf-ui-fixture';
@@ -231,7 +232,7 @@ const token='bookshelf-ui-fixture';
     await page.locator('#bookshelfSessionsBtn').click();await page.locator('.bookshelf-session').first().waitFor();
     assert.equal(await page.locator('.bookshelf-session-continue').first().evaluate(button=>button.scrollWidth<=button.clientWidth+1),true);
     assert.equal(await page.locator('.bookshelf-session-delete').first().evaluate(button=>button.scrollWidth<=button.clientWidth+1),true);
-    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    await harness.assertNoHorizontalOverflow(page,{label:'no horizontal overflow'});
     await page.screenshot({path:path.join(tmp,'bookshelf-sessions-mobile.png'),fullPage:true});
     assert.deepEqual(errors,[]);
     console.log('Evidence: '+tmp);

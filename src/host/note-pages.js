@@ -123,6 +123,15 @@ export async function reorderNotePages(args={}){
   if(!order||!order.every(id=>id&&id.length<=100))throw new Error('order 须为 read_page 目录中附加页 page_id 的字符串数组');
   const extras=state.pageList.length-1;
   if(order.length!==extras)throw new Error('order 必须恰好包含全部 '+extras+' 个附加页（第 1 页恒为首页，不参与排序）');
+  /* 集合校验必须放在确认条之前：否则重复/未知/首页 ID 会先弹「并肩请求重排」，
+     用户不点就等满确认时限（实测 120 秒）才返回 cancelled——模型看到的是
+     "用户未确认"，而不是"你的参数有误"，既拖慢对话也掩盖了真正的错误。
+     服务端同样会校验，但那时已经让用户白等一次确认。 */
+  if(order.includes('page-1'))throw new Error('order 不能包含第 1 页（首页恒在首位，不参与排序）');
+  if(new Set(order).size!==order.length)throw new Error('order 不能包含重复页；每个附加页只能出现一次');
+  const known=new Set(state.pageList.filter(p=>p.page_id!=='page-1').map(p=>p.page_id));
+  const unknown=order.filter(id=>!known.has(id));
+  if(unknown.length)throw new Error('order 含不属于本笔记附加页的 ID：'+unknown.join('、')+'；请先 read_page 获取当前目录');
   const scope=workspaceScope.capture({revision:true});
   await structSave(scope);
   const confirmed=await requestBarConfirm('并肩请求重排本笔记附加页——应用后才改变页序',{signal:state.generationAbort?.signal});

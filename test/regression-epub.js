@@ -2,6 +2,7 @@
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),{chromium}=require('playwright'),{DatabaseSync}=require('node:sqlite');
 const tb=require('./_tb'),{styledBook}=require('./epub-fixture.cjs'),{zip,epubEntries}=require('./reference-fixtures.cjs');
+const harness=require('./_harness');
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
 async function until(fn){for(let i=0;i<200;i++){if(await fn())return;await new Promise(r=>setTimeout(r,100));}throw Error('EPUB fixture timed out');}
 (async()=>{
@@ -76,7 +77,7 @@ async function until(fn){for(let i=0;i<200;i++){if(await fn())return;await new P
     await page.locator('.reference-open').filter({hasText:'在字里行间一起读'}).click();await settled();assert.match(await frame().locator('h1').innerText(),/第一章/);assert.equal(JSON.stringify((await api('references/document?id='+legacy.id)).document),legacyBytes);
     await page.getByLabel('EPUB 章节').selectOption('1');await settled();assert.match(await frame().locator('h1').innerText(),/第二章/);
     check('pre-feature EPUB renders without rewriting old chapter/block indexes');
-    const mobile=await context.newPage();await tb(mobile,token);await mobile.setViewportSize({width:390,height:844});await mobile.goto(base+'/#reference='+ref.id+'&chapter=0&block=0&image=0',{waitUntil:'commit'});await tb.waitSettled(mobile);await mobile.waitForSelector('.reader-epub-frame');if(await mobile.locator('#minBtn').isVisible())await mobile.locator('#minBtn').click();assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await mobile.screenshot({path:path.join(tmp,'epub-mobile.png'),fullPage:true});await mobile.close();
+    const mobile=await context.newPage();await tb(mobile,token);await mobile.setViewportSize({width:390,height:844});await mobile.goto(base+'/#reference='+ref.id+'&chapter=0&block=0&image=0',{waitUntil:'commit'});await tb.waitSettled(mobile);await mobile.waitForSelector('.reader-epub-frame');if(await mobile.locator('#minBtn').isVisible())await mobile.locator('#minBtn').click();await harness.assertNoHorizontalOverflow(mobile,{label:'no horizontal overflow'});await mobile.screenshot({path:path.join(tmp,'epub-mobile.png'),fullPage:true});await mobile.close();
     await page.locator('#readerBack').click();if(await page.locator('#materialsReopen').isVisible())await page.locator('#materialsReopen').click();let release,started=false;const gate=new Promise(r=>release=r);await page.route('**/api/references/original?*',async route=>{const res=await route.fetch();started=true;await gate;await route.fulfill({response:res});});await page.locator('.material-item').filter({hasText:'原样式共读'}).click();await until(()=>started);await page.evaluate(()=>toolNewNote('迟到隔离'));release();await page.unroute('**/api/references/original?*');await page.waitForFunction(()=>document.querySelector('#referenceReader').hidden);assert.equal(await page.locator('.reader-epub-frame').count(),0);
     assert.deepEqual(remote.filter(url=>!url.startsWith('https://unpkg.com/@phosphor-icons/')&&!url.startsWith('https://fonts.loli.net/')),[]);assert.deepEqual(errors,[]);
     check('mobile, malicious book network isolation, and late original fetch cannot reopen another note');console.log('Evidence: '+tmp);

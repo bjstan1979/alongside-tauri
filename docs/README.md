@@ -61,7 +61,7 @@
 | L0 静态门禁 | `npm run test:registry` / `test:fixture-reuse` / `test:tb-binding` | < 3 秒 | 每次提交 |
 | L1 集成 | `npm run test:bridge-longrun`、`npm run test:migrate:schema` 等 | < 2 分钟 | 每个 PR |
 | L2 E2E 冒烟 | `npm run test:fast` / `npm run test:smoke` | < 5 分钟 | 每次推送 |
-| L3 E2E 深度 | `npm run test:chain`（76 段） | 夜间 | 每日 / 发版前 |
+| L3 E2E 深度 | `npm run test:chain`（78 段） | 夜间 | 每日 / 发版前 |
 | L4 真实模型 | `npm run test:real-provider-smoke` 等 | 手动 | 发版前 |
 
 覆盖率门禁由 `c8` 执行，阈值写死在 `test:coverage`（当前 lines 72 / functions 77 / branches 74，实测基线 73.4 / 78.2 / 75.6）。补测试后应上调阈值——**只允许棘轮上调，不允许下调**。覆盖率产物在 `coverage/`，已 gitignore。
