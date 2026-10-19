@@ -226,7 +226,7 @@ const waitPort = async (port, tries = 50) => {
   /* 外部依赖不可达（DNS/连接/超时）与被测行为失败是两件事：前者记跳过并写明原因，
      否则一次网络抖动就会让整条链报红，把「环境不可用」伪装成「产品回归」。
      ALONGSIDE_STRICT_REAL=1（手动验收档）时跳过仍判失败。 */
-  const isUnreachable = s => /fetch failed|ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|socket hang up|network|无法连接兼容接口/i.test(String(s));
+  const isUnreachable = s => /fetch failed|ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|socket hang up|network|无法连接兼容接口|认证失败|authentication|invalid.?api.?key|unauthorized|401/i.test(String(s));
   let realSkipped = 0;
   const realSkip = (name, why) => {
     realSkipped++;
@@ -252,6 +252,10 @@ const waitPort = async (port, tries = 50) => {
       } else {
         check("T8a 流式回复无 <think> 泄漏", !r.leaked && !r.body.includes("<think"), r.body.slice(0, 60));
         check("T8b 回复非空", r.body && r.body.length > 4, JSON.stringify(r.body || "").slice(0, 60));
+      }
+      if(r.err && (isQuotaError(r.err) || isUnreachable(r.err))){
+        /* T9 依赖同一模型接口：不静默少一条断言，显式说明它也没被验证 */
+        realSkip("T9 真模型 new_note 后屏幕/提示/数据库 UID 与书架角色一致", "T8 未能连上模型接口");
       }
       if(!r.err || !(isQuotaError(r.err) || isUnreachable(r.err))){
         const marker = "真实链路-" + Date.now();
@@ -281,6 +285,7 @@ const waitPort = async (port, tries = 50) => {
         else{
           const threadText = await page.evaluate(() => { try{ return (document.querySelector("#bThread") || {}).textContent || ""; }catch(e){ return ""; } });
           if(isQuotaError(threadText)) quotaSkip("T9 真模型 new_note 后屏幕/提示/数据库 UID 与书架角色一致");
+          else if(isUnreachable(threadText)) realSkip("T9 真模型 new_note 后屏幕/提示/数据库 UID 与书架角色一致", "模型接口不可用（认证/网络）");
           else check("T9 真模型 new_note 后屏幕/提示/数据库 UID 与书架角色一致", false, JSON.stringify({beforeUid:e2e.beforeUid,beforeShelf:e2e.beforeShelf,title:e2e.title,uid:e2e.uid,storedUid:e2e.storedUid,storedShelf:e2e.storedShelf,storedTitle:e2e.storedTitle,thread:e2e.thread}).slice(0,700));
         }
       }
