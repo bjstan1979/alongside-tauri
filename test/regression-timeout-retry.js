@@ -13,12 +13,12 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
   const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-timeout-retry-' });
 
 
-  let browser,page;const errors=[];
+  let browser,page,bridge;const errors=[];
   try{
     const token='timeout-retry-fixture';
 
 
- const bridge=await harness.startBridge({ cwd:tmp, token:'timeout-retry-fixture', stdio:'ignore' });
+ bridge=await harness.startBridge({ cwd:tmp, token:'timeout-retry-fixture', stdio:'ignore' });
     const base=bridge.base, child=bridge.child, port=bridge.port;
 
     browser=await harness.launchBrowser();page=await browser.newPage({viewport:{width:1440,height:960}});page.on('pageerror',e=>errors.push(e.message));await tb(page,token);
