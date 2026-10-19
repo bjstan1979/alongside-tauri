@@ -29,6 +29,7 @@ const PATTERNS = [
 /* 已迁移到 _harness 的套件名单：只许增加。 */
 const MIGRATED = [
   "regression-audit-fixes.js",
+  "regression-word.js",
   "regression-inbox.js",
   "regression-materials-layout.js",
   "regression-riso-ui.js",
@@ -36,7 +37,7 @@ const MIGRATED = [
 ];
 
 /* 手写引导的存量基线：只许减少。改小之后不允许再调大。 */
-const MIGRATION_BASELINE = 101;   // 2026-10-19 实测：regression-audit-fixes 迁移后 101 个仍有手写引导，只许减少
+const MIGRATION_BASELINE = 100;   // 2026-10-19 实测：audit-fixes/word 迁移后 100 个仍有手写引导，只许减少
 
 function inspect(name) {
   const source = fs.readFileSync(path.join(TEST_DIR, name), "utf8");

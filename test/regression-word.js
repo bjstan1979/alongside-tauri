@@ -7,30 +7,16 @@
      - 旧 mindmap 块（缩进大纲无关键字）→ 归一化补关键字后同样树形，不再整块降级成源码文本
      - 普通 flowchart 原样渲染
    另断言 docx Blob 已嵌入位图（体积阈值）。 */
-const { chromium } = require("playwright"),tb=require("./_tb");
-const { spawn } = require("child_process");
+/* Word .docx 导出回归：隔离桥接 + 真实 Chrome + 拦截 mermaid.render。
+   夹具/桥接/浏览器经 test/_harness.js 统一供给（页面路径 /，token 注入与就绪等待同源）。 */
+const harness = require("./_harness");
 const fs = require("fs");
-const os = require("os");
-const path = require("path");
-const ROOT = path.join(__dirname, "..");
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-word-"));
-for(const f of require('./_server-files.js').FILES)
-  fs.copyFileSync(path.join(ROOT, f), path.join(tmp, f));
-fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), { recursive: true });
-const TOKEN = "WORD_EXPORT_TOKEN";
-fs.writeFileSync(path.join(tmp, ".alongside-token"), TOKEN + "\n", { mode: 0o600 });
-const port = 23700 + Math.floor(Math.random() * 80);
-const bridge = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(port)], { cwd: tmp, stdio: "ignore" });
 let pass = 0, fail = 0;
 const check = (name, ok, detail = "") => { ok ? (pass++, console.log("  ✓ " + name)) : (fail++, console.error("  ✗ " + name + (detail ? " —— " + detail : ""))); };
+let fixture = null;
 (async () => {
-  for(let i = 0; i < 80; i++){ try{ if((await fetch("http://127.0.0.1:" + port + "/")).ok) break; }catch(e){} await new Promise(r => setTimeout(r, 100)); }
-  const browser = await tb.launchBrowser();
-  const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
-  await require("./_tb").hostHarness(page);
-  await page.addInitScript(t => { try{ localStorage.clear(); localStorage.setItem("alongside_bridge_token", t); localStorage.setItem("alongside.mode", "quiet"); }catch(e){} }, TOKEN);
-  await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "commit", timeout: 15000 });
-  await page.waitForFunction(() => !!(window.pmView && window.__alongsidePM && window.__alongsideBN && window.__alongsideBN.ready()), null, { timeout: 20000 });
+  fixture = await harness.create({ token: "WORD_EXPORT_TOKEN", stdio: "ignore" });
+  const page = await fixture.openPage({ path: "/", readyTimeout: 25000 });
 
   const seeded = await page.evaluate(async () => {
     /* 语料同款：markdown 围栏走真实载入管线（mdToNoteHTMLSafe → htmlToBlocks） */
@@ -125,7 +111,10 @@ const check = (name, ok, detail = "") => { ok ? (pass++, console.log("  ✓ " + 
   });
   check('P12/P13：无全局 Buffer 时单页与多页 DOCX 导出均成功',withoutBuffer.one&&withoutBuffer.many,JSON.stringify(withoutBuffer));
 
-  await browser.close();
+  await fixture.getBrowser().then(b => b.close());
   console.log(`\nWord 导出回归：${pass} 通过, ${fail} 失败`);
   process.exitCode = fail ? 1 : 0;
-})().catch(e => { console.error("FATAL:", e); process.exitCode = 2; }).finally(() => { try{ bridge.kill("SIGTERM"); }catch(e){} setTimeout(() => process.exit(process.exitCode || 0), 300); });
+})().catch(e => { console.error("FATAL:", e); process.exitCode = 2; }).finally(async () => {
+  try{ if(fixture) await fixture.close(); }catch(e){}
+  setTimeout(() => process.exit(process.exitCode || 0), 300);
+});
