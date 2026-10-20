@@ -27,6 +27,7 @@ import { normalizeLegacyHTML, htmlToBlocks, blockToPlainText } from "./core/html
 const ctx = {
   editor: null,          // BlockNote editor 实例（创建即有，view 挂载后才可访问 PM 层）
   host: null,
+  lockHint: null,        // Owned sibling node; panel layout may reorder siblings.
   callbacks: {},
   pendingHtml: null,
   pendingDocument: null,
@@ -475,6 +476,8 @@ const api = {
        hidden/textContent，同步路径零 DOM 增删。 */
     const lockHint=document.createElement('div');
     lockHint.className='workspace-lock-hint'; lockHint.hidden=true;
+    ctx.lockHint?.remove();
+    ctx.lockHint=lockHint;
     host.after(lockHint);
     const shell = makeShell();
     ctx.shell = shell;
@@ -493,7 +496,9 @@ const api = {
       /* 提示条在挂载期预创建（createPMEditor），这里只 toggle hidden/textContent——
          beginGenerating 同步路径零 DOM 增删（antigravity 回归 beautify 场景教训：
          锁路径抢注入型测试的"第一次 createElement"会改变异常传播、消息翻倍）。 */
-      const hint=host.nextElementSibling&&host.nextElementSibling.classList.contains('workspace-lock-hint')?host.nextElementSibling:null;
+      // backlinks/pageInsights may be inserted between host and its hint.
+      // Keep ownership, not adjacency, as the identity of the precreated node.
+      const hint=ctx.lockHint;
       if(hint){ hint.hidden=!locked; if(locked)hint.textContent=hintText||''; }
     }
     return true;

@@ -64,9 +64,9 @@ async function until(fn){
       else chunk({content:mode==="stream"?"这一句已经写出来。":"下一次回复正常。"});
       endStream=()=>res.end("data: [DONE]\n\n");
       if(mode==="lock"){
-        /* 锁定场景专用：两帧后自动收尾（流自然完成），不依赖外部 endStream 时机 */
+        // Keep this response open until the test has exercised the locked UI.
+        // No wall-clock window: slow browser/coverage scheduling must not end it early.
         chunk({content:"\n\n第二帧。"});
-        setTimeout(()=>res.end("data: [DONE]\n\n"),500);
         return;
       }
       if(mode!=="stream")res.end("data: [DONE]\n\n");
@@ -172,15 +172,44 @@ async function until(fn){
     /* 2026-10-08 用户反馈改为锁定策略：生成中正文锁定（防误动中断），
        旧行为「流中编辑→干净停止」不再存在。新断言：锁定态生效、流完整走完、
        键入不落盘、流结束自动解锁。 */
+    if(process.env.ALONGSIDE_LOCK_TRACE) await page.evaluate(()=>{
+      window.__lockTrace=[];
+      const snapshot=(event)=>{
+        const a=document.activeElement;
+        window.__lockTrace.push({t:performance.now(),event,focus:a?.tagName+'#'+a?.id+'.'+a?.className,
+          generating:state.generating,locked:window.__alongsidePM.isWorkspaceLocked(),
+          next:document.querySelector('#pmHost')?.nextElementSibling?.outerHTML.slice(0,200),
+          hints:[...document.querySelectorAll('.workspace-lock-hint')].map(h=>({hidden:h.hidden,text:h.textContent,previous:h.previousElementSibling?.id}))});
+      };
+      for(const type of ['focusin','keydown','beforeinput','input']) document.addEventListener(type,e=>snapshot(type+':'+(e.key||e.inputType||'')),true);
+      const observer=new MutationObserver(()=>snapshot('hint-mutation'));
+      observer.observe(document.querySelector('#pmHost').parentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden']});
+      snapshot('trace-start');
+    });
+    await page.evaluate(()=>{
+      const host=document.querySelector('#pmHost'), bl=document.querySelector('#backlinks');
+      if(!bl) throw new Error('backlinks panel missing');
+      host.after(bl); // Reproduce panel.orderPageTail's documented placement.
+      if(document.querySelector('.workspace-lock-hint:not([hidden])')) throw new Error('lock hint remains visible after previous turn');
+    });
     mode="lock";n=calls.length;c=closed;await ask();
-    await page.waitForFunction(()=>document.querySelector("#bThread").textContent.includes("这一句已经写出来。"));
+    await until(()=>calls.length===n+1);
+    await page.waitForFunction(()=>[...document.querySelectorAll('#bThread .b-msg.ai')].at(-1)?.textContent.includes('第二帧。'));
     await page.evaluate(()=>window.__alongsidePM.pmFocusTrailing(window.pmView));
     await page.keyboard.type("用户流中编辑");
     const lockState=await page.evaluate(()=>({locked:window.__alongsidePM.isWorkspaceLocked(),editable:window.__alongsidePM.editor.isEditable,hint:!!document.querySelector('.workspace-lock-hint:not([hidden])'),hintDump:[...document.querySelectorAll('.workspace-lock-hint')].map(h=>({hidden:h.hidden,text:!!h.textContent,inHost:!!h.closest('#pmHost')}))}));
-    await idle();   // mock 500ms 后自动 [DONE]：流自然完成（锁定策略下键入不落盘、无中断）
+    if(process.env.ALONGSIDE_LOCK_TRACE){
+      const trace=await page.evaluate(()=>window.__lockTrace);
+      const traceFile=path.join(os.tmpdir(),'lock-trace-'+process.pid+'.json');
+      fs.writeFileSync(traceFile,JSON.stringify({lockState,trace},null,2));
+      console.log('LOCKTRACE_FILE:',traceFile);
+    }
+    endStream(); // Normal server completion after observing the locked interaction, not a stop/abort.
+    await idle();
+    assert.equal(await page.locator('.workspace-lock-hint:not([hidden])').count(),0,'lock hint hides after normal stream completion');
     const streamDoc=await page.evaluate(()=>workspaceHTML());
     const lastBubble=await page.locator("#bThread .b-msg.ai").last().innerText();
-    console.log('LOCKCHECK:',JSON.stringify({locked:lockState.locked,editable:lockState.editable,hint:lockState.hint,editLanded:streamDoc.includes("用户流中编辑"),has2f:lastBubble.includes("第二帧。"),stopped:lastBubble.includes("已停止"),last:lastBubble.slice(0,60)}));
+    console.log('LOCKCHECK:',JSON.stringify({hintDump:lockState.hintDump,locked:lockState.locked,editable:lockState.editable,hint:lockState.hint,editLanded:streamDoc.includes("用户流中编辑"),has2f:lastBubble.includes("第二帧。"),stopped:lastBubble.includes("已停止"),last:lastBubble.slice(0,60)}));
     check("editing during a stream is locked: no abort, no edit lands, hint shown, auto-resume",
       lockState.locked && lockState.editable===false && lockState.hint
       && !streamDoc.includes("用户流中编辑") && lastBubble.includes("第二帧。") && !lastBubble.includes("已停止"));
@@ -225,7 +254,8 @@ async function until(fn){
     check("stop 后 tool_calls 行回写 aborted（message-status 端点）",abortedStatuses.length>=2&&abortedStatuses.every(x=>x==="aborted"),JSON.stringify(abortedStatuses));
     mode="error";await ask();await idle();
     check("genuine API error still reported and button restored",(await page.locator("#bThread .b-msg.ai").last().innerText()).includes("模型服务开小差") && await send.locator(".ph-paper-plane-tilt").count()===1);
-    mode="normal";await ask();await idle();
+    mode="normal";const recoveryCalls=calls.length;await ask();await idle();
+    if(process.env.ALONGSIDE_LOCK_TRACE) console.log('RECOVERY_TRACE:',JSON.stringify({requestDelta:calls.length-recoveryCalls,ui:await page.evaluate(()=>({generating:state.generating,input:bInput.value,label:bSend.getAttribute('aria-label'),replies:[...document.querySelectorAll('#bThread .b-msg.ai')].slice(-3).map(n=>n.textContent)}))}));
     check("normal request succeeds after failure",(await page.locator("#bThread .b-msg.ai").last().innerText()).includes("下一次回复正常。"));
     await page.evaluate(()=>{
       clearBubbleThread('');
@@ -272,6 +302,7 @@ async function until(fn){
     assert.ok(await page.locator('.chat-turn').first().evaluate(n=>n.open),'search expands older match');
     assert.match(await page.locator('.chat-search-results').innerText(),/仅搜索已加载历史.*匹配轮次 1 \/ 6/);
     await search.fill('hidden-reasoning-needle');
+    if(process.env.ALONGSIDE_LOCK_TRACE) console.log('SEARCH_TRACE:',JSON.stringify(await page.evaluate(()=>({input:document.querySelector('.chat-history-search input')?.value,extra:[...document.querySelectorAll('[data-chat-search-text]')].map(n=>n.dataset.chatSearchText),matches:[...document.querySelectorAll('.chat-search-match')].map(n=>n.textContent),snippets:[...document.querySelectorAll('.chat-search-snippet')].map(n=>n.textContent),results:document.querySelector('.chat-search-results')?.textContent}))));
     assert.equal(await page.locator('.chat-search-match').count(),1,'hidden reasoning is searchable');
     assert.ok(await page.evaluate(()=>CSS.highlights.get('chat-search')?.size>0 || !!document.querySelector('.chat-search-snippet')),'隐藏记录应提供高亮或匹配片段');
     await search.fill('回复');

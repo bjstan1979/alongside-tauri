@@ -553,16 +553,18 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
     await harness.assertNoHorizontalOverflow(page,{label:'no horizontal overflow'});
     await page.locator('#revisionClose').click();await page.setViewportSize({width:1280,height:900});
     await page.locator('#settingsBtn').click();await page.locator('[data-settings-view="persona"]').click();
-    await page.locator('#createCompanionBtn').click();await page.locator('.ask-input-field').fill('新的伙伴');await page.locator('.ask-confirm-yes').click();
-    await page.waitForFunction(uid=>state.noteUid!==uid,a);await page.waitForFunction(()=>!state.switchingWorkspace);
-    await page.waitForFunction(()=>!!state.noteId);
-    /* 修复 2026-10-08 挂点竞态：commitWorkspace 已切 noteUid/noteId 且 switchingWorkspace 复位，
-       但 state.bookshelfUid（companion-memory 快照 owner 键的一半）要到创建流程末尾才更新。
-       少等这一步时，下方打开记忆面板会在切换窗口内用旧键发读——post-fetch 守卫抛「陪伴者已切换」
-       （memoryStatus 定格「读取失败」），或响应抢先处理完（定格「已读取」）——waitForFunction 挂死。 */
-    await page.waitForFunction(shelf=>state.bookshelfUid===shelf,a.shelf);
-    /* 此时设置面板已在 memory 视图：settingsHome（含导航项）随之隐藏，
-       不能再用 [data-settings-view] 导航；直接切视图即可（showSettingsView 会重新 loadMemory）。 */
+    const previousOwner=await page.evaluate(()=>({uid:state.noteUid,shelf:state.bookshelfUid}));
+    await page.locator('#createCompanionBtn').click();await page.locator('.ask-input-field').fill('新的伙伴');
+    const createdShelf=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/bookshelves' && r.request().method()==='POST');
+    await page.locator('.ask-confirm-yes').click();
+    const shelfResponse=await createdShelf;
+    assert.equal(shelfResponse.status(),200);
+    const newShelf=(await shelfResponse.json()).bookshelf.bookshelf_uid;
+    assert.ok(newShelf && newShelf!==previousOwner.shelf,'independent companion creates a new shelf');
+    /* Wait for this creation, not string !== object (already true), nor the old shelf.
+       Creation persists the new note and reopens persona before enabling its button. */
+    await page.waitForFunction(({previousOwner,newShelf})=>state.noteUid!==previousOwner.uid && state.bookshelfUid===newShelf && !!state.noteId && !state.switchingWorkspace && !document.querySelector('#bookshelfCreate').disabled,{previousOwner,newShelf});
+    /* Creation opens persona; switch explicitly to memory after completion. */
     await ensureSettings(page);
     await page.evaluate(()=>showSettingsView('memory'));
     await page.waitForFunction(()=>document.querySelector('#memoryStatus').textContent==='暂无记忆');

@@ -8,6 +8,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
+const vm = require('node:vm');
 const { waitForBridge, freePort, release, _leases } = require('../_ports');
 const { stopChild } = require('../_process');
 const harness = require('../_harness');
@@ -49,10 +50,37 @@ test('waitForBridge authenticates readiness and preserves HTTP/body diagnostics'
   });
   assert.equal(await waitForBridge({ base, token: 'secret', timeoutMs: 1000 }), true);
   assert.equal(await waitForBridge({ base, path: '/html', kind: 'html', token: 'secret', timeoutMs: 1000 }), true);
-  // Diagnostics need an actual response even under coverage instrumentation/load.
-  await assert.rejects(waitForBridge({ base, token: 'wrong', timeoutMs: 1000 }), /HTTP 401/);
-  await assert.rejects(waitForBridge({ base, path: '/bad', token: 'secret', timeoutMs: 1000 }), /unexpected body: \{\}/);
+  // Real HTTP authentication is separate from the polling deadline's last diagnostic.
+  const unauthorized = await fetch(base + '/api/session', { headers: { 'X-Alongside-Token': 'wrong' } });
+  assert.equal(unauthorized.status, 401);
+  assert.equal(await unauthorized.text(), 'unauthorized');
   await assert.rejects(waitForBridge({ base, timeoutMs: 0 }), /0ms/);
+});
+
+test('waitForBridge preserves HTTP/body diagnostics at its deadline deterministically', async () => {
+  const source = fs.readFileSync(require.resolve('../_ports'), 'utf8');
+  for (const scenario of [
+    { status: 401, body: 'unauthorized', token: 'wrong', diagnostic: /HTTP 401/ },
+    { status: 200, body: '{}', token: 'secret', diagnostic: /unexpected body: \{\}/ },
+  ]) {
+    let now = 0, requests = 0;
+    const sandbox = { module: { exports: {} }, require, AbortSignal,
+      Date: { now: () => now },
+      fetch: async (url, options) => {
+        requests++;
+        assert.equal(url, 'http://127.0.0.1:12345/api/session');
+        assert.equal(options.headers['X-Alongside-Token'], scenario.token);
+        now = 1000; // Complete this response at the deadline: no retry/sleep race.
+        return new Response(scenario.body, { status: scenario.status });
+      },
+      setTimeout: () => { throw new Error('unexpected retry after deadline'); },
+    };
+    vm.runInNewContext(source, sandbox, { filename: require.resolve('../_ports') });
+    await assert.rejects(sandbox.module.exports.waitForBridge({
+      base: 'http://127.0.0.1:12345', token: scenario.token, timeoutMs: 1000,
+    }), scenario.diagnostic);
+    assert.equal(requests, 1);
+  }
 });
 
 async function readyChild(t, source) {
