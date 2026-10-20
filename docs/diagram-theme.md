@@ -20,8 +20,8 @@
 
 ## 回归
 
-`npm run test:diagrams` 使用 `/usr/bin/google-chrome`、临时桥接和独立数据库，阻断外部网络，不调用模型、不写生产笔记。覆盖两种布局/昼夜/系统主题、长中文、内嵌导出、放大、移动端、真实 Enter 编辑、HTML 往返与保存刷新、普通流程图箭头、并发渲染、错误恢复和高级语法回退；截图保留在该次输出的临时目录。
+`node scripts/run-tests.cjs browser/editor:diagrams` 使用 `/usr/bin/google-chrome`、临时桥接和独立数据库，阻断外部网络，不调用模型、不写生产笔记。覆盖两种布局/昼夜/系统主题、长中文、内嵌导出、放大、移动端、真实 Enter 编辑、HTML 往返与保存刷新、普通流程图箭头、并发渲染、错误恢复和高级语法回退；截图保留在该次输出的临时目录。
 
-`test/diagram-theme.test.js` 覆盖主题优先级、深浅配色对比度、严格安全配置、分支/层级投影和特殊字符转义。测试已纳入 `npm test`。
+`test/unit/diagram-theme.test.js` 覆盖主题优先级、深浅配色对比度、严格安全配置、分支/层级投影和特殊字符转义。测试已纳入 `npm test`。
 
-`npm run test:integrity` 额外验证树形导图保存后切换笔记再打开，布局与源码均保留；同时覆盖富文本、代码围栏、编辑保护和异常请求等审查反例。
+`node scripts/run-tests.cjs browser/data:data-integrity` 额外验证树形导图保存后切换笔记再打开，布局与源码均保留；同时覆盖富文本、代码围栏、编辑保护和异常请求等审查反例。

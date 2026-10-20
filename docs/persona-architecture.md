@@ -26,8 +26,8 @@ alongside-persona-v2
 ## 验证
 
 - `npm run build`
-- `npm run test:tb-binding`
-- `node test/regression-identity.js`：模板保存/重读、冲突人格请求负载、旧文本、损坏与未来格式、总长度边界、CAS、失败草稿、离线模式、渲染与历史稳定。
+- `node scripts/check-tb-binding.cjs`
+- `node scripts/run-tests.cjs browser/security:identity`：模板保存/重读、冲突人格请求负载、旧文本、损坏与未来格式、总长度边界、CAS、失败草稿、离线模式、渲染与历史稳定。
 - `npm run test:unit`：构建新鲜度测试以隔离 Git index 承载当前工作树，不修改用户索引；424 tests passed。
 
 真实模型验证：隔离 bridge + 浏览器正常 `callRealAPI` 路径，`glm-5.3-flash` 六次真实流式响应，22/22 断言通过。冲突人格与移除冲突补充的对照组均正确纠正算术、不伪造共同约定、遵守安静边界，六区保存与重读通过，无浏览器错误。证据 `/tmp/alongside-real-identity-wNKYxQ/` 包含 `evidence.json`、截图、复现脚本和运行快照哈希。固定基础与 HTML 同当前文件；测试快照的 host bundle 仅比最终版本少一行模板读取/保存状态门控，最终门控版本通过专项及单元测试，但未另跑真实 provider。

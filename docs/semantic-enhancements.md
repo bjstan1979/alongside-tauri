@@ -43,7 +43,7 @@
 ## 测试
 
 test:embed / test:insights / test:block-review / test:inbox / test:mcp 入链；
-单测 test/embed.test.js（抽取/切片/余弦/配置，无网络）。回归均用 mock 嵌入服务，
+单测 test/unit/embed.test.js（抽取/切片/余弦/配置，无网络）。回归均用 mock 嵌入服务，
 不触真实 SiliconFlow。
 
 ## 规模上限与升级路径（已知边界，暂不动代码）

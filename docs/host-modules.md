@@ -42,7 +42,7 @@
 `rememberWorkspaceSnapshot`，不能直接重绑别的模块变量。共享 `state` 仍沿用现有身份模型；`store.js` 在其外加了可订阅代理与合帧通知，
 `actions.js` 已收口翻页身份/过渡与对话交换字段。其余旧模块仍可直接赋值，迁移按模块逐步进行。
 
-上述边界由机器门禁固化：`npm run test:deps`（dependency-cruiser，规则在
+上述边界由机器门禁固化：`depcruise src --config .dependency-cruiser.cjs`（dependency-cruiser，规则在
 `.dependency-cruiser.cjs`）已在 `npm test` 链中——宿主不得 import `src/bn/`（岛与宿主只走
 window 契约）、`state`/`dom`/`errors`/`bridge` 零宿主依赖、`logging` 只依赖底座、`boot` 只被
 入口引用、浏览器打包不得引入 Node 内置模块、根级 `alongside-*.js` 仅白名单内的 UMD 共享契约
@@ -55,8 +55,8 @@ window 契约）、`state`/`dom`/`errors`/`bridge` 零宿主依赖、`logging` �
 温度通过具体回应、耐心、分享喜悦、尊重分歧和实际帮助表达；不要求固定安慰开场、
 强制亲昵或虚假附和，不覆盖每位陪伴者的自定义人格。`prompts.js` 的操作段与此一致。
 
-修改后需 `build:host`；`test:identity` 检查真实浏览器发出的请求包含完整基础且位于人格之前，
-`test/tasks.test.js` 与 `test/ferment.test.js` 检查后台路径复用基础及身份隔离。
+修改后需 `build:host`；`node scripts/run-tests.cjs browser/security:identity` 检查真实浏览器发出的请求包含完整基础且位于人格之前，
+`test/unit/tasks.test.js` 与 `test/unit/ferment.test.js` 检查后台路径复用基础及身份隔离。
 这些检查验证提示词接入，不证明真实模型在所有情境下都能稳定表现出预期温度。
 网页刷新后加载新前端；已运行的后台进程需重启才能载入新 core，Windows 安装版需更新包。
 
@@ -90,7 +90,7 @@ window 契约）、`state`/`dom`/`errors`/`bridge` 零宿主依赖、`logging` �
 
 ## 回归与调试
 
-`npm run test:host` 检查普通发布页面（不启用测试钩子）的启动、静态资源边界、设置、聊天、
+`node scripts/run-tests.cjs browser/editor:host-modules,editor-adapter` 检查普通发布页面（不启用测试钩子）的启动、静态资源边界、设置、聊天、
 编辑保存/刷新、桌面/移动/夜间截图和离线 `file://`。unit 验证 HTML 边界与产物可复现。
 完整回归仍使用 `npm test`，原有竞态、停止、工具续轮、历史与 JSON 持久化断言不删减。
 
@@ -108,7 +108,7 @@ window 契约）、`state`/`dom`/`errors`/`bridge` 零宿主依赖、`logging` �
 
 ## 管理员入口与引导
 
-单用户版由 `src/host/admin.js` 只负责把设置里的「数据与备份」直接交给 `protection.js`；不再有成员管理对话框或 `admin.css`。`protection.js` 保留备份/迁移页；`guide.js` 的「结束练习」清空练习关联并持久化完成状态，不写入或删除笔记。`npm run test:admin` 改为验证旧成员令牌不再登录、成员接口移除、备份入口与练习退出。
+单用户版由 `src/host/admin.js` 只负责把设置里的「数据与备份」直接交给 `protection.js`；不再有成员管理对话框或 `admin.css`。`protection.js` 保留备份/迁移页；`guide.js` 的「结束练习」清空练习关联并持久化完成状态，不写入或删除笔记。`node scripts/run-tests.cjs browser/security:admin` 改为验证旧成员令牌不再登录、成员接口移除、备份入口与练习退出。
 
 ## 聊天 Markdown
 
@@ -118,7 +118,7 @@ window 契约）、`state`/`dom`/`errors`/`bridge` 零宿主依赖、`logging` �
 `markdown-it-cjk-friendly` 仅修正中文/日文/韩文标点旁 `**` 的 CommonMark 强调判定；原始消息、模型上下文和收录 Markdown 保持不变。
 数据库、模型上下文和“加入笔记”保留原始 Markdown，不能从渲染后的 `innerText` 回写。
 流式内容每动画帧最多更新一次，完成/停止/报错时取消尚未执行的渲染，避免覆盖消息尾部操作。
-`npm run test:chat-markdown` 用隔离桥接与真实 Chrome 检查渲染、流式/停止、历史恢复、原文收录、安全和窄屏昼夜显示；不调用真实模型或写生产数据。
+`node scripts/run-tests.cjs browser/chat:chat-markdown` 用隔离桥接与真实 Chrome 检查渲染、流式/停止、历史恢复、原文收录、安全和窄屏昼夜显示；不调用真实模型或写生产数据。
 
 ## 固定相处基础与自定义人格
 
@@ -129,7 +129,7 @@ window 契约）、`state`/`dom`/`errors`/`bridge` 零宿主依赖、`logging` �
 - 独立研究任务也加入固定基础，但不继承陪伴者的人格和记忆。旧任务检查点恢复时补上固定规则；它们仍受后台任务自己的工具边界约束。
 - 设置界面只编辑个性层；已有自定义文本不做自动迁移或删除。系统提示的优先级表达不等于对模型行为的绝对保证。
 
-验证：`npm run build:host`、`npm run test:deps`、`npm run test:identity`、`node --test test/tasks.test.js test/ferment.test.js`。身份回归通过隔离 Chrome 捕获真实请求，检查三种模板、自定义冲突文本、重置及其他用户仍携带固定基础；不使用生产会话或付费模型调用。
+验证：`npm run build:host`、`depcruise src --config .dependency-cruiser.cjs`、`node scripts/run-tests.cjs browser/security:identity`、`node --test test/unit/tasks.test.js test/unit/ferment.test.js`。身份回归通过隔离 Chrome 捕获真实请求，检查三种模板、自定义冲突文本、重置及其他用户仍携带固定基础；不使用生产会话或付费模型调用。
 
 发布：前端需加载新构建，后台服务需重新启动才能载入新共享规则；Windows 安装版需要包含新文件的安装包。仅修改源码/构建不代表既有 Windows 进程已更新。
 
@@ -141,7 +141,7 @@ window 契约）、`state`/`dom`/`errors`/`bridge` 零宿主依赖、`logging` �
 - file:// 可继续离线编辑；账号模型与偏好保存需要连接桥接服务。草稿/待发送队列/阅读进度等恢复数据不在本次迁移范围内。
 - 名字和语气按 USER + bookshelf_uid 保存；笔记仅用于解析当前书架。与账号级模型/界面偏好不同。
 - 完整数据库副本包含模型 Key；应用内数据保护/迁移快照沿用排除凭据的约定，去除主模型和压缩模型 Key，保留其余参数和界面偏好。恢复这类快照后需重新填写 Key。
-- `npm run test:model-config` 使用真实 Chrome、临时数据库和合成 Key，验证登录恢复、清空存储、服务重启、用户隔离、令牌轮换、旧配置迁移、冲突及保存失败。测试不得继续通过写 localStorage 修改已加载配置，应调用测试钩子中的 `saveModelConfig` / `savePreference` 并等待保存完成；预启动 legacy 种子仅用于迁移测试。
+- `node scripts/run-tests.cjs browser/data:model-config` 使用真实 Chrome、临时数据库和合成 Key，验证登录恢复、清空存储、服务重启、用户隔离、令牌轮换、旧配置迁移、冲突及保存失败。测试不得继续通过写 localStorage 修改已加载配置，应调用测试钩子中的 `saveModelConfig` / `savePreference` 并等待保存完成；预启动 legacy 种子仅用于迁移测试。
 
 ### 选区菜单的平台分工
 
@@ -177,4 +177,4 @@ Electron preload 只暴露 `alongsideDesktop.selectionMenu` 标记；主进程�
 
 数据迁移、回填、去重和触发器仍留在所属模块。少数索引必须跟在迁移之后建立（`idx_notes_uid` 在重复 UID 收敛后、`note_reference_shelf_owner` 在旧引用合并后），这些语句与迁移代码同处，避免启动顺序回归。FTS5 虚表与触发器因依赖可选扩展，仍由 `alongside-search-index.js` / `alongside-references.js` 的 `try/catch` 路径维护。
 
-新增功能表时：在 `alongside-db-schema.js` 的对应分组添加建表/加列语句，更新 `test/schema-consolidation.test.js` 的表清单。该测试同时禁止 13 个功能模块重新出现 `CREATE TABLE` / `ALTER TABLE`。
+新增功能表时：在 `alongside-db-schema.js` 的对应分组添加建表/加列语句，更新 `test/unit/schema-consolidation.test.js` 的表清单。该测试同时禁止 13 个功能模块重新出现 `CREATE TABLE` / `ALTER TABLE`。

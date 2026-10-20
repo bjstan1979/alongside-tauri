@@ -71,8 +71,8 @@ scoped to the workspace in which they were offered.
 
 ## Verification and rollout
 
-`npm run test:persistence` uses a disposable bridge/SQLite and real WSL Chrome;
-`test/persistence-core.test.js` covers all 16 block types and scope semantics.
+`node scripts/run-tests.cjs browser/data:persistence` uses a disposable bridge/SQLite and real WSL Chrome;
+`test/unit/persistence-core.test.js` covers all 16 block types and scope semantics.
 The persistence suite is part of `npm test`. No production notes are test data.
 All isolated bridge copies must include `alongside-core.js`.
 

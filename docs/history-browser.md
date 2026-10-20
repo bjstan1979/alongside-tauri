@@ -25,7 +25,7 @@
 
 ## 验证与部署
 
-`npm run test:history-ui` 使用隔离数据库和真实 Chrome，验证只读、差异、安全渲染、完整对话、手机切换、乱序响应、恢复确认/冲突/备份和收录来源。`npm run test:history-api` 覆盖分页、消息完整性、来源验证、跨用户/笔记隔离、CAS、并发恢复、事务故障回滚、重启后持久化。两者纳入 `npm test`。
+`node scripts/run-tests.cjs browser/editor:history-ui` 使用隔离数据库和真实 Chrome，验证只读、差异、安全渲染、完整对话、手机切换、乱序响应、恢复确认/冲突/备份和收录来源。`node scripts/run-tests.cjs integration/services:history-api` 覆盖分页、消息完整性、来源验证、跨用户/笔记隔离、CAS、并发恢复、事务故障回滚、重启后持久化。两者纳入 `npm test`。
 
 本版为修订表增加三个可空字段：`session`、`source_message_id`、`restored_from`；保留旧数据。需重启桥接服务加载新接口，然后刷新页面。部署前先做 SQLite 一致性备份；不在生产笔记上执行恢复测试。
 

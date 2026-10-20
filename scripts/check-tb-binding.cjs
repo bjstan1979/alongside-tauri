@@ -8,14 +8,16 @@
    绑定形式兼容：const {spawn}=..., tb=require('./_tb') 多声明符、
    const/let/var tb=、function tb、解构 {tb}/{tb:alias}。
    已知取舍：模板串内 page 侧代码若自带局部 const tb= 会被误判为已绑定
-   （假阴性，只会放过不会误伤；真漏网由运行时兜底）。 */
+   （假阴性，只会放过不会误伤；真漏网由运行时兜底）。
+   重构后补了一层：域文件一个文件里装着 5–13 个套件，只按文件查的话「A 套件绑了、B 套件漏绑」
+   会被整体判为已绑定。所以除整文件外，再按套件块各查一遍（通过共享静态 AST 元数据解析器
+   读取 run 函数原文，不执行候选脚本；语法/元数据错误一律失败）。 */
 const fs = require('node:fs');
 const path = require('node:path');
 
 const testDir = path.resolve(__dirname, '..', 'test');
-const SKIP = new Set(['e2e']); // 与 eslint ignores 一致：视口自动化夹具非门禁对象
-const espree = require('espree');
-const parse = src => espree.parse(src, { ecmaVersion: 'latest', sourceType: 'module', ecmaFeatures: { jsx: true } });
+const SKIP = new Set(['e2e', 'manual']); // 与 eslint ignores 一致：视口自动化夹具与真人走查素材非门禁对象
+const { parse, readDomain } = require('./test-domain-metadata.cjs');
 const isBinding = (node, name = 'tb') => {
   if (!node) return false;
   if (node.type === 'Identifier') return node.name === name;
@@ -26,12 +28,13 @@ const isBinding = (node, name = 'tb') => {
   return false;
 };
 const inspect = src => {
-  let ast; try { ast = parse(src); } catch { return { usage: false, binding: false }; }
+  const ast = parse(src);
   let usage = false, binding = false;
   const walkAst = (node, parent) => {
     if (!node || typeof node !== 'object') return;
     if (node.type === 'VariableDeclarator' && isBinding(node.id)) binding = true;
-    if ((node.type === 'FunctionDeclaration' || node.type === 'FunctionExpression') && isBinding(node.id)) binding = true;
+    if (['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'].includes(node.type) &&
+        (isBinding(node.id) || node.params.some(p => isBinding(p)))) binding = true;
     if ((node.type === 'ImportDefaultSpecifier' || node.type === 'ImportSpecifier') && isBinding(node.local)) binding = true;
     if (node.type === 'Identifier' && node.name === 'tb') {
       const member = parent?.type === 'MemberExpression' && parent.object === node;
@@ -47,22 +50,38 @@ const inspect = src => {
   walkAst(ast, null); return { usage, binding };
 };
 
-let flagged = 0, checked = 0;
+let flagged = 0, checked = 0, suitesChecked = 0;
+const complain = (label) => {
+  flagged++;
+  console.error(`✗ ${label}：裸引用 tb 但未绑定 _tb（补 const tb=require('./_tb') 或去除引用）`);
+};
 const walk = dir => {
   for (const name of fs.readdirSync(dir, { withFileTypes: true })) {
     if (name.isDirectory()) { if (!SKIP.has(name.name)) walk(path.join(dir, name.name)); continue; }
-    if (!name.name.endsWith('.js')) continue;
+    if (!/\.(c|m)?js$/.test(name.name)) continue;
     const file = path.join(dir, name.name);
+    const rel = path.relative(path.dirname(testDir), file);
     const src = fs.readFileSync(file, 'utf8');
-    const result = inspect(src);
-    if (!result.usage) continue;
-    checked++;
-    if (!result.binding) {
-      flagged++;
-      console.error(`✗ ${path.relative(path.dirname(testDir), file)}：裸引用 tb 但未绑定 ./_tb（补 const tb=require('./_tb') 或去除引用）`);
+    let result;
+    try { result = inspect(src); } catch (e) { flagged++; console.error(`✗ ${rel}: parse failed: ${e.message}`); continue; }
+    if (result.usage) {
+      checked++;
+      if (!result.binding) complain(rel);
+    }
+    /* 域文件：再按套件块逐个查，避免同文件内一个套件绑定掩盖另一个套件漏绑。 */
+    if (name.name.endsWith('.test.js') || name.name.startsWith('_')) continue;
+    const layer = path.relative(testDir, dir);
+    if (!['integration', 'browser'].includes(layer)) continue;
+    let mod;
+    try { mod = readDomain(file, src); } catch (e) { flagged++; console.error(`✗ ${rel}: ${e.message}`); continue; }
+    for (const suite of mod.suites) {
+      const unit = inspect('(' + mod.sources[suite] + ')');
+      if (!unit.usage) continue;
+      suitesChecked++;
+      if (!unit.binding) complain(`${rel}:${suite}`);
     }
   }
 };
 walk(testDir);
-console.log(`tb 绑定检查：${checked} 个文件引用 tb，${flagged} 个漏绑定`);
+console.log(`tb 绑定检查：${checked} 个文件 + ${suitesChecked} 个套件块引用 tb，${flagged} 个漏绑定`);
 process.exit(flagged ? 1 : 0);

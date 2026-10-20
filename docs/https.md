@@ -79,4 +79,4 @@ HTTPS 页面直连的 OpenAI 兼容接口也应使用 HTTPS，否则可能被浏
 
 需要回退时仅移除本次 HTTPS drop-in（或取消其中的 TLS／HTTPS-only 配置），daemon-reload 后重启，原 HTTP 入口与数据仍可用。代码回退到不支持 TLS 的版本前也要先处理服务配置。完整备份需保护证书私钥；之前制作的 tarball 不会自动包含后来生成的证书。
 
-`npm run test:https` 使用 OpenSSL、真实 TLS、隔离 Chrome／SQLite 与模拟 Google，覆盖 SAN／信任拒绝、私钥权限、禁止覆盖、配置失败关闭、同源鉴权、静态白名单、HTTP／HTTPS 共库、首次登录、保存刷新、OAuth 手动回调、流式工具续接、停止、生图及仅 HTTPS 模式。Chrome 测试上下文单独接受测试证书；Node HTTPS 检查使用明确的公钥证书且不关闭校验。测试不替代客户端设备的网络与证书信任验收。
+`node scripts/run-tests.cjs browser/security:https` 使用 OpenSSL、真实 TLS、隔离 Chrome／SQLite 与模拟 Google，覆盖 SAN／信任拒绝、私钥权限、禁止覆盖、配置失败关闭、同源鉴权、静态白名单、HTTP／HTTPS 共库、首次登录、保存刷新、OAuth 手动回调、流式工具续接、停止、生图及仅 HTTPS 模式。Chrome 测试上下文单独接受测试证书；Node HTTPS 检查使用明确的公钥证书且不关闭校验。测试不替代客户端设备的网络与证书信任验收。

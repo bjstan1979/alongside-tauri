@@ -23,4 +23,4 @@
 
 ## 验证
 
-npm run test:modes 使用临时桥接和真实 Chrome，验证六种具体行为进入实际请求、旧值保留、动态名字、自定义输入及刷新、手机布局、旧 active 偏好不再触发空闲请求。npm run test:companion 覆盖 CAS、跨笔记/用户隔离、迟到响应、选区只读与工具续轮；npm run test:identity 验证名字与默认语气的恢复。受控模型响应证明数据与提示词链路，不冒充真实模型的语义质量评测。
+node scripts/run-tests.cjs browser/chat:writing-intent 使用临时桥接和真实 Chrome，验证六种具体行为进入实际请求、旧值保留、动态名字、自定义输入及刷新、手机布局、旧 active 偏好不再触发空闲请求。node scripts/run-tests.cjs browser/companion:companion,semantic-index 覆盖 CAS、跨笔记/用户隔离、迟到响应、选区只读与工具续轮；node scripts/run-tests.cjs browser/security:identity 验证名字与默认语气的恢复。受控模型响应证明数据与提示词链路，不冒充真实模型的语义质量评测。

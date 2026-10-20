@@ -65,7 +65,7 @@ UI 将“暂无新证据”与“暂无联想”和执行失败分开显示，�
 - 服务端：`alongside-ferment.js`（独立模块，桥接装配；表 `note_ferment_config`、`note_ferment`；旧配置表自动增加 `slice_cursor`，不搬移笔记正文）。
 - 前端：任务视图底部「后台发酵」面板（开关/间隔/模型/队列/忽略）。
 - 记忆沉淀：队列中的每条联想可由用户点击「沉淀到记忆」。该按钮只把带 ferment_id、说话者、原文摘录和新材料来源的结构化草稿放进长期记忆编辑器，并明确标注“陪伴者推断；用户确认保留，不等于用户事实”。用户检查并保存后才写入 `bookshelf_memories`，并以用户来源和“沉淀发酵联想”摘要进入记忆修订账本；不自动写入、不调用模型。
-- 测试：`test/ferment.test.js`——注入时钟直接驱动 tick，专项测试覆盖离线门槛、
+- 测试：`test/unit/ferment.test.js`——注入时钟直接驱动 tick，专项测试覆盖离线门槛、
   间隔门槛、每日配额、队列上限、trace 延续、引文与网页来源核对、按用户隔离、坏 JSON
   容错、书架键位压缩视图/撤回过滤、连续失败熔断、投递节流与离线恢复，以及旧表迁移和跨天逐页读取。随 `npm run test:unit` 运行。
 - 性能基准：`node --expose-gc scripts/bench-ferment-window.cjs` 在内存 SQLite 中生成 300 页、
@@ -81,7 +81,7 @@ UI 将“暂无新证据”与“暂无联想”和执行失败分开显示，�
 
 “下次最早运行”与调度使用相同计算：取当前时间、上次循环加配置间隔、最后用户活动加半小时、每日配额重置时间的最大值。每日配额延续既有 UTC 日期口径。应用需运行且 Google 账号已连接；继续编辑或发言会推迟时间，多笔记串行调度也可能延后。选择候选时跳过尚未到期的笔记，不阻塞其他已符合条件的笔记。
 
-界面提供“刷新状态”，分别显示正在运行、等待账号连接及运行时间。API 返回 `runs` 和 `config.running/connected/next_cycle_at`；界面不把循环次数当作联想条数。验证入口：`npm run test:ferment`（隔离数据库、真实 Chrome、合成结果，不调用付费模型）。
+界面提供“刷新状态”，分别显示正在运行、等待账号连接及运行时间。API 返回 `runs` 和 `config.running/connected/next_cycle_at`；界面不把循环次数当作联想条数。验证入口：`node --test test/unit/ferment.test.js && node scripts/run-tests.cjs browser/companion:ferment`（隔离数据库、真实 Chrome、合成结果，不调用付费模型）。
 
 ## 2026-09-27 真实取材修订
 

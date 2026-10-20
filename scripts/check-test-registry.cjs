@@ -1,71 +1,143 @@
 #!/usr/bin/env node
 "use strict";
-/* 测试入口登记门禁：test/ 下每个 .js 必须能被某条路径执行到，或显式登记为手动工具。
-   背景：仓库曾有 11 个测试文件既不在 npm 脚本里、也不匹配 `node --test test/*.test.js`
-   的 glob——它们永远不会运行，却给出"有测试覆盖"的错觉，其中两个在基线提交上就已经失败。
-   本脚本把"文件是否可达"变成可执行检查：
-     1) 被某个 npm script 引用（含 scripts/*.cjs 里的套件列表）
-     2) 匹配单元测试 glob（*.test.js）
-     3) 以 _ 开头的共享 helper
-     4) 在本文件的 MANUAL 表里显式登记（手动验收材料 / 待重写 / 基准工具）
-   新增测试文件时若不满足 1-3，必须在 MANUAL 里登记用途与原因，否则本门禁失败。
-   这保证"没有测试会被静默遗忘"，而不是强迫所有脚本都进 test:chain。 */
+/* 测试入口登记门禁（目录规则版）：test/ 下每个文件都必须能被某条路径执行到，或是被引用的 helper/夹具。
+   背景：仓库曾有 11 个测试文件既不在 npm 脚本里、也不匹配单元 glob——它们永远不会运行，却给出
+   "有测试覆盖"的错觉。旧版本靠一张 MANUAL 豁免表兜底，而且只扫顶层 .js：.cjs 与 e2e/ 不在范围内，
+   regression-portable-dirs-windows.cjs 与 regression-search-windows.cjs 就这样长期零引用。
+   重构后层级由目录决定，于是登记表也换成目录规则——新增套件不再需要改任何表：
+
+     test/（根）       只放 _ 开头的 helper 与 *-fixture*.cjs 夹具，以及语料等非代码文件；
+                       每个都必须被 test/ 或 scripts/ 下的某个文件引用。根目录不得再有测试入口。
+     test/unit/        *.test.js，由 test:unit 的 glob 覆盖
+     test/integration/ *.test.js（同上）+ 域文件（run-tests.cjs integration）
+     test/browser/     域文件（run-tests.cjs browser）
+     test/e2e/ manual/ windows/   手动层：必须有 README.md，且每个脚本都在 README 里写明怎么跑
+
+   域文件 = 静态可解析的 defineDomain(module, options, suites)，不得执行候选代码。
+   用法：node scripts/check-test-registry.cjs */
 const fs = require("node:fs");
 const path = require("node:path");
 
 const ROOT = path.resolve(__dirname, "..");
 const TEST_DIR = path.join(ROOT, "test");
+const CODE = /\.(c|m)?js$/;
+const { readDomain } = require('./test-domain-metadata.cjs');
 
-/* 显式登记：不进自动门禁，但有人知道它是什么、怎么跑。
-   每项必须写 reason —— 没有理由的豁免就是下一个孤儿。 */
-const MANUAL = {
-  "benchmark-perf.js": "性能基线工具（120 篇笔记），按需对照 docs/perf-baseline.md",
-  "e2e-human-features.js": "真人视角走查素材，含真实打字时序，偏慢，不进链",
-  "e2e-lifecycle-ai.js": "真实模型生命周期手动验收，需 test.env 配置",
-  "ocr-electron.js": "真实 Electron 主进程外链拦截，需桌面会话，耗时不可控",
-  "regression-adopt-import.js": "adopt-import.test.js 的历史独立入口，单元 glob 已覆盖同一批断言",
-  "regression-mmx-real.js": "真实 mmx CLI 语音链路，依赖本机二进制，缺失时跳过",
-  "revisions-recent.js": "修订账本只读抽查工具，人工排障用，无自动化断言",
+const LAYERS = {
+  unit: { tests: true, domains: false },
+  integration: { tests: true, domains: true },
+  browser: { tests: false, domains: true },
 };
-
-/* 收集所有 npm script 正文 + 跑批器里的套件名引用。 */
-const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
-let scriptText = Object.values(pkg.scripts || {}).join("\n");
-for (const file of ["test-parallel.cjs", "test-report.cjs", "check-push-suites.cjs"]) {
-  const full = path.join(ROOT, "scripts", file);
-  if (fs.existsSync(full)) scriptText += "\n" + fs.readFileSync(full, "utf8");
-}
+const MANUAL_DIRS = ["e2e", "manual", "windows"];
 
 const problems = [];
-const files = fs.readdirSync(TEST_DIR).filter(name => name.endsWith(".js")).sort();
-const stats = { total: files.length, unit: 0, scripted: 0, helper: 0, manual: 0 };
+const bad = (file, message) => problems.push(`${file}：${message}`);
+const stats = { helper: 0, fixture: 0, data: 0, unit: 0, integration: 0, browser: 0, manual: 0, domains: 0, suites: 0 };
 
-for (const name of files) {
-  if (/^_/.test(name)) { stats.helper++; continue; }
-  if (name.endsWith(".test.js")) { stats.unit++; continue; }
-  if (scriptText.includes(name)) { stats.scripted++; continue; }
-  if (MANUAL[name]) { stats.manual++; continue; }
-  problems.push({
-    name,
-    message: "既不在 npm 脚本 / 跑批器里，也不是 *.test.js 或 _helper，且未在 MANUAL 登记",
-  });
+/* ── 根目录：只允许 helper / 夹具 / 数据，且必须被引用 ──────────────── */
+const rootEntries = fs.readdirSync(TEST_DIR, { withFileTypes: true });
+for (const entry of rootEntries) {
+  if (entry.isDirectory() && ![...Object.keys(LAYERS), ...MANUAL_DIRS].includes(entry.name)) bad(`test/${entry.name}`, '未知测试根目录，运行器无法发现');
+  if (entry.isSymbolicLink()) bad(`test/${entry.name}`, '不允许符号链接测试入口');
+}
+const rootFiles = rootEntries.filter(e => e.isFile()).map(e => e.name);
+
+/* 引用面：test/ 与 scripts/ 下所有代码文件的正文。 */
+const referenceText = [];
+const collect = (dir) => {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) { collect(full); continue; }
+    if (CODE.test(entry.name) || entry.name.endsWith(".json")) referenceText.push({ full, src: fs.readFileSync(full, "utf8") });
+  }
+};
+collect(TEST_DIR);
+collect(path.join(ROOT, "scripts"));
+/* require('./_ports') 不带扩展名，所以带扩展名和不带扩展名都算引用；
+   后面加 (?![\w-]) 避免 _ports 命中 _ports-old 这类不同的文件。 */
+const referenced = (name) => {
+  const stem = name.replace(CODE, "");
+  const probe = new RegExp(`${[name, stem].map(s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")}(?![\\w-])`);
+  return referenceText.some(f => path.basename(f.full) !== name && probe.test(f.src));
+};
+
+for (const name of rootFiles) {
+  if (name === 'README.md') { stats.data++; continue; }
+  const isHelper = name.startsWith("_");
+  const isFixture = /-fixtures?\.(c|m)?js$/.test(name);
+  if (CODE.test(name) && !isHelper && !isFixture) {
+    bad("test/" + name, "根目录不再放测试入口——移到 test/unit、integration、browser 或手动层目录下");
+    continue;
+  }
+  if (!CODE.test(name)) stats.data++;
+  else if (isHelper) stats.helper++;
+  else stats.fixture++;
+  if (!referenced(name)) bad("test/" + name, "没有任何文件引用它（孤儿 helper/夹具：接入某个套件，或删除）");
 }
 
-/* 反向检查：MANUAL 里登记了但文件已不存在的条目，也要清理，避免僵尸豁免。 */
-for (const name of Object.keys(MANUAL)) {
-  if (!fs.existsSync(path.join(TEST_DIR, name))) {
-    problems.push({ name, message: "MANUAL 登记的文件已不存在，请删除该条登记" });
+/* ── 三个自动层 ────────────────────────────────────────────────────── */
+for (const [layer, rule] of Object.entries(LAYERS)) {
+  const dir = path.join(TEST_DIR, layer);
+  if (!fs.existsSync(dir)) { bad("test/" + layer, "目录不存在"); continue; }
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) { bad(`test/${layer}/${entry.name}`, "层目录下不再分子目录（层级由目录决定，再分一层就失去可达性保证）"); continue; }
+    const name = entry.name;
+    if (entry.isSymbolicLink()) { bad(`test/${layer}/${name}`, '不允许符号链接测试入口'); continue; }
+    if (!CODE.test(name)) continue;                     // 语料、b64 等数据文件
+    if (name.endsWith(".test.js")) {
+      if (!rule.tests) bad(`test/${layer}/${name}`, `${layer}/ 不放 *.test.js（纯函数单测进 unit/，起桥接的进 integration/）`);
+      else stats[layer]++;
+      continue;
+    }
+    if (name.startsWith("_")) continue;                 // 层内 helper
+    if (!rule.domains) { bad(`test/${layer}/${name}`, `${layer}/ 只接受 *.test.js`); continue; }
+    if (!name.endsWith('.js')) { bad(`test/${layer}/${name}`, '域文件必须是 .js（运行器不发现 .cjs/.mjs）'); continue; }
+    let mod;
+    try { mod = readDomain(path.join(dir, name)); } catch (e) { bad(`test/${layer}/${name}`, e.message); continue; }
+    if (!Array.isArray(mod.suites) || !mod.suites.length) {
+      bad(`test/${layer}/${name}`, "不是域文件（没有通过 _domain.defineDomain 导出 suites）——域文件之外的脚本请放手动层");
+      continue;
+    }
+    stats.domains++; stats.suites += mod.suites.length;
+    if (layer === "browser") stats.browser++;
+  }
+}
+
+/* ── 手动层：README 必须写明每个脚本怎么跑 ─────────────────────────── */
+for (const dirName of MANUAL_DIRS) {
+  const dir = path.join(TEST_DIR, dirName);
+  if (!fs.existsSync(dir)) { bad("test/" + dirName, "目录不存在"); continue; }
+  const readme = path.join(dir, "README.md");
+  if (!fs.existsSync(readme)) {
+    bad(`test/${dirName}/README.md`, "手动层必须有 README 说明用法（这是它替代 MANUAL 豁免表的唯一凭据）");
+    continue;
+  }
+  const text = fs.readFileSync(readme, "utf8");
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory() || entry.isSymbolicLink()) { bad(`test/${dirName}/${entry.name}`, '手动层不允许嵌套目录或符号链接'); continue; }
+    if (!entry.isFile() || entry.name === "README.md") continue;
+    if (!CODE.test(entry.name) && !entry.name.endsWith(".sh")) continue;
+    stats.manual++;
+    if (!text.includes(entry.name)) bad(`test/${dirName}/${entry.name}`, "README.md 里没有提到它——手动脚本必须写明谁在什么时候怎么跑");
+  }
+  /* 反向：README 以**裸文件名**提到的脚本必须还在本目录（避免僵尸说明）。
+     带路径的写法（`test/browser/tasks.js`、历史上的 `test/regression-*.js`）不在此列——
+     那是说明性引用，不是「这个目录里有这么个脚本」的登记。 */
+  for (const m of text.matchAll(/(?<![\w/.-])([\w.-]+\.(?:c|m)?js|[\w.-]+\.sh)\b/g)) {
+    if (![dir, ROOT, path.join(ROOT, "scripts")].some(d => fs.existsSync(path.join(d, m[1]))))
+      bad(`test/${dirName}/README.md`, `以裸文件名提到了本目录里不存在的 ${m[1]}，请同步删除或补全路径`);
   }
 }
 
 if (problems.length) {
   console.error("测试入口登记门禁失败：");
-  for (const problem of problems) console.error(`  ✗ test/${problem.name}：${problem.message}`);
-  console.error("\n修复：接入 npm script，或在本文件 MANUAL 表登记用途与原因。");
+  for (const p of problems) console.error("  ✗ " + p);
+  console.error("\n规则见本文件头注释：层级由目录决定，手动层靠 README 登记。");
   process.exit(1);
 }
 
 console.log(
-  `测试入口登记：${stats.total} 个文件 · 单元 glob ${stats.unit} · 脚本引用 ${stats.scripted} · ` +
-  `helper ${stats.helper} · 手动登记 ${stats.manual}`,
+  `测试入口登记：unit ${stats.unit} · integration ${stats.integration} 个单测 + ${stats.domains - stats.browser} 个域 · ` +
+  `browser ${stats.browser} 个域 · 域内套件合计 ${stats.suites} · 手动层 ${stats.manual} 个脚本 · ` +
+  `根目录 helper ${stats.helper} / 夹具 ${stats.fixture} / 数据 ${stats.data}`,
 );

@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 "use strict";
-/* 本地 pre-commit 门禁：分歧拦截 + build + bundle 同步校验 + tb 绑定 + push 触发表 + 单测（< 10 秒）。
+/* 本地 pre-commit 门禁：分歧拦截 + build + bundle 同步校验 + 静态门禁 + unit 层。
+   unit 不再包含启动桥接/浏览器的 integration 层；耗时取决于主机，不承诺 <10 秒。
+   integration 在 test:fast 和完整链中执行，浏览器回归由完整链与条件 pre-push 执行。
    CI 已移除（私有仓 Actions 计费），本钩子是防 bundle 漂移与纯函数层回归的唯一自动拦截；
    三套以上 Playwright 隔离回归较重（约 2-4 分钟），改由 pre-push 按改动面条件触发（改到提案/资料区或后台任务相关文件才跑对应套件，见该钩子）；本钩子只负责快速档。
-   启用：git config core.hooksPath scripts/githooks（package.json postinstall 会自动设置） */
+   启用：git config core.hooksPath scripts/githooks（package.json prepare 会自动设置） */
 const { execSync } = require("child_process");
 const sh = (cmd) => execSync(cmd, { encoding: "utf8" });
 let fail = 0;

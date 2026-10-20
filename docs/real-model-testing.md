@@ -21,5 +21,5 @@ Mock E2E setup remains mock-only: `test/e2e/env.sh` and `docs/e2e/mock-model.js`
 Run isolated policy tests with:
 
 ```bash
-node --test test/real-model-config.test.js
+node --test test/unit/real-model-config.test.js
 ```

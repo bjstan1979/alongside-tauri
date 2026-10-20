@@ -1,5 +1,7 @@
 # Alongside 当前代码审计报告
 
+> 测试入口迁移说明：下文命令已换为当前重跑入口；历史结果与证据仍只属于原记录，不表示新入口已重新执行。当前迁移验证见 [test-refactor-verification.md](test-refactor-verification.md)。
+
 > 修复状态：报告中的 P0/P1/P2 可复现缺陷已于本轮修复；原始发现保留在下文作为问题溯源。新增隔离回归见 `test/regression-audit-fixes.js`。
 
 ## 结论摘要
@@ -130,7 +132,7 @@
 ## 验证结果
 
 - `npm run build`：通过，构建前后 `alongside-pm.js` / `alongside-pm.css` 哈希一致。
-- `node test/regression-2026-09.js`：16/16 通过。
+- `node scripts/run-tests.cjs browser/security:2026-09`：16/16 通过。
 - `node --check alongside-bridge.js`、`node --check alongside-pm.js`、`git diff --check`：通过。
 - `npm audit --json`：0 个已知依赖漏洞。
 - 额外隔离测试：复现静态秘密泄露、数据库下载、owner 提权、日志越权、负 limit、彩色高亮异常、prepend 标题破坏、组件后正文丢失、跨文档 undo、组件复制异常、表格事件属性执行、缺少 PM CSS、file 模式启动失败。

@@ -70,18 +70,18 @@
 
 前端：`src/host/reference-import.js` 负责有界 ZIP/EPUB 与 MD 文本解析；`reference-zip.js` 负责 ZIP 包文档（flomo/MD/Word/HTML）分章与插图索引；`references.js` 负责资料、阅读、来源和工作区异步边界；`references.css` 沿用主题变量。`selection` 区分笔记选区与资料引用，`model/tool-runner/model-config` 负责内容块、工具续轮和历史元数据。
 
-新增 `npm run test:references`，已纳入 `npm test`。使用独立 Chrome、临时 SQLite/桥接和模拟 Google，验证实际请求中的图片内容与原生工具图像回复、资料分享边界、目录、显式引用、进度恢复、来源收录/跳转、无效文件、身份隔离、迟到响应与昼夜/窄屏。unit 覆盖存储/权限、压缩限制、CRC 和两类模型协议。模拟通过与真实 Google 验收须分别记录。
+新增 `node scripts/run-tests.cjs browser/references:references-drag,references,reader-search,reader-images`，已纳入 `npm test`。使用独立 Chrome、临时 SQLite/桥接和模拟 Google，验证实际请求中的图片内容与原生工具图像回复、资料分享边界、目录、显式引用、进度恢复、来源收录/跳转、无效文件、身份隔离、迟到响应与昼夜/窄屏。unit 覆盖存储/权限、压缩限制、CRC 和两类模型协议。模拟通过与真实 Google 验收须分别记录。
 
 隔离桥接必须复制 `alongside-references.js` 和 `alongside-tasks.js`；它们只依赖 Node 内置模块及现有 Antigravity 模块，不新增 npm 运行依赖。
 
-PDF 前端在 `src/host/reference-pdf.js`，固定依赖 `pdfjs-dist@6.3.289`，通过 `npm run build:pdf` 发布本地 `vendor/pdfjs` runtime、字体、CMap、图像解码资产与许可证；浏览器首次导入/阅读 PDF 才加载，不依赖 CDN，不发布 source maps 或脚本 sandbox/QuickJS。静态白名单只开放这些运行资源；`GET /api/references/original` 鉴权后返回 PDF 原件（attachment、no-store），工具额外检查 `shared=1 + note_uid`。浏览器源码/原件不通过静态路径暴露。新增 `npm run test:pdf` 使用合成双栏/图形页面、隔离 Chrome/数据库与模拟 Google 验证；模拟不代表真实上游识别准确率。
+PDF 前端在 `src/host/reference-pdf.js`，固定依赖 `pdfjs-dist@6.3.289`，通过 `npm run build:pdf` 发布本地 `vendor/pdfjs` runtime、字体、CMap、图像解码资产与许可证；浏览器首次导入/阅读 PDF 才加载，不依赖 CDN，不发布 source maps 或脚本 sandbox/QuickJS。静态白名单只开放这些运行资源；`GET /api/references/original` 鉴权后返回 PDF 原件（attachment、no-store），工具额外检查 `shared=1 + note_uid`。浏览器源码/原件不通过静态路径暴露。新增 `node scripts/run-tests.cjs browser/references:pdf` 使用合成双栏/图形页面、隔离 Chrome/数据库与模拟 Google 验证；模拟不代表真实上游识别准确率。
 
 2026-09-24 PDF 实际上游补验：使用已登录 Google OAuth 的 `gemini-3.8-flash-low`，两次直接桥接请求完成模型主动 `read_reference(page:2)` → 真实工具签名 → PDF 渲染 JPEG 的原生多模态工具响应。模型正确描述合成页的深蓝底、上方砖红大矩形、下方淡黄小矩形。没有使用私有书籍、写入生产聊天/笔记或修改模型设置；此补验不代表复杂教材/表格识别无误。
 
-EPUB 前端分为 `reference-epub.js` 阅读器与 `reference-epub-render.js` 安全资源渲染，CSS 通过固定依赖 `css-tree@3.2.1` 解析后重写，不用正则直接放行整份样式。鉴权原件接口同时支持 EPUB；章节路径/插图目录为可选元数据，无数据库迁移。旧文档按原解析规则对齐并核对正文，避免重排来源坐标。`npm run test:epub` 使用合成 EPUB、隔离 Chrome/数据库验证字体、图片、固定版式、进度、来源、安全、旧数据与真实多模态请求结构。
+EPUB 前端分为 `reference-epub.js` 阅读器与 `reference-epub-render.js` 安全资源渲染，CSS 通过固定依赖 `css-tree@3.2.1` 解析后重写，不用正则直接放行整份样式。鉴权原件接口同时支持 EPUB；章节路径/插图目录为可选元数据，无数据库迁移。旧文档按原解析规则对齐并核对正文，避免重排来源坐标。`node scripts/run-tests.cjs browser/references:epub` 使用合成 EPUB、隔离 Chrome/数据库验证字体、图片、固定版式、进度、来源、安全、旧数据与真实多模态请求结构。
 
 2026-09-24 EPUB 实际上游补验：同一 Google OAuth 模型主动调用 `read_reference(chapter:0,image_index:0)`，保留真实签名，将阅读器生成的合成插图 JPEG 作为原生工具图像返回。模型正确描述深蓝底、左侧砖红形状和右侧淡黄圆形，但将左侧矩形描述为正方形；验证的是读图链路，不保证识图无误。未使用私有书籍、写入生产笔记/聊天或改变模型设置。
 
-2026-09-26 ZIP 资料上线：`npm run test:zip` 用合成 flomo 包（按月分章/内嵌图/越界/脚本注入/junk 条目）在隔离 Chrome 验证全链路；另用真实 flomo 导出（3.5 MB、1009 条、8 图）实机验收：解析约 1.1 秒，57 个月份章升序、6639 段落、插图目录与真实 JPEG 按需解码、搜索与阅读器均正常。真实包仅本地验收，不入夹具。
+2026-09-26 ZIP 资料上线：`node scripts/run-tests.cjs browser/references:zip-reference` 用合成 flomo 包（按月分章/内嵌图/越界/脚本注入/junk 条目）在隔离 Chrome 验证全链路；另用真实 flomo 导出（3.5 MB、1009 条、8 图）实机验收：解析约 1.1 秒，57 个月份章升序、6639 段落、插图目录与真实 JPEG 按需解码、搜索与阅读器均正常。真实包仅本地验收，不入夹具。
 
 2026-09-23 真实账号补充验收：账号实时目录确认 `gemini-3.8-flash-low` 可用；通过运行桥接发送合成数字图片，直接多模态输入与模型主动调用 READ 后的原生图像工具回复均正确识别。保留真实 thought signature，全程不上传个人图片、不写入生产笔记/聊天/资料，不修改用户选定的聊天模型。此结果不代表所有未来型号/账号额度永久可用。

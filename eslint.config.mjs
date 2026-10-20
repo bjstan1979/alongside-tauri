@@ -78,7 +78,7 @@ export default [
     // 新模块从第一天起按严格规则门禁；旧模块仍有大量存量告警，按批迁移后再收紧。
     files: [
       'alongside-llm.js', 'alongside-secrets.js', 'alongside-search-index.js',
-      'test/llm-adapter.test.js', 'test/secrets.test.js', 'test/note-search-index.test.js', 'test/regression-background-openai.js',
+      'test/unit/llm-adapter.test.js', 'test/unit/secrets.test.js', 'test/unit/note-search-index.test.js', 'test/integration/services.js',
     ],
     rules: {
       'no-unused-vars': ['error', { args: 'after-used', argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none' }],
@@ -97,8 +97,8 @@ export default [
     rules: { 'no-undef': 'off' },
   },
   {
-    // 这三个单测是 ESM（Node 22 语法检测自动识别）；本仓 test 目录其余仍是 CJS
-    files: ['test/advanced-blocks.test.js', 'test/diagram-theme.test.js', 'test/persistence-core.test.js', 'test/block-id-hint.test.js', 'test/context-params.test.js'],
+    // 这些单测是 ESM（Node 22 语法检测自动识别）；其余测试仍是 CJS
+    files: ['test/unit/advanced-blocks.test.js', 'test/unit/diagram-theme.test.js', 'test/unit/persistence-core.test.js', 'test/unit/block-id-hint.test.js', 'test/unit/context-params.test.js'],
     languageOptions: { sourceType: 'module' },
   },
 ];

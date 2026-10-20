@@ -16,9 +16,9 @@
 
 工具已完成但后续模型请求失败时，同一按钮只重试模型续接，不重跑已完成工具；内容安全拒绝不提供重放按钮。按钮只在当前页面有效，切换笔记或页、修改正文、切换身份或开始新一轮生成后失效，避免旧指令误写。刷新后可在原对话中发送继续请求，沿用已保存的聊天与工具记录，而不是恢复旧按钮的内存闭包。停止按钮仍可中止续接。模型自身的输出上限和单次请求超时未因此改变。
 
-工具续接验证：`npm run test:toolctx` 覆盖超过旧上限后实际写入、32 轮暂停后续写、工具后网络失败不重复写入，以及正文变化拒绝旧续接。
+工具续接验证：`node scripts/run-tests.cjs browser/tools:tool-continuation` 覆盖超过旧上限后实际写入、32 轮暂停后续写、工具后网络失败不重复写入，以及正文变化拒绝旧续接。
 
-验证：`npm run test:session` 使用隔离 Chrome、数据库和模拟模型，涵盖单页/多页重读、用户及助手记录保存失败、刷新补交、服务端成功但响应丢失的幂等重试，以及导出菜单显示与折叠。
+验证：`node scripts/run-tests.cjs browser/pages:session-continuity` 使用隔离 Chrome、数据库和模拟模型，涵盖单页/多页重读、用户及助手记录保存失败、刷新补交、服务端成功但响应丢失的幂等重试，以及导出菜单显示与折叠。
 
 ## 每轮实时钟与历史消息时间
 
@@ -26,7 +26,7 @@
 
 新对话消息在产生时写入 `meta.sent_at`（UTC ISO 时间）及 `meta.sent_timezone`（当时设备时区），历史投影把它作为独立时间元数据附在原文后；不修改已保存或可见的对话正文。旧消息只含 SQLite 本地时间的，明确说明桥接设备本地时间且未保存时区，不伪造 UTC 偏移；无日期就不补造。压缩历史时保留已知事件日期及时间不确定性。后台研究和陪伴唤醒使用相同时间提示，但明确来源是后台桥接设备。
 
-验证：`npm run test:time` 覆盖上海跨午夜、洛杉矶夏令时差异，以及真实 Chrome 发出的模型请求、跨午夜工具续轮刷新和当前消息去重；模型响应为本地测试数据。
+验证：`node --test test/unit/time-context.test.js && node scripts/run-tests.cjs browser/tools:time-context` 覆盖上海跨午夜、洛杉矶夏令时差异，以及真实 Chrome 发出的模型请求、跨午夜工具续轮刷新和当前消息去重；模型响应为本地测试数据。
 
 ## 精确报时与内部时间标签
 
@@ -47,7 +47,7 @@
 
 长期记忆仍是可编辑文本，并非已核验的用户事实库。固定全局规则要求保存时标明归属和可用来源；无来源旧条目在声称“你说过”前须回查。此规则不能自动验证模型的语义推断，不能保证摘要从不写错归属，也不据此改写用户已有记忆。
 
-验证：`test/context.test.js`、`test/bridge-safety.test.js` 与隔离 Chrome 的 `test/regression-context.js` / `test/regression-tool-continuation.js` 覆盖实际请求、摘要分片、旧视图重建、搜索摘录与工具前助手原话持久化。提供商转换另以 `test/antigravity.test.js` 验证。
+验证：`test/unit/context.test.js`、`test/integration/bridge-safety.test.js` 与隔离 Chrome 的 `test/regression-context.js` / `test/regression-tool-continuation.js` 覆盖实际请求、摘要分片、旧视图重建、搜索摘录与工具前助手原话持久化。提供商转换另以 `test/unit/antigravity.test.js` 验证。
 
 摘要整理默认预留 4096 输出 tokens（截断/思考未结束时重试提高到 6144）；后台任务仍受自身配置的输出上限约束。截断、未结束的思考、仅有思考而无正文、摘要超长最多自动重试一次，重试要求更简短；两次调用均计入既有整理/任务预算。安全拒绝、工具调用及普通空返回不自动重试。诊断日志仅含完成原因、长度和预算，不记录摘要或思考正文。最终失败时不保存残缺摘要，原始上下文保留。
 

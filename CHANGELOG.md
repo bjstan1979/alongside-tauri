@@ -11,17 +11,21 @@
 
 ### 测试基础设施
 
-- 新增覆盖率门禁 `npm run test:coverage`（c8，阈值 lines 72 / functions 77 / branches 74，实测基线 73.4 / 78.2 / 75.6）；已接入 `test:chain` 与 `test:full:parallel`，只允许棘轮上调。
-- 新增测试入口登记门禁 `npm run test:registry`：test/ 下每个文件必须被脚本引用、匹配单元 glob、或是显式登记的手动工具，杜绝"永远不会运行的测试"。已接入 pre-commit（< 10 秒）与 `test:chain`。
-- 11 个孤儿测试完成定夺：`regression-vendor-import.js`（31 断言）与 `ocr-browser.js` 接入链内（`test:vendor-import`、`test:ocr`）；其余 9 个在 `docs/README.md` 与 `scripts/check-test-registry.cjs` 显式登记用途；`regression-multipage-proposals.js` 与 `regression-workspace-ui.js` 记录了具体冲突原因与修复方向。
-- 新增 `npm run test:clean` / `test:clean:all`：清理回归套件在系统临时目录的残留（本轮清出 1523 个目录、41 GB）。
-- pre-push 触发面新增 `test:materials-layout`（侧栏版式）与 `test:vendor-import`（Word 导入），共 5 个套件 × 36 个触发路径。
+- 测试按 `test/unit`、`test/integration`、`test/browser` 分层，旧 per-suite npm 命令改用 `node scripts/run-tests.cjs <层>/<域>:<套件>`。迁移阶段保留原断言，只更新入口与包装；各域套件仍使用独立子进程、桥接与临时库，默认共享浏览器，支持 `ALONGSIDE_SHARE_BROWSER=0` 对照。`test:fast` 包含 unit + integration，pre-commit 的测试层仅 unit；Windows/真人/真实模型验收不进自动链。用法见 [测试指南](test/README.md)，新旧与共享开关验证见待补齐的 [验证报告](docs/test-refactor-verification.md)。
+
+以下性能数字与旧基线属于各次历史记录；命令已换为当前重跑入口，不表示新入口已重新执行。
+
+- 新增覆盖率门禁 `npm run test:coverage`（c8，阈值 lines 72 / functions 77 / branches 74，实测基线 73.4 / 78.2 / 75.6）；已接入完整 `test:chain`，只允许棘轮上调；当前阈值为 lines 77 / functions 80 / branches 75。
+- 新增测试入口登记门禁 `node scripts/check-test-registry.cjs`：test/ 下每个文件必须被脚本引用、匹配单元 glob、或是显式登记的手动工具，杜绝"永远不会运行的测试"。已接入 pre-commit 与 `test:chain`，当前按分层目录及手动层 README 登记。
+- 11 个孤儿测试完成定夺：`regression-vendor-import.js`（31 断言）与 `ocr-browser.js` 接入链内（`node scripts/run-tests.cjs browser/references:vendor-import`、`node scripts/run-tests.cjs browser/media:ocr`）；其余 9 个在 `docs/README.md` 与 `scripts/check-test-registry.cjs` 显式登记用途；`regression-multipage-proposals.js` 与 `regression-workspace-ui.js` 记录了具体冲突原因与修复方向。
+- 新增 `node scripts/clean-test-tmp.cjs` / `node scripts/clean-test-tmp.cjs --all`：清理回归套件在系统临时目录的残留（本轮清出 1523 个目录、41 GB）。
+- pre-push 触发面新增 `node scripts/run-tests.cjs browser/workspace:materials-layout`（侧栏版式）与 `node scripts/run-tests.cjs browser/references:vendor-import`（Word 导入），共 5 个套件 × 36 个触发路径。
 - 新增 `test/_harness.js` 共享测试夹具：静态资源改用符号链接（41.7MB→0.7ms/次，50 套件单轮少写约 2GB）、`freePort()`+`waitForBridge()` 消除端口竞态、`close()`/`t.after()` 必清理临时目录。已迁移 4 个套件（riso/inbox/materials-layout/toolbar-toggles），源码净减约 40 行引导。
-- 新增 `npm run test:fixture-reuse` 门禁：已迁移套件退回手写引导即失败；新增手写引导超过基线（102）也失败。接入 pre-commit 与 `test:chain`。
+- 新增 `node scripts/check-fixture-reuse.cjs` 门禁：已迁移套件退回手写引导即失败；新增手写引导超过基线（102）也失败。接入 pre-commit 与 `test:chain`。
 - pre-push 支持一条规则展开多个套件：改动 `_harness`/`_ports`/`_server-files` 会自动跑全部 4 个消费者。
-- 拆分 `test:pages` 巨石：17 段串行 → `test:pages-core` / `test:pages-media` / `test:pages-misc` 三组并行，墙钟 238s → 69s；并行跑批里从「一个 237s 的单点」变成 3 个可调度任务。
+- 历史上将页面巨石测试拆为三组并行，记录墙钟 238s → 69s；当前按页面与媒体域归档，用 `node scripts/run-tests.cjs browser/pages browser/media` 重跑，旧耗时不代表当前域运行器基线。
 - `_harness.assertNoHorizontalOverflow()` 统一 14 个套件各自复制的 `scrollWidth<=innerWidth` 断言，失败时列出真正溢出的元素与溢出行数。
-- 夜读色值断言从 3 个套件收敛到 `test:theme-controls`；其余套件只切主题截图，不再重复校验 `rgb(23,24,27)` 一类色值。
+- 夜读色值断言从 3 个套件收敛到 `node scripts/run-tests.cjs browser/workspace:theme-controls`；其余套件只切主题截图，不再重复校验 `rgb(23,24,27)` 一类色值。
 - 新增 `test/_ports.js` 共享端口租约：消除「`listen(0)` → `close()` → 子进程绑定」的 TOCTOU 竞态。此前并行跑批时空窗被别的套件抢占，会表现为 `bridge startup failed` 或「拿到别人的 bridge 后返回 401」的无关失败（实测复现）。8 个自起桥接的单测改用 `freePort()` + `waitForBridge()`。
 
 ## [1.6.1] — 2026-10-19
@@ -30,7 +34,7 @@
 
 - 品牌口号统一为「并肩 · AI陪伴笔记」（页面标题、HTML 导出页脚、日志头、使用指南与英文文案）。
 - 「资料与任务」侧栏重做版式：资料库／任务／技能库／命令工具／收件箱改为五个常驻等宽页签，标题随页签变化；不再把工具藏进「更多工具」折叠项。
-- 栏内统一 13px 正文、11.5px 元信息、发丝分隔与单层浮起列表；按钮收敛为主行动／常规／安静三级，任务状态改为 11px 语义胶囊，空状态改为居中说明。长文块（任务说明、执行正文、技能说明、差异对照）改为可拖高阅读面。新增 `test:materials-layout` 守护页签常驻、统一尺度与无横向溢出。
+- 栏内统一 13px 正文、11.5px 元信息、发丝分隔与单层浮起列表；按钮收敛为主行动／常规／安静三级，任务状态改为 11px 语义胶囊，空状态改为居中说明。长文块（任务说明、执行正文、技能说明、差异对照）改为可拖高阅读面。新增 `node scripts/run-tests.cjs browser/workspace:materials-layout` 守护页签常驻、统一尺度与无横向溢出。
 
 ## [1.6.0] — 2026-10-19
 
@@ -83,7 +87,7 @@
 ### 架构与思辨庭
 
 - 新增编号迁移账本 `schema_migrations`：已应用迁移不可原地改版本；`core-identity` 纳入账本，书架/图片等可修复迁移保持幂等重跑。
-- 新增租户 SQL 审计：`test/tenant-isolation.test.js` 禁止新增无 `user` 条件的租户表访问；存量 90 条进入只减不增的基线，见 `docs/tenant-isolation.md`。
+- 新增租户 SQL 审计：`test/unit/tenant-isolation.test.js` 禁止新增无 `user` 条件的租户表访问；存量 90 条进入只减不增的基线，见 `docs/tenant-isolation.md`。
 - 后台任务支持独立 worker：设置 `ALONGSIDE_TASK_WORKER=1` 后主进程只服务 HTTP，任务由子进程执行；任务表新增租约列，领取使用原子条件更新。见 `docs/task-worker.md`。
 - `AIProtocolEngine` 及引擎测试归档到分支 `archive/ai-protocol-engine-2026-10-18`，master 只保留在用的投影层；见 `docs/archive/ai-protocol-engine.md`。
 - 新增持久索引队列 `index_jobs`：笔记/资料索引入队、租约领取、失败指数退避；查询触发的机会式索引与后台 tick 共用同一队列，`/api/embed/status` 返回队列计数。
@@ -129,12 +133,12 @@
 
 ### 工程效率
 
-- 数据库结构收敛：13 个功能模块的 `CREATE TABLE` / `ALTER TABLE` 全部迁入 `alongside-db-schema.js`，按功能分组、幂等安装；数据迁移与顺序敏感索引仍留在所属模块。新增 `test/schema-consolidation.test.js` 防止语句回流。
+- 数据库结构收敛：13 个功能模块的 `CREATE TABLE` / `ALTER TABLE` 全部迁入 `alongside-db-schema.js`，按功能分组、幂等安装；数据迁移与顺序敏感索引仍留在所属模块。新增 `test/unit/schema-consolidation.test.js` 防止语句回流。
 
 - 发酵/嵌入/书架模块的 `sqlite_master` 与 `PRAGMA` 探测改为进程内缓存（只缓存命中，兼容安装后动态建表），搜索与后台循环不再重复查 schema。
 - ESLint 全局把 `no-unused-vars` / `no-useless-assignment` 调为 warn，新模块仍为 error；存量告警按批清理。
 
-- 新增 `scripts/test-parallel.cjs` 与 `npm run test:full:parallel`（默认并发 2）：静态门禁/单测后并行跑重套件；串行 `test:full` 保留为权威链路。
+- 新增 `scripts/test-parallel.cjs` 与 `node scripts/run-tests.cjs unit integration browser`（默认并发 2）：静态门禁/单测后并行跑重套件；串行 `npm test` 保留为权威链路。
 - ESLint 对新模块（模型门面/凭据/检索）启用 `no-unused-vars` 与 `no-useless-assignment` 为 error，旧模块按批迁移。
 
 ### 凭据加密
@@ -365,8 +369,8 @@
   （广播 `alongside:locale`）、刷新保持、可往返切回。
 - 时间本地化：用户可见时间戳不再硬编码时区/locale（服务端「醒来后留下的想法」页戳
   从 `Asia/Shanghai` 改为设备本地时区）。
-- 测试：`test/i18n.test.js`（目录完整性与回退）+ `test/regression-i18n.js`（浏览器端
-  切换/持久化/往返，9 项断言），已并入 `npm test` 链（`test:i18n`）。
+- 测试：`test/unit/i18n.test.js`（目录完整性与回退）+ `test/regression-i18n.js`（浏览器端
+  切换/持久化/往返，9 项断言），已并入 `npm test` 链（`node --test test/unit/i18n.test.js && node scripts/run-tests.cjs browser/workspace:i18n`）。
 
 ## [1.1.2] — 2026-09-28
 
@@ -379,7 +383,7 @@
   并随 Windows 安装包/便携版一同分发。
 - 发布流程：git tag、本 CHANGELOG、发布产物 SHA256 校验清单
   （`npm run release:hash` → `SHA256SUMS.txt`）。
-- package.json 门禁（`npm run test:manifest`，test 链第一段）：防止清单被误改/抹掉
+- package.json 门禁（`node scripts/verify-package-manifest.cjs`，test 链第一段）：防止清单被误改/抹掉
   （2026-09-28 曾发生 scripts 字段被本地未提交编辑整体删除、CI 与打包入口全断的事故）。
 
 ### 安全加固

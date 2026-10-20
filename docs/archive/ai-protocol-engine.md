@@ -10,8 +10,8 @@ git switch archive/ai-protocol-engine-2026-10-18
 归档内容：
 
 - `src/bn/ai-protocol.js` 中 §20–22 的 `AIProtocolEngine` / `createAIProtocolEngine`
-- `test/ai-protocol.test.js` 中事务预览、提交、撤销与失败回滚的测试
-- `test/large-file-audit.test.js` 的 P20 快照撤销回归
+- `test/unit/ai-protocol.test.js` 中事务预览、提交、撤销与失败回滚的测试
+- `test/unit/large-file-audit.test.js` 的 P20 快照撤销回归
 
 `master` 保留并继续维护：BN ↔ 协议块投影、组件注册表、导图/流程图/图表语义操作与转换、AI 上下文提取、版本冲突辅助函数。
 

@@ -50,9 +50,9 @@ OpenAI 兼容接口收到原生 `reasoning_effort: low | medium | high`，是否
 
 ## 验证与限制
 
-`node --test test/antigravity.test.js` 覆盖 state/PKCE/重放/过期/账号隔离、凭据权限和重启加载、刷新竞态、原生 JSON Schema 和工具签名、UTF-8/SSE 分片及截断错误。另以真实 loopback HTTP 验证自动回调、Host 校验和端口冲突退回手动；若 51121 已被其它应用占用则此项明确跳过，不接管对方端口。
+`node --test test/unit/antigravity.test.js` 覆盖 state/PKCE/重放/过期/账号隔离、凭据权限和重启加载、刷新竞态、原生 JSON Schema 和工具签名、UTF-8/SSE 分片及截断错误。另以真实 loopback HTTP 验证自动回调、Host 校验和端口冲突退回手动；若 51121 已被其它应用占用则此项明确跳过，不接管对方端口。
 
-`npm run test:antigravity` 使用真实 Chrome、临时桥接/数据库和模拟 Google 上游，覆盖完整手动 OAuth UI、模型选择、原有 API Key 配置保留、工具续接/历史恢复、停止生成、额度/截断错误、凭据不泄漏及桌面/窄屏截图。也覆盖图片原生请求、账号隔离、落盘、真实图片显示/笔记刷新保留、停止和迟到结果隔离；unit 检查固定型号、比例、串行限制、图片编码及拒绝/无图响应。模拟模块只通过测试子进程 preload 注入，生产接口没有 mock/任意上游地址选项。
+`node scripts/run-tests.cjs browser/data:antigravity` 使用真实 Chrome、临时桥接/数据库和模拟 Google 上游，覆盖完整手动 OAuth UI、模型选择、原有 API Key 配置保留、工具续接/历史恢复、停止生成、额度/截断错误、凭据不泄漏及桌面/窄屏截图。也覆盖图片原生请求、账号隔离、落盘、真实图片显示/笔记刷新保留、停止和迟到结果隔离；unit 检查固定型号、比例、串行限制、图片编码及拒绝/无图响应。模拟模块只通过测试子进程 preload 注入，生产接口没有 mock/任意上游地址选项。
 
 真实 Google 授权是否批准、跨设备网络能否自动回调以及账号真实模型可用性需要用户自己完成登录后验证。模拟测试通过不等于真实 Google 推理验收。OAuth 和私有 Cloud Code 协议可能变化，需要同步维护。
 

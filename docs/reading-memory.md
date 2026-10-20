@@ -29,4 +29,4 @@
 - 1M也是有限窗口；累计不可再压缩的摘要与必保留内容超出预算时明确停止，不偷偷丢弃记忆。完整输入也不代表模型注意力或回忆准确率100%。历史图片需按需重读，损坏或未落库的工具协议无法凭空恢复；不自动混入其他笔记、其他会话的数据。
 - 摘要由当前用户选择的外部模型处理，涉及的历史内容会发送给该提供方；数据库与备份仍按原有本地数据安全要求管理。
 
-验证：`node --test test/context.test.js test/tasks.test.js`；真实 Chrome 隔离回归 `npm run test:context`；完整回归 `npm test`。
+验证：`node --test test/unit/context.test.js test/unit/tasks.test.js`；真实 Chrome 隔离回归 `node scripts/run-tests.cjs browser/tools:context`；完整回归 `npm test`。

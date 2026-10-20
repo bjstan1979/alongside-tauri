@@ -1,5 +1,7 @@
 # 主动历史查阅发布验收（2026-10-12）
 
+> 测试入口迁移说明：下文命令已换为当前重跑入口；历史结果与证据仍只属于原记录，不表示新入口已重新执行。当前迁移验证见 [test-refactor-verification.md](test-refactor-verification.md)。
+
 ## 变更边界
 
 仅调整 `src/host/prompts.js` 的历史查阅原则与 `src/host/tools.js` 的检索说明，重建宿主 bundle。生产继续加载快照与近期历史，未加入自动历史注入、自动记忆写入、扩大授权或新检索功能。测试配置与真实 smoke 修正属于发布门禁，不改变产品模型选择。
@@ -12,7 +14,7 @@
 - 降级首轮将所有 outbound embedding 都判为聊天隐私失败。实际请求来自独立笔记索引/搜索，原记录不能追溯证明每个输入。失败保留于 `/tmp/alongside-release-optout-I7WfFy/evidence/`；新轮预先声明独立口径并记录每个输入哈希、来源栈及向量状态，没有阻止无关工具来人为获得通过。
 - 正常生产路径三场景：`/tmp/alongside-release-normal-history-EN7lhj/evidence/`。初始调用没有 `historyOverride`；近期上下文实际进入转发请求，更早经历跨真实重启会话且未进入初始请求。更早经历自主语义查阅一次、返回最新更正；当前用户更正优先；跨用户/书架检索隔离，关闭仅清除所属向量且保留原文。相关断言全部通过。
 - 正常路径准备首轮存在消息 ID 格式与会话 fixture 缺陷，第二轮未保存完整待索引响应；没有被算为通过。后续实际 API/embedding 准备预检 `/tmp/alongside-release-normal-history-Vpsu9B/evidence/` 通过，之后才执行最终三场景。
-- 真实浏览器停止/重载/继续对话：`/tmp/alongside-review-evidence-5IDXsf/evidence.json`，停止时仍生成，正文/回合身份重载一致，无迟到更新，之后回答正常，两次 HTTP 200，无非预期 HTTP/页面错误，含凭据运行目录删除。复现 `npm run test:real-provider-smoke`，模型 `gpt-6.1-sol`。
+- 真实浏览器停止/重载/继续对话：`/tmp/alongside-review-evidence-5IDXsf/evidence.json`，停止时仍生成，正文/回合身份重载一致，无迟到更新，之后回答正常，两次 HTTP 200，无非预期 HTTP/页面错误，含凭据运行目录删除。复现 `node test/e2e/real-review-stream.js`，模型 `gpt-6.1-sol`。
 - 最终单测 445/445；完整构建、ESLint、绑定、运行时契约通过。记忆/陪伴/索引浏览器回归及依赖边界检查通过。bundle 检查使用隔离暂存区包含候选 `alongside-host.js`，避免用旧 HEAD bundle 比较新源码。
 
 ## 保留的自动失败与人工复核

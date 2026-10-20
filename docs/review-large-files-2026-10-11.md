@@ -1,5 +1,7 @@
 # Large-file OCR review — 2026-10-11
 
+> 测试入口迁移说明：下文命令已换为当前重跑入口；历史结果与证据仍只属于原记录，不表示新入口已重新执行。当前迁移验证见 [test-refactor-verification.md](test-refactor-verification.md)。
+
 Original candidates: `/home/stan/alongside-ocr-large-files-report-2026-10-11.md` (15 Host + 21 PM). Generated bundles are not edited directly. Existing staged/unstaged work is preserved.
 
 ## Host assessment
@@ -33,7 +35,7 @@ Original candidates: `/home/stan/alongside-ocr-large-files-report-2026-10-11.md`
 
 ## Evidence
 
-- Before edits: `npm run test:word && npm run test:diagrams && npm run test:outbox-window` exit 0, task `bg_ahkn_mv3lic94_43`.
+- Before edits: `node scripts/run-tests.cjs browser/references:word && node scripts/run-tests.cjs browser/editor:diagrams && node scripts/run-tests.cjs browser/pages:outbox-window` exit 0, task `bg_ahkn_mv3lic94_43`.
 - Word: 7/7 including damaged/missing image degradation.
 - Diagram screenshots: `/tmp/alongside-diagrams-yngLU7`.
 - Baseline staged and unstaged patches: `/tmp/alongside-large-review-start-staged.patch` and `/tmp/alongside-large-review-start-unstaged.patch`.

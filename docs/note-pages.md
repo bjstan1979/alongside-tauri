@@ -27,4 +27,4 @@ Markdown 导出先保存当前页，再将整本所有页分别保存为 `001-�
 
 浏览器本地恢复信封包含当前页及身份，不是全本离线副本；多页操作需要桥接服务。浏览器未同步内容仍须留意「本地已保存／数据库同步」状态。首版不提供逐页光标位置或撤销栈恢复；换页清除旧页的编辑撤销栈，避免跨页撤销误覆盖。页搜索最多返回20页命中，整本 Markdown 合并读取/导出上限64MB，超过时明确拒绝，不悄悄截断；每页仍受既有保存接口容量限制。
 
-实现：`alongside-pages.js` 数据访问，`src/host/note-pages.js` 页选择、删除与模型读取，`src/host/note-pages.css` 页选择器样式。`npm run test:pages` 使用隔离数据库、Chrome 和模拟模型工具续轮，检查翻页与窄屏页签；不修改真实笔记。
+实现：`alongside-pages.js` 数据访问，`src/host/note-pages.js` 页选择、删除与模型读取，`src/host/note-pages.css` 页选择器样式。`node scripts/run-tests.cjs browser/pages:note-pages,foreign-envelope,draft-base,cross-note,load-midturn,timeout-retry && node scripts/run-tests.cjs browser/media:review-staged-save,note-audio,media-review,media-guard,image-paste,file-paste,table-paste,media-menu && node scripts/run-tests.cjs browser/pages:title-xss,session-switch,outbox-window,multipage-proposals` 使用隔离数据库、Chrome 和模拟模型工具续轮，检查翻页与窄屏页签；不修改真实笔记。

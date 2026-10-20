@@ -9,43 +9,48 @@
    判别实验：ALONGSIDE_PUSH_SUITES_DRY=1 只打印命中与分歧，不执行套件。
    显式跳过（非静默放水）：ALONGSIDE_SKIP_PUSH_SUITES=1，或 git push --no-verify。
    手动验证：printf 'refs/heads/master <base> refs/heads/master <base>' | ALONGSIDE_PUSH_SUITES_DRY=1 node scripts/githooks/pre-push
-   静态校验（触发表路径/套件名/可执行位）：node scripts/check-push-suites.cjs，已入 pre-commit 与 test:chain。
+   静态校验（触发表路径/目标名/可执行位）：node scripts/check-push-suites.cjs，已入 pre-commit 与 test:chain。
    启用：git config core.hooksPath scripts/githooks（package.json prepare 自动设置）。 */
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
+const path = require("node:path");
 
-/* 改动面 → 套件：左侧是该套件断言的合同所绑定的文件——产品代码、承载它的页面、套件自身。
+/* 改动面 → 目标：左侧是该套件断言的合同所绑定的文件——产品代码、承载它的页面、套件自身。
+   右侧的 target 是 run-tests.cjs 的目标名（层/域:套件），不再是 npm 脚本名；重构后一个域文件
+   承载整域的套件，所以"套件自身"这一项指向的是域文件（如 test/browser/tasks.js）——改动面因此
+   比以前略宽（同域别的套件改了也会触发），符合本表一贯的宁多勿漏。
    宁多勿漏；聊天、样式、文档等无关改动不触发；materials.js 两处都列（成果行同属两个套件的断言面）。
    刻意不列 alongside-host.js/alongside-pm.js 等生成产物：几乎任何 src 改动都会重建它们，
    列进来会让"改提案"也跑任务套件，失去按改动面定向的意义；生成物与 src 不同步这件事
    已由 pre-commit 的 bundle-sync 硬门禁拦住（漏掉生成物不会漏掉真实改动面）。 */
 const SUITES = [
-  { script: "test:ops", why: "提案/审阅/资料区/来路/笔记操作工具",
+  { target: "browser/tools:ops-coverage", why: "提案/审阅/资料区/来路/笔记操作工具",
     files: ["src/host/proposals.js", "src/host/proposal-store.js", "src/host/materials.js", "src/host/revisions.js",
       "src/host/notes.js", "src/host/note-pages.js", "src/host/workspace-editor.js", "src/host/workspace-controller.js",
       "src/host/editor-adapter.js", "alongside-proposals.js", "alongside-pages.js",
-      "alongside-notes.html", "test/regression-ops-coverage.js", "test/_server-files.js"] },
-  { script: "test:toggles", why: "工具栏开关（开与收）",
+      "alongside-notes.html", "test/browser/tools.js", "test/_server-files.js"] },
+  { target: "browser/workspace:toolbar-toggles", why: "工具栏开关（开与收）",
     files: ["alongside-notes.html", "src/host/bookshelf.js", "src/host/materials.js", "src/host/references.js",
-      "src/host/workspace-layout.js", "src/host/appearance.js", "src/host/chat-turns.js", "test/regression-toolbar-toggles.js"] },
-  { script: "test:tasks", why: "后台任务/唤醒/完成回报",
+      "src/host/workspace-layout.js", "src/host/appearance.js", "src/host/chat-turns.js", "test/browser/workspace.js"] },
+  { target: "browser/tasks:tasks,wake-voice", why: "后台任务/唤醒/完成回报",
     files: ["alongside-tasks.js", "alongside-task-session.js", "alongside-task-tools.js", "alongside-task-schedule.js",
       "src/host/task-session.js", "src/host/task-form.js", "src/host/materials.js",
-      "alongside-notes.html", "test/regression-tasks.js", "test/regression-wake-voice.js", "test/tasks.test.js",
+      "alongside-notes.html", "test/browser/tasks.js", "test/unit/tasks.test.js",
       "test/_server-files.js"] },
   /* 资料与任务侧栏版式：页签常驻、统一尺度、无横向溢出。改动面是侧栏的实现与样式。 */
-  { script: "test:materials-layout", why: "资料与任务侧栏版式",
+  { target: "browser/workspace:materials-layout", why: "资料与任务侧栏版式",
     files: ["src/host/materials.css", "src/host/materials.js", "src/host/skills.js", "src/host/commands.js",
-      "alongside-notes.html", "test/regression-materials-layout.js"] },
+      "alongside-notes.html", "test/browser/workspace.js"] },
   /* Word/DOCX 导入：mammoth/turndown 的加载与失败恢复。 */
-  { script: "test:vendor-import", why: "Word/DOCX 导入与多厂商脚本加载",
+  { target: "browser/references:vendor-import", why: "Word/DOCX 导入与多厂商脚本加载",
     files: ["src/host/word.js", "src/host/workspace.js", "alongside-notes.html",
-      "test/regression-vendor-import.js"] },
+      "test/browser/references.js"] },
   /* 共享夹具本身被改动：已迁移的套件必须全部复跑，避免一处改坏、全部静默失效。
      一条规则覆盖四个消费者；缺任何一个都等于放宽了夹具改动的影响面。 */
-  { script: "shared-fixtures", why: "共享夹具（_harness/_ports）的四个消费者",
+  { target: "shared-fixtures", why: "共享夹具（_harness/_ports）的四个消费者",
     files: ["test/_harness.js", "test/_ports.js", "test/_server-files.js"],
-    suites: ["test:riso", "test:inbox", "test:materials-layout", "test:toggles"] },
+    targets: ["browser/workspace:riso-ui", "browser/companion:inbox",
+      "browser/workspace:materials-layout", "browser/workspace:toolbar-toggles"] },
 ];
 const ZERO = "0".repeat(40), EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904", SUITE_TIMEOUT = 20 * 60 * 1000;
 const git = (args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
@@ -81,11 +86,11 @@ function main() {
   const hits = SUITES.map(s => ({ ...s, hit: s.files.filter(f => changed.has(f)) })).filter(s => s.hit.length);
   if (!hits.length) { console.log(`▸ push 门禁：${changed.size} 个改动文件未触及高回归面，无需跑套件`); return; }
   /* 一条规则可以展开成多个套件（共享夹具的 N 个消费者），按名字去重后再跑。 */
-  const toRun = [...new Set(hits.flatMap(h => h.suites || [h.script]))];
-  console.log(`▸ push 门禁：改动面命中 ${hits.length} 条规则 → ${toRun.length} 个套件`);
+  const toRun = [...new Set(hits.flatMap(h => h.targets || [h.target]))];
+  console.log(`▸ push 门禁：改动面命中 ${hits.length} 条规则 → ${toRun.length} 个目标`);
   for (const h of hits) {
     const shown = h.hit.length > 6 ? [...h.hit.slice(0, 6), `…共${h.hit.length}个`] : h.hit;
-    const label = h.suites ? `${h.suites.join(" + ")}（${h.why}）` : `${h.script}（${h.why}）`;
+    const label = h.targets ? `${h.targets.join(" + ")}（${h.why}）` : `${h.target}（${h.why}）`;
     console.log(`    ${label} ← ${shown.join("、")}`);
   }
 
@@ -109,16 +114,17 @@ function main() {
   if (drift) process.exit(1);
   if (process.env.ALONGSIDE_PUSH_SUITES_DRY) { console.log("▸ push 门禁：DRY RUN（ALONGSIDE_PUSH_SUITES_DRY=1），不执行套件"); return; }
 
+  /* 所有命中目标交给同一次 run-tests：同域的套件合并成一次域运行，共享一个浏览器进程，
+     不再像以前那样每个 npm script 各起一次浏览器与桥接。 */
+  console.log(`▸ ${toRun.join("、")} …`);
   let fail = 0;
-  for (const name of toRun) {
-    console.log(`▸ ${name} …`);
-    try {
-      execFileSync("npm", ["run", name], { stdio: "inherit", timeout: SUITE_TIMEOUT });
-      console.log(`  ✓ ${name} 通过`);
-    } catch (e) {
-      console.log(`  ✗ ${name} ${e.signal ? `被中断（${e.signal}）` : "失败"}`);
-      fail = 1;
-    }
+  try {
+    execFileSync(process.execPath, ["scripts/run-tests.cjs", ...toRun],
+      { stdio: "inherit", timeout: SUITE_TIMEOUT, cwd: path.resolve(__dirname, "../..") });
+    console.log("  ✓ 全部通过");
+  } catch (e) {
+    console.log(`  ✗ ${e.signal ? `被中断（${e.signal}）` : "有目标未通过"}`);
+    fail = 1;
   }
   if (fail) console.error("✗ push 门禁：上面的套件未通过——产品行为变了就同步改断言，别用 --no-verify 掩盖；\n  确认只是环境问题（缺浏览器/Chrome 等）才 ALONGSIDE_SKIP_PUSH_SUITES=1 git push。");
   process.exit(fail);

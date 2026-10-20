@@ -30,9 +30,9 @@
 
 ## 验证
 
-后端回归：`node --test test/note-proposals.test.js test/note-pages.test.js test/schema-migrations.test.js`。
+后端回归：`node --test test/integration/note-proposals.test.js test/unit/note-pages.test.js test/integration/schema-migrations.test.js`。
 
-确定性浏览器回归：`node test/regression-multipage-proposals.js`，覆盖连续三页、第二独立对话回合同页续改、刷新恢复、逐页乱序应用与撤销、目标页冲突、其他页更新不冲突、待审态自动保存及新增页不隐式应用。
+确定性浏览器回归：`node scripts/run-tests.cjs browser/pages:multipage-proposals`，覆盖连续三页、第二独立对话回合同页续改、刷新恢复、逐页乱序应用与撤销、目标页冲突、其他页更新不冲突、待审态自动保存及新增页不隐式应用。
 
 真实模型验收：`ALONGSIDE_REAL_MULTIPAGE_AUTHORIZED=1 node test/e2e/real-multipage-proposals.js`，仅使用 `gpt-6.1-sol` 和合成测试笔记。2026-10-13 实测通过，证据 `/tmp/alongside-multipage-evidence-nfpAnu/evidence.json`；11 次真实 HTTP 200 完成一轮三页暂存，审核前没有应用请求或待审修订泄漏，刷新恢复及乱序应用／撤销通过。
 

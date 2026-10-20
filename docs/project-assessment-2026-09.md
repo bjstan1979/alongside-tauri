@@ -1,5 +1,7 @@
 # alongside 项目评估与改进建议（2026-09-23）
 
+> 测试入口迁移说明：下文命令已换为当前重跑入口；历史结果与证据仍只属于原记录，不表示新入口已重新执行。当前迁移验证见 [test-refactor-verification.md](test-refactor-verification.md)。
+
 > 评估基线：commit `3ac4ac5`（2026-09-23，多 agent 并行开发进行中，功能面仍在扩张）。
 > 评估视角：跟随本仓库修复/回归工作数月的工程视角，含当日全量 `npm test` 实测（19 段链全绿，退出码 0）与代码面盘点。
 > 本文回答两个问题：这个软件现在是什么水平；下一步最值得投入的改进是什么。
@@ -8,7 +10,7 @@
 > 分别见 [desktop-windows.md](desktop-windows.md)、[data-protection.md](data-protection.md)、[first-note.md](first-note.md)）。
 > P1 四项也已完工并接入 `npm test`：P1-4 Markdown 往返黄金语料
 > （[regression-md-roundtrip.js](regression-md-roundtrip.js) + [md-roundtrip-corpus.json](md-roundtrip-corpus.json)，
-> 22 条语料 × 忠实/幂等/结构/黄金四层断言）、P1-5 依赖边界门禁（`.dependency-cruiser.cjs`，`npm run test:deps`）、
+> 22 条语料 × 忠实/幂等/结构/黄金四层断言）、P1-5 依赖边界门禁（`.dependency-cruiser.cjs`，`depcruise src --config .dependency-cruiser.cjs`）、
 > P1-6 产品叙事收敛页（[product-narrative.md](product-narrative.md)，README 首屏已对齐）、
 > P1-7 测试口径（README 已改为以 package.json 为准）。
 > **P2 四项亦已完工（2026-09-26 第二批）**：P2-10 真实模型用例配额解耦（429/限流类失败自动降级为 SKIP

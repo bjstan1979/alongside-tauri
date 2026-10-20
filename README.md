@@ -241,7 +241,7 @@ ALONGSIDE_HOST=127.0.0.1 npm start
 | `scripts/backup-data.js`、`scripts/create-local-tls.js` | 数据快照／恢复 CLI 与自签名证书生成 |
 | `alongside-host.js/css`、`alongside-pm.js/css`、`alongside-md.js` | 提交到仓库的发布产物，不手工修改 |
 | `vendor/`、`bn-assets/` | 本地依赖与编辑器字体 |
-| `test/`、`test/regression-*.js` | 单元测试与隔离回归 |
+| `test/unit/`、`test/integration/`、`test/browser/` | 单元测试与隔离回归 |
 
 React 只负责编辑器岛，宿主通过 `window.__alongsidePM`／`window.__alongsideBN` 契约交互。宿主已按职责拆分；大 bundle 是构建结果，不应重新把业务逻辑堆回 HTML。启动顺序、模块边界和聊天渲染契约见 [宿主模块说明](docs/host-modules.md)。
 
@@ -257,38 +257,24 @@ npm run build:md       # 仅重建 Markdown 导入解析器
 ## 验证与维护
 
 ```bash
-npm run test:unit          # Node 单元测试
-npm run test:formatting    # 原生列表、选区、格式栏实底与标题菜单层级
-npm run test:chat-markdown # 聊天富文本、流式与安全边界
-npm run test:references    # 图片/MD/EPUB 共读与来源
-npm run test:pdf           # PDF 原页、翻页/缩放、按页多模态与权限
-npm run test:epub          # EPUB 原样式、插图多模态、旧来源兼容与安全隔离
-npm run test:zip           # ZIP 资料包：flomo 按月分章、MD/Word/HTML 与插图按需读取
-npm run test:pages         # 同会话多页续写、翻页保存、跨页来路与模型新开页
-npm run test:tasks         # 后台执行、定时/停止/重启边界、成果与侧栏
-npm run test:context       # 阅读记忆、刷新复用、原文回查与停止/切换隔离
-npm run test:history-ui    # 历史阅读、讨论展开/收起、恢复
-npm run test:persistence   # JSON 持久化、冲突与异步身份
-npm run test:antigravity   # OAuth、模型与生图适配
-npm run test:host          # 发布产物、启动、保存刷新与离线降级
-npm run test:https         # 自签名 TLS、鉴权、浏览器保存与流式模型链路
-npm run test:protection    # 首次引导、独立练习、备份与隔离恢复
-npm run test:admin         # 单用户旧成员令牌拒绝、成员接口移除、备份入口、练习提前结束与保留笔记
-npm run test:desktop       # 桌面数据目录分离、旧部署不回归、启动器握手
-npm run test:tool-auth     # 内置 CLI 与工具凭据库：加密、验证、脱敏与界面回归
-npm run test:word          # Word 导出：图表布局与编辑器预览同源（树形/放射）
-npm run test:deps          # 宿主/编辑器依赖边界门禁（dependency-cruiser）
-npm run test:roundtrip     # Markdown 往返黄金语料（忠实/幂等/结构/黄金四层）
-npm run test:migrate       # 多设备迁移包：导出/校验/暂存/收编/失败保现场
-npm test                   # 构建、单元测试及全部已注册回归
-npm run desktop:package    # 交叉打包 Windows NSIS 安装包与便携版单文件 exe
+npm run test:unit                         # 纯 Node 单元/契约测试
+npm run test:integration                  # 较重 Node 测试与 services 域
+npm run test:browser                      # 全部浏览器域
+npm run test:fast                         # 静态门禁 + unit/integration 的 *.test.js
+npm run test:smoke                        # 精选浏览器冒烟
+node scripts/run-tests.cjs --list         # 列出当前目标
+node scripts/run-tests.cjs browser/pages  # 页面域
+node scripts/run-tests.cjs browser/chat:chat-controls,chat-grab
+node scripts/run-tests.cjs browser/editor:md-roundtrip
+npm test                                 # 完整构建、静态门禁、覆盖率、域、mock E2E 与包校验
+npm run desktop:package                  # Windows NSIS 与便携版打包
 ```
 
-完整命令表以 [package.json](package.json) 为准，不在 README 固定测试数量。浏览器回归主要使用隔离桥接、临时数据库和受控模型服务，不能把模拟上游通过等同于真实账号／模型可用。
+目标语法为 `<层>/<域>:<套件名>`，可用逗号或并列目标选多个套件。完整分层、新增套件步骤、隔离与手动验收见 [测试指南](test/README.md)。各域套件保留独立子进程、桥接与临时数据库，默认只共享浏览器进程；`ALONGSIDE_SHARE_BROWSER=0` 可关闭共享。真实模型/TTS 验收需明确 opt-in，可能产生费用；Windows 与 manual 层不进入自动链。迁移验证状态见待补齐的 [验证报告](docs/test-refactor-verification.md)，这里不声称全量已通过。
 
 当前浏览器测试同时依赖 Playwright Firefox 和系统 Google Chrome：Firefox 可用 `npx playwright install --with-deps firefox` 安装，多项脚本固定读取 `/usr/bin/google-chrome`，运行前需准备该路径下的 Chrome。单装 Playwright Chromium 不能替代这项要求；HTTPS 回归还需要 OpenSSL。
 
-本地门禁：`git config core.hooksPath scripts/githooks`（`npm install` 自动设置）启用两个本地钩子——提交前钩子跑构建、单测与产物同步校验；推送前钩子按改动面条件触发套件（改动提案／资料区相关文件跑 `test:ops`，改动后台任务相关文件跑 `test:tasks`，其余改动不触发）。全量门禁仍是本地 `npm test` 链，无远端 CI。真实模型手动验收素材、隔离要求与临时文件约定见 [维护索引](docs/README.md)，不要直接针对日常笔记库运行历史测试脚本。
+本地门禁：`git config core.hooksPath scripts/githooks`（`npm install` 自动设置）启用两个本地钩子——提交前钩子跑构建、仅 unit 测试与产物同步等校验（`test:fast` 则包含 unit + integration）；推送前钩子按改动面条件触发套件（改动提案／资料区相关文件跑 `node scripts/run-tests.cjs browser/tools:ops-coverage`，改动后台任务相关文件跑 `node scripts/run-tests.cjs browser/tasks:tasks,wake-voice`等，完整触发面以钩子与 `scripts/check-push-suites.cjs` 为准）。全量门禁仍是本地 `npm test` 链，无远端 CI。真实模型手动验收素材、隔离要求与临时文件约定见 [维护索引](docs/README.md)，不要直接针对日常笔记库运行历史测试脚本。
 
 ## 文档入口
 
@@ -309,16 +295,16 @@ npm run desktop:package    # 交叉打包 Windows NSIS 安装包与便携版单�
 
 **改代码之前**
 
-4. **序列化红线**：动 `docToMarkdown` / `md-import` / 高亮 / 表格 / mindmap 任何一侧，必须先跑 `npm run test:roundtrip`（黄金语料四层断言）；行为变化用 `--bless` 重锁并人工审查 diff，幂等/结构不过会拒绝带病锁定。
-5. **依赖边界**：`npm run test:deps` 是机器门禁（规则在 `.dependency-cruiser.cjs`，约定见 [host-modules](docs/host-modules.md)）；宿主与编辑器岛只经 `window.__alongsidePM` / `__alongsideBN` 契约通信，新增例外须同步该文档。
+4. **序列化红线**：动 `docToMarkdown` / `md-import` / 高亮 / 表格 / mindmap 任何一侧，必须先跑 `node scripts/run-tests.cjs browser/editor:md-roundtrip`（黄金语料四层断言）；行为变化用 `--bless` 重锁并人工审查 diff，幂等/结构不过会拒绝带病锁定。
+5. **依赖边界**：`depcruise src --config .dependency-cruiser.cjs` 是机器门禁（规则在 `.dependency-cruiser.cjs`，约定见 [host-modules](docs/host-modules.md)）；宿主与编辑器岛只经 `window.__alongsidePM` / `__alongsideBN` 契约通信，新增例外须同步该文档。
 6. 改 `src/` 后必须 `npm run build`——`alongside-host/pm/md.js` 是被 git 跟踪的发布产物，产物 diff 提交时不要当垃圾丢弃；**改桥接的 require 清单（新增 alongside-*.js 模块）只须确认 [test/_server-files.js](test/_server-files.js) 覆盖即可**——夹具清单已中心化于此（`ALL`/`ROOT_MODULES` 按文件名动态发现，新模块通常零维护）；仅当新模块被浏览器直接加载（改 `BROWSER_FILES`，镜像 bridge 静态白名单）或为纯服务端模块（`SERVER_ONLY_JS` 驱动静态 404 安全断言）时才需要动它。改 UI 结构（提案条按钮、侧栏 tab 清单）须同步 [src/host/ui-structure.json](src/host/ui-structure.json)——回归断言从这里读预期，代码从这里构建（提案条按钮组）。面板类新模块的忙态守卫与语言切换订阅用 [src/host/panel.js](src/host/panel.js) 的 `panelBusy`/`onLocaleRefresh`，不要再复制公式。
 7. 系统提示词的「操作纪律」段永远冻结；只有用户能改「陪伴人格」。任何需求都不得触碰操作段。
 
 **测试与验证**
 
-8. 新回归进 `package.json` 的 `npm test` 链并配 `npm run test:*` 脚本；隔离实例的 FATAL/异常退出路径必须 finally 杀掉子进程，否则占死端口池、后续套件莫名失败（先 `ss -tlnp | grep 端口段` 查僵尸）。引用测试计数以 package.json 与实测为准，别引旧数字。
+8. 新测试按目录进入 unit/integration，浏览器回归加入对应域的套件表；通过 `node scripts/run-tests.cjs --list` 确认发现，不再为每套件新增 npm 脚本，详见 [测试指南](test/README.md)；隔离实例的 FATAL/异常退出路径必须 finally 杀掉子进程，否则占死端口池、后续套件莫名失败（先 `ss -tlnp | grep 端口段` 查僵尸）。引用测试计数以 package.json 与实测为准，别引旧数字。
 9. 夹具健康检查打 `/api/session`（无令牌回 401 即在线），别依赖 `/`——夹具经常不拷静态文件。
-10. `npm test` 是 `&&` 链：某段失败后要单独补跑剩余套件再下结论；真实模型用例配额耗尽会自动 SKIP（`ALONGSIDE_STRICT_REAL=1` 恢复严格档）。本地全量可用 `npm run test:full:parallel`（静态门禁/单测后按默认并发 2 跑重套件；串行 `test:full` 仍是权威链路）；并行前确认没有手工桥接进程占着端口池。
+10. `npm test` 是 `&&` 链：某段失败后要单独补跑剩余套件再下结论；`node scripts/run-tests.cjs unit integration browser` 可跑各测试层（域目标默认并发 2），但不包含构建、全部静态门禁、E2E 与包校验，不能替代完整 `npm test`。真实模型脚本单独手动授权，不得把 SKIP 记成通过；并行前确认没有手工桥接进程占着端口池。
 11. **生产铁律**：未经隔离实例三轮验证的序列化/写入类改动，绝不直打运行中的 8787 实例；出事以修订账本回滚。改动桥接后 `systemctl --user restart alongside`，只改静态产物不用重启；不要手工起桥抢占 8787（会让 systemd 服务崩溃循环）。
 
 **产品与交互**
@@ -329,7 +315,7 @@ npm run desktop:package    # 交叉打包 Windows NSIS 安装包与便携版单�
 **分发与性能**
 
 14. Windows 桌面版打补丁/重打包流程与 wine 坑见 [desktop-windows](docs/desktop-windows.md)；对外分发前的安全检查单见 [distribution-security-review](docs/distribution-security-review.md)。
-15. 感知到变慢先跑 `node test/benchmark-perf.js` 与 [perf-baseline](docs/perf-baseline.md) 对照，定位是编辑器挂载、服务端保存还是列表/搜索层退化。
+15. 感知到变慢先跑 `node scripts/bench-perf.js` 与 [perf-baseline](docs/perf-baseline.md) 对照，定位是编辑器挂载、服务端保存还是列表/搜索层退化。
 
 ### 撤回一轮对话
 

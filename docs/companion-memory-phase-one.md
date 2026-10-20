@@ -2,7 +2,7 @@
 
 ## 自动续批与牵挂简化回归
 
-`npm run test:companion` 包含隔离 Chrome 回归 `test/regression-semantic-index.js`：一次点击多批、停止后续建、完成后重新建立、HTTP/provider/格式失败暂停、剩余数异常或不下降暂停、真实书架切换阻止旧请求续批，以及旧 `next_step` 不进入界面或系统提示。这些可控响应测试用于边界覆盖，不替代真实嵌入服务验收。
+`node scripts/run-tests.cjs browser/companion:companion,semantic-index` 包含隔离 Chrome 回归 `test/regression-semantic-index.js`：一次点击多批、停止后续建、完成后重新建立、HTTP/provider/格式失败暂停、剩余数异常或不下降暂停、真实书架切换阻止旧请求续批，以及旧 `next_step` 不进入界面或系统提示。这些可控响应测试用于边界覆盖，不替代真实嵌入服务验收。
 
 真实浏览器 / provider 验收（2026-10-12）通过 **76/76**：GLM `glm-5.3-flash` 与 SiliconFlow `Qwen/Qwen3-Embedding-8B`，26 条用户消息一次点击三批完成（剩余 14 → 2 → 0），真实请求停止后不再续批，继续时保留已完成部分，真实语义检索、用户纠正优先及关闭清除仍通过。证据 `/tmp/alongside-real-memory-hOuT8O/evidence/`（包含复现脚本、脱敏请求/响应、截图、运行文件 SHA-256）。前一轮已通过索引控制，但后续查询触发 12 秒超时，判为未验收；最终完整复跑通过，未扩大生产超时或加入无限重试。
 

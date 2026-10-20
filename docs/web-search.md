@@ -23,4 +23,4 @@ HTTP成功返回 `{result,raw}`，前者为结构化对象，后者是同一对�
 
 后台任务的search_web复用同一搜索参数与CLI，任务extract_web仍为独立受限公共网页读取器，和前台web_extract不同。任务原有计费不确定确认及执行预算不变。
 
-验证：`npm run test:web-search`（隔离CLI/模型fixture和真实Chrome），`node --test test/web-search.test.js test/context.test.js test/antigravity.test.js`；真实搜索/提取另做小规模公开资料烟测。合成拦截验证不是实际敏感内容攻击，也不保证任意服务的私有错误格式均被识别。
+验证：`node scripts/run-tests.cjs browser/tools:web-search`（隔离CLI/模型fixture和真实Chrome），`node --test test/unit/web-search.test.js test/unit/context.test.js test/unit/antigravity.test.js`；真实搜索/提取另做小规模公开资料烟测。合成拦截验证不是实际敏感内容攻击，也不保证任意服务的私有错误格式均被识别。

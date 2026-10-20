@@ -24,7 +24,7 @@
 
 ## 验证口径
 
-- `node test/regression-reply-readout.js`：真实页面、隔离服务与合成模型/TTS fixture，检查普通回复、工具后说明、思考排除、取消和失败提示。这是前端生命周期回归，不能证明真实供应商合成成功或扬声器出声。
+- `node scripts/run-tests.cjs browser/chat:reply-readout`：真实页面、隔离服务与合成模型/TTS fixture，检查普通回复、工具后说明、思考排除、取消和失败提示。这是前端生命周期回归，不能证明真实供应商合成成功或扬声器出声。
 - 实际验收还须使用真实模型及真实语音服务，在隔离页面观察音频请求成功、有效音频解码、AudioContext 时间推进和自然播放结束；不得手工调用 `onended` 或用测试音频代替真实合成。
 - WSL 音频后端须记录实际使用的连接。历史测试中，单次进程指定 `PULSE_SERVER=unix:/mnt/wslg/PulseServer` 可以验证播放时间推进；不能由此宣称所有用户的系统音频都正常。
 

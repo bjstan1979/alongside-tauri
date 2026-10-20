@@ -82,15 +82,29 @@ const CHILD = require("node:child_process");
 function probeChrome(p){
   try{ CHILD.execFileSync(p, ["--version"], { timeout: 8000, stdio: "ignore" }); return true; }catch(e){ return false; }
 }
-module.exports.launchBrowser = async function(opts = {}){
+async function launchWith(method, opts){
   const { chromium } = require("playwright");
   const merged = { headless: true, ...opts };
   for(const p of [process.env.ALONGSIDE_CHROME, "/usr/bin/google-chrome"].filter(Boolean)){
     if(!probeChrome(p)) continue;
-    try{ return await chromium.launch({ ...merged, executablePath: p }); }catch(e){ /* 探测通过但启动失败（版本/沙箱问题）→ 落到下一级 */ }
+    try{ return await chromium[method]({ ...merged, executablePath: p }); }catch(e){ /* 探测通过但启动失败（版本/沙箱问题）→ 落到下一级 */ }
   }
-  return chromium.launch(merged);
+  return chromium[method](merged);
+}
+/* 共享浏览器：test/_domain.js 的域运行器起一个浏览器服务，把 ws 端点放进 ALONGSIDE_BROWSER_WS。
+   只有「默认启动参数」的请求才接入共享浏览器——带 args/headless:false 等自定义参数的套件
+   需要的是另一种浏览器进程，照旧自起。接入失败（服务已退出等）同样回落到自起。
+   connect() 得到的 browser.close() 只断开并回收本进程建的上下文，不会关掉共享浏览器。 */
+module.exports.launchBrowser = async function(opts = {}){
+  const ws = process.env.ALONGSIDE_BROWSER_WS;
+  const custom = Object.keys(opts).some(k => !(k === "headless" && opts[k] !== false));
+  if(ws && !custom){
+    try{ return await require("playwright").chromium.connect(ws, { timeout: 30000 }); }
+    catch(e){ /* 共享浏览器不可用 → 自起 */ }
+  }
+  return launchWith("launch", opts);
 };
+module.exports.launchBrowserServer = function(opts = {}){ return launchWith("launchServer", opts); };
 module.exports.waitSettled = async function(page){
   await page.waitForFunction(() => window.pmView && !document.getElementById("tokModal"), null, { timeout: 20000 });
   let last = null;
