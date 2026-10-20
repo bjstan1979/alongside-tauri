@@ -105,6 +105,9 @@ async function restoreWorkspaceForSession(){
     const dbMd = note.content_md || "";
     const baseMd = typeof envelope?.baseMd === 'string' ? envelope.baseMd : null;
     const canCompare = baseMd != null && localMd != null;
+    /* Markdown omits structured props such as alignment. Without a JSON
+       baseline, equal Markdown cannot safely resolve different documents. */
+    const canReconcileMarkdown = canCompare && localMd.trim() !== dbMd.trim();
     const localDirty = canCompare && localMd.trim() !== baseMd.trim();
     const serverDirty = canCompare && dbMd.trim() !== baseMd.trim();
     const differ = envelope?.document && dbDocument
@@ -118,9 +121,9 @@ async function restoreWorkspaceForSession(){
       /* baseMd is the content this browser last wrote/acknowledged. It separates
          an unsaved local draft from a newer server revision. Server wins when only
          the database moved; the local draft wins and autosaves when only it moved. */
-      if(canCompare && !localDirty){
+      if(canReconcileMarkdown && !localDirty){
         dlogErr("restore", "服务端版本更新，本地无未保存修改，直接采用库内版本：" + note.title);
-      }else if(canCompare && localDirty && !serverDirty){
+      }else if(canReconcileMarkdown && localDirty && !serverDirty){
         state.syncedMd = baseMd;
         state.syncedVersion = note.version || 1;
         persistCurrentWorkspace(workspaceHTML());

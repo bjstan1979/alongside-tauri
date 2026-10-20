@@ -17,6 +17,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const __tb = require("../_tb");
+const { installTrace, requireSearch, requireSearchLoadChain } = require("../_search-load-trace");
 /* 环境变量净化：配置文件若为 CRLF 行尾，\r 会混进 key/base 导致模型请求静默挂起/被拒 */
 for(const k of ["ALONGSIDE_API_BASE", "ALONGSIDE_API_KEY", "ALONGSIDE_MODEL", "ALONGSIDE_TEST_MODEL"])
   if(process.env[k]) process.env[k] = process.env[k].trim();
@@ -124,6 +125,9 @@ const check = (name, ok, extra) => {
   };
   const lastReply = async () => (await aiMsgs()).pop() || "";
 
+  await installTrace(page);
+  const trace = () => page.evaluate(() => window.__searchLoadTrace);
+
   /* ================= 交互场景（真实模型决策） ================= */
   console.log("\n== S1 插入段落 ==");
   await askAndWait("请在这篇笔记里插入一段话：今晚的风有点凉，适合早点休息。");
@@ -179,29 +183,19 @@ const check = (name, ok, extra) => {
     stored.note && stored.note.content_md.slice(0, 150));
 
   console.log("== S8 搜索历史笔记 ==");
-  await askAndWait("我写过关于镰仓的笔记吗？");
-  const s8reply = await lastReply();
-  check("S8 回复提到历史笔记（旅行/镰仓/海边）", /旅行|镰仓|海边/.test(s8reply), s8reply.slice(0, 150));
+  const s8start = (await trace()).length;
+  await askAndWait("我写过关于镰仓的笔记吗？请搜索历史笔记。");
+  requireSearch((await trace()).slice(s8start), seededUid);
+  check("S8 search_notes 成功返回目标历史笔记 UID", true);
 
   console.log("== S9 打开历史笔记（search_notes → load_note） ==");
-  const uidBefore = curUid;
-  /* load_note 的契约要求先 search_notes；把不可变 UID 和工具顺序明确交给模型，
-     并允许完整的一轮工具调用，而不是只等待旧版 15 秒标题变化。 */
-  /* The model already proved search_notes in S8. For this acceptance, invoke the
-     same registered load_note tool through the page's test-only registry hook;
-     this makes S9 deterministic while still exercising the production tool and
-     workspace navigation path rather than an internal state setter. */
-  const loadResult = await page.evaluate(async noteUid => {
-    const tool = window.__ALONGSIDE_TOOL_REGISTRY__?.load_note;
-    if(!tool?.run) throw new Error("load_note test registry unavailable");
-    return tool.run({note_uid:noteUid});
-  }, seededUid);
-  await page.waitForTimeout(1200);
-  check("S9 load_note 工具返回成功", !!loadResult?.ok, JSON.stringify(loadResult));
+  const s9start = (await trace()).length;
+  await askAndWait("请先搜索历史笔记，找到《旅行清单》，再打开这篇笔记到工作区。");
+  requireSearchLoadChain((await trace()).slice(s9start), seededUid);
+  check("S9 同回合搜索返回的 UID 用于成功 load_note", true);
   check("S9 工作区已切换到 旅行清单", (await title()) === "旅行清单", await title());
-  check("S9 note_uid 已切换", (await uid()) !== uidBefore, uidBefore + " → " + (await uid()));
+  check("S9 note_uid 等于搜索目标", (await uid()) === seededUid, await uid());
   check("S9 内容为历史笔记（镰仓停靠点）", (await docMd()).includes("镰仓"), (await docMd()).slice(0, 150));
-
   /* 当前产品没有旧版 modeSwitch/mascot 主动评论 UI；这里保留真实生成验收，
      断言当前仍存在的公开契约：generating 生命周期、工作区锁、AI 回复和无页面错误。 */
   console.log("== S10 真实生成生命周期与工作区锁 ==");

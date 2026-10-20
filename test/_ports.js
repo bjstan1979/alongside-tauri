@@ -56,7 +56,8 @@ async function waitForBridge({ base, token, timeoutMs = 20000, path: probePath =
   let last = "";
   while (Date.now() < deadline) {
     try {
-      const response = await fetch(base + probePath, { headers: token ? { "X-Alongside-Token": token } : {} });
+      const signal = AbortSignal.timeout(Math.max(1, deadline - Date.now()));
+      const response = await fetch(base + probePath, { signal, headers: token ? { "X-Alongside-Token": token } : {} });
       if (response.ok) {
         const body = await response.text();
         if (kind === "html") { if (/<html/i.test(body)) return true; last = "unexpected body: " + body.slice(0, 120); }
@@ -64,7 +65,8 @@ async function waitForBridge({ base, token, timeoutMs = 20000, path: probePath =
         else last = "unexpected body: " + body.slice(0, 120);
       } else last = "HTTP " + response.status;
     } catch (error) { last = error?.message || String(error); }
-    await new Promise(resolve => setTimeout(resolve, 50));
+    const remaining = deadline - Date.now();
+    if (remaining > 0) await new Promise(resolve => setTimeout(resolve, Math.min(50, remaining)));
   }
   throw new Error("bridge 未在 " + timeoutMs + "ms 内就绪于 " + base + "（最后结果：" + last + "）");
 }

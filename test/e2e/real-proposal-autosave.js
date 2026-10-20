@@ -13,6 +13,8 @@
 const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),net=require("node:net");
 const {spawn}=require("node:child_process");
 const {launchBrowser}=require("../_tb");
+const harness=require("../_harness");
+const {stopChild}=require("../_process");
 const ROOT=path.resolve(__dirname,"../..");
 const freePort=()=>new Promise(r=>{const s=net.createServer();s.listen(0,"127.0.0.1",()=>{const p=s.address().port;s.close(()=>r(p));});});
 
@@ -22,14 +24,13 @@ const freePort=()=>new Promise(r=>{const s=net.createServer();s.listen(0,"127.0.
   fs.cpSync(path.join(ROOT,"bn-assets"),path.join(tmp,"bn-assets"),{recursive:true});
   if(fs.existsSync(path.join(ROOT,"vendor")))fs.cpSync(path.join(ROOT,"vendor"),path.join(tmp,"vendor"),{recursive:true});
   const token="proposal-e2e-token",bridgePort=await freePort(),modelPort=await freePort();
-  let bridge,mock,browser,page;const log=[];const errors=[];
+  let bridge,browser,page;const log=[];const errors=[];
   let mockProc=null;
   try{
     // mock 模型（复用 e2e 体系的可编程 mock：收到「插入表格」回 edit_workspace tool_calls）
     mockProc=spawn(process.execPath,[path.join(__dirname,"mock-model.js"),String(modelPort)],{stdio:"ignore"});
-    bridge=spawn(process.execPath,[path.join(tmp,"alongside-bridge.js"),String(bridgePort)],{env:{...process.env,ALONGSIDE_HOST:"127.0.0.1",ALONGSIDE_TOKEN:token},stdio:"ignore"});
-    const base="http://127.0.0.1:"+bridgePort;
-    for(let i=0;i<100&&!await fetch(base).then(r=>r.ok).catch(()=>false);i++)await new Promise(r=>setTimeout(r,100));
+    bridge=await harness.startBridge({cwd:tmp,token,port:bridgePort});
+    const base=bridge.base;
     const cfg=await fetch(base+"/api/model-config",{method:"POST",headers:{"Content-Type":"application/json","X-Alongside-Token":token},
       body:JSON.stringify({expected_version:0,config:{provider:"openai",base:"http://127.0.0.1:"+modelPort+"/v1",key:"sk-e2e",model:"mock-e2e",max_tokens:2048,contextWindow:128000}})});
     if(!cfg.ok)throw new Error("模型配置写入失败:"+cfg.status);
@@ -130,13 +131,13 @@ const freePort=()=>new Promise(r=>{const s=net.createServer();s.listen(0,"127.0.
     const failed=log.some(l=>l.startsWith("✗"));
     console.log(failed?"FAIL":"PASS: 提案预览期自动保存 agency-leak 修复（预览入账/来路可查/刷新一致）");
     console.log("Evidence: "+tmp);
-    process.exit(failed?1:0);
+    process.exitCode=failed?1:0;
   }catch(e){
     console.error("FAIL:",e.message);
     console.error("Evidence: "+tmp);
-    process.exit(1);
+    process.exitCode=1;
   }finally{
     try{await browser?.close();}catch{}
-    bridge?.kill();mockProc?.kill();
+    await Promise.all([bridge?.stop(),stopChild(mockProc)]);
   }
-})().catch(e=>{console.error("FAIL:",e);process.exit(1);});
+})().catch(e=>{console.error("FAIL:",e);process.exitCode=1;});

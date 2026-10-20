@@ -10,7 +10,7 @@ const results=[];
 const check=(name,fn)=>{fn();results.push(name);fs.writeFileSync(path.join(tmp,'results.json'),JSON.stringify(results,null,2));console.log('PASS: '+name);};
 (async()=>{
   const bridge=await harness.startBridge({ cwd:tmp, token, stdio:'ignore' });
-  const base=bridge.base, child=bridge.child;
+  const base=bridge.base;
   const port=bridge.port;
   const api=async(url,body)=>{const r=await fetch(base+url,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});return {status:r.status,data:await r.json()};};
   let browser;
@@ -225,10 +225,46 @@ const check=(name,fn)=>{fn();results.push(name);fs.writeFileSync(path.join(tmp,'
     await page.reload({waitUntil:'domcontentloaded'});await tb.waitSettled(page);
     await page.getByRole('button',{name:'用数据库版本',exact:true}).waitFor();
     const conflicting=await page.evaluate(async()=>({blocked:await toolSaveNote(null,true),beacon:flushBeforeUnload(),phase:saveStatus.phase}));
-    check('JSON-only startup differences require explicit choice and block all automatic writes',()=>{assert.match(conflicting.blocked,/保存冲突/);assert.equal(conflicting.beacon,false);assert.equal(conflicting.phase,'conflict');});
+    check('two-sided Markdown startup changes require explicit choice and block all automatic writes',()=>{assert.match(conflicting.blocked,/保存冲突/);assert.equal(conflicting.beacon,false);assert.equal(conflicting.phase,'conflict');});
     await page.getByRole('button',{name:'用数据库版本',exact:true}).click();
     await page.waitForFunction(()=>!state.workspaceConflict && saveStatus.phase==='synced');
     assert.deepEqual(await page.evaluate(()=>workspaceDocument()),conflictBase);
+    /* Same Markdown, genuinely different structured props: exercise both choices. */
+    for(const choice of ['用数据库版本','保留本地草稿']){
+      const jsonOnly=await page.evaluate(async()=>{
+        await setEditorHTML('<h1>JSON-only 格式冲突</h1><p>正文保持不变</p>');
+        await toolSaveNote(null,true);
+        const before=workspaceDocument(),md=__alongsidePM.docToMarkdown();
+        const ed=__alongsideBN._editor;
+        ed.updateBlock(ed.document[1],{props:{textAlignment:'right'}});
+        await new Promise(r=>setTimeout(r,30));
+        persistCurrentWorkspace();clearTimeout(dbSaveTimer);
+        window.removeEventListener('beforeunload',flushBeforeUnload);
+        return {before,after:workspaceDocument(),md,afterMd:__alongsidePM.docToMarkdown(),uid:state.noteUid};
+      });
+      assert.equal(jsonOnly.afterMd,jsonOnly.md,'fixture must change JSON only, not Markdown');
+      assert.notDeepEqual(jsonOnly.after,jsonOnly.before,'fixture must change structured props');
+      const beforeReload=(await api('/api/notes/get',{note_uid:jsonOnly.uid})).data.note;
+      await page.reload({waitUntil:'domcontentloaded'});await tb.waitSettled(page);
+      await page.getByRole('button',{name:choice,exact:true}).waitFor({timeout:5000});
+      const blocked=await page.evaluate(async()=>({save:await toolSaveNote(null,true),beacon:flushBeforeUnload(),phase:saveStatus.phase,doc:workspaceDocument()}));
+      const stillStored=(await api('/api/notes/get',{note_uid:jsonOnly.uid})).data.note;
+      check('JSON-only conflict blocks writes before explicit choice: '+choice,()=>{
+        assert.match(blocked.save,/保存冲突/);assert.equal(blocked.beacon,false);assert.equal(blocked.phase,'conflict');
+        assert.deepEqual(blocked.doc,jsonOnly.after);assert.equal(stillStored.version,beforeReload.version);
+        assert.deepEqual(stillStored.content_json,beforeReload.content_json);
+      });
+      await page.getByRole('button',{name:choice,exact:true}).click();
+      if(choice==='保留本地草稿')await page.evaluate(()=>toolSaveNote(null,true));
+      await page.waitForFunction(()=>!state.workspaceConflict&&saveStatus.phase==='synced');
+      const expected=choice==='用数据库版本'?jsonOnly.before:jsonOnly.after;
+      assert.deepEqual(await page.evaluate(()=>workspaceDocument()),expected);
+      const saved=(await api('/api/notes/get',{note_uid:jsonOnly.uid})).data.note;
+      assert.deepEqual(typeof saved.content_json==='string'?JSON.parse(saved.content_json):saved.content_json,expected);
+      await page.reload({waitUntil:'domcontentloaded'});await tb.waitSettled(page);
+      const restored=await page.evaluate(()=>workspaceDocument());
+      check('JSON-only explicit choice survives reload: '+choice,()=>assert.deepEqual(restored,expected));
+    }
     const invalidDoc={schema:1,format:'alongside-blocknote',blocks:[{id:'bad',type:'paragraph',props:{unknown:'must not disappear'},content:[],children:[]}]};
     const broken=(await api('/api/notes',{title:'不兼容文档',session:'invalid-doc',content_md:'# 不兼容文档',content_json:invalidDoc})).data;
     const rejected=await page.evaluate(async uid=>{const before=workspaceDocument(),oldUid=state.noteUid;const result=await toolLoadNote(uid);return {before,after:workspaceDocument(),oldUid,uid:state.noteUid,result};},broken.note_uid);
@@ -242,5 +278,5 @@ const check=(name,fn)=>{fn();results.push(name);fs.writeFileSync(path.join(tmp,'
     await page.screenshot({path:path.join(tmp,'save-mobile-night.png')});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     console.log('PASS: persistence, identity and sync regressions; evidence: '+tmp);
-  }finally{await browser?.close();if(child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await done;}fs.rmSync(tmp,{recursive:true,force:true});}
+  }finally{await browser?.close();await bridge.stop();fs.rmSync(tmp,{recursive:true,force:true});}
 })().catch(e=>{console.error(e.stack);process.exitCode=1;});

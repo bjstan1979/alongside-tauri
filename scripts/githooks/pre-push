@@ -11,7 +11,7 @@
    手动验证：printf 'refs/heads/master <base> refs/heads/master <base>' | ALONGSIDE_PUSH_SUITES_DRY=1 node scripts/githooks/pre-push
    静态校验（触发表路径/套件名/可执行位）：node scripts/check-push-suites.cjs，已入 pre-commit 与 test:chain。
    启用：git config core.hooksPath scripts/githooks（package.json prepare 自动设置）。 */
-const { execSync } = require("node:child_process");
+const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 
 /* 改动面 → 套件：左侧是该套件断言的合同所绑定的文件——产品代码、承载它的页面、套件自身。
@@ -48,8 +48,8 @@ const SUITES = [
     suites: ["test:riso", "test:inbox", "test:materials-layout", "test:toggles"] },
 ];
 const ZERO = "0".repeat(40), EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904", SUITE_TIMEOUT = 20 * 60 * 1000;
-const sh = (cmd) => execSync(cmd, { encoding: "utf8" }).trim();
-const lines = (cmd) => { try { return sh(cmd).split("\n").map(s => s.trim()).filter(Boolean); } catch { return null; } };
+const git = (args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+const paths = (args) => git(args).split("\0").filter(Boolean);
 
 function main() {
   if (process.env.ALONGSIDE_SKIP_PUSH_SUITES) {
@@ -67,9 +67,15 @@ function main() {
      取不到分叉点（无远端/全新仓）退化为整棵树——宁可多跑，不可漏跑。 */
   const changed = new Set();
   for (const { sha, remote } of pushed) {
-    let base = remote && remote !== ZERO ? remote : (lines(`git merge-base ${sha} refs/remotes/origin/master`) || [])[0];
-    if (!base) base = EMPTY_TREE;
-    const files = lines(`git diff --name-only ${base} ${sha}`) ?? lines(`git diff-tree --no-commit-id --name-only -r ${sha}`) ?? [];
+    if (!/^[a-f0-9]{40,64}$/i.test(sha) || !/^[a-f0-9]{40,64}$/i.test(remote || ""))
+      throw new Error("无效的推送 SHA");
+    let base = remote !== ZERO ? remote : EMPTY_TREE;
+    if (remote === ZERO) {
+      // Missing origin/master or unrelated history is normal for a new branch.
+      // A failed optional merge-base only broadens coverage; the diff must succeed.
+      try { base = git(["merge-base", sha, "refs/remotes/origin/master"]).trim() || EMPTY_TREE; } catch { /* use full tree */ }
+    }
+    const files = paths(["diff", "--no-ext-diff", "--no-textconv", "--name-only", "-z", base, sha, "--"]);
     for (const f of files) changed.add(f);
   }
   const hits = SUITES.map(s => ({ ...s, hit: s.files.filter(f => changed.has(f)) })).filter(s => s.hit.length);
@@ -83,13 +89,22 @@ function main() {
     console.log(`    ${label} ← ${shown.join("、")}`);
   }
 
-  /* 分歧拦截（与 pre-commit 同源）：套件跑的是工作区，推送树在这些文件上与工作区不一致时，
-     绿灯不代表推送内容是对的。修复：先提交/收起改动，或切到要推的分支再推。 */
-  const paths = [...new Set(hits.flatMap(h => h.hit))];
+  /* 套件读整个工作区，而不只是触发路径。保守校验完整 tracked tree，且分别比较
+     index 和工作区（暂存改动被工作区反向撤回时也不能放过）。所有非忽略 untracked
+     文件也视为潜在代码/夹具输入；--exclude-standard 放过忽略的 SQLite/临时运行文件。
+     任一 git 比较失败必须抛出，绝不能把失败当作空 diff。 */
   let drift = 0;
   for (const { sha } of pushed) {
-    const diff = lines(`git diff --name-only ${sha} -- ${paths.join(" ")}`) ?? [];
-    for (const f of diff) { console.error(`  ✗ ${f}：工作区与待推送的 ${sha.slice(0, 7)} 不一致——套件验证的是工作区。\n    修复：git add/commit '${f}'，或 git stash push '${f}'，或切到要推的分支`); drift = 1; }
+    const options = ["--no-ext-diff", "--no-textconv", "--ignore-submodules=none", "--name-only", "-z"];
+    const diff = new Set([
+      ...paths(["diff", ...options, sha, "--"]),
+      ...paths(["diff", "--cached", ...options, sha, "--"]),
+    ]);
+    for (const f of diff) { console.error(`  ✗ ${JSON.stringify(f)}：工作区/index 与待推送的 ${sha.slice(0, 7)} 不一致——套件验证的是工作区。\n    修复：先提交或收起改动，或切到要推的分支`); drift = 1; }
+  }
+  for (const f of paths(["ls-files", "--others", "--exclude-standard", "-z"])) {
+    console.error(`  ✗ ${JSON.stringify(f)}：未跟踪的套件潜在输入不在推送树中；请先提交或收起`);
+    drift = 1;
   }
   if (drift) process.exit(1);
   if (process.env.ALONGSIDE_PUSH_SUITES_DRY) { console.log("▸ push 门禁：DRY RUN（ALONGSIDE_PUSH_SUITES_DRY=1），不执行套件"); return; }
@@ -98,7 +113,7 @@ function main() {
   for (const name of toRun) {
     console.log(`▸ ${name} …`);
     try {
-      execSync(`npm run ${name}`, { stdio: "inherit", timeout: SUITE_TIMEOUT });
+      execFileSync("npm", ["run", name], { stdio: "inherit", timeout: SUITE_TIMEOUT });
       console.log(`  ✓ ${name} 通过`);
     } catch (e) {
       console.log(`  ✗ ${name} ${e.signal ? `被中断（${e.signal}）` : "失败"}`);
@@ -110,4 +125,9 @@ function main() {
 }
 
 module.exports = { SUITES };            // 触发表另供 scripts/check-push-suites.cjs 静态校验
-if (require.main === module) main();    // git 直接执行钩子文件；被 require 时不产生副作用
+if (require.main === module) {
+  try { main(); } catch (e) {
+    console.error(`✗ push 门禁：git 比较/检查失败，拒绝未经验证的推送：${e.message}`);
+    process.exitCode = 1;
+  }
+}    // git 直接执行钩子文件；被 require 时不产生副作用

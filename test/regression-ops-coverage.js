@@ -130,10 +130,11 @@ const waitPort = async (port, tries = 50) => {
     doc = await page.evaluate(() => window.__ops.doc());
     check("A4 append 文末追加与回显", r.ok && doc[doc.length - 1].text === "结尾新段" && (r.summary || "").includes("结尾新段"), JSON.stringify(r));
 
-    r = await page.evaluate(() => { const id = window.__ops.bid("丙段落"); return window.__ops.edit([{ op: "replace", target_id: id, markdown: "丙段已被整体替换" }]); });
+    const replaceOriginalId = await page.evaluate(() => window.__ops.bid("丙段落"));
+    r = await page.evaluate(id => window.__ops.edit([{ op: "replace", target_id: id, markdown: "丙段已被整体替换" }]), replaceOriginalId);
     doc = await page.evaluate(() => window.__ops.doc());
     const newId = doc.find(b => b.text === "丙段已被整体替换");
-    check("A5 replace 单块且保持块 id", r.ok && !!newId && newId.id === (await page.evaluate(() => window.__ops.bid("丙段已被整体替换"))) && !doc.some(b => b.text.includes("丙段落")), JSON.stringify(r));
+    check("A5 replace 单块且保持块 id", r.ok && !!newId && newId.id === replaceOriginalId && !doc.some(b => b.text.includes("丙段落")), JSON.stringify(r));
 
     r = await page.evaluate(() => window.__ops.edit([
       { op: "replace_range", target_id: window.__ops.bid("甲段落"), end_id: window.__ops.bid("乙段落"), markdown: "甲乙合并为一段" },
@@ -158,10 +159,11 @@ const waitPort = async (port, tries = 50) => {
     doc = await page.evaluate(() => window.__ops.doc());
     check("A10 delete 删除块", r.ok && !doc.some(b => b.text.includes("丁段落")), JSON.stringify(r));
 
-    r = await page.evaluate(() => window.__ops.edit([{ op: "move_after", target_id: window.__ops.bid("丙段落"), destination_id: window.__ops.bid("甲段落") }]));
+    const moveOriginalId = await page.evaluate(() => window.__ops.bid("丙段落"));
+    r = await page.evaluate(id => window.__ops.edit([{ op: "move_after", target_id: id, destination_id: window.__ops.bid("甲段落") }]), moveOriginalId);
     doc = await page.evaluate(() => window.__ops.doc());
     const iA = doc.findIndex(b => b.text.includes("甲段落")), iC = doc.findIndex(b => b.text.includes("丙段落"));
-    check("A11 move_after 保 id 后移", r.ok && iC === iA + 1 && (await page.evaluate(() => window.__ops.bid("丙段落"))) === doc[iC].id, JSON.stringify({ r, iA, iC }));
+    check("A11 move_after 保 id 后移", r.ok && iC === iA + 1 && doc[iC].id === moveOriginalId, JSON.stringify({ r, iA, iC }));
 
     r = await page.evaluate(() => window.__ops.edit([{ op: "move_before", target_id: window.__ops.bid("丙段落"), destination_id: window.__ops.bid("甲段落") }]));
     doc = await page.evaluate(() => window.__ops.doc());

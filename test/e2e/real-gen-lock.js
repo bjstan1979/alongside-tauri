@@ -13,8 +13,8 @@
    自包含：自带可编程慢速 SSE mock（~2.8s 窗口，避免快流下锁窗口 < 轮询延迟的假红），
    桥接用仓库根 server 文件（与 pre-commit 校验的 bundle 一致），独立临时数据目录。 */
 const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),net=require("node:net"),http=require("node:http");
-const {spawn}=require("node:child_process");
 const {launchBrowser}=require("../_tb");
+const harness=require("../_harness");
 const ROOT=path.resolve(__dirname,"../..");
 const freePort=()=>new Promise(r=>{const s=net.createServer();s.listen(0,"127.0.0.1",()=>{const p=s.address().port;s.close(()=>r(p));});});
 const SEG=["第一段流式内容。","第二段流式内容。","第三段流式内容。","第四段流式内容。"];
@@ -38,6 +38,7 @@ function startMockModel(port){
         if(i<SEG.length)send({choices:[{delta:{content:SEG[i++]},finish_reason:null}]});
         else{clearInterval(timer);send({choices:[{delta:{},finish_reason:"stop"}]});res.write("data: [DONE]\n\n");res.end();}
       },SEG_MS);
+      res.once("close",()=>clearInterval(timer));
     });
   });
   return new Promise(res=>server.listen(port,"127.0.0.1",()=>res(server)));
@@ -52,9 +53,8 @@ function startMockModel(port){
   let bridge,mock,browser,page;const errors=[];const log=[];
   try{
     mock=await startMockModel(modelPort);
-    bridge=spawn(process.execPath,[path.join(tmp,"alongside-bridge.js"),String(bridgePort)],{env:{...process.env,ALONGSIDE_HOST:"127.0.0.1",ALONGSIDE_TOKEN:token},stdio:"ignore"});
-    const base="http://127.0.0.1:"+bridgePort;
-    for(let i=0;i<100&&!await fetch(base).then(r=>r.ok).catch(()=>false);i++)await new Promise(r=>setTimeout(r,100));
+    bridge=await harness.startBridge({cwd:tmp,token,port:bridgePort});
+    const base=bridge.base;
     // 真实 API 配置模型（CAS 写入）：
     const cfg=await fetch(base+"/api/model-config",{method:"POST",headers:{"Content-Type":"application/json","X-Alongside-Token":token},
       body:JSON.stringify({expected_version:0,config:{provider:"openai",base:"http://127.0.0.1:"+modelPort+"/v1",key:"sk-e2e",model:"mock-e2e",max_tokens:2048,contextWindow:128000}})});
@@ -116,13 +116,14 @@ function startMockModel(port){
     const failed=log.some(l=>l.startsWith("✗"));
     console.log(failed?"FAIL":"PASS: 生成锁端到端（真实发送/流中键入拦截/流中重挂持锁/自动解锁）");
     console.log("Evidence: "+tmp);
-    process.exit(failed?1:0);
+    process.exitCode=failed?1:0;
   }catch(e){
     console.error("FAIL:",e.message);
     console.error("Evidence: "+tmp);
-    process.exit(1);
+    process.exitCode=1;
   }finally{
     try{await browser?.close();}catch{}
-    bridge?.kill();mock?.close();
+    await bridge?.stop();
+    if(mock){mock.closeAllConnections();await new Promise((resolve,reject)=>mock.close(e=>e?reject(e):resolve()));}
   }
-})().catch(e=>{console.error("FAIL:",e);process.exit(1);});
+})().catch(e=>{console.error("FAIL:",e);process.exitCode=1;});

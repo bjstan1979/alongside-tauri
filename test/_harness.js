@@ -30,7 +30,8 @@
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { freePort, waitForBridge } = require("./_ports");
+const { freePort, waitForBridge, release } = require("./_ports");
+const { stopChild } = require("./_process");
 const serverFiles = require("./_server-files");
 
 const ROOT = path.resolve(__dirname, "..");
@@ -109,60 +110,69 @@ async function startBridge({ cwd, token, port, env = {}, nodeArgs = [], readyPat
      regression-cross-note/inbox 在真实库写下 4 篇笔记 + 3 个书架）。
      env 显式传值不经过 __dirname，从根上断开这条路径。 */
   /* （强制注入在下方 env 展开之后再做，防调用方 env 覆盖） */
+  installExitHook();
   const { spawn } = require("node:child_process");
   const chosen = port || await freePort();
-  const child = spawn(process.execPath, [...nodeArgs, path.join(cwd, "alongside-bridge.js"), String(chosen)], {
-    cwd,
-    env: {
-      ...process.env,
-      ALONGSIDE_HOST: "127.0.0.1",
-      /* token 为 undefined 时不设该键：桥接回落到读 .alongside-token 文件
-        （regression-audit-fixes 需要这条路径来测「启动收紧已有宽权限凭据」）。 */
-      ...(token === undefined ? {} : { ALONGSIDE_TOKEN: token }),
-      /* 空串必须显式覆盖：继承外层 shell 的 ALONGSIDE_TLS_* 会让桥接尝试 HTTPS 并失败。 */
-      ALONGSIDE_TLS_KEY: "",
-      ALONGSIDE_TLS_CERT: "",
-      ALONGSIDE_HTTPS_PORT: "",
-      ALONGSIDE_HTTP_DISABLED: "0",
-      ...env,
-      /* 铁律强制注入（放在最后：不可被调用方 env 覆盖，见上方根因说明）。 */
-      ALONGSIDE_DATA_DIR: env.ALONGSIDE_DATA_DIR !== undefined ? env.ALONGSIDE_DATA_DIR : cwd,
-    },
-    stdio: typeof stdio === "string" ? [stdio, stdio, stdio] : stdio,
-  });
+  let child;
+  try {
+    child = spawn(process.execPath, [...nodeArgs, path.join(cwd, "alongside-bridge.js"), String(chosen)], {
+      cwd,
+      env: {
+        ...process.env,
+        ALONGSIDE_HOST: "127.0.0.1",
+        /* token 为 undefined 时不设该键：桥接回落到读 .alongside-token 文件
+          （regression-audit-fixes 需要这条路径来测「启动收紧已有宽权限凭据」）。 */
+        ...(token === undefined ? {} : { ALONGSIDE_TOKEN: token }),
+        /* 空串必须显式覆盖：继承外层 shell 的 ALONGSIDE_TLS_* 会让桥接尝试 HTTPS 并失败。 */
+        ALONGSIDE_TLS_KEY: "",
+        ALONGSIDE_TLS_CERT: "",
+        ALONGSIDE_HTTPS_PORT: "",
+        ALONGSIDE_HTTP_DISABLED: "0",
+        ...env,
+        /* 铁律强制注入（放在最后：不可被调用方 env 覆盖，见上方根因说明）。 */
+        ALONGSIDE_DATA_DIR: env.ALONGSIDE_DATA_DIR !== undefined ? env.ALONGSIDE_DATA_DIR : cwd,
+      },
+      stdio: typeof stdio === "string" ? [stdio, stdio, stdio] : stdio,
+    });
+  } catch (error) {
+    release(chosen);
+    throw error;
+  }
+  liveBridges.add(child);
+  let released = false;
+  const retired = () => {
+    liveBridges.delete(child);
+    if (!released) { release(chosen); released = true; }
+  };
+  child.once("exit", retired);
+  let spawnError;
+  child.once("error", error => { spawnError = error; if (!child.pid) retired(); });
+  let stopping;
+  const stop = () => stopping || (stopping = stopChild(child).then(() => { retired(); }));
   const base = "http://127.0.0.1:" + chosen;
   /* token undefined：桥接从 .alongside-token 文件读令牌（首启时生成），这里轮询
      读回同一个文件用于探活——文件由桥接启动后写出，不能在 spawn 后同步读。 */
   let probeToken = token;
-  if (token === undefined) {
-    const tokenPath = path.join(cwd, ".alongside-token");
-    const deadline = Date.now() + timeoutMs;
-    for (;;) {
-      try { probeToken = fs.readFileSync(tokenPath, "utf8").trim(); if (probeToken) break; } catch { /* 尚未生成 */ }
-      if (Date.now() > deadline) throw new Error("桥接未在时限内生成 .alongside-token: " + tokenPath);
-      await new Promise(r => setTimeout(r, 100));
-    }
-  }
-  /* probe:false 用于刻意关掉 HTTP 监听（ALONGSIDE_HTTP_DISABLED=1）的套件：
-     此时 http 探活必然失败，由调用方用 HTTPS/证书自己判就绪。 */
   try {
+    if (token === undefined) {
+      const tokenPath = path.join(cwd, ".alongside-token");
+      const deadline = Date.now() + timeoutMs;
+      for (;;) {
+        if (spawnError) throw spawnError;
+        try { probeToken = fs.readFileSync(tokenPath, "utf8").trim(); if (probeToken) break; } catch { /* 尚未生成 */ }
+        if (Date.now() > deadline) throw new Error("桥接未在时限内生成 .alongside-token: " + tokenPath);
+        await new Promise(r => setTimeout(r, 100));
+      }
+    }
+    /* probe:false 用于刻意关掉 HTTP 监听（ALONGSIDE_HTTP_DISABLED=1）的套件：
+       此时 http 探活必然失败，由调用方用 HTTPS/证书自己判就绪。 */
+    if (spawnError) throw spawnError;
     if (probe) await waitForBridge({ base, token: probeToken, timeoutMs, ...(readyPath ? { path: readyPath } : {}), kind: readyKind });
   } catch (error) {
-    try { child.kill("SIGTERM"); } catch { /* 已经退出 */ }
+    // Preserve the startup diagnostic even if cleanup itself fails.
+    try { await stop(); } catch { /* exit hook retains any still-live child */ }
     throw error;
   }
-  /* 优雅停止：SIGTERM → 最多等 3s → SIGKILL。各套件此前各自复制这段
-     （migrate/bookshelves/longrun 都是同一形状），统一在这里实现。 */
-  liveBridges.add(child);
-  child.once("exit", () => liveBridges.delete(child));
-  const stop = async () => {
-    liveBridges.delete(child);
-    if (child.exitCode !== null || child.signalCode) return;
-    const exited = new Promise((resolve) => child.once("exit", resolve));
-    try { child.kill("SIGTERM"); } catch { return; }
-    const escalate = setTimeout(() => { try { child.kill("SIGKILL"); } catch { /* 已退出 */ } }, 3000);
-    try { await exited; } finally { clearTimeout(escalate); }
-  };
   return { child, base, port: chosen, token: probeToken, stop };
 }
 
@@ -253,11 +263,7 @@ async function setup(t, options = {}) {
   const close = async () => {
     for (const cleanup of cleanups.reverse()) { try { await cleanup(); } catch { /* 清理失败不应掩盖测试结果 */ } }
     if (browser) { try { await browser.close(); } catch { /* 浏览器可能已崩溃 */ } browser = null; }
-    if (bridge.child.exitCode === null && bridge.child.signalCode === null) {
-      const exited = new Promise(resolve => bridge.child.once("exit", resolve));
-      try { bridge.child.kill("SIGTERM"); } catch { /* 已退出 */ }
-      await exited;
-    }
+    await bridge.stop();
     fs.rmSync(dir, { recursive: true, force: true });
   };
   if (t?.after) t.after(close);

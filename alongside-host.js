@@ -32068,6 +32068,7 @@ ${d.content || ""}` };
         const dbMd = note.content_md || "";
         const baseMd = typeof envelope?.baseMd === "string" ? envelope.baseMd : null;
         const canCompare = baseMd != null && localMd != null;
+        const canReconcileMarkdown = canCompare && localMd.trim() !== dbMd.trim();
         const localDirty = canCompare && localMd.trim() !== baseMd.trim();
         const serverDirty = canCompare && dbMd.trim() !== baseMd.trim();
         const differ = envelope?.document && dbDocument ? !AlongsideCore.equal(AlongsideCore.document(envelope.document), dbDocument) : localMd != null ? localMd.trim() !== dbMd.trim() : norm(localHtml) !== norm(dbHtml);
@@ -32075,9 +32076,9 @@ ${d.content || ""}` };
         if (state.noteUid !== note.note_uid || state.pageId !== note.page_id) return { ok: false, status: 0, error: "workspace-changed" };
         const pending7 = proposals.some((p) => p.page_id === state.pageId);
         if (!fresh && !envelope?.proposalPreview && !pending7 && localHtml && dbHtml && differ) {
-          if (canCompare && !localDirty) {
+          if (canReconcileMarkdown && !localDirty) {
             dlogErr("restore", "\u670D\u52A1\u7AEF\u7248\u672C\u66F4\u65B0\uFF0C\u672C\u5730\u65E0\u672A\u4FDD\u5B58\u4FEE\u6539\uFF0C\u76F4\u63A5\u91C7\u7528\u5E93\u5185\u7248\u672C\uFF1A" + note.title);
-          } else if (canCompare && localDirty && !serverDirty) {
+          } else if (canReconcileMarkdown && localDirty && !serverDirty) {
             state.syncedMd = baseMd;
             state.syncedVersion = note.version || 1;
             persistCurrentWorkspace(workspaceHTML());
