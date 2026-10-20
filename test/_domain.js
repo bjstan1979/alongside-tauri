@@ -84,6 +84,31 @@ function registerWithOwner(pid) {
    starts. The outer owner can therefore reap nested groups even if an inner
    runner ignores TERM or dies. Completion is based on exit/error, not close:
    inherited stdio held by a grandchild must not postpone teardown. */
+function ownedNodeGate() {
+  // Stay in the registered process group, but let Node itself parse CLI flags.
+  // Relay ownership requests/acks so detached descendants still reach every owner.
+  let child;
+  const relay = (target, message) => {
+    if (!target?.connected) return process.exit(1);
+    target.send(message, error => { if (error) process.exit(1); });
+  };
+  process.once("disconnect", () => process.exit(1));
+  process.on("message", message => {
+    if (message?.runnerStart && !child) {
+      child = require("node:child_process").spawn(process.execPath,
+        JSON.parse(process.env.ALONGSIDE_TEST_ARGV), {
+          stdio: ["ignore", "inherit", "inherit", "ipc"],
+        });
+      child.on("message", message => relay(process, message));
+      child.on("error", error => { console.error(error); process.exit(1); });
+      child.on("exit", (code, signal) => {
+        if (signal) console.error(`signal ${signal}`);
+        process.exit(code ?? 1);
+      });
+    } else if (message?.runnerAck) relay(child, message);
+  });
+}
+
 function runOwned(argv, { cwd, env = process.env, timeoutMs, verbose = false, executable = process.execPath } = {}) {
   ownershipListeners();
   if (interrupted) return Promise.resolve({ ok: false, code: interrupted, ms: 0, tail: "interrupted", timedOut: false });
@@ -135,7 +160,7 @@ function runOwned(argv, { cwd, env = process.env, timeoutMs, verbose = false, ex
     try {
       // Nested launch is gated on the ancestor's ownership acknowledgement.
       const nested = !!env[OWNER] && !!process.send;
-      const gate = "process.once('message',m=>{if(m?.runnerStart){process.channel?.unref();process.argv=[process.execPath,...JSON.parse(process.env.ALONGSIDE_TEST_ARGV)];require('node:module').runMain();}});";
+      const gate = `(${ownedNodeGate.toString()})()`;
       child = spawn(executable, nested ? ["-e", gate] : argv, {
         cwd, env: { ...env, [OWNER]: "1", ...(nested ? { ALONGSIDE_TEST_ARGV: JSON.stringify(argv) } : {}) },
         detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe", "ipc"],

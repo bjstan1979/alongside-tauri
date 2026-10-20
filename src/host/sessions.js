@@ -95,7 +95,10 @@ let historyRestoreRequest = 0;
 async function restoreHistory({replace=false}={}){
   refreshReferences().catch(()=>{});
   const scope = workspaceScope.capture({lane:'history'}), session = scope.session, who = bridgeToken();
-  const current = () => scope.current() && who===bridgeToken() && (!replace || !state.generating);
+  // Idle at response time is insufficient: a newer generation may already have
+  // finished while this snapshot was in flight. Never replace its rendered turn.
+  const generationSerial = state.generationSerial;
+  const current = () => scope.current() && who===bridgeToken() && (!replace || (!state.generating && generationSerial===state.generationSerial));
   try{
     await flushMessages(session);
     const res = await apiFetch("/api/messages?display=1&limit=500&turns=20&session=" + encodeURIComponent(session));

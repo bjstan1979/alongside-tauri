@@ -762,10 +762,17 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
     await page.addInitScript(()=>localStorage.setItem('alongside.cfg',JSON.stringify({base:location.origin+'/model',key:'fixture',model:'test'})));
     await page.route('**/api/chat/completions*',route=>route.fulfill({json:{choices:[{message:{role:'assistant',content:'好。'},finish_reason:'stop'}]}}));
     await page.goto(base,{waitUntil:'commit'});await tb.waitSettled(page);
+    // Skills history needs a real fixture note, not the pre-boot null identity.
+    await page.waitForFunction(()=>state.booted);
+    const fixtureSave=await page.evaluate(()=>toolSaveNote(null,true));
+    assert.ok(!/^(保存失败|保存冲突)/.test(String(fixtureSave)),String(fixtureSave));
+    await page.waitForFunction(()=>!!state.noteUid && !!state.noteId && !state.switchingWorkspace);
     /* 模拟 WSL 失联：首次请求（未带 runtime 或 runtime=wsl）降级响应；runtime=native 恢复正常列表 */
-    let asked=[];
+    let asked=[],releaseNative;
+    const nativeGate=new Promise(resolve=>{releaseNative=resolve;});
     await page.route('**/api/skills?*',async route=>{
       const rt=new URL(route.request().url()).searchParams.get('runtime');asked.push(rt);
+      if(rt==='native')await nativeGate;
       if(rt==='native')return route.fulfill({json:{config:{runtime:'native',enabled:[]},skills:[{id:'demo',name:'演示技能',description:'本机技能示例',builtin:true}],runtime:'native',platform:'win32',skill_root:'C:\\skills',skill_roots:['C:\\skills'],portable_cli:'',workspace:'',runtimes:['native','wsl'],notice:'命令以当前系统用户权限运行。'}});
       return route.fulfill({json:{config:{runtime:'wsl',enabled:[]},skills:[],runtime:'wsl',platform:'win32',skill_root:'',skill_roots:[],portable_cli:'',workspace:'',runtimes:['native','wsl'],environment_error:'WSL 未运行或不可用（模拟失联）。',notice:'命令以当前系统用户权限运行。'}});
     });
@@ -775,7 +782,14 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
     assert.deepEqual(await page.locator('#skillRuntime option').allTextContents(),['本机','WSL（Linux 技能）'],'失联时仍应提供运行环境切换（含本机）');
     await page.locator('#skillRuntime').selectOption('native');
     await page.waitForFunction(()=>!document.querySelector('#skillsBody').innerText.includes('WSL 未运行或不可用'));
-    assert.match(await page.locator('#skillsBody').innerText(),/演示技能/,'切回本机后技能列表应重新载入');
+    assert.match(await page.locator('#skillsBody').innerText(),/正在读取技能库/,'旧错误消失时本机请求仍可处于加载态');
+    const nativeResponse=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/skills' && new URL(r.url()).searchParams.get('runtime')==='native');
+    releaseNative();
+    assert.equal((await nativeResponse).status(),200);
+    await page.waitForFunction(()=>document.querySelector('#skillsBody')?.innerText.includes('演示技能'));
+    const nativeBody=await page.locator('#skillsBody').innerText();
+    if(process.env.ALONGSIDE_LOCK_TRACE)console.log('SKILLS_NATIVE_TRACE',JSON.stringify({asked,body:nativeBody,owner:await page.evaluate(()=>({uid:state.noteUid,session:state.session,booted:state.booted}))}));
+    assert.match(nativeBody,/演示技能/,'切回本机后技能列表应重新载入');
     assert.ok(asked.includes('native'),'切换应带 runtime=native 重新请求');
     assert.deepEqual(errors,[], '页面无脚本错误');
     console.log('PASS: 技能库环境失联降级——错误可见、运行环境下拉仍在、可切回本机并载入列表；evidence: '+tmp);

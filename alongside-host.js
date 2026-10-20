@@ -29235,7 +29235,8 @@ ${d.content || ""}` };
     refreshReferences().catch(() => {
     });
     const scope2 = workspaceScope.capture({ lane: "history" }), session = scope2.session, who = bridgeToken();
-    const current5 = () => scope2.current() && who === bridgeToken() && (!replace2 || !state.generating);
+    const generationSerial = state.generationSerial;
+    const current5 = () => scope2.current() && who === bridgeToken() && (!replace2 || !state.generating && generationSerial === state.generationSerial);
     try {
       await flushMessages(session);
       const res = await apiFetch("/api/messages?display=1&limit=500&turns=20&session=" + encodeURIComponent(session));

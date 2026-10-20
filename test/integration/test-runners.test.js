@@ -111,6 +111,64 @@ test("arguments survive both runner layers and nonzero failures propagate", asyn
   assert.ok(spawnError.ms < 1500);
 });
 
+test("nested Node CLI --test runs real fixtures through the report owner and propagates failures", async t => {
+  const f = fixture(t);
+  const report = require("../../scripts/test-report.cjs");
+  const testFile = path.join(f.dir, "cli fixture.test.cjs");
+  const wrapper = path.join(f.dir, "batch.cjs");
+  // A real report entry point is not itself inside node:test's child context.
+  fs.writeFileSync(wrapper, `delete process.env.NODE_TEST_CONTEXT;require(${JSON.stringify(runnerPath)}).runJob({label:'cli',argv:['--test','--test-reporter=tap',${JSON.stringify(testFile)}]},[],5000,true).then(r=>{process.exitCode=r.ok?0:1});`);
+  for (const failing of [false, true]) {
+    fs.writeFileSync(testFile, `require('node:test').test('actual nested CLI fixture',()=>{require('node:assert/strict').equal(${failing},false)});`);
+    const result = await report.runSegment(`"${process.execPath}" "${wrapper}"`, { timeout: 8000 });
+    assert.equal(result.timedOut, false, result.err);
+    assert.equal(result.code, failing ? 1 : 0, result.out + result.err);
+    assert.match(result.out, /TAP version 13/);
+    assert.match(result.out, failing ? /not ok 1 - actual nested CLI fixture/ : /ok 1 - actual nested CLI fixture/);
+    assert.doesNotMatch(result.err, /Cannot find module/);
+  }
+});
+
+test("report owner reaps detached descendants registered through the CLI wrapper", { timeout: 8000 }, async t => {
+  const f = fixture(t);
+  const report = require("../../scripts/test-report.cjs");
+  const wrapper = path.join(f.dir, "report-tree.cjs");
+  fs.writeFileSync(wrapper, `process.env.PIDS=${JSON.stringify(f.pids)};process.env.STUBBORN='1';require(${JSON.stringify(runnerPath)}).runJob({label:'tree',argv:[${JSON.stringify(f.file)},'--suite','tree']},[],5000,false).then(r=>{process.exitCode=r.ok?0:1});`);
+  const result = await report.runSegment(`"${process.execPath}" "${wrapper}"`, { timeout: 1500 });
+  assert.equal(result.timedOut, true, result.out + result.err);
+  assert.ok(fs.existsSync(f.pids + ".grand"), "nested suite and grandchild actually started");
+  const pids = JSON.parse(fs.readFileSync(f.pids, "utf8"));
+  t.after(() => { for (const pid of pids) { try { process.kill(pid, "SIGKILL"); } catch {} } });
+  await waitFor(() => pids.every(pid => !alive(pid)));
+});
+
+test("nested CLI execution waits for ancestor ownership acknowledgement", { timeout: 5000 }, async t => {
+  const f = fixture(t);
+  const wrapper = path.join(f.dir, "gated.cjs");
+  const marker = path.join(f.dir, "executed");
+  fs.writeFileSync(wrapper, `require(${JSON.stringify(domainPath)}).runOwned(['-e',${JSON.stringify(`require('node:fs').writeFileSync(${JSON.stringify(marker)},'executed')`)}],{timeoutMs:3000}).then(r=>{process.exitCode=r.ok?0:1});`);
+  const child = spawn(process.execPath, [wrapper], {
+    env: { ...process.env, ALONGSIDE_TEST_OWNER: "1" }, stdio: ["ignore", "pipe", "pipe", "ipc"],
+  });
+  let output = "";
+  child.stdout.on("data", c => { output += c; });
+  child.stderr.on("data", c => { output += c; });
+  const done = new Promise(resolve => child.on("exit", code => resolve(code)));
+  let group;
+  t.after(() => {
+    child.kill("SIGKILL");
+    if (group && process.platform !== "win32") { try { process.kill(-group, "SIGKILL"); } catch {} }
+  });
+  const request = await new Promise(resolve => child.once("message", resolve));
+  group = request.runnerGroup;
+  assert.ok(Number.isInteger(group));
+  await delay(150);
+  assert.equal(fs.existsSync(marker), false, "test code must not execute before the outer owner acknowledges");
+  child.send({ runnerAck: request.request });
+  assert.equal(await done, 0, output);
+  assert.equal(fs.readFileSync(marker, "utf8"), "executed");
+});
+
 for (const mode of ["normal", "suite-timeout", "target-timeout", "stubborn-target-timeout", "SIGTERM", "SIGINT", "standalone-SIGTERM", "standalone-SIGINT"]) {
   test(`nested ownership reaps child and grandchild: ${mode}`, { timeout: 8000 }, async t => {
     const f = fixture(t);

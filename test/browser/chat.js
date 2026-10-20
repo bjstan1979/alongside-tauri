@@ -87,6 +87,11 @@ async function until(fn){
     },{base:"http://127.0.0.1:"+mockPort,key:"fixture",model:"controls"});
     await page.goto(base+"/alongside-notes.html",{waitUntil:"commit"});
     await tb.waitSettled(page);
+    // waitSettled covers editor HTML, not initial history or first-save session adoption.
+    await page.waitForFunction(()=>state.booted);
+    const fixtureSave=await page.evaluate(()=>toolSaveNote(null,true));
+    assert.ok(!/^(保存失败|保存冲突)/.test(String(fixtureSave)),String(fixtureSave));
+    await page.waitForFunction(()=>!!state.noteId && !state.switchingWorkspace);
     const menu=page.locator(".document-actions"), summary=menu.locator("summary");
     const send=page.locator("#bSend"), input=page.locator("#bInput");
     const idle=()=>page.waitForFunction(()=>!state.generating && !bSend.disabled && bSend.getAttribute("aria-label")==="发送");
@@ -254,9 +259,28 @@ async function until(fn){
     check("stop 后 tool_calls 行回写 aborted（message-status 端点）",abortedStatuses.length>=2&&abortedStatuses.every(x=>x==="aborted"),JSON.stringify(abortedStatuses));
     mode="error";await ask();await idle();
     check("genuine API error still reported and button restored",(await page.locator("#bThread .b-msg.ai").last().innerText()).includes("模型服务开小差") && await send.locator(".ph-paper-plane-tilt").count()===1);
+    // A display-history response captured before this send must not replace its reply.
+    let releaseHistory, historyCaptured;
+    const historyReady=new Promise(resolve=>{historyCaptured=resolve;});
+    const historyGate=new Promise(resolve=>{releaseHistory=resolve;});
+    const holdHistory=async route=>{
+      const response=await route.fetch();
+      const snapshot=await response.json();
+      historyCaptured();await historyGate;
+      await route.fulfill({response,json:snapshot});
+    };
+    await page.route('**/api/messages?display=1&**',holdHistory);
+    await page.evaluate(()=>{window.__pendingHistory=restoreHistory({replace:true});});
+    await historyReady;
     mode="normal";const recoveryCalls=calls.length;await ask();await idle();
     if(process.env.ALONGSIDE_LOCK_TRACE) console.log('RECOVERY_TRACE:',JSON.stringify({requestDelta:calls.length-recoveryCalls,ui:await page.evaluate(()=>({generating:state.generating,input:bInput.value,label:bSend.getAttribute('aria-label'),replies:[...document.querySelectorAll('#bThread .b-msg.ai')].slice(-3).map(n=>n.textContent)}))}));
     check("normal request succeeds after failure",(await page.locator("#bThread .b-msg.ai").last().innerText()).includes("下一次回复正常。"));
+    const recoveryHTML=await page.locator('#bThread').innerHTML();
+    releaseHistory();
+    assert.equal(await page.evaluate(()=>window.__pendingHistory),false,'stale history is rejected');
+    await page.unroute('**/api/messages?display=1&**',holdHistory);
+    assert.equal(await page.locator('#bThread').innerHTML(),recoveryHTML,'history captured before a newer generation cannot replace its completed reply');
+    assert.equal(await page.evaluate(()=>restoreHistory({replace:true})),true,'fresh same-generation history still restores');
     await page.evaluate(()=>{
       clearBubbleThread('');
       addAIMsg({body:'只有助手的历史记录',skipLog:true,time:'2026-10-10T02:30:00.000Z',meta:{sent_at:'2026-10-10T02:30:00.000Z'},turnId:'assistant-only'});
@@ -297,12 +321,14 @@ async function until(fn){
     const search=page.getByRole('searchbox',{name:'搜索已加载的对话'});
     assert.equal(await page.evaluate(()=>document.querySelector('.b-head').nextElementSibling?.classList.contains('chat-history-search')),true,'搜索栏紧贴顶栏并独立于消息滚动区');
     const bodiesBefore=await page.locator('.chat-markdown').evaluateAll(nodes=>nodes.map(n=>n.innerHTML));
+    const searchOwner=await page.evaluate(()=>[state.noteUid,state.session]);
     await search.fill('hidden-url-needle');
     assert.equal(await page.locator('.chat-search-match').count(),1,'raw Markdown URL is searchable');
     assert.ok(await page.locator('.chat-turn').first().evaluate(n=>n.open),'search expands older match');
     assert.match(await page.locator('.chat-search-results').innerText(),/仅搜索已加载历史.*匹配轮次 1 \/ 6/);
     await search.fill('hidden-reasoning-needle');
     if(process.env.ALONGSIDE_LOCK_TRACE) console.log('SEARCH_TRACE:',JSON.stringify(await page.evaluate(()=>({input:document.querySelector('.chat-history-search input')?.value,extra:[...document.querySelectorAll('[data-chat-search-text]')].map(n=>n.dataset.chatSearchText),matches:[...document.querySelectorAll('.chat-search-match')].map(n=>n.textContent),snippets:[...document.querySelectorAll('.chat-search-snippet')].map(n=>n.textContent),results:document.querySelector('.chat-search-results')?.textContent}))));
+    assert.deepEqual(await page.evaluate(()=>[state.noteUid,state.session]),searchOwner,'search fixture stays in its persisted conversation');
     assert.equal(await page.locator('.chat-search-match').count(),1,'hidden reasoning is searchable');
     assert.ok(await page.evaluate(()=>CSS.highlights.get('chat-search')?.size>0 || !!document.querySelector('.chat-search-snippet')),'隐藏记录应提供高亮或匹配片段');
     await search.fill('回复');
