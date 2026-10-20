@@ -843,7 +843,31 @@ const harness=require('./_harness');
   await page.evaluate(()=>document.dispatchEvent(new Event('alongside:close-materials')));await page.waitForFunction(()=>!document.body.classList.contains('materials-open'));
   if(await page.locator('#orb').isVisible())await page.locator('#orb').click();await page.locator('#bInput').fill('请用 Echo CLI 输出验证结果。');await page.locator('#bSend').click();await page.waitForFunction(()=>!state.generating&&document.querySelector('#bThread').textContent.includes('尚未执行'));
   const pending=(await api('skills/history?note_uid='+uid+'&kind=command')).records[0];assert.equal(pending.status,'pending');assert.equal((await api('skills/run?note_uid='+uid+'&id='+pending.id)).stdout,'');
-  await page.getByRole('button',{name:'确认运行',exact:true}).click();const done=await api('skills/run?note_uid='+uid+'&id='+pending.id+'&wait_ms=10000');assert.equal(done.exit_code,0);assert.equal(done.stdout,'独立CLI成功\n');
+  // Hold approval before it reaches the bridge: clicking only dispatches the async handler.
+  let releaseApproval,approvalArrived;
+  const approvalGate=new Promise(resolve=>{releaseApproval=resolve;});
+  const approvalRequest=new Promise(resolve=>{approvalArrived=resolve;});
+  await page.route('**/api/skills/approve',async route=>{
+    const body=route.request().postDataJSON();
+    if(body.note_uid===uid && body.id===pending.id){approvalArrived();await approvalGate;}
+    await route.continue();
+  });
+  const approved=page.waitForResponse(response=>{
+    if(new URL(response.url()).pathname!=='/api/skills/approve')return false;
+    const body=response.request().postDataJSON();
+    return body.note_uid===uid && body.id===pending.id;
+  });
+  try{
+    await page.getByRole('button',{name:'确认运行',exact:true}).click();
+    await approvalRequest;
+    const held=await api('skills/run?note_uid='+uid+'&id='+pending.id+'&wait_ms=10000');
+    assert.equal(held.status,'pending','click completion is not approval completion');
+    assert.equal(held.exit_code,null);assert.equal(held.stdout,'');
+  }finally{releaseApproval();}
+  assert.equal((await approved).status(),200,'matching approval must succeed before reading execution result');
+  const done=await api('skills/run?note_uid='+uid+'&id='+pending.id+'&wait_ms=10000');
+  assert.equal(done.status,'completed',JSON.stringify(done));
+  assert.equal(done.exit_code,0,JSON.stringify(done));assert.equal(done.stdout,'独立CLI成功\n');
   await page.locator('#commandsBody').getByRole('button',{name:'刷新命令工具',exact:true}).click();await page.locator('#commandsBody summary').filter({hasText:'执行记录'}).click();await page.locator('#commandsBody .run-card > summary').click();await page.locator('#commandsBody').getByRole('button',{name:'查看 / 刷新结果',exact:true}).click();await page.getByText('独立CLI成功',{exact:true}).waitFor();
   const modelTools=requests[0].tools.map(t=>t.function.name);assert.ok(modelTools.includes('run_command_tool'));assert.ok(requests.some(r=>r.messages.some(m=>m.role==='tool'&&m.content.includes('Echo CLI'))));
   await page.reload();await tb.waitSettled(page);await page.evaluate(()=>document.dispatchEvent(new CustomEvent('alongside:open-commands')));await page.locator('#commandsBody summary').filter({hasText:/^已配置命令（/}).click();await page.locator('.command-card').waitFor();assert.equal(await page.locator('.command-card [name=program]').inputValue(),process.execPath);
