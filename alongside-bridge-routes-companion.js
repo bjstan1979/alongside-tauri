@@ -1,7 +1,7 @@
 'use strict';
 // 由 alongside-bridge.js 拆分而来（2026-10-08，项目评估 P2-9 唯一遗留结构项）。
 // 行为与拆分前逐行等价；归属调整说明见各模块头注释与主文件。
-/* 收件箱、Antigravity 授权与补全代理、界面偏好、模型配置、笔记级陪伴身份。 */
+/* 收件箱、Sign in with ChatGPT 授权与补全代理、界面偏好、模型配置、笔记级陪伴身份。 */
 const fs = require("fs");
 const path = require("path");
 const { tvlyCommand } = require('./alongside-skills.js');
@@ -11,6 +11,8 @@ const { ensureSchema } = require('./alongside-db-schema.js');
    契约的核心。挂在导出函数上供单测直接覆盖——本文件此前只能靠起真实桥接的 E2E 间接
    跑到（行覆盖率 28%），失败信息也远不如直接单测具体。 */
 let pureHelpers = null;
+/* 1.6.1 saved this provider as `antigravity`; accept it as a legacy alias. */
+const isOAuth = config => config?.provider === 'openai-oauth' || config?.provider === 'antigravity';
 module.exports = function installRoutesCompanion({ db, route, readBody, json, HttpError, log, antigravity, ProviderError, thinkingEfforts, tasks, ferment, ROOT, secrets }){
 ensureSchema(db, ['companion']);
 route('GET','/api/inbox',async({u,res,USER})=>{
@@ -33,19 +35,22 @@ route('POST','/api/inbox/archive',async({req,res,USER})=>{
   if(!r.changes) return json(res,404,{error:'条目不存在或已归档'});
   return json(res,200,{ok:true});
 });
-/* Google credentials never cross the authenticated bridge boundary. */
-for(const [method,name,handler] of [
+/* ChatGPT OAuth credentials never cross the authenticated bridge boundary.
+   The legacy /api/antigravity/* paths are aliases so saved links and browser
+   tests from 1.6.1 continue to work; canonical routes are /api/openai-oauth/*. */
+const oauthRoutes=[
   ['GET','status',({USER})=>antigravity.status(USER)],
   ['POST','login',({USER})=>antigravity.start(USER)],
   ['POST','complete',async({USER,req})=>antigravity.finish(USER,JSON.parse(await readBody(req,16384)).callback)],
   ['POST','logout',({USER})=>antigravity.logout(USER)],
   ['GET','models',async({USER,u})=>{const models=await antigravity.models(USER,{force:u.searchParams.get('refresh')==='1'});return {models:models.map(m=>({id:m.id,name:m.name,thinking_efforts:thinkingEfforts(models,m)}))};}],
-]) route(method,'/api/antigravity/'+name,async ctx=>{
+];
+for(const [method,name,handler] of oauthRoutes)for(const prefix of ['/api/openai-oauth/','/api/antigravity/'])route(method,prefix+name,async ctx=>{
   ctx.res.setHeader('Cache-Control','no-store');
   try{return json(ctx.res,200,await handler(ctx));}
-  catch(e){return json(ctx.res,e instanceof ProviderError||e instanceof HttpError?e.status:e instanceof SyntaxError?400:500,{error:e instanceof ProviderError||e instanceof HttpError?e.message:'Antigravity 操作未完成，请重试。'});}
+  catch(e){return json(ctx.res,e instanceof ProviderError||e instanceof HttpError?e.status:e instanceof SyntaxError?400:500,{error:e instanceof ProviderError||e instanceof HttpError?e.message:'OpenAI 授权操作未完成，请重试。'});}
 });
-route('POST','/api/antigravity/chat/completions',async({req,res,USER})=>{
+const chatRoute=async({req,res,USER})=>{
   tasks.foreground(1);
   ferment?.setGenerating?.(USER, true);
   ferment?.touch?.(USER);
@@ -72,13 +77,14 @@ route('POST','/api/antigravity/chat/completions',async({req,res,USER})=>{
     // Let the central request handler retain 400/408/413 and close aborted
     // uploads; these are client-body errors, not upstream provider failures.
     if(e instanceof HttpError||e instanceof SyntaxError)throw e;
-    const error=e instanceof ProviderError?e.message:'Antigravity 请求失败，请重试。';
+    const error=e instanceof ProviderError?e.message:'OpenAI 模型请求失败，请重试。';
     const status=e instanceof ProviderError?e.status:502;
     const payload={error,code:e.code,status,retrySafe:e.retrySafe===true||status===429};
     if(res.headersSent)res.end('data: '+JSON.stringify(payload)+'\n\n');
     else json(res,status,payload);
   }finally{res.off('close',abort);tasks.foreground(-1);ferment?.setGenerating?.(USER, false);ferment?.touch?.(USER);}
-});
+};
+for(const path of ['/api/openai-oauth/chat/completions','/api/antigravity/chat/completions'])route('POST',path,chatRoute);
 
 /* ---- 笔记级陪伴身份：称呼与人格随笔记独立保存，显式保存、版本冲突保护 ---- */
 function preferencesResponse(USER){
@@ -171,7 +177,7 @@ function preserveStoredSecrets(input,existing){
 function validateModelConfig(input){
   if(!input||typeof input!=='object'||Array.isArray(input))throw new HttpError(400,'config 必须是对象');
   const out={};
-  for(const key of ['provider','base','key','model','openaiModel','antigravityModel','reasoning_effort','tavilyKey','anysearchKey']){
+  for(const key of ['provider','base','key','model','openaiModel','antigravityModel','openaiOauthModel','reasoning_effort','tavilyKey','anysearchKey']){
     if(input[key]===undefined)continue;
     if(typeof input[key]!=='string'||input[key].length>8192)throw new HttpError(400,'模型配置字段无效');
     out[key]=input[key];
@@ -190,7 +196,7 @@ function validateModelConfig(input){
     if(!Number.isFinite(n)||n<lo||n>hi)throw new HttpError(400,'模型配置字段无效');
     out[key]=n;
   }
-  if(out.provider!==undefined&&!['openai','antigravity'].includes(out.provider))throw new HttpError(400,'模型接入方式无效');
+  if(out.provider!==undefined&&!['openai','antigravity','openai-oauth'].includes(out.provider))throw new HttpError(400,'模型接入方式无效');
   if(out.reasoning_effort!==undefined&&!['','low','medium','high'].includes(out.reasoning_effort))throw new HttpError(400,'思考等级无效');
   if(input.compression!==undefined){
     const c=input.compression;
@@ -202,15 +208,16 @@ function validateModelConfig(input){
 route('GET','/api/model-config',({res,USER})=>json(res,200,modelConfigResponse(USER)));
 route('GET','/api/environment',({res,USER})=>{
   const c=readModelConfig(USER).config,ag=antigravity.status(USER);
+  const oauth=isOAuth(c),authorized=ag.connected&&!ag.needsLogin;
   const assets=['alongside-host.js','alongside-host.css','alongside-pm.js','alongside-pm.css','alongside-md.js','vendor/pdfjs/pdf.min.mjs','vendor/pdfjs/pdf.worker.min.mjs','vendor','bn-assets'];
   const missing=assets.filter(f=>!fs.existsSync(path.join(ROOT,f)));
   return json(res,200,{features:[
     {name:'编辑、文档与导出',status:missing.length?'缺少程序资源：'+missing.join('、'):'所需资源已内置，无需安装 Node、Python 或 Office'},
-    {name:'聊天模型',status:c.provider==='antigravity'?(ag.connected&&!ag.needsLogin?'Google 已授权，需联网':'需要完成 Google 授权'):(c.base&&c.key&&c.model?'已配置，需联网':'尚未配置')},
+    {name:'聊天模型',status:oauth?(authorized?'ChatGPT 已授权，需联网':'需要完成 Sign in with ChatGPT 授权'):(c.base&&c.key&&c.model?'已配置，需联网':'尚未配置')},
     {name:'Tavily 搜索与提取',status:fs.existsSync(tvlyCommand().program)?'本地 CLI 已就绪；'+(c.tavilyKey?'已配置当前用户 Key':'未配置当前用户 Key'):'本地 CLI 缺失，请重新安装完整程序'},
     {name:'AnySearch',status:fs.existsSync(path.join(ROOT,'search-tools/anysearch/scripts/anysearch_cli.js'))?'内置技能已就绪；'+(c.anysearchKey?'已配置当前用户 Key':'未配置 Key，可使用服务方匿名额度'):'内置技能资源缺失'},
-    {name:'生图',status:ag.connected&&!ag.needsLogin?'Google 已授权；模型权限和额度由服务方决定':'需要 Google 授权，不依赖本机 CLI'},
-    {name:'后台任务与发酵',status:c.provider==='antigravity'?(ag.connected&&!ag.needsLogin?'使用 Google 聊天模型（已授权）':'使用 Google 聊天模型；需完成授权'):(c.base&&c.key&&c.model?'使用兼容接口模型 '+c.model:'尚未配置兼容接口模型')},
+    {name:'生图',status:authorized?'ChatGPT 已授权；image_generation 模型权限和额度由服务方决定':'需要 Sign in with ChatGPT 授权，不依赖本机 CLI'},
+    {name:'后台任务与发酵',status:oauth?(authorized?'使用 ChatGPT 聊天模型（已授权）':'使用 ChatGPT 聊天模型；需完成授权'):(c.base&&c.key&&c.model?'使用兼容接口模型 '+c.model:'尚未配置兼容接口模型')},
     {name:'技能与命令工具',status:'AnySearch 已内置，在技能库启用即可；其他扩展所需程序须在当前设备另行配置。'},
     {name:'备份到外部目录',status:'需要当前设备可写的目标目录；旧机器的盘符或 NAS 路径需重新检查'}
   ]});

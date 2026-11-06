@@ -640,7 +640,7 @@ const TOOL_REGISTRY = {
   },
   insert_image: {
     schema: {
-      description: "在笔记指定位置插入一张AI生成的图片，固定使用 Google Antigravity 的 gemini-3.1-flash-image，需先在设置登录 Google。画面描述由你根据用户意图和笔记内容创作。多张图片必须逐张生成，等上一张完成后再调用。",
+      description: "在笔记指定位置插入一张AI生成的图片，固定使用已授权 ChatGPT 账号的 chatgpt-image-latest，需先在设置完成 Sign in with ChatGPT。画面描述由你根据用户意图和笔记内容创作。多张图片必须逐张生成，等上一张完成后再调用。",
       parameters: {
         type: "object",
         properties: {

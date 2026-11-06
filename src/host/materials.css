@@ -361,6 +361,11 @@ body[data-theme=night] .material-row-actions button.arm{background:#46302c;borde
 .task-history button{display:inline-block;}
 
 /* ---------- 任务表单：粘底操作条 ---------- */
+/* 任务表单是 flex 纵列，且只有一个滚动容器。折叠块（执行与资料权限 / 执行预算）
+   默认被 flex 压缩成 30px 高的「只剩标题」状态：里面的 number 输入被 overflow
+   裁掉后仍算 visible，点击落在 summary 上，于是看起来「预算选不了」。
+   固定 flex:0 0 auto 让每个 details 保持自然高度，内部控件才能展开和点击。 */
+.task-form>details{flex:0 0 auto;}
 .task-form label:not(.task-check){display:flex;flex-direction:column;gap:5px;margin:13px 0;font:500 12px/1.5 var(--font);color:var(--mp-fg-2);}
 .task-form textarea{resize:vertical;min-height:92px;}
 .task-form fieldset{border:0;border-top:1px solid var(--mp-hair);padding:10px 0;margin:16px 0 8px;}

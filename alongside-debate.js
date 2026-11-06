@@ -408,7 +408,7 @@ async function runDebate({ db, llm, user, debate, searchReferences, webSearch, n
     const once = async () => {
       signal?.throwIfAborted();
       const body = {
-        /* Antigravity 分支必须收到当前配置的 model；OpenAI 兼容分支会自行固定
+        /* OAuth / Responses 分支必须收到当前配置的 model；OpenAI 兼容分支会自行固定
            到配置模型，但两边共用同一请求体，避免再出现“没有模型/旧模型”分歧。 */
         ...(model ? { model } : {}),
         ...(config.reasoning_effort ? { reasoning_effort: config.reasoning_effort } : {}),
@@ -439,7 +439,7 @@ async function runDebate({ db, llm, user, debate, searchReferences, webSearch, n
     for (let attempt = 0; attempt < 2; attempt++) {
       try { return await once(); }
       catch (error) {
-        const transient = /Google 响应提前结束|响应超时|fetch failed|ECONN|502|503|504/i.test(String(error?.message || error));
+        const transient = /响应提前结束|响应超时|fetch failed|ECONN|502|503|504/i.test(String(error?.message || error));
         if (attempt || signal?.aborted || !transient) throw error;
         await new Promise(resolve => setTimeout(resolve, 600));
       }

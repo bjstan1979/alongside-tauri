@@ -2,7 +2,7 @@
 /* 并肩 · 本地桥接服务（含 SQLite 数据库）
    职责：
    1. 静态托管 alongside-notes.html（含 /images/ 下落盘图片）
-   2. 通过 Google Antigravity OAuth 生成图片（gemini-3.1-flash-image）
+   2. 通过 Sign in with ChatGPT / OpenAI Responses 生成图片（chatgpt-image-latest）
    3. tvly CLI 网络搜索与网页提取
    4. SQLite 数据库：完整对话历史 + 笔记 + 运行日志（代替浏览器 localStorage）
    用法：node alongside-bridge.js [端口]   （默认 8787；被占用时自动顺延 8788、8789…）
@@ -19,7 +19,7 @@ const {installProtection} = require('./alongside-protection.js');
 const {installMigrate, adoptPending} = require('./alongside-migrate.js');
 const {installContext} = require('./alongside-context-store.js');
 const {ensureBookshelves,ensureBookshelfSessions,normalizeBookshelfTitles,installBookshelves,createBookshelfUid,createSessionId,recordShelfSession,shelfSession,ICONS} = require('./alongside-bookshelves.js');
-const {createAntigravity,ProviderError,thinkingEfforts} = require('./alongside-antigravity.js');
+const {createOpenAIOAuth,ProviderError,thinkingEfforts} = require('./alongside-openai-oauth.js');
 const http = require("http");
 const https = require("https");
 const tls = require("tls");
@@ -82,7 +82,7 @@ try{
   console.error('HTTPS configuration error:', err.message);
   process.exit(1);
 }
-const antigravity = createAntigravity({root:DATA});
+const antigravity = createOpenAIOAuth({root:DATA});
 const DB_PATH = path.join(DATA, "alongside.db");
 const IMG_DIR = path.join(DATA, "images");
 function noteUid(dateValue){

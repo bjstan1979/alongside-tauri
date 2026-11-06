@@ -1,255 +1,663 @@
 'use strict';
-const {test}=require('node:test'),assert=require('node:assert/strict');
-const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
-const {createAntigravity,buildRequest,buildImageRequest,collectImage,imageDataUrl,IMAGE_MODEL,catalog,REDIRECT,thinkingEfforts,resolveThinkingModel,stableUuid}=require('../../alongside-antigravity');
-const PNG='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j1ZkAAAAASUVORK5CYII=';
-const json=(data,status=200)=>new Response(JSON.stringify(data),{status});
-const model={id:'gemini-fixture',name:'Gemini Fixture',maxTokens:4096};
-const frame=data=>'data: '+JSON.stringify({response:{candidates:[data]}})+'\r\n\r\n';
-function fixture(t){
-  const root=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-google-unit-'));
-  const state={time:100000,requests:[],refreshes:0,stream:frame({content:{parts:[{text:'你好'}]},finishReason:'STOP'})};
-  const fetchImpl=async(url,options)=>{
-    state.requests.push({url,options});
-    if(state.override){const r=await state.override(url,options);if(r)return r;}
-    if(url.includes('/token')){const p=new URLSearchParams(options.body);if(p.get('grant_type')==='refresh_token')state.refreshes++;return json({access_token:'access-fixture-secret',refresh_token:'refresh-fixture-secret',expires_in:3600});}
-    if(url.includes('userinfo'))return json({email:'fixture@example.test'});
-    if(url.includes('loadCodeAssist'))return json({cloudaicompanionProject:{id:'fixture-project'}});
-    if(url.includes('fetchAvailableModels'))return json({models:{'gemini-fixture':{displayName:'Gemini Fixture',model:'MODEL_GEMINI',maxOutputTokens:4096},'claude-fixture':{displayName:'not Google'},'gemini-image':{},[IMAGE_MODEL]:{displayName:'Gemini Image'}}});
-    if(url.includes('streamGenerateContent')){
-      const bytes=new TextEncoder().encode(state.stream);let i=0;
-      return new Response(new ReadableStream({pull(c){if(i===bytes.length)c.close();else c.enqueue(bytes.slice(i,i+=Math.min(3,bytes.length-i)));}}));
+/* Unit coverage for the self-contained Sign in with ChatGPT / OpenAI Responses
+   adapter. Every HTTP endpoint is a local deterministic Response; no account or
+   network is contacted. Test filename is retained for registry compatibility. */
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const {
+  createOpenAIOAuth, buildRequest, buildImageRequest, collectResponses,
+  collectImage, imageDataUrl, imageFromOutput, catalog,
+  REDIRECT, IMAGE_MODEL, IMAGE_RATIOS, thinkingEfforts, resolveThinkingModel,
+  OPENAI_MODELS,
+} = require('../../alongside-openai-oauth.js');
+
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j1ZkAAAAASUVORK5CYII=';
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString('base64');
+const GIF = Buffer.from('GIF89a').toString('base64');
+const WEBP = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBP')]).toString('base64');
+const PNG_URL = 'data:image/png;base64,' + PNG;
+const TOKEN_URL = 'https://auth.openai.com/api/accounts/oauth/token';
+const RESPONSES_URL = 'https://api.openai.com/v1/responses';
+const AUTHORIZE_URL = 'https://auth.openai.com/api/accounts/authorize';
+const SCOPE = 'openid profile email offline_access resource.invoke chatgpt.tokens.use.direct';
+const USAGE = { input_tokens: 1, output_tokens: 1, total_tokens: 2 };
+
+const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), {
+  status, headers: { 'Content-Type': 'application/json', ...headers },
+});
+const event = data => 'data: ' + JSON.stringify(data) + '\r\n\r\n';
+const messageItem = text => ({ type: 'message', id: 'msg_unit', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text, annotations: [] }] });
+const reasoningItem = text => ({ type: 'reasoning', id: 'rs_unit', summary: [{ type: 'summary_text', text }] });
+const callItem = (name, args, id = 'call_read_workspace') => ({ type: 'function_call', call_id: id, name, arguments: args, status: 'completed' });
+const imageItem = (data = PNG, output_format = 'png', status = 'completed') => ({ type: 'image_generation_call', status, result: data, output_format });
+const completed = output => event({ type: 'response.completed', response: { status: 'completed', output, usage: USAGE } });
+const chatFrames = (text = '你好', calls = []) => [
+  event({ type: 'response.created', response: { id: 'resp_unit', status: 'in_progress', output: [] } }),
+  event({ type: 'response.output_item.added', output_index: 0, item: { type: 'message', id: 'msg_unit', role: 'assistant' } }),
+  event({ type: 'response.output_text.delta', output_index: 0, item_id: 'msg_unit', delta: text }),
+  event({ type: 'response.output_item.done', output_index: 0, item: messageItem(text) }),
+  ...calls.flatMap((call, i) => {
+    const index = i + 1, args = call.arguments || '{}', id = call.call_id || 'call_unit_' + i;
+    return [
+      event({ type: 'response.output_item.added', output_index: index, item: { type: 'function_call', call_id: id, name: call.name, arguments: '' } }),
+      event({ type: 'response.function_call_arguments.delta', output_index: index, item_id: id, delta: args }),
+      event({ type: 'response.function_call_arguments.done', output_index: index, item_id: id, arguments: args }),
+      event({ type: 'response.output_item.done', output_index: index, item: callItem(call.name, args, id) }),
+    ];
+  }),
+  completed([messageItem(text), ...calls.map((call, i) => callItem(call.name, call.arguments || '{}', call.call_id || 'call_unit_' + i))]),
+].join('');
+const imageFrames = (data = PNG) => [
+  event({ type: 'response.created', response: { id: 'resp_image_unit', status: 'in_progress', output: [] } }),
+  event({ type: 'response.output_item.added', output_index: 0, item: { type: 'image_generation_call', status: 'in_progress' } }),
+  event({ type: 'response.output_item.done', output_index: 0, item: imageItem(data) }),
+  completed([imageItem(data)]),
+].join('');
+const sse = frames => new Response(frames, { status: 200, headers: { 'Content-Type': 'text/event-stream; charset=utf-8' } });
+const streamed = (frames, chunkSize = 3, onCancel = () => {}) => {
+  const bytes = new TextEncoder().encode(frames);
+  let offset = 0;
+  return new Response(new ReadableStream({
+    pull(controller) {
+      if (offset >= bytes.length) return controller.close();
+      controller.enqueue(bytes.slice(offset, offset += Math.min(chunkSize, bytes.length - offset)));
+    },
+    cancel: onCancel,
+  }), { status: 200, headers: { 'Content-Type': 'text/event-stream; charset=utf-8' } });
+};
+const hanging = (signal, onCancel) => {
+  let rejectPull;
+  return new Response(new ReadableStream({
+    pull() { return new Promise((_, reject) => { rejectPull = reject; }); },
+    cancel(reason) { onCancel?.(); rejectPull?.(reason); },
+  }), { status: 200, headers: { 'Content-Type': 'text/event-stream; charset=utf-8' } });
+};
+const validToken = extra => ({
+  access_token: 'access-fixture-secret',
+  refresh_token: 'refresh-fixture-secret',
+  scope: SCOPE,
+  expires_in: 3600,
+  id_token: 'id-token-fixture-secret',
+  ...extra,
+});
+const callback = (state, code = 'fixture-code') => REDIRECT + '?state=' + encodeURIComponent(state) + '&code=' + code + '&client_id=fixture-client-id';
+const rawModel = id => resolveThinkingModel(catalog(), id);
+
+function fixture(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'alongside-openai-oauth-unit-'));
+  const state = {
+    time: 100000,
+    requests: [],
+    refreshes: 0,
+    stream: chatFrames(),
+    override: null,
+    cancelled: false,
+  };
+  const fetchImpl = async (url, options) => {
+    state.requests.push({ url, options });
+    if (state.override) {
+      const overridden = await state.override(url, options);
+      if (overridden) return overridden;
     }
-    throw new Error('Unexpected test URL: '+url);
+    if (url === TOKEN_URL) {
+      const params = new URLSearchParams(options.body);
+      const refresh = params.get('grant_type') === 'refresh_token';
+      if (refresh) state.refreshes++;
+      return json(validToken(refresh ? {
+        access_token: 'access-fixture-secret-rotated',
+        refresh_token: 'refresh-fixture-secret-rotated',
+        id_token: undefined,
+      } : {}));
+    }
+    if (url === RESPONSES_URL) return streamed(state.stream, 3, () => { state.cancelled = true; });
+    throw new Error('Unexpected OpenAI unit URL: ' + url);
   };
-  const options={root,listen:false,fetchImpl,now:()=>state.time},provider=createAntigravity(options);
-  t.after(()=>{provider.close();fs.rmSync(root,{recursive:true,force:true});});
-  const login=async(user='alice')=>{const start=await provider.start(user),url=new URL(start.url);await provider.finish(user,REDIRECT+'?state='+url.searchParams.get('state')+'&code=fixture-code');return url;};
-  return {provider,state,root,options,login};
+  const options = { root, listen: false, fetchImpl, now: () => state.time };
+  const provider = createOpenAIOAuth(options);
+  t.after(() => { provider.close(); fs.rmSync(root, { recursive: true, force: true }); });
+  const login = async (user = 'alice') => {
+    const start = await provider.start(user);
+    const url = new URL(start.url);
+    await provider.finish(user, callback(url.searchParams.get('state')));
+    return url;
+  };
+  const lastRequest = () => state.requests.at(-1);
+  const lastBody = () => JSON.parse(lastRequest().options.body);
+  return { provider, state, root, options, login, lastRequest, lastBody };
 }
-test('OAuth validates PKCE/state/redirect/user/replay and stores only server-side credentials',async t=>{
-  const {provider:p,state,root,login,options}=fixture(t);
-  const start=await p.start('alice'),url=new URL(start.url),s=url.searchParams.get('state');
-  assert.equal(start.automatic,false);assert.equal(url.searchParams.get('code_challenge_method'),'S256');
-  const callback=REDIRECT+'?state='+s+'&code=test';
-  await assert.rejects(p.finish('bob',callback),/过期/);
-  for(const bad of [callback.replace(s,'wrong'),callback.replace('localhost','evil.test'),callback+'&code=duplicate',callback+'#fragment'])await assert.rejects(p.finish('alice',bad));
-  assert.equal(state.requests.length,0);
-  await p.finish('alice',callback);
-  const params=new URLSearchParams(state.requests[0].options.body),verifier=params.get('code_verifier');
-  assert.notEqual(verifier,s);assert.equal(crypto.createHash('sha256').update(verifier).digest('base64url'),url.searchParams.get('code_challenge'));
-  assert.equal(params.get('redirect_uri'),REDIRECT);
-  await assert.rejects(p.finish('alice',callback),/过期/);
-  assert.equal(fs.statSync(path.join(root,'.alongside-antigravity.json')).mode&0o777,0o600);
-  assert.ok(!JSON.stringify(p.status('alice')).includes('fixture-secret'));
-  assert.equal(p.status('bob').connected,false);
-  const restored=createAntigravity(options);try{assert.equal(restored.status('alice').connected,true);}finally{restored.close();}
-  await login('bob');p.logout('alice');assert.equal(p.status('bob').connected,true);assert.equal(p.status('alice').connected,false);
-});
-test('pending authorization expires and logout fences an in-flight exchange',async t=>{
-  const {provider:p,state}=fixture(t);let release;
-  let u=new URL((await p.start('alice')).url),callback=REDIRECT+'?state='+u.searchParams.get('state')+'&code=x';
-  state.time+=600001;await assert.rejects(p.finish('alice',callback),/过期/);
-  assert.equal(p.status('alice').pending,false);
-  u=new URL((await p.start('alice')).url);callback=REDIRECT+'?state='+u.searchParams.get('state')+'&code=x';
-  state.override=async url=>{if(url.includes('/token'))await new Promise(r=>release=r);};
-  const finishing=p.finish('alice',callback);await new Promise(r=>setImmediate(r));p.logout('alice');release();
-  await assert.rejects(finishing,/取消|切换/);assert.equal(p.status('alice').connected,false);
-});
-test('loopback callback validates host/state and occupied ports fall back to manual OAuth',async t=>{
-  const {options}=fixture(t),receiver=createAntigravity({...options,listen:true});t.after(()=>receiver.close());
-  const start=await receiver.start('alice');
-  if(!start.automatic){t.skip('loopback port already owned by another application; manual fallback returned');return;}
-  const second=createAntigravity({...options,listen:true});t.after(()=>second.close());
-  assert.equal((await second.start('bob')).automatic,false);
-  const state=new URL(start.url).searchParams.get('state');
-  assert.equal((await fetch(REDIRECT+'?state=wrong&code=test')).status,400);
-  // Node fetch normalizes Host; use raw HTTP to actually test an untrusted Host.
-  const badHost=await new Promise((resolve,reject)=>require('node:http').get(REDIRECT+'?state='+state+'&code=test',{headers:{Host:'evil.test:51121'}},r=>{r.resume();resolve(r.statusCode);}).on('error',reject));
-  assert.equal(badHost,400);
-  const response=await fetch(REDIRECT+'?state='+state+'&code=test');
-  assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'no-store');
-  assert.ok(!(await response.text()).includes('fixture-secret'));
-  assert.equal(receiver.status('alice').connected,true);
-  assert.equal((await fetch(REDIRECT+'?state='+state+'&code=test')).status,400);
-});
-test('refresh is single-flight and cannot resurrect a disconnected account',async t=>{
-  const {provider:p,state,login}=fixture(t);await login();state.time+=3600000;
-  let release,entered;const ready=new Promise(r=>entered=r);
-  state.override=async(url,o)=>{if(url.includes('/token')){entered();await new Promise(r=>release=r);}};
-  const a=p.models('alice'),b=p.models('alice');await ready;p.logout('alice');release();
-  const results=await Promise.allSettled([a,b]);assert.ok(results.every(r=>r.status==='rejected'));assert.equal(state.refreshes,1);assert.equal(p.status('alice').connected,false);
-});
-test('failed refresh hides upstream bodies, marks login invalid, never returns bridge 401',async t=>{
-  const {provider:p,state,login}=fixture(t);await login();state.time+=3600000;
-  state.override=async url=>url.includes('/token')?json({secret:'DO-NOT-LEAK'},400):null;
-  await assert.rejects(p.models('alice'),e=>e.status===502&&!e.message.includes('DO-NOT-LEAK'));
-  assert.equal(p.status('alice').needsLogin,true);
-});
-test('Gemini JSON Schema and native tool thought signatures round-trip; legacy history stays text',()=>{
-  const schema={type:'object',properties:{value:{type:['string','null']}},required:['value'],additionalProperties:false};
-  const tc={id:'call1',type:'function',function:{name:'read_workspace',arguments:'{}'},extra_content:{google:{thought_signature:'signed-fixture'}}};
-  const body={messages:[{role:'system',content:'system'},{role:'user',content:'read'},{role:'assistant',content:null,tool_calls:[tc]},{role:'tool',tool_call_id:'call1',content:'{"ok":true}'}],tools:[{type:'function',function:{name:'read_workspace',parameters:schema}}]};
-  const req=buildRequest(body,'project',model).request;
-  assert.deepEqual(req.tools[0].functionDeclarations[0].parametersJsonSchema,schema);
-  assert.equal(req.contents[1].parts[0].thoughtSignature,'signed-fixture');assert.equal(req.contents[2].parts[0].functionResponse.name,'read_workspace');
-  delete tc.extra_content;const legacy=buildRequest(body,'project',model).request;
-  assert.ok(legacy.contents[1].parts[0].text.includes('历史工具调用'));assert.ok(legacy.contents[2].parts[0].text.includes('历史工具结果'));
-  assert.throws(()=>buildRequest({messages:[{role:'user',content:[{type:'image_url'}]}]},'p',model),/图片/);
-  assert.deepEqual(catalog({models:{'gemini-text':{},'gemini-image':{},'claude':{},'gemini-invalid':null}}).map(m=>m.id),['gemini-text']);
-});
-test('native streaming handles split UTF-8, hidden thought, tools and final EOF frame',async t=>{
-  const {provider:p,state,login}=fixture(t);await login();
-  state.stream=frame({content:{parts:[{text:'private reasoning',thought:true},{text:'中文回复'}]}})+frame({content:{parts:[{functionCall:{name:'read_workspace',args:{}},thoughtSignature:'signature'},{functionCall:{name:'read_note',args:{title:'中文'}}}]},finishReason:'STOP'}).trimEnd();
-  const chunks=[],response=await p.generate('alice',{model:model.id,messages:[{role:'user',content:'hi'}]},{onChunk:c=>chunks.push(c)});
-  assert.equal(response.choices[0].message.content,'中文回复');assert.equal(response.choices[0].finish_reason,'tool_calls');
-  const calls=response.choices[0].message.tool_calls;assert.equal(calls[0].extra_content.google.thought_signature,'signature');assert.deepEqual(calls[1].extra_content.google,{});
-  assert.equal(response.choices[0].message.reasoning_content,'private reasoning');
-  assert.equal(chunks.map(c=>c.choices[0].delta.reasoning_content||'').join(''),'private reasoning');
-  assert.ok(chunks.every(c=>!c.choices[0].delta.content?.includes('private reasoning')));
-  const native=JSON.parse(state.requests.find(r=>r.url.includes('streamGenerateContent')).options.body);assert.equal(native.project,'fixture-project');assert.equal(native.model,model.id);
-  await assert.rejects(p.generate('alice',{model:'gemini-unavailable',messages:[]}),/可用列表/);
-});
-test('text headers have their own timeout while streaming bodies stay active',async t=>{
-  const {provider:p,state,login}=fixture(t);await login();
-  const bytes=new TextEncoder().encode(frame({content:{parts:[{text:'慢流回复'}]},finishReason:'STOP'}));
-  let bodyCancelled=false;
-  state.override=async url=>{
-    if(!url.includes('streamGenerateContent'))return null;
-    return new Response(new ReadableStream({
-      async pull(controller){
-        await new Promise(resolve=>setTimeout(resolve,80));
-        controller.enqueue(bytes);
-        controller.close();
-      },
-      cancel(){bodyCancelled=true;}
-    }));
-  };
-  const result=await p.generate('alice',{model:model.id,messages:[{role:'user',content:'slow'}]},{headerTimeoutMs:20});
-  assert.equal(result.choices[0].message.content,'慢流回复');
-  assert.equal(bodyCancelled,false);
 
-  state.override=(url,options)=>{
-    if(!url.includes('streamGenerateContent'))return Promise.resolve(null);
-    return new Promise((_,reject)=>{
-      options.signal?.addEventListener('abort',()=>reject(options.signal.reason),{once:true});
-    });
-  };
-  const pending=p.generate('alice',{model:model.id,messages:[{role:'user',content:'headers'}]},{headerTimeoutMs:20});
-  await assert.rejects(pending,e=>e.status===504&&e.message==='模型响应超时，请重试。');
+test('OAuth start uses OpenAI dynamic client, PKCE S256, UUID host and direct Responses scope', async t => {
+  const { provider: p, state } = fixture(t);
+  const start = await p.start('alice');
+  const url = new URL(start.url);
+  assert.equal(start.automatic, false);
+  assert.equal(url.origin + url.pathname, AUTHORIZE_URL);
+  assert.equal(url.searchParams.get('client_id'), 'dynamic_agent_client');
+  assert.equal(url.searchParams.get('agent_name_hint'), 'Alongside');
+  assert.match(url.searchParams.get('ext_agent_host_id') || '', /^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+  assert.equal(url.searchParams.get('response_type'), 'code');
+  assert.equal(url.searchParams.get('redirect_uri'), REDIRECT);
+  assert.equal(url.searchParams.get('resource'), 'https://api.openai.com/v1');
+  assert.equal(url.searchParams.get('scope'), SCOPE);
+  assert.equal(url.searchParams.get('code_challenge_method'), 'S256');
+  assert.match(url.searchParams.get('code_challenge') || '', /^[A-Za-z0-9_-]{43}$/);
+  assert.match(url.searchParams.get('state') || '', /^[A-Za-z0-9_-]{43}$/);
+  assert.match(url.searchParams.get('nonce') || '', /^[A-Za-z0-9_-]{43}$/);
+  assert.equal(state.requests.length, 0);
 });
-test('truncated/error/safety-blocked streams cannot masquerade as completed answers',async t=>{
-  const {provider:p,state,login}=fixture(t);await login();
-  for(const stream of [frame({content:{parts:[{text:'partial'}]}}),'data: {"error":{"message":"secret"}}\n\n',frame({finishReason:'SAFETY'}),'data: invalid\n\n']){
-    state.stream=stream;await assert.rejects(p.generate('alice',{model:model.id,messages:[{role:'user',content:'hi'}]}),e=>!e.message.includes('secret'));
-  }
-  const ctrl=new AbortController();ctrl.abort(new Error('stopped'));
-  await assert.rejects(p.generate('alice',{model:model.id,messages:[{role:'user',content:'hi'}]},{signal:ctrl.signal}),/stopped/);
-});
-test('Google safety finish and prompt refusal preserve a typed content-blocked error',async t=>{
-  const {provider:p,state,login}=fixture(t);await login();
-  for(const stream of [frame({finishReason:'SAFETY'}),'data: '+JSON.stringify({response:{promptFeedback:{blockReason:'PROHIBITED_CONTENT'}}})+'\n\n']){
-    state.stream=stream;await assert.rejects(p.generate('alice',{model:model.id,messages:[{role:'user',content:'fixture'}]}),e=>e.code==='CONTENT_BLOCKED'&&e.status===422);
-  }
-});
-test('image wire request fixes the exact model, preserves prompt/ratio and validates inputs',()=>{
-  const p=buildImageRequest(' 中文插画 ','project','16:9');
-  assert.equal(p.model,IMAGE_MODEL);assert.equal(p.request.contents[0].parts[0].text,'中文插画');
-  assert.deepEqual(p.request.generationConfig,{imageConfig:{aspectRatio:'16:9'},candidateCount:1});
-  for(const prompt of ['',null,'x'.repeat(8001)])assert.throws(()=>buildImageRequest(prompt,'p'));
-  assert.throws(()=>buildImageRequest('a','p','invalid'));
-  assert.equal(imageDataUrl({mimeType:'image/png',data:PNG}),'data:image/png;base64,'+PNG);
-  for(const p of [{mimeType:'image/svg+xml',data:PNG},{mimeType:'image/png',data:Buffer.from('<script>x</script>').toString('base64')},{mimeType:'image/png',data:'!INVALID!'}])assert.throws(()=>imageDataUrl(p));
-});
-test('image generation uses separate catalog and original OAuth account with no other model fallback',async t=>{
-  const {provider:p,state,login}=fixture(t);await login();
-  state.stream=frame({content:{parts:[{text:'hidden',thought:true},{inlineData:{mimeType:'image/png',data:PNG}}]},finishReason:'STOP'}).trimEnd();
-  const result=await p.generateImage('alice','生成一张画',{aspectRatio:'3:2'});
-  assert.equal(result.model,IMAGE_MODEL);assert.ok(result.dataUrl.endsWith(PNG));
-  const requests=state.requests.filter(r=>r.url.includes('streamGenerateContent'));assert.equal(requests.length,1);
-  const body=JSON.parse(requests[0].options.body);assert.equal(body.model,IMAGE_MODEL);assert.equal(body.project,'fixture-project');assert.equal(body.request.generationConfig.imageConfig.aspectRatio,'3:2');
-  assert.ok(!(await p.models('alice')).some(m=>m.id===IMAGE_MODEL));
-  await assert.rejects(p.generateImage('unconnected','a'),/登录/);
-  state.override=async url=>url.includes('streamGenerateContent')?json({secret:'NEVER-LEAK'},429):null;
-  await assert.rejects(p.generateImage('alice','quota'),e=>e.status===429&&!e.message.includes('NEVER-LEAK'));
-  assert.equal(state.requests.filter(r=>r.url.includes('streamGenerateContent')).length,2);
-});
-test('image missing in catalog fails closed without trying pro/image-01 or executing generation',async t=>{
-  const {provider:p,state,login}=fixture(t);await login();state.override=async url=>url.includes('fetchAvailableModels')?json({models:{'gemini-3-pro-image':{}}}):null;
-  await assert.rejects(p.generateImage('alice','test'),e=>e.status===403&&e.message.includes(IMAGE_MODEL));
-  assert.ok(!state.requests.some(r=>r.url.includes('streamGenerateContent')));
-});
-test('text model marks only explicit rate-limit rejection safe for bounded task retry',async t=>{
-  const {provider:p,state,login}=fixture(t);await login();
-  for(const status of [429,503]){
-    state.override=async url=>url.includes('streamGenerateContent')?json({secret:'NEVER-LEAK'},status):null;
-    await assert.rejects(p.generate('alice',{model:model.id,messages:[{role:'user',content:'test'}]}),e=>e.retrySafe===(status===429)&&!e.message.includes('NEVER-LEAK'));
-  }
-});
-test('one image at a time per Google account, logout invalidates pending output and releases gate',async t=>{
-  const {provider:p,state,login}=fixture(t);await login();await login('bob');let release,entered;
-  const ready=new Promise(r=>entered=r);
-  state.override=async url=>{if(url.includes('streamGenerateContent')){entered();await new Promise(r=>release=r);}};
-  state.stream=frame({content:{parts:[{inlineData:{mimeType:'image/png',data:PNG}}]},finishReason:'STOP'});
-  const first=p.generateImage('alice','first');await ready;
-  await assert.rejects(p.generateImage('bob','second'),e=>e.status===409&&e.message.includes('正在生成'));
-  p.logout('alice');release();await assert.rejects(first,/取消|切换/);
-  state.override=null;assert.ok((await p.generateImage('bob','after')).dataUrl.endsWith(PNG));
-});
-test('image parser rejects truncation, text-only and safety/errors; abort cancels a stalled reader',async()=>{
-  for(const stream of [frame({content:{parts:[{inlineData:{mimeType:'image/png',data:PNG}}]}}),frame({content:{parts:[{text:'no image'}]},finishReason:'STOP'}),frame({finishReason:'SAFETY'}),'data: {"error":{"message":"secret"}}\n\n'])await assert.rejects(collectImage(new Response(stream),new AbortController().signal),e=>!e.message.includes('secret'));
-  const ctrl=new AbortController();let cancelled=false;
-  const pending=collectImage(new Response(new ReadableStream({cancel(){cancelled=true;}})),ctrl.signal);
-  ctrl.abort(new Error('cancel image'));await assert.rejects(pending,/cancel image/);assert.equal(cancelled,true);
-});
-test('thinking effort defaults to omission and maps explicit levels to Pi native budgets',()=>{
-  const body={messages:[{role:'user',content:'reason'}]};
-  assert.deepEqual(buildRequest(body,'p',model).request.generationConfig.thinkingConfig,{includeThoughts:true});
-  for(const [effort,budget]of [['low',1000],['medium',4000],['high',-1]])assert.deepEqual(buildRequest({...body,reasoning_effort:effort},'p',model).request.generationConfig.thinkingConfig,{includeThoughts:true,thinkingBudget:budget});
-  const pro={...model,id:'gemini-pro-agent',maxTokens:16384};
-  assert.equal(buildRequest({...body,reasoning_effort:'high'},'p',pro).request.generationConfig.thinkingConfig.thinkingBudget,10001);
-  assert.equal(buildRequest({...body,reasoning_effort:'high',max_tokens:4096},'p',pro).request.generationConfig.thinkingConfig.thinkingBudget,4095);
-  assert.throws(()=>buildRequest({...body,reasoning_effort:'invalid'},'p',model),/思考等级/);
-  assert.equal(buildImageRequest('draw','p').request.generationConfig.thinkingConfig,undefined);
-});
-test('thinking runtime selection stays within the selected family and advertised catalog',()=>{
-  const models=[
-    {id:'gemini-3.8-flash-low',name:'Gemini 3.8 Flash (Low)'},
-    {id:'gemini-3.8-flash-high',name:'Gemini 3.8 Flash (High)'},
-    {id:'gemini-3.1-pro-low',name:'Gemini 3.1 Pro (Low)'},
-    {id:'gemini-3.1-pro-high',name:'Gemini 3.1 Pro (High)'},
-    {id:'gemini-pro-agent',name:'Gemini 3.1 Pro (High)'},
+
+test('OAuth callback validates state, origin, single code/client_id, id_token and 0600 credential restart', async t => {
+  const { provider: p, state, root, options, login } = fixture(t);
+  const start = await p.start('alice');
+  const url = new URL(start.url), s = url.searchParams.get('state');
+  const good = callback(s);
+  await assert.rejects(p.finish('bob', good), /过期/);
+  const badCallbacks = [
+    [good.replace(s, 'wrong'), /校验码|登录已过期/],
+    [good + '&state=' + s, /校验码|登录已过期/],
+    [good + '&code=duplicate', /授权码|登录已过期/],
+    [good + '&client_id=other', /客户端标识|登录已过期/],
+    [good.replace('&client_id=fixture-client-id', ''), /客户端标识|登录已过期/],
+    [good + '#fragment', /回调地址不匹配|登录已过期/],
+    [good.replace('127.0.0.1', 'localhost'), /回调地址不匹配|登录已过期/],
   ];
-  assert.deepEqual(thinkingEfforts(models,models[0]),['low','high']);
-  assert.equal(resolveThinkingModel(models,models[0].id,'high').id,models[1].id);
-  assert.equal(resolveThinkingModel(models,models[0].id,undefined).id,models[0].id);
-  assert.equal(resolveThinkingModel(models,models[2].id,'high').id,'gemini-pro-agent');
-  assert.throws(()=>resolveThinkingModel(models,models[0].id,'medium'),/不支持/);
-  assert.throws(()=>resolveThinkingModel(models,models[0].id,'invalid'),/无效/);
-  assert.equal(resolveThinkingModel(models,'gemini-missing','high'),undefined);
+  assert.equal(state.requests.length, 0);
+  await p.finish('alice', good);
+  for (const [bad, expected] of badCallbacks) {
+    const second = await p.start('alice');
+    const remapped = bad.replace(s, new URL(second.url).searchParams.get('state'));
+    await assert.rejects(p.finish('alice', remapped), expected);
+  }
+  assert.equal(state.requests.length, 1);
+  await assert.rejects(p.finish('alice', good + '&error=access_denied'), /授权未完成|登录已过期/);
+
+  const tokenRequest = state.requests[0];
+  assert.equal(tokenRequest.url, TOKEN_URL);
+  assert.equal(tokenRequest.options.method, 'POST');
+  assert.equal(tokenRequest.options.redirect, 'error');
+  assert.equal(tokenRequest.options.headers.accept, 'application/json');
+  const params = new URLSearchParams(tokenRequest.options.body);
+  assert.equal(params.get('grant_type'), 'authorization_code');
+  assert.equal(params.get('client_id'), 'fixture-client-id');
+  assert.equal(params.get('code'), 'fixture-code');
+  assert.equal(params.get('redirect_uri'), REDIRECT);
+  assert.equal(params.get('resource'), 'https://api.openai.com/v1');
+  assert.equal(crypto.createHash('sha256').update(params.get('code_verifier')).digest('base64url'), url.searchParams.get('code_challenge'));
+  assert.notEqual(params.get('code_verifier'), s);
+  await assert.rejects(p.finish('alice', good), /过期/);
+
+  const file = path.join(root, '.alongside-openai-oauth.json');
+  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(stored.schema, 1);
+  assert.match(stored.deviceId, /^[0-9a-f-]{36}$/i);
+  assert.ok(stored.accounts.alice.access);
+  assert.equal(fs.existsSync(path.join(root, '.alongside-antigravity.json')), false);
+  assert.ok(!JSON.stringify(p.status('alice')).includes('fixture-secret'));
+  assert.equal(p.status('bob').connected, false);
+  const restored = createOpenAIOAuth(options);
+  try { assert.equal(restored.status('alice').connected, true); } finally { restored.close(); }
+  await login('bob');
+  p.logout('alice');
+  assert.equal(p.status('bob').connected, true);
+  assert.equal(p.status('alice').connected, false);
 });
 
-test('wire fingerprint and session-stable trajectory labels (agy CLI 1.2.4 alignment)',()=>{
-  const single={messages:[{role:'user',content:'hi'}]};
-  const multi={messages:[{role:'user',content:'hi'},{role:'assistant',content:'yo'},{role:'user',content:'again'}]};
-  // No session key: fresh random ids per request.
-  const a=buildRequest(multi,'p',model),b=buildRequest(multi,'p',model);
-  assert.notEqual(a.request.labels.trajectory_id,b.request.labels.trajectory_id);
-  assert.ok(!('last_execution_id' in buildRequest(single,'p',model,'alongside:s1').request.labels));
-  // Same session key: stable trajectory, conversation, and derived execution id on follow-up turns.
-  const c=buildRequest(multi,'p',model,'alongside:s1'),d=buildRequest(multi,'p',model,'alongside:s1');
-  assert.equal(c.request.labels.trajectory_id,d.request.labels.trajectory_id);
-  assert.equal(c.requestId.split('/')[1],d.requestId.split('/')[1]);
-  assert.ok('last_execution_id' in c.request.labels);
-  assert.equal(c.request.labels.last_execution_id,stableUuid('antigravity:exec:'+c.request.labels.trajectory_id+':'+(c.request.contents.length-1)));
-  assert.equal(c.request.labels.last_step_index,String(c.request.contents.length-1));
-  assert.equal(c.request.labels.request_id,c.request.labels.trajectory_id+'-'+multi.messages.filter(m=>m.role==='assistant').length);
+test('token exchange requires a complete response, direct-token scope and an id_token string', async t => {
+  const { provider: p, state } = fixture(t);
+  const incomplete = [
+    validToken({ id_token: undefined }),
+    validToken({ id_token: 42 }),
+    validToken({ refresh_token: undefined }),
+    validToken({ scope: 'openid profile email offline_access' }),
+    validToken({ expires_in: '3600' }),
+    validToken({ expires_in: 0 }),
+  ];
+  for (const payload of incomplete) {
+    state.override = async url => url === TOKEN_URL ? json(payload) : null;
+    const start = await p.start('alice');
+    const url = new URL(start.url);
+    await assert.rejects(p.finish('alice', callback(url.searchParams.get('state'))));
+    assert.equal(p.status('alice').connected, false);
+  }
+  state.override = null;
 });
 
-test('Google 只发 [DONE] 而不发 finishReason 时，已有完整内容按 stop 接受',async t=>{
-  const {provider:p,state,login}=fixture(t);await login();
-  state.stream=frame({content:{parts:[{text:'完整回复'}]}})+'data: [DONE]\n\n';
-  const result=await p.generate('alice',{model:model.id,messages:[{role:'user',content:'hi'}]});
-  assert.equal(result.choices[0].message.content,'完整回复');
-  assert.equal(result.choices[0].finish_reason,'stop');
+test('pending authorization expires and logout fences an in-flight exchange', async t => {
+  const { provider: p, state } = fixture(t);
+  let url = new URL((await p.start('alice')).url);
+  let done = callback(url.searchParams.get('state'), 'x');
+  state.time += 600001;
+  await assert.rejects(p.finish('alice', done), /过期/);
+  assert.equal(p.status('alice').pending, false);
+
+  url = new URL((await p.start('alice')).url);
+  done = callback(url.searchParams.get('state'), 'x');
+  let release, entered;
+  const ready = new Promise(resolve => { entered = resolve; });
+  state.override = async requestUrl => {
+    if (requestUrl === TOKEN_URL) { entered(); await new Promise(resolve => { release = resolve; }); }
+  };
+  const finishing = p.finish('alice', done);
+  await ready;
+  p.logout('alice');
+  release();
+  await assert.rejects(finishing, /取消|切换/);
+  assert.equal(p.status('alice').connected, false);
+  state.override = null;
+});
+
+test('loopback callback validates state and Host, and occupied ports fall back to manual OAuth', async t => {
+  const { options } = fixture(t);
+  const receiver = createOpenAIOAuth({ ...options, listen: true });
+  t.after(() => receiver.close());
+  const start = await receiver.start('alice');
+  if (!start.automatic) { t.skip('loopback port 1455 already owned by another application; manual fallback returned'); return; }
+  const second = createOpenAIOAuth({ ...options, listen: true });
+  t.after(() => second.close());
+  assert.equal((await second.start('bob')).automatic, false);
+  const state = new URL(start.url).searchParams.get('state');
+  assert.equal((await fetch(callback('wrong'))).status, 400);
+  const badHost = await new Promise((resolve, reject) => {
+    require('node:http').get(callback(state, 'test'), { headers: { Host: 'evil.test:1455' } }, r => {
+      r.resume(); resolve(r.statusCode);
+    }).on('error', reject);
+  });
+  assert.equal(badHost, 400);
+  const response = await fetch(callback(state, 'test'));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.ok(!(await response.text()).includes('fixture-secret'));
+  assert.equal(receiver.status('alice').connected, true);
+  assert.equal((await fetch(callback(state, 'test'))).status, 400);
+});
+
+test('refresh is single-flight, rotates the refresh token, and cannot resurrect a logged-out account', async t => {
+  const { provider: p, state, root, login } = fixture(t);
+  await login();
+  state.time += 3600000;
+  let release, entered;
+  const ready = new Promise(resolve => { entered = resolve; });
+  state.override = async url => {
+    if (url === TOKEN_URL) { entered(); await new Promise(resolve => { release = resolve; }); }
+  };
+  const a = p.models('alice'), b = p.models('alice');
+  await ready;
+  p.logout('alice');
+  release();
+  const results = await Promise.allSettled([a, b]);
+  assert.ok(results.every(r => r.status === 'rejected'));
+  assert.equal(state.refreshes, 1);
+  assert.equal(p.status('alice').connected, false);
+  state.override = null;
+
+  await login();
+  state.time += 3600000;
+  state.override = null;
+  await p.models('alice');
+  const firstRefresh = new URLSearchParams(state.requests.at(-1).options.body);
+  assert.equal(firstRefresh.get('grant_type'), 'refresh_token');
+  assert.equal(firstRefresh.get('refresh_token'), 'refresh-fixture-secret');
+  assert.equal(firstRefresh.get('client_id'), 'fixture-client-id');
+  const persisted = JSON.parse(fs.readFileSync(path.join(root, '.alongside-openai-oauth.json'), 'utf8'));
+  assert.equal(persisted.accounts.alice.refresh, 'refresh-fixture-secret-rotated');
+  state.time += 3600000;
+  await p.models('alice');
+  const secondRefresh = new URLSearchParams(state.requests.at(-1).options.body);
+  assert.equal(secondRefresh.get('refresh_token'), 'refresh-fixture-secret-rotated');
+  assert.equal(state.refreshes, 3);
+});
+
+test('failed refresh and Responses errors hide upstream bodies and mark the account invalid', async t => {
+  const { provider: p, state, login } = fixture(t);
+  await login();
+  state.time += 3600000;
+  state.override = async url => url === TOKEN_URL ? json({ secret: 'DO-NOT-LEAK' }, 400) : null;
+  await assert.rejects(p.models('alice'), e => e.status === 502 && !e.message.includes('DO-NOT-LEAK'));
+  assert.equal(p.status('alice').needsLogin, true);
+  state.override = null;
+
+  await login();
+  for (const status of [429, 503, 401]) {
+    state.override = async url => url === RESPONSES_URL ? new Response('UPSTREAM-DO-NOT-LEAK', { status, headers: { 'Content-Type': 'text/plain' } }) : null;
+    const body = { model: 'gpt-4o', messages: [{ role: 'user', content: 'hi' }] };
+    await assert.rejects(p.generate('alice', body), e => {
+      assert.ok(!e.message.includes('UPSTREAM-DO-NOT-LEAK'));
+      assert.equal(e.retrySafe, status === 429 ? true : false);
+      assert.equal(e.status, status === 429 ? 429 : 502);
+      return true;
+    });
+    if (status === 401) assert.equal(p.status('alice').needsLogin, true);
+  }
+  state.override = null;
+});
+
+test('static catalog exposes the full live OpenAI chat list with per-model thinking efforts', () => {
+  /* Regression: the catalog used to be a snapshot of pi-ai's bundled openai.json, which
+     lags Pi's live provider refresh. Users saw gpt-6.1-terra (and gpt-5.6-cyber,
+     chat-latest) inside Pi but not here. Pin the ids that were missing. */
+  assert.equal(OPENAI_MODELS.length, 44);
+  assert.equal(catalog().length, 44);
+  const all = catalog().map(m => m.id);
+  assert.equal(new Set(all).size, all.length, 'catalog ids are unique');
+  for (const id of ['gpt-6.1-terra', 'gpt-5.6-terra', 'gpt-5.6-cyber', 'chat-latest', 'gpt-6.1-sol'])
+    assert.ok(all.includes(id), 'missing live model ' + id);
+  assert.deepEqual(catalog().find(m => m.id === 'gpt-6.1-terra').thinking_efforts, ['low', 'medium', 'high']);
+  assert.equal(resolveThinkingModel(catalog(), 'gpt-6.1-terra', 'high').id, 'gpt-6.1-terra');
+  assert.equal(REDIRECT, 'http://127.0.0.1:1455/auth/callback');
+  assert.equal(IMAGE_MODEL, 'chatgpt-image-latest');
+  assert.deepEqual(IMAGE_RATIOS, ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9']);
+  const ids = catalog().map(m => m.id);
+  assert.ok(ids.includes('gpt-5.5') && ids.includes('gpt-5.5-pro') && ids.includes('gpt-4o'));
+  assert.ok(!ids.includes(IMAGE_MODEL), 'image model is a tool, not a chat model');
+  assert.deepEqual(catalog().find(m => m.id === 'gpt-5.5').thinking_efforts, ['low', 'medium', 'high']);
+  assert.deepEqual(catalog().find(m => m.id === 'gpt-5.5-pro').thinking_efforts, ['medium', 'high']);
+  assert.deepEqual(catalog().find(m => m.id === 'gpt-4o').thinking_efforts, []);
+  assert.deepEqual(thinkingEfforts(catalog(), { id: 'gpt-5.5' }), ['low', 'medium', 'high']);
+  assert.equal(resolveThinkingModel(catalog(), 'gpt-5.5', 'high').id, 'gpt-5.5');
+  assert.equal(resolveThinkingModel(catalog(), 'gpt-4o').id, 'gpt-4o');
+  assert.equal(resolveThinkingModel(catalog(), 'not-a-model'), undefined);
+  assert.throws(() => resolveThinkingModel(catalog(), 'gpt-5.5', 'invalid'), /无效/);
+  assert.throws(() => resolveThinkingModel(catalog(), 'gpt-5.5-pro', 'low'), /不支持/);
+  assert.equal('reasoning' in buildRequest({ messages: [{ role: 'user', content: 'x' }], reasoning_effort: 'high' }, rawModel('gpt-4o')), false,
+    'stale reasoning effort is not sent for a non-reasoning model');
+});
+
+test('buildRequest emits Responses input, images, tools and tool rounds without ChatGPT-forbidden parameters', () => {
+  const model = rawModel('gpt-5.5');
+  const schema = { type: 'object', properties: { offset: { type: 'integer' } }, required: ['offset'], additionalProperties: false };
+  const body = {
+    model: 'gpt-5.5',
+    messages: [
+      { role: 'system', content: '开发者提示' },
+      { role: 'user', content: [{ type: 'text', text: '看看这个' }, { type: 'image_url', image_url: { url: PNG_URL } }] },
+      { role: 'assistant', content: '我先读取', tool_calls: [{ id: 'call_read_workspace', type: 'function', function: { name: 'read_workspace', arguments: '{}' } }] },
+      { role: 'tool', tool_call_id: 'call_read_workspace', content: [{ type: 'text', text: '{"ok":true}' }, { type: 'image_url', image_url: { url: PNG_URL } }] },
+    ],
+    tools: [{ type: 'function', function: { name: 'read_workspace', description: '读取工作区', parameters: schema } }],
+    tool_choice: 'auto',
+    temperature: 0.7,
+    max_tokens: 4096,
+    max_output_tokens: 4096,
+    reasoning_effort: 'high',
+    stream: true,
+    user: 'alongside:s1',
+  };
+  const request = buildRequest(body, model);
+  assert.equal(request.model, 'gpt-5.5');
+  assert.equal(request.stream, true);
+  assert.equal(request.store, false);
+  assert.equal(request.prompt_cache_key, 'alongside:s1');
+  assert.equal('temperature' in request, false);
+  assert.equal('max_tokens' in request, false);
+  assert.equal('max_output_tokens' in request, false);
+  assert.deepEqual(request.reasoning, { effort: 'high', summary: 'auto' });
+  assert.deepEqual(request.include, ['reasoning.encrypted_content']);
+  assert.equal(request.tool_choice, 'auto');
+  assert.deepEqual(request.tools, [{ type: 'function', name: 'read_workspace', description: '读取工作区', parameters: schema, strict: false }]);
+  assert.equal(request.input[0].role, 'developer');
+  assert.deepEqual(request.input[0].content, [{ type: 'input_text', text: '开发者提示' }]);
+  assert.deepEqual(request.input[1].content[0], { type: 'input_text', text: '看看这个' });
+  assert.deepEqual(request.input[1].content[1], { type: 'input_image', detail: 'auto', image_url: PNG_URL });
+  const assistantMessage = request.input.find(item => item.type === 'message' && item.role === 'assistant');
+  assert.equal(assistantMessage.content[0].type, 'output_text');
+  assert.equal(assistantMessage.content[0].text, '我先读取');
+  assert.equal(assistantMessage.status, 'completed');
+  assert.match(assistantMessage.id, /^msg_[0-9a-f]{24}$/);
+  assert.deepEqual(request.input.find(item => item.type === 'function_call'), {
+    type: 'function_call', call_id: 'call_read_workspace', name: 'read_workspace', arguments: '{}', status: 'completed',
+  });
+  const output = request.input.find(item => item.type === 'function_call_output');
+  assert.equal(output.call_id, 'call_read_workspace');
+  assert.equal(output.output[0].type, 'input_text');
+  assert.equal(output.output[1].type, 'input_image');
+  assert.equal(output.output[1].image_url, PNG_URL);
+  assert.equal(request.input.at(-1).role, 'user');
+  assert.match(request.input.at(-1).content[0].text, /请继续回应当前请求/);
+  assert.ok(!JSON.stringify(request).includes('extra_content.google'));
+
+  const plain = buildRequest({ messages: [{ role: 'system', content: 'sys' }, { role: 'user', content: 'hi' }], temperature: 0.2 }, rawModel('gpt-4o'));
+  assert.equal(plain.input[0].role, 'system');
+  assert.equal(plain.reasoning, undefined);
+  assert.equal(plain.temperature, undefined);
+  assert.throws(() => buildRequest({ messages: [{ role: 'user', content: [{ type: 'image_url', image_url: { url: 'https://evil.test/x.png' } }] }] }, rawModel('gpt-4o')), /图片/);
+  assert.equal('reasoning' in buildRequest({ messages: [{ role: 'user', content: 'hi' }], reasoning_effort: 'high' }, rawModel('gpt-4o')), false);
+});
+
+test('collectResponses handles split UTF-8, reasoning, text and call_id tool deltas without Google signatures', async () => {
+  const frames = [
+    event({ type: 'response.created', response: { id: 'resp_split', status: 'in_progress', output: [] } }),
+    event({ type: 'response.output_item.added', output_index: 0, item: { type: 'reasoning', id: 'rs_unit' } }),
+    event({ type: 'response.reasoning_summary_text.delta', output_index: 0, item_id: 'rs_unit', delta: '私人思考' }),
+    event({ type: 'response.output_item.done', output_index: 0, item: reasoningItem('私人思考') }),
+    event({ type: 'response.output_item.added', output_index: 1, item: { type: 'message', id: 'msg_unit', role: 'assistant' } }),
+    event({ type: 'response.output_text.delta', output_index: 1, item_id: 'msg_unit', delta: '中文回复' }),
+    event({ type: 'response.output_item.done', output_index: 1, item: messageItem('中文回复') }),
+    event({ type: 'response.output_item.added', output_index: 2, item: { type: 'function_call', call_id: 'call_read_workspace', name: 'read_workspace', arguments: '' } }),
+    event({ type: 'response.function_call_arguments.delta', output_index: 2, item_id: 'call_read_workspace', delta: '{"off' }),
+    event({ type: 'response.function_call_arguments.delta', output_index: 2, item_id: 'call_read_workspace', delta: 'set":0}' }),
+    event({ type: 'response.function_call_arguments.done', output_index: 2, item_id: 'call_read_workspace', arguments: '{"offset":0}' }),
+    event({ type: 'response.output_item.done', output_index: 2, item: callItem('read_workspace', '{"offset":0}') }),
+    completed([reasoningItem('私人思考'), messageItem('中文回复'), callItem('read_workspace', '{"offset":0}')]),
+  ].join('');
+  const chunks = [];
+  const result = await collectResponses(streamed(frames, 3), { onChunk: chunk => chunks.push(chunk) });
+  const choice = result.choices[0];
+  assert.equal(choice.message.content, '中文回复');
+  assert.equal(choice.message.reasoning_content, '私人思考');
+  assert.equal(choice.finish_reason, 'tool_calls');
+  assert.deepEqual(choice.message.tool_calls, [{ id: 'call_read_workspace', type: 'function', function: { name: 'read_workspace', arguments: '{"offset":0}' } }]);
+  assert.equal(choice.message.tool_calls[0].extra_content, undefined);
+  assert.ok(!JSON.stringify(choice).includes('extra_content.google'));
+  assert.equal(chunks.map(c => c.choices[0].delta.reasoning_content || '').join(''), '私人思考');
+  assert.equal(chunks.map(c => c.choices[0].delta.content || '').join(''), '中文回复');
+  assert.ok(chunks.some(c => c.choices[0].delta.tool_calls?.[0]?.id === 'call_read_workspace'));
+  assert.equal(chunks.at(-1).choices[0].finish_reason, 'tool_calls');
+  assert.ok(chunks.every(c => !c.choices[0].delta.content?.includes('私人思考')));
+});
+
+test('collectResponses accepts terminal-only replay and typed length truncation, rejects unfinished or failed streams', async () => {
+  const replay = await collectResponses(sse(completed([
+    reasoningItem('摘要'), messageItem('完整回复'), callItem('read_note', '{}', 'call_replay'),
+  ])));
+  assert.equal(replay.choices[0].message.content, '完整回复');
+  assert.equal(replay.choices[0].message.reasoning_content, '摘要');
+  assert.equal(replay.choices[0].message.tool_calls[0].id, 'call_replay');
+  assert.equal(replay.choices[0].finish_reason, 'tool_calls');
+
+  const length = await collectResponses(sse(event({ type: 'response.incomplete', response: { status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' }, output: [messageItem('截断')], usage: USAGE } })));
+  assert.equal(length.choices[0].message.content, '截断');
+  assert.equal(length.choices[0].finish_reason, 'length');
+
+  const failures = [
+    { frames: event({ type: 'response.created', response: { status: 'in_progress', output: [] } }) + event({ type: 'response.output_text.delta', delta: 'partial' }), re: /提前结束/ },
+    { frames: event({ type: 'response.failed', response: { status: 'failed', error: { code: 'CONTENT_BLOCKED', message: 'blocked' } } }), code: 'CONTENT_BLOCKED' },
+    { frames: event({ type: 'response.incomplete', response: { status: 'incomplete', incomplete_details: { reason: 'content_filter' }, output: [], usage: USAGE } }), re: /未完成/ },
+    { frames: event({ type: 'response.completed', response: { status: 'failed', error: { code: 'CONTENT_BLOCKED' }, output: [], usage: USAGE } }), code: 'CONTENT_BLOCKED' },
+    { frames: 'data: invalid\n\n', re: /格式无效/ },
+    { frames: 'data: [DONE]\n\n', re: /提前结束/ },
+  ];
+  for (const failure of failures) {
+    await assert.rejects(collectResponses(sse(failure.frames)), e => {
+      if (failure.code) {
+        assert.equal(e.code, failure.code);
+        assert.equal(e.status, 422);
+      } else assert.match(e.message, failure.re);
+      return true;
+    });
+  }
+  let cancelled = false;
+  const ctrl = new AbortController();
+  const pending = collectResponses(hanging(ctrl.signal, () => { cancelled = true; }), { signal: ctrl.signal });
+  ctrl.abort(new Error('cancel stream'));
+  await assert.rejects(pending, /cancel stream/);
+  assert.equal(cancelled, true);
+});
+
+test('provider generate sends a Responses request and exposes Chat Completions-shaped output', async t => {
+  const { provider: p, state, login, lastRequest, lastBody } = fixture(t);
+  await login();
+  state.stream = chatFrames('OpenAI 回复', [{ name: 'read_note', arguments: '{}', call_id: 'call_generate' }]);
+  const chunks = [];
+  const result = await p.generate('alice', {
+    model: 'gpt-5.5',
+    messages: [{ role: 'system', content: '系统提示' }, { role: 'user', content: '读取' }],
+    tools: [{ type: 'function', function: { name: 'read_note', parameters: { type: 'object' } } }],
+    reasoning_effort: 'high',
+    temperature: 0.7,
+    max_tokens: 4096,
+    max_output_tokens: 4096,
+    user: 'alongside:unit',
+    stream: false,
+  }, { onChunk: chunk => chunks.push(chunk) });
+  assert.equal(result.choices[0].message.content, 'OpenAI 回复');
+  assert.equal(result.choices[0].message.tool_calls[0].id, 'call_generate');
+  assert.equal(result.choices[0].finish_reason, 'tool_calls');
+  assert.ok(chunks.some(c => c.choices[0].delta.content === 'OpenAI 回复'));
+  const request = lastRequest();
+  assert.equal(request.url, RESPONSES_URL);
+  assert.equal(request.options.method, 'POST');
+  assert.equal(request.options.headers.Authorization, 'Bearer access-fixture-secret');
+  assert.ok(state.requests.every(r => r.url !== TOKEN_URL || new URLSearchParams(r.options.body).get('grant_type') === 'authorization_code'));
+  assert.equal(request.options.headers.Accept, 'text/event-stream');
+  const body = lastBody();
+  assert.equal(body.model, 'gpt-5.5');
+  assert.equal(body.stream, true);
+  assert.equal(body.store, false);
+  assert.equal(body.input[0].role, 'developer');
+  assert.equal(body.prompt_cache_key, 'alongside:unit');
+  assert.equal('temperature' in body, false);
+  assert.equal('max_tokens' in body, false);
+  assert.equal('max_output_tokens' in body, false);
+  assert.deepEqual(body.reasoning, { effort: 'high', summary: 'auto' });
+  assert.deepEqual(body.tools[0].strict, false);
+  await assert.rejects(p.generate('alice', { model: 'not-in-catalog', messages: [{ role: 'user', content: 'x' }] }), /可用列表/);
+});
+
+test('buildImageRequest uses Responses image_generation and validates prompt/ratio', () => {
+  const request = buildImageRequest(' 中文插画 ', '16:9');
+  assert.equal(request.model, 'gpt-5.5');
+  assert.equal(request.store, false);
+  assert.equal(request.stream, true);
+  assert.deepEqual(request.input, [{ role: 'user', content: [{ type: 'input_text', text: '中文插画' }] }]);
+  assert.equal(request.tools.length, 1);
+  assert.equal(request.tools[0].type, 'image_generation');
+  assert.equal(request.tools[0].model, IMAGE_MODEL);
+  assert.equal(request.tools[0].size, '1536x1024');
+  assert.equal(request.tools[0].output_format, 'png');
+  assert.equal(request.tools[0].partial_images, 0);
+  assert.deepEqual(request.tool_choice, { type: 'image_generation' });
+  for (const prompt of ['', null, 'x'.repeat(8001)]) assert.throws(() => buildImageRequest(prompt), /图片描述/);
+  assert.throws(() => buildImageRequest('draw', 'invalid'), /图片比例/);
+});
+
+test('imageDataUrl and imageFromOutput validate MIME, magic bytes and base64 encoding', () => {
+  assert.equal(imageDataUrl({ mimeType: 'image/png', data: PNG }), PNG_URL);
+  assert.equal(imageDataUrl({ mimeType: 'image/jpeg', data: JPEG }), 'data:image/jpeg;base64,' + JPEG);
+  assert.equal(imageDataUrl({ mimeType: 'image/gif', data: GIF }), 'data:image/gif;base64,' + GIF);
+  assert.equal(imageDataUrl({ mimeType: 'image/webp', data: WEBP }), 'data:image/webp;base64,' + WEBP);
+  assert.equal(imageFromOutput([imageItem(PNG)]), PNG_URL);
+  assert.equal(imageFromOutput([imageItem(JPEG, 'jpeg')]), 'data:image/jpeg;base64,' + JPEG);
+  assert.equal(imageFromOutput([{ type: 'message', content: [] }]), null);
+  for (const part of [
+    { mimeType: 'image/svg+xml', data: PNG },
+    { mimeType: 'image/png', data: Buffer.from('<script>x</script>').toString('base64') },
+    { mimeType: 'image/png', data: '!INVALID!' },
+    { mimeType: 'image/png', data: '' },
+    { mimeType: 'image/jpeg', data: PNG },
+    { mimeType: 'image/png', data: 'A'.repeat(16 * 1024 * 1024 + 4) },
+  ]) assert.throws(() => imageDataUrl(part));
+});
+
+test('collectImage accepts Responses output items and JSON, and rejects missing, failed or blocked images', async () => {
+  assert.equal(await collectImage(sse(imageFrames()), new AbortController().signal), PNG_URL);
+  assert.equal(await collectImage(json({ output: [imageItem(PNG)] }), new AbortController().signal), PNG_URL);
+  assert.equal(await collectImage(sse(event({ type: 'response.image_generation_call.completed', item: imageItem(PNG) }) + completed([imageItem(PNG)])), new AbortController().signal), PNG_URL);
+  const failures = [
+    { response: sse(imageFrames().replace(completed([imageItem(PNG)]), '')), re: /提前结束/ },
+    { response: sse(completed([])), re: /未返回图片/ },
+    { response: sse(event({ type: 'response.incomplete', response: { status: 'incomplete', output: [] } })), re: /未完成/ },
+    { response: sse(event({ type: 'response.failed', response: { error: { code: 'CONTENT_BLOCKED' } } })), code: 'CONTENT_BLOCKED' },
+    { response: sse(event({ type: 'response.output_item.done', item: imageItem(PNG, 'png', 'failed') }) + completed([])), re: /图片生成失败/ },
+    { response: new Response('not json', { headers: { 'Content-Type': 'application/json' } }), re: /格式无效/ },
+    { response: json({ error: { code: 'CONTENT_BLOCKED' } }), code: 'CONTENT_BLOCKED' },
+  ];
+  for (const failure of failures) await assert.rejects(collectImage(failure.response, new AbortController().signal), e => {
+    if (failure.code) assert.equal(e.code, failure.code);
+    else assert.match(e.message, failure.re);
+    return true;
+  });
+  let cancelled = false;
+  const ctrl = new AbortController();
+  const pending = collectImage(hanging(ctrl.signal, () => { cancelled = true; }), ctrl.signal);
+  ctrl.abort(new Error('cancel image'));
+  await assert.rejects(pending, /cancel image/);
+  assert.equal(cancelled, true);
+});
+
+test('image generation uses the fixed image tool, gates one image per account and marks 429 retrySafe', async t => {
+  const { provider: p, state, login, lastBody } = fixture(t);
+  await login();
+  state.stream = imageFrames();
+  const result = await p.generateImage('alice', '生成一张画', { aspectRatio: '3:2' });
+  assert.equal(result.model, IMAGE_MODEL);
+  assert.equal(result.dataUrl, PNG_URL);
+  const body = lastBody();
+  assert.equal(body.model, 'gpt-5.5');
+  assert.equal(body.tools[0].model, IMAGE_MODEL);
+  assert.equal(body.tools[0].size, '1536x1024');
+  assert.deepEqual(body.tool_choice, { type: 'image_generation' });
+  assert.ok(body.input[0].content[0].text.includes('生成一张画'));
+  await assert.rejects(p.generateImage('unconnected', 'a'), /登录/);
+  for (const status of [429, 503]) {
+    state.override = async url => url === RESPONSES_URL ? json({ secret: 'NEVER-LEAK' }, status) : null;
+    await assert.rejects(p.generateImage('alice', 'quota'), e => {
+      assert.ok(!e.message.includes('NEVER-LEAK'));
+      assert.equal(e.retrySafe, status === 429);
+      assert.equal(e.status, status === 429 ? 429 : 502);
+      return true;
+    });
+  }
+  state.override = null;
+
+  await login('bob');
+  let entered;
+  const ready = new Promise(resolve => { entered = resolve; });
+  state.override = async (url, options) => {
+    if (url === RESPONSES_URL) {
+      entered();
+      return new Response(new ReadableStream({
+        start(controller) { options.signal.addEventListener('abort', () => controller.error(options.signal.reason), { once: true }); },
+      }), { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+    }
+  };
+  const first = p.generateImage('alice', 'first');
+  await ready;
+  await assert.rejects(p.generateImage('bob', 'second'), e => e.status === 409 && /正在生成/.test(e.message));
+  p.logout('alice');
+  await assert.rejects(first, /取消|切换/);
+  state.override = null;
+  state.stream = imageFrames();
+  assert.equal((await p.generateImage('bob', 'after')).dataUrl, PNG_URL);
+});
+
+test('upstream abort cancels a stalled Responses stream', async t => {
+  const { provider: p, state, login } = fixture(t);
+  await login();
+  const ctrl = new AbortController();
+  state.override = async (url, options) => {
+    if (url !== RESPONSES_URL) return null;
+    return new Response(new ReadableStream({
+      start(controller) { options.signal.addEventListener('abort', () => controller.error(options.signal.reason), { once: true }); },
+    }), { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+  };
+  const pending = p.generate('alice', { model: 'gpt-4o', messages: [{ role: 'user', content: 'stop' }] }, { signal: ctrl.signal });
+  await new Promise(resolve => setImmediate(resolve));
+  ctrl.abort(new Error('user-stop'));
+  await assert.rejects(pending, e => e.message === 'user-stop');
+  state.override = null;
 });

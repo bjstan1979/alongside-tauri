@@ -31,21 +31,22 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
   let bridge, base, port, token, child;
   const harness=require('./_harness');
   const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-refdrag-' });
-  fs.copyFileSync(path.join(__dirname,'references-google-fixture.cjs'),path.join(tmp,'google-fixture.cjs'));
+  fs.copyFileSync(path.join(__dirname,'references-google-fixture.cjs'),path.join(tmp,'openai-responses-fixture.cjs'));
   token='refdrag-isolated-token';
-  bridge=await harness.startBridge({ cwd:tmp, token:'refdrag-isolated-token', stdio:['ignore','pipe','pipe'], nodeArgs:['--require',path.join(tmp,'google-fixture.cjs')] });
+  bridge=await harness.startBridge({ cwd:tmp, token:'refdrag-isolated-token', stdio:['ignore','pipe','pipe'], nodeArgs:['--require',path.join(tmp,'openai-responses-fixture.cjs')] });
   base=bridge.base; child=bridge.child; port=bridge.port;
   const log=fs.createWriteStream(path.join(tmp,'bridge.log'));child.stdout.pipe(log);child.stderr.pipe(log);
   let browser,pass=0,fail=0;
   const check=(name,ok,detail='')=>{if(ok){pass++;console.log('  ✓ '+name);}else{fail++;console.error('  ✗ '+name+(detail?' —— '+detail:''));}};
   const api=async(p,body,auth=token)=>{const r=await fetch(base+'/api/'+p,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':auth,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});return {status:r.status,data:await r.json()};};
+  const OAUTH_REDIRECT=require('../alongside-openai-oauth.js').REDIRECT;
   try{
     await until(()=>fetch(base).then(r=>r.ok).catch(()=>false));
-    const login=await api('antigravity/login',{}),st=new URL(login.data.url).searchParams.get('state');
-    assert.equal((await api('antigravity/complete',{callback:'http://localhost:51121/oauth-callback?state='+st+'&code=refdrag-code'})).status,200);
+    const login=await api('openai-oauth/login',{}),st=new URL(login.data.url).searchParams.get('state');
+    assert.equal((await api('openai-oauth/complete',{callback:OAUTH_REDIRECT+'?state='+st+'&code=refdrag-code&client_id=dynamic_agent_client'})).status,200);
     browser=await harness.launchBrowser();
     const page=await browser.newPage({viewport:{width:1520,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
-    await tb(page,token);await page.addInitScript(()=>{localStorage.setItem('alongside.mode','quiet');localStorage.setItem('alongside.cfg',JSON.stringify({provider:'antigravity',model:'gemini-3.8-flash'}));});
+    await tb(page,token);await page.addInitScript(()=>{localStorage.setItem('alongside.mode','quiet');localStorage.setItem('alongside.cfg',JSON.stringify({provider:'openai-oauth',model:'gpt-5.5'}));});
     await page.goto(base,{waitUntil:'commit'});await tb.waitSettled(page);
     await page.evaluate(()=>setEditorHTML('<h1>拖拽入库</h1><p>正文占位。</p>'));
     await page.evaluate(()=>toolSaveNote(null,true));const uid=await page.evaluate(()=>state.noteUid);
@@ -94,22 +95,23 @@ const harness=require('./_harness');
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
 async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new Promise(r=>setTimeout(r,100));}throw new Error('Reference fixture condition timed out');}
 (async()=>{
-  /* 夹具/桥接走 harness：google-fixture 经 nodeArgs 预载进桥接进程（两阶段）。 */
+  /* 夹具/桥接走 harness：OpenAI Responses fixture 经 nodeArgs 预载进桥接进程（两阶段）。 */
   const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-references-' });
-  fs.copyFileSync(path.join(__dirname,'references-google-fixture.cjs'),path.join(tmp,'google-fixture.cjs'));
+  fs.copyFileSync(path.join(__dirname,'references-google-fixture.cjs'),path.join(tmp,'openai-responses-fixture.cjs'));
   const token='reference-isolated-token';
-  const bridge=await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'], nodeArgs:['--require',path.join(tmp,'google-fixture.cjs')] });
+  const bridge=await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'], nodeArgs:['--require',path.join(tmp,'openai-responses-fixture.cjs')] });
   const base=bridge.base, child=bridge.child;
   const h={ dir:tmp, close:async()=>{ if(child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await done;} fs.rmSync(tmp,{recursive:true,force:true}); } };
   let browser;
   const api=async(p,body,auth=token)=>{const r=await fetch(base+'/api/'+p,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':auth,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});return {status:r.status,data:await r.json()};};
+  const OAUTH_REDIRECT=require('../alongside-openai-oauth.js').REDIRECT;
   const check=s=>console.log('PASS: '+s);
   try{
-    const login=await api('antigravity/login',{}),state=new URL(login.data.url).searchParams.get('state');
-    assert.equal((await api('antigravity/complete',{callback:'http://localhost:51121/oauth-callback?state='+state+'&code=reference-code'})).status,200);
+    const login=await api('openai-oauth/login',{}),state=new URL(login.data.url).searchParams.get('state');
+    assert.equal((await api('openai-oauth/complete',{callback:OAUTH_REDIRECT+'?state='+state+'&code=reference-code&client_id=dynamic_agent_client'})).status,200);
     browser=await harness.launchBrowser();
     const page=await browser.newPage({viewport:{width:1520,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
-    await tb(page,token);await page.addInitScript(()=>{localStorage.setItem('alongside.mode','quiet');localStorage.setItem('alongside.cfg',JSON.stringify({provider:'antigravity',model:'gemini-3.8-flash'}));});
+    await tb(page,token);await page.addInitScript(()=>{localStorage.setItem('alongside.mode','quiet');localStorage.setItem('alongside.cfg',JSON.stringify({provider:'openai-oauth',model:'gpt-5.5'}));});
     await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
     await page.addInitScript(()=>localStorage.setItem('alongside.epub.mode','text'));
     await page.goto(base,{waitUntil:'commit'});await tb.waitSettled(page);
@@ -201,12 +203,12 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     };
     await send('看看这些参考资料');assert.match(await page.locator('#bThread').innerText(),/图片内容已经收到/);
     const bodies=()=>fs.readFileSync(path.join(tmp,'model-requests.jsonl'),'utf8').trim().split('\n').map(JSON.parse);
-    assert.ok(bodies()[0].request.contents.some(c=>c.parts.some(p=>p.inlineData?.data===PNG)));
-    assert.ok(bodies()[0].request.systemInstruction.parts[0].text.includes(book.id));
+    assert.ok(bodies()[0].input.some(item=>Array.isArray(item.content)&&item.content.some(p=>p.type==='input_image'&&p.image_url==='data:image/png;base64,'+PNG)));
+    assert.ok(bodies()[0].input.some(item=>(item.role==='system'||item.role==='developer')&&JSON.stringify(item).includes(book.id)));
     await send('读取工具图片 '+picture.id);assert.match(await page.locator('#bThread').innerText(),/读取工具把真实图片/);
-    assert.ok(bodies().some(b=>b.request.contents.some(c=>c.parts.some(p=>p.functionResponse?.parts?.some(i=>i.inlineData?.data===PNG)))));
+    assert.ok(bodies().some(b=>b.input.some(item=>item.type==='function_call_output'&&Array.isArray(item.output)&&item.output.some(p=>p.type==='input_image'&&p.image_url==='data:image/png;base64,'+PNG))));
     const messages=(await api('messages?session='+encodeURIComponent(await page.evaluate(()=>state.session)))).data.messages;
-    assert.ok(!JSON.stringify(messages).includes(PNG));check('direct upload and Pi-style READ images reach Gemini native parts, not text-only placeholders or history blobs');
+    assert.ok(!JSON.stringify(messages).includes(PNG));check('direct upload and READ images reach OpenAI Responses input_image parts, not text-only placeholders or history blobs');
     await send('阅读第二章 '+book.id);assert.match(await page.locator('#bThread').innerText(),/这一段谈的是相伴阅读/);
     const final=page.locator('.b-msg.ai').filter({hasText:'这一段谈的是相伴阅读'}).last();await final.locator('.reply-append button').click();
     await page.waitForFunction(()=>noteToMarkdown().includes('/#reference='));
@@ -310,9 +312,9 @@ const path2=require('node:path');
   let bridge, base, port, token, child;
   const harness=require('./_harness');
   const tmp=harness.fixtureDir({ kind:'full', prefix:'e2e-s-' });
-  fs.copyFileSync(path.join(harness.ROOT,'test/references-google-fixture.cjs'),path.join(tmp,'google-fixture.cjs'));
+  fs.copyFileSync(path.join(harness.ROOT,'test/references-google-fixture.cjs'),path.join(tmp,'openai-responses-fixture.cjs'));
   token='dbg-token';
-  bridge=await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'], nodeArgs:['--require',path.join(tmp,'google-fixture.cjs')] });
+  bridge=await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'], nodeArgs:['--require',path.join(tmp,'openai-responses-fixture.cjs')] });
   base=bridge.base; child=bridge.child; port=bridge.port; const errors=[];
   // 合成样本贴近真实形态：同段多命中（旧实现高亮不动）+ 粗体（渲染改写 offset）+ 行内链接
   const row={name:'搜索样本.md'};
@@ -397,21 +399,22 @@ const tinyPNG='data:image/png;base64,'+PNG;
   let bridge, base, port, token, child;
   const harness=require('./_harness');
   const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-reader-img-' });
-  fs.copyFileSync(path.join(__dirname,'references-google-fixture.cjs'),path.join(tmp,'google-fixture.cjs'));
+  fs.copyFileSync(path.join(__dirname,'references-google-fixture.cjs'),path.join(tmp,'openai-responses-fixture.cjs'));
   token='reader-img-token';
-  bridge=await harness.startBridge({ cwd:tmp, token:'reader-img-token', stdio:['ignore','pipe','pipe'], nodeArgs:['--require',path.join(tmp,'google-fixture.cjs')] });
+  bridge=await harness.startBridge({ cwd:tmp, token:'reader-img-token', stdio:['ignore','pipe','pipe'], nodeArgs:['--require',path.join(tmp,'openai-responses-fixture.cjs')] });
   base=bridge.base; child=bridge.child; port=bridge.port;
   const log=fs.createWriteStream(path.join(tmp,'bridge.log'));child.stdout.pipe(log);child.stderr.pipe(log);
   let browser,pass=0,fail=0;
   const check=(name,ok,detail='')=>{if(ok){pass++;console.log('  ✓ '+name);}else{fail++;console.error('  ✗ '+name+(detail?' —— '+detail:''));}};
   const api=async(p,body,auth=token)=>{const r=await fetch(base+'/api/'+p,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':auth,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});return {status:r.status,data:await r.json()};};
+  const OAUTH_REDIRECT=require('../alongside-openai-oauth.js').REDIRECT;
   try{
     await until(()=>fetch(base).then(r=>r.ok).catch(()=>false));
-    const login=await api('antigravity/login',{}),st=new URL(login.data.url).searchParams.get('state');
-    assert.equal((await api('antigravity/complete',{callback:'http://localhost:51121/oauth-callback?state='+st+'&code=reader-img-code'})).status,200);
+    const login=await api('openai-oauth/login',{}),st=new URL(login.data.url).searchParams.get('state');
+    assert.equal((await api('openai-oauth/complete',{callback:OAUTH_REDIRECT+'?state='+st+'&code=reader-img-code&client_id=dynamic_agent_client'})).status,200);
     browser=await harness.launchBrowser();
     const page=await browser.newPage({viewport:{width:1520,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
-    await tb(page,token);await page.addInitScript(()=>{localStorage.setItem('alongside.mode','quiet');localStorage.setItem('alongside.cfg',JSON.stringify({provider:'antigravity',model:'gemini-3.8-flash'}));});
+    await tb(page,token);await page.addInitScript(()=>{localStorage.setItem('alongside.mode','quiet');localStorage.setItem('alongside.cfg',JSON.stringify({provider:'openai-oauth',model:'gpt-5.5'}));});
     await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
     await page.goto(base,{waitUntil:'commit'});await tb.waitSettled(page);
     await page.evaluate(()=>setEditorHTML('<h1>阅读器图片</h1><p>占位正文。</p>'));
@@ -722,24 +725,25 @@ const harness=require('./_harness');
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
 async function until(fn){for(let i=0;i<200;i++){if(await fn())return;await new Promise(r=>setTimeout(r,100));}throw Error('PDF fixture timed out');}
 (async()=>{
-  /* 夹具/桥接走 harness：google-fixture 经 nodeArgs 预载进桥接进程（两阶段）。 */
+  /* 夹具/桥接走 harness：OpenAI Responses fixture 经 nodeArgs 预载进桥接进程（两阶段）。 */
   const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-pdf-' });
-  fs.copyFileSync(path.join(__dirname,'references-google-fixture.cjs'),path.join(tmp,'google-fixture.cjs'));
+  fs.copyFileSync(path.join(__dirname,'references-google-fixture.cjs'),path.join(tmp,'openai-responses-fixture.cjs'));
   const token='pdf-isolated-token';
-  const bridge=await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'], nodeArgs:['--require',path.join(tmp,'google-fixture.cjs')] });
+  const bridge=await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'], nodeArgs:['--require',path.join(tmp,'openai-responses-fixture.cjs')] });
   const base=bridge.base, child=bridge.child;
   const h={ dir:tmp, close:async()=>{ if(child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await done;} fs.rmSync(tmp,{recursive:true,force:true}); } };
   let browser;
   const api=async(p,body)=>{const r=await fetch(base+'/api/'+p,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});assert.equal(r.status,200,await r.clone().text());return r.json();};
+  const OAUTH_REDIRECT=require('../alongside-openai-oauth.js').REDIRECT;
   const check=s=>console.log('PASS: '+s);
   try{
-    const login=await api('antigravity/login',{}),state=new URL(login.url).searchParams.get('state');
-    await api('antigravity/complete',{callback:'http://localhost:51121/oauth-callback?state='+state+'&code=reference-code'});
+    const login=await api('openai-oauth/login',{}),state=new URL(login.url).searchParams.get('state');
+    await api('openai-oauth/complete',{callback:OAUTH_REDIRECT+'?state='+state+'&code=reference-code&client_id=dynamic_agent_client'});
     browser=await harness.launchBrowser();
     const context=await browser.newContext({viewport:{width:1500,height:1000}}),page=await context.newPage(),errors=[],remote=[];
     page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')console.log('BROWSER: '+m.text());});
     await context.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>{remote.push(r.request().url());r.abort();});
-    await tb(page,token);await page.addInitScript(()=>localStorage.setItem('alongside.cfg',JSON.stringify({provider:'antigravity',model:'gemini-3.8-flash'})));
+    await tb(page,token);await page.addInitScript(()=>localStorage.setItem('alongside.cfg',JSON.stringify({provider:'openai-oauth',model:'gpt-5.5'})));
     await page.goto(base,{waitUntil:'commit'});await tb.waitSettled(page);
     await page.evaluate(()=>setEditorHTML('<h1>PDF 共读验收</h1><p>我自己的文字，不应被上传和阅读改动。</p>'));
     await page.evaluate(()=>toolSaveNote(null,true));const uid=await page.evaluate(()=>state.noteUid),before=await page.evaluate(()=>noteToMarkdown());
@@ -784,14 +788,14 @@ async function until(fn){for(let i=0;i<200;i++){if(await fn())return;await new P
     const textOnly=await tool({id:ref.id,page:1,visual:false});assert.equal(textOnly.ok,true);assert.equal(textOnly.imageContent,undefined);assert.match(textOnly.blocks[0].text,/LEFT COLUMN/);
     for(const args of [{page:0},{page:3},{page:1.5},{page:1,visual:'yes'},{page:1,crop:{x:0.8,y:0,width:0.8,height:1}},{page:1,visual:false,crop:{x:0,y:0,width:1,height:1}}])assert.equal((await tool({id:ref.id,...args})).ok,false);
     const bodies=fs.readFileSync(path.join(tmp,'model-requests.jsonl'),'utf8').trim().split('\n').map(JSON.parse);
-    assert.ok(!bodies[0].request.contents.some(c=>c.parts.some(p=>p.inlineData)),'reference alone is catalog, not a book image dump');
-    const reads=bodies.flatMap(b=>b.request.contents.flatMap(c=>c.parts.filter(p=>p.functionResponse?.response?.page===2)));
-    assert.ok(reads.some(p=>p.functionResponse.parts?.[0].inlineData.mimeType==='image/jpeg'));
-    assert.ok(reads.some(p=>p.functionResponse.response.crop));
+    assert.ok(!bodies[0].input.some(item=>Array.isArray(item.content)&&item.content.some(p=>p.type==='input_image')),'reference alone is catalog, not a book image dump');
+    const reads=bodies.flatMap(b=>b.input.filter(item=>item.type==='function_call_output').map(item=>item.output));
+    assert.ok(reads.some(output=>Array.isArray(output)&&output.some(p=>p.type==='input_image'&&/^data:image\/jpeg/.test(p.image_url))));
+    assert.ok(reads.some(output=>Array.isArray(output)&&output.some(p=>p.type==='input_text'&&/"crop"/.test(p.text))));
     const messages=(await api('messages?session='+encodeURIComponent(await page.evaluate(()=>state.session)))).messages;
     assert.ok(!JSON.stringify(messages).includes('data:image/jpeg'));assert.ok(!JSON.stringify(messages).includes('/9j/'));
     const reply=page.locator('.b-msg.ai').filter({hasText:'第 2 页局部图像'}).last();await reply.locator('.reference-source').click();await page.waitForFunction(()=>document.querySelector('#readerLocation').textContent==='第 2 / 2 页');
-    assert.equal(await page.evaluate(()=>noteToMarkdown()),before);check('model tool reads one page/crop as native Gemini image; image bytes absent from history; source returns to that page');
+    assert.equal(await page.evaluate(()=>noteToMarkdown()),before);check('model tool reads one page/crop as Responses input_image; image bytes absent from history; source returns to that page');
     const mobile=await context.newPage();await tb(mobile,token);await mobile.setViewportSize({width:390,height:844});await mobile.goto(base+'/#reference='+ref.id+'&chapter=1&block=0',{waitUntil:'commit'});await tb.waitSettled(mobile);
     await mobile.waitForSelector('.reader-pdf-canvas');if(await mobile.locator('#minBtn').isVisible())await mobile.locator('#minBtn').click();
     await harness.assertNoHorizontalOverflow(mobile,{label:'no horizontal overflow'});await mobile.screenshot({path:path.join(tmp,'pdf-mobile.png'),fullPage:true});await mobile.close();
@@ -817,24 +821,25 @@ const harness=require('./_harness');
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
 async function until(fn){for(let i=0;i<200;i++){if(await fn())return;await new Promise(r=>setTimeout(r,100));}throw Error('EPUB fixture timed out');}
 (async()=>{
-  /* 夹具/桥接走 harness：google-fixture 经 nodeArgs 预载进桥接进程（两阶段）。
+  /* 夹具/桥接走 harness：OpenAI Responses fixture 经 nodeArgs 预载进桥接进程（两阶段）。
      oauth 等待由 startBridge 的 waitForBridge 完成，无需 until 轮询首帧。 */
   const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-epub-' });
-  fs.copyFileSync(path.join(__dirname,'references-google-fixture.cjs'),path.join(tmp,'google-fixture.cjs'));
+  fs.copyFileSync(path.join(__dirname,'references-google-fixture.cjs'),path.join(tmp,'openai-responses-fixture.cjs'));
   const token='epub-isolated-token';
-  const bridge=await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'], nodeArgs:['--require',path.join(tmp,'google-fixture.cjs')] });
+  const bridge=await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'], nodeArgs:['--require',path.join(tmp,'openai-responses-fixture.cjs')] });
   const base=bridge.base, child=bridge.child;
   const h={ dir:tmp, close:async()=>{ if(child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await done;} fs.rmSync(tmp,{recursive:true,force:true}); } };
   let browser;
   const api=async(p,body)=>{const r=await fetch(base+'/api/'+p,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});assert.equal(r.status,200,await r.clone().text());return r.json();};
+  const OAUTH_REDIRECT=require('../alongside-openai-oauth.js').REDIRECT;
   const check=s=>console.log('PASS: '+s);
   try{
-    const login=await api('antigravity/login',{}),oauthState=new URL(login.url).searchParams.get('state');await api('antigravity/complete',{callback:'http://localhost:51121/oauth-callback?state='+oauthState+'&code=reference-code'});
+    const login=await api('openai-oauth/login',{}),oauthState=new URL(login.url).searchParams.get('state');await api('openai-oauth/complete',{callback:OAUTH_REDIRECT+'?state='+oauthState+'&code=reference-code&client_id=dynamic_agent_client'});
     browser=await harness.launchBrowser();
     const context=await browser.newContext({viewport:{width:1500,height:1000}}),page=await context.newPage(),errors=[],remote=[];
     page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')console.log('BROWSER: '+m.text().slice(0,200));});
     await context.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>{remote.push(r.request().url());r.abort();});
-    await tb(page,token);await page.addInitScript(()=>localStorage.setItem('alongside.cfg',JSON.stringify({provider:'antigravity',model:'gemini-3.8-flash'})));
+    await tb(page,token);await page.addInitScript(()=>localStorage.setItem('alongside.cfg',JSON.stringify({provider:'openai-oauth',model:'gpt-5.5'})));
     await page.goto(base,{waitUntil:'commit'});await tb.waitSettled(page);await page.evaluate(()=>setEditorHTML('<h1>EPUB 共读验收</h1><p>书在旁边，自己的笔记仍由自己写。</p>'));await page.evaluate(()=>toolSaveNote(null,true));
     const uid=await page.evaluate(()=>state.noteUid),before=await page.evaluate(()=>noteToMarkdown());
     const upload=async(name,bytes)=>{await page.locator('#referenceFile').setInputFiles({name,mimeType:'application/epub+zip',buffer:bytes});await page.waitForFunction(()=>document.querySelector('#referenceStatus').textContent.includes('已放在这里'),null,{timeout:30000});return (await api('references?note_uid='+uid)).references.find(x=>x.name===name);};
@@ -876,12 +881,12 @@ async function until(fn){for(let i=0;i<200;i++){if(await fn())return;await new P
     const catalog=await tool({id:ref.id,chapter:0});assert.equal(catalog.images.length,3);assert.equal(catalog.imageContent,undefined);
     const svg=await tool({id:ref.id,chapter:0,image_index:1});assert.equal(svg.ok,true);assert.match(svg.imageContent.image_url.url,/^data:image\/jpeg/);
     assert.equal((await tool({id:ref.id,chapter:0,image_index:2})).ok,false,'remote image blocked');assert.equal((await tool({id:ref.id,chapter:0,image_index:-1})).ok,false);assert.equal((await tool({id:ref.id,chapter:0,image_index:99})).ok,false);
-    const bodies=fs.readFileSync(path.join(tmp,'model-requests.jsonl'),'utf8').trim().split('\n').map(JSON.parse);assert.ok(bodies.some(b=>b.request.contents.some(c=>c.parts.some(p=>p.functionResponse?.parts?.[0].inlineData.mimeType==='image/jpeg'))));
+    const bodies=fs.readFileSync(path.join(tmp,'model-requests.jsonl'),'utf8').trim().split('\n').map(JSON.parse);assert.ok(bodies.some(b=>b.input.some(item=>item.type==='function_call_output'&&Array.isArray(item.output)&&item.output.some(p=>p.type==='input_image'&&/^data:image\/jpeg/.test(p.image_url)))));
     const messages=(await api('messages?session='+encodeURIComponent(await page.evaluate(()=>state.session)))).messages;assert.ok(!JSON.stringify(messages).includes('/9j/'));
     const reply=page.locator('.b-msg.ai').filter({hasText:'已读取 EPUB 书中插图'}).last();await reply.locator('.reference-source').click();await settled();assert.equal(await frame().locator('[data-epub-image="0"]').count(),1);
     await page.locator('#readerClose').click();await page.waitForFunction(()=>document.querySelector('#referenceReader').hidden);   /* 浮窗在聊天气泡上层（z47）：先收起再操作回复按钮 */
     await reply.locator('.reply-append button').click();await page.waitForFunction(()=>noteToMarkdown().includes('&image=0'));await page.evaluate(()=>toolSaveNote(null,true));
-    check('EPUB catalog is not an image dump; explicit image READ reaches Gemini and citations carry illustration identity');
+    check('EPUB catalog is not an image dump; explicit image READ reaches Responses and citations carry illustration identity');
     if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();
     const legacy=await upload('旧书.epub',zip(epubEntries()));
     // Simulate a real pre-feature persisted reading index without metadata.

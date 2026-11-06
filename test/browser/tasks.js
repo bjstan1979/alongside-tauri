@@ -17,7 +17,7 @@ defineDomain(module, { browser: true }, {
 /* ═══ tasks ═══════════════════════════════════════════════════════ */
 "tasks": { origin: "regression-tasks.js", run: (require, __dirname, __filename) => {
 'use strict';
-// Isolated database and synthetic Google network; real browser, adapter and worker.
+// Isolated database and deterministic OpenAI Responses double; real browser, adapter and worker.
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=require('./_tb');
 const harness=require('./_harness');
@@ -38,6 +38,7 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
   }
   async function stop(){if(child&&child.exitCode===null){const exit=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await exit;}}
   const api=async(p,body,auth=token)=>{const r=await fetch(base+'/api/'+p,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':auth,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});return {status:r.status,data:await r.json()};};
+  const OAUTH_REDIRECT=require('../alongside-openai-oauth.js').REDIRECT;
   const check=s=>console.log('PASS: '+s);
   /* 238b7c6 把「执行与资料权限」收进折叠区：触碰其中字段前按用户路径展开一次。 */
   const openTaskOptions=async()=>{
@@ -47,18 +48,33 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
   };
   try{
     await start();
-    const login=await api('antigravity/login',{}),state=new URL(login.data.url).searchParams.get('state');
-    assert.equal((await api('antigravity/complete',{callback:'http://localhost:51121/oauth-callback?state='+state+'&code=task-code'})).status,200);
+    const login=await api('openai-oauth/login',{}),state=new URL(login.data.url).searchParams.get('state');
+    assert.equal((await api('openai-oauth/complete',{callback:OAUTH_REDIRECT+'?state='+state+'&code=task-code&client_id=dynamic_agent_client'})).status,200);
     browser=await harness.launchBrowser();const context=await browser.newContext({viewport:{width:1520,height:1000}});
-    const openPage=async()=>{const p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));await tb(p,token);await p.addInitScript(()=>{localStorage.setItem('alongside.mode','quiet');localStorage.setItem('alongside.cfg',JSON.stringify({provider:'antigravity',model:'gemini-test'}));});await p.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());await p.goto(base,{waitUntil:'commit'});await tb.waitSettled(p);return p;};
+    const openPage=async()=>{const p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));await tb(p,token);await p.addInitScript(()=>{localStorage.setItem('alongside.mode','quiet');localStorage.setItem('alongside.cfg',JSON.stringify({provider:'openai-oauth',model:'gpt-5.5'}));});await p.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());await p.goto(base,{waitUntil:'commit'});await tb.waitSettled(p);return p;};
     page=await openPage();await page.evaluate(()=>setEditorHTML('<h1>共读研究</h1><p>我继续写我的笔记。</p>'));await page.evaluate(()=>toolSaveNote(null,true));
     const uid=await page.evaluate(()=>state.noteUid),before=await page.evaluate(()=>noteToMarkdown()),session=await page.evaluate(()=>state.session);
     const originalMessages=(await api('messages?session='+encodeURIComponent(session))).data.messages;
     await page.locator('#referenceFile').setInputFiles({name:'共读材料.md',mimeType:'text/markdown',buffer:Buffer.from('# 共读材料\n\n阅读使我们获得新的理解。')});await page.waitForFunction(()=>document.querySelector('#referenceStatus').textContent.includes('已放在这里'));
     if(await page.locator('#orb').isVisible())await page.locator('#orb').click();
     await page.locator('#agreementBtn').click();await page.locator('#agreementTasks').click();if(await page.locator('#minBtn').isVisible())await page.locator('#minBtn').click();await page.locator('#taskNew').click();
-    await page.locator('#taskForm [name=model]').selectOption('gemini-test');await page.locator('#taskForm [name=title]').fill('读书调研');await page.locator('#taskForm [name=instruction]').fill('task-wait 阅读材料，整理一份报告');
+    await page.locator('#taskForm [name=model]').selectOption('gpt-5.5');await page.locator('#taskForm [name=title]').fill('读书调研');await page.locator('#taskForm [name=instruction]').fill('task-wait 阅读材料，整理一份报告');
     await openTaskOptions();assert.match(await page.locator('#taskForm details.task-options > summary').first().innerText(),/执行与资料权限/);
+    /* Regression (2026-11-06): the form is a flex column, so collapsed <details>
+       were squashed to ~30px. The number inputs stayed "visible" but were clipped by
+       overflow, so users could not change any execution-budget field. */
+    {
+      const budget=page.locator('#taskForm details.task-history').first();
+      await budget.locator('summary').click();
+      await page.waitForFunction(()=>document.querySelector('#taskForm details.task-history')?.open===true);
+      assert.ok(await budget.evaluate(e=>e.getBoundingClientRect().height)>200,'budget block keeps its expanded height');
+      for(const [name,value] of [['minutes','7'],['rounds','5'],['tools','9'],['tokens','4096']]){
+        const input=page.locator('#taskForm [name='+name+']');
+        await input.scrollIntoViewIfNeeded();await input.click();await input.fill(value);
+        assert.equal(await input.inputValue(),value,name+' budget field is editable');
+      }
+      await budget.locator('summary').click();
+    }
     assert.equal(await page.locator('#taskReferences input:checked').count(),0);
     assert.equal(await page.locator('#taskReferences input').first().isVisible(),false,'资料选择默认收起');
     await page.locator('#taskReferences summary').click();await page.locator('#taskReferences input').first().check();
@@ -158,7 +174,7 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
     assert.equal(await page.evaluate(()=>noteToMarkdown()),before);assert.equal((await api('messages?session='+encodeURIComponent(session))).data.messages.length,originalMessages.length);
     check('editable zoned daily/weekly schedules, pause/resume, explicit inherited follow-up, immutable lineage and safe periodic diff');
     await page.close();
-    const create=async(extra={})=>(await api('tasks',{note_uid:uid,title:'后台验证',instruction:'报告',reference_ids:[],model:'gemini-test',effort:'',web:false,...extra})).data;
+    const create=async(extra={})=>(await api('tasks',{note_uid:uid,title:'后台验证',instruction:'报告',reference_ids:[],model:'gpt-5.5',effort:'',web:false,...extra})).data;
     const scheduled=await create({due_at:Date.now()+5000});await stop();await start();await until(async()=>(await api('tasks/run?id='+scheduled.run_id)).data.status==='completed');
     const stopped=await create({instruction:'task-stop'});await until(async()=>(await api('tasks/run?id='+stopped.run_id)).data.report.includes('整理'));await api('tasks/cancel',{id:stopped.run_id});await until(async()=>(await api('tasks/run?id='+stopped.run_id)).data.status==='cancelled');assert.equal((await api('tasks/run?id='+stopped.run_id)).data.reference_id,null);
     const interrupted=await create({instruction:'task-stop'});await until(async()=>(await api('tasks/run?id='+interrupted.run_id)).data.report.includes('整理'));
@@ -253,7 +269,7 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
 // ④ write_wake_page 的 audio 参数把命令生成的音频经 /images/ 长期媒体管道入库，
 //    追加 BN 原生 audio 块到专属页——用户打开笔记即可播放，不依赖临时工作区；
 // ⑤ 独立后台执行者(background)看不到命令工具。
-// 真实浏览器 + 真实 bridge + 真实子进程（写 wav 的 node 脚本），合成 Google 网络。
+// 真实浏览器 + 真实 bridge + 真实子进程（写 wav 的 node 脚本），本地 OpenAI Responses 夹具。
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=require('./_tb');
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
@@ -284,16 +300,17 @@ function makeWav(){
     const log=fs.createWriteStream(path.join(tmp,'bridge.log'),{flags:'a'});child.stdout.pipe(log);child.stderr.pipe(log);
   }
   const api=async(p,body,auth=token)=>{const r=await fetch(base+'/api/'+p,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':auth,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});return {status:r.status,data:await r.json()};};
+  const OAUTH_REDIRECT=require('../alongside-openai-oauth.js').REDIRECT;
   const check=s=>console.log('PASS: '+s);
   try{
     await start();   /* startBridge 已用本夹具 token 校验就绪 */
-    const login=await api('antigravity/login',{}),state=new URL(login.data.url).searchParams.get('state');
-    await api('antigravity/complete',{callback:'http://localhost:51121/oauth-callback?state='+state+'&code=wake-voice-code'});
+    const login=await api('openai-oauth/login',{}),state=new URL(login.data.url).searchParams.get('state');
+    await api('openai-oauth/complete',{callback:OAUTH_REDIRECT+'?state='+state+'&code=wake-voice-code&client_id=dynamic_agent_client'});
     browser=await harness.launchBrowser();
     const context=await browser.newContext({viewport:{width:1520,height:1000}});
     const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
     await tb(page,token);
-    await page.addInitScript(()=>{localStorage.setItem('alongside.mode','quiet');localStorage.setItem('alongside.cfg',JSON.stringify({provider:'antigravity',model:'gemini-test'}));});
+    await page.addInitScript(()=>{localStorage.setItem('alongside.mode','quiet');localStorage.setItem('alongside.cfg',JSON.stringify({provider:'openai-oauth',model:'gpt-5.5'}));});
     await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
     await page.goto(base,{waitUntil:'commit'});await tb.waitSettled(page);
     await page.evaluate(()=>setEditorHTML('<h1>凌晨信笺</h1><p>大豆包的留言本。</p>'));
@@ -314,7 +331,7 @@ function makeWav(){
     const gate={note_uid:uid,session,client_id:windowId};
     await api('tasks/foreground',{...gate,action:'release'}).catch(()=>{});
     await page.close();
-    const create=await api('tasks',{note_uid:uid,title:'凌晨信笺',instruction:'留一段语音信笺',reference_ids:[],model:'gemini-test',effort:'',web:false,execution_mode:'wake',due_at:null});
+    const create=await api('tasks',{note_uid:uid,title:'凌晨信笺',instruction:'留一段语音信笺',reference_ids:[],model:'gpt-5.5',effort:'',web:false,execution_mode:'wake',due_at:null});
     assert.equal(create.status,200,JSON.stringify(create).slice(0,300));
     const runNow=await api('tasks/run',{id:create.data.id});
     assert.equal(runNow.status,200,JSON.stringify(runNow).slice(0,300));
@@ -334,7 +351,7 @@ function makeWav(){
     assert.equal(bin.status,200);assert.equal((await bin.arrayBuffer()).byteLength,makeWav().length);
     /* 前端打开专属页能播 */
     const page2=await context.newPage();page2.on('pageerror',e=>errors.push(e.message));
-    await tb(page2,token);await page2.addInitScript(()=>{localStorage.setItem('alongside.mode','quiet');localStorage.setItem('alongside.cfg',JSON.stringify({provider:'antigravity',model:'gemini-test'}));});
+    await tb(page2,token);await page2.addInitScript(()=>{localStorage.setItem('alongside.mode','quiet');localStorage.setItem('alongside.cfg',JSON.stringify({provider:'openai-oauth',model:'gpt-5.5'}));});
     await page2.goto(base,{waitUntil:'commit'});await tb.waitSettled(page2);
     const loadMsg=await page2.evaluate(({u,w})=>toolLoadNote(u,w),{u:uid,w:note.wake_page_id});
     console.log('   toolLoadNote →',String(loadMsg).slice(0,80));

@@ -22,7 +22,7 @@ function noteUid(dateValue) {
 const { ensureBookshelves, ensureBookshelfSessions, normalizeBookshelfTitles } = require('./alongside-bookshelves.js');
 const { createPages } = require('./alongside-pages.js');
 const { createSecrets } = require('./alongside-secrets.js');
-const { createAntigravity } = require('./alongside-antigravity.js');
+const { createOpenAIOAuth } = require('./alongside-openai-oauth.js');
 const { createLLM } = require('./alongside-llm.js');
 const createWebSearch = require('./alongside-bridge-web.js');
 const { installReferences } = require('./alongside-references.js');
@@ -36,7 +36,7 @@ const db = require('./alongside-bridge-schema.js')({
   DB_PATH, DATA, ROOT, IMG_DIR, noteUid, ensureBookshelves, ensureBookshelfSessions, normalizeBookshelfTitles, log,
 });
 const secrets = createSecrets({ root: DATA, log });
-const antigravity = createAntigravity({ root: DATA });
+const antigravity = createOpenAIOAuth({ root: DATA });
 const { webSearch } = createWebSearch({ db, ROOT, secrets });
 const { saveDataUrlImage } = createMedia({ db, IMG_DIR });
 const pages = createPages(db);

@@ -21,7 +21,7 @@
 - [测试指南](../test/README.md)：分层、目标语法、隔离、共享浏览器及新增套件。
 - [测试重构验证报告](test-refactor-verification.md)：验证工作补齐的新旧逐套件对照、开关结果、失败归因与未执行项；本索引不声明全量验证通过。
 - [宿主模块](host-modules.md)、[结构化持久化](structured-persistence.md)、[编辑架构](workspace-edit-architecture.md)、[上下文完整性](context-integrity.md)。
-- [多页提案](multi-page-proposals.md)、[回复朗读](reply-readout.md)、[Google OAuth](antigravity.md)、[HTTPS](https.md)。
+- [多页提案](multi-page-proposals.md)、[回复朗读](reply-readout.md)、[OpenAI OAuth](OpenAI-OAuth.md)、[HTTPS](https.md)。
 - [产品叙事](product-narrative.md)、[产品方向](product-direction.md)、[参与模式](companion-modes.md)、[设计决策](design-decisions.md)。
 - [来路](history-browser.md)、[生命周期](note-lifecycle-design.md)、[资料共读](reference-reading.md)、[后台任务](planned-tasks.md)、[后台发酵](cognitive-fermentation.md)。
 - [数据保护](data-protection.md)、[性能基线](perf-baseline.md)、[分发安全](distribution-security-review.md)、[Windows 桌面](desktop-windows.md)、[依赖升级](upgrade-policy.md)。

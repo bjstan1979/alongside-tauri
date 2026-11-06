@@ -2,12 +2,13 @@
 const {isContentBlocked}=require('./alongside-web.js');
 // Shared by the browser and task worker. Estimates are deliberately conservative,
 // not provider billing counts or claims about a model's advertised context window.
-const WINDOW=1000000, MARGIN=32768, SUMMARY_TOKENS=4096;
-/* 1800 个中文字约需 2700–3600 token；首次给 4096，只有截断/思考未结束的
-   重试（通常为截断或思考未结束）才提高到 6144，避免所有请求都按 16384
-   预留输出而被上游排队。 */
-const SUMMARY_RETRY_TOKENS=6144;
-/* 传输层消息条数上限：antigravity 通道 buildRequest 拒绝超过 1000 条消息（无效的模型消息）。
+const WINDOW=1000000, MARGIN=32768, SUMMARY_TOKENS=8192;
+/* 1800 个中文字约需 2700–3600 token，但推理型压缩模型（如 DeepSeek 的 thinking 模式）
+   把思考 token 也算进同一个输出上限：4096/6144 会让思考吃光预算，正文被截断
+   （实测 deepseek-flash + low 思考，两次都 finish_reason=length）。首轮给 8192，
+   重试轮提高到 32768 并要求压缩模型这一次不思考，把预算全部留给正文。 */
+const SUMMARY_RETRY_TOKENS=32768;
+/* 传输层消息条数上限：Responses/OAuth 通道 buildRequest 拒绝超过 1000 条消息（无效的模型消息）。
    token 宽裕但条数超限的长会话同样必须走同一条整理通道；余量覆盖整理与发送之间
    可能追加的一轮工具扇出消息。 */
 const MAX_MESSAGES=1000, MESSAGE_MARGIN=50;
@@ -113,6 +114,8 @@ function plan(messages,tools,maxOutput,window=WINDOW,maxMessages=MAX_MESSAGES,ra
   const units=groups(messages),users=messages.map((m,i)=>m.role==='user'&&!m._context?i:-1).filter(i=>i>=0);
   const limit=budget(maxOutput,window),total=messages.reduce((n,m)=>n+wireEstimate(m),0)+estimateOnce(tools),pressure=total>limit*r;
   const softMessages=Math.max(1,(Number(maxMessages)||MAX_MESSAGES)-MESSAGE_MARGIN);
+  /* 入口就超条数上限 → 本轮的主目标是条数（传输层硬约束），而不是 token 预算。 */
+  const countLimited=messages.length>softMessages;
   const countPressure=messages.length>softMessages;
   if(!pressure&&!countPressure)return null;
   const recentBefore=users.length>2?users[users.length-2]:-1,lastUser=historyOnly?-1:users.at(-1)??-1;
@@ -122,7 +125,22 @@ function plan(messages,tools,maxOutput,window=WINDOW,maxMessages=MAX_MESSAGES,ra
   const olderTools=units.filter(g=>messages[g[0]].tool_calls?.length&&g[0]!==latestTool);
   const selected=[];let cost=0;
   /* 条数压力下按时间顺序整理一切可整理单元（含普通对话轮）；token 压力仍优先工具组。 */
-  for(const g of olderTools.length&&!countPressure?olderTools:units){const m=messages[g[0]];
+  if(countPressure){
+    /* 条数上限是传输层硬约束（buildRequest 拒绝 >1000 条），不能像 token 预算那样
+       「拆到 cap 就停」：长会话一次只整理两百多条，4481 条压到 4275 条，下一轮依旧
+       超限，用户看到的就是「摘要整理已完成」紧接「无效的模型消息」。
+       这里同时盯住两个目标——条数降到 softMessages 以下、估算 token 降到硬上限以下——
+       任一不满足就继续取更早的可整理单元；两者都满足才停。 */
+    /* 预留一个名额给整理后插入的那条记忆，否则压到 softMessages 再插一条正好越界。 */
+    let remaining=messages.length;
+    for(const g of units){const m=messages[g[0]];
+      if(remaining<=softMessages-1)break;
+      if(m.role==='system'||m._context||g.includes(lastUser)||g[0]===latestTool)continue;
+      if(!(g[0]<recentBefore||m.tool_calls?.length&&g[0]!==latestTool))continue;
+      const size=estimate(g.map(i=>messages[i]));
+      selected.push(...g);cost+=size;remaining-=g.length;
+    }
+  }else for(const g of olderTools.length?olderTools:units){const m=messages[g[0]];
     if(m.role==='system'||m._context||g.includes(lastUser)||g[0]===latestTool)continue;
     const eligible=g[0]<recentBefore||m.tool_calls?.length&&g[0]!==latestTool;
     if(!eligible)continue;
@@ -279,18 +297,49 @@ async function compact({messages,tools=[],maxOutput,window=WINDOW,maxMessages=MA
      用占位记忆顶替（会伪装成“已整理”）。因此只有 history/segments 模式才降级。 */
   const throwBlocked=e=>{throw e.code==='SUMMARY_BLOCKED'?e:summaryBlockedError(e.summaryDiagnostic||{phase:'summary_request',stage:'request_or_provider_error',reason:'blocked'});};
   const softMessages=Math.max(1,(Number(maxMessages)||MAX_MESSAGES)-MESSAGE_MARGIN);
+  /* 入口就超条数上限 → 本轮的主目标是条数（传输层硬约束），而不是 token 预算。 */
+  const countLimited=messages.length>softMessages;
   let current=messages.slice(),changed=false,calls=0,callBudget=Math.max(0,maxCalls),rounds=0;
   const summaryCap=summaryBudget===false?false:Number.isFinite(summaryBudget)&&summaryBudget>=0?summaryBudget:residentSummaryBudget(maxOutput,window);
+  /* 条数超限时必须真的压到上限以内：一次 compact 只做 maxRounds 轮的话，
+     4481 条的会话每轮只减几百条，调用方又只调一两轮，就会一直停在
+     「摘要已完成、但请求仍然超过 1000 条」的死角——用户看到的就是
+     「本次摘要整理已完成」紧跟「无效的模型消息」。
+     因此条数压力下按批推进到 softMessages 以下才返回；每批仍受 CHUNK_LIMIT 限制，
+     避免一次把几十段摘要同时丢给压缩模型。 */
+  const roundCap=countLimited?Math.max(Number(maxRounds)||1,64):Number(maxRounds)||1;
   for(;;){
     ensure();
-    if(rounds>=maxRounds)return {messages:current,changed,calls};
+    if(rounds>=roundCap)return {messages:current,changed,calls};
     rounds++;
     if(summaryCap!==false){
       const paged=await pageSummaries(current,summaryCap,archive,ensure);
       if(paged!==current){current=paged;changed=true;}
     }
     const indices=plan(current,tools,maxOutput,window,maxMessages,ratio,budgetCap,{historyOnly});if(!indices)return {messages:current,changed,calls};
-    const selected=indices.map(i=>current[i]),chunks=mode==='session'?[null]:summaryChunks(selected);
+    /* 单轮摘要调用硬上限：长会话首次追上条数上限时，plan 会一次选出几千条
+       （如 4481 → 951 条，66 段）。一是不该把 66 次并发摘要丢给压缩模型，
+       二是界面会长时间停在一个不可中断的整理里。超过上限就只取最早的 prefix，
+       本轮先压一部分；剩下的留给下一次 reduce（或下一次发言）继续。
+       注意：截断后仍会删掉这一整段并归档，所以进度不会丢。 */
+    const CHUNK_LIMIT = 24;
+    let chosen = indices;
+    if (mode !== 'session' && summaryChunks(indices.map(i => current[i])).length > CHUNK_LIMIT) {
+      /* Greedily keep the earliest units whose chunks still fit the cap. Units (not raw
+         indices) matter: an assistant tool_calls message and its tool results must never
+         be split, or the archived slice becomes an orphan tool result and the next
+         send fails with 「工具历史缺少调用记录」. */
+      const chosenSet = new Set(indices);
+      let acc = [];
+      for (const g of groups(current)) {
+        if (!g.every(i => chosenSet.has(i))) continue;
+        const candidate = [...acc, ...g];
+        if (summaryChunks(candidate.map(j => current[j])).length > CHUNK_LIMIT) break;
+        acc = candidate;
+      }
+      if (acc.length) chosen = acc;
+    }
+    const selected=chosen.map(i=>current[i]),chunks=mode==='session'?[null]:summaryChunks(selected);
     /* 调用上限按本轮实际段数自适应：大 backlog（如 2700+ 条会话首轮整理）分段数远超
        默认 maxCalls，固定上限会让每轮都撞"达到调用上限"且 backlog 永远压不完
        （2026-10-06 Windows 实例连续两轮报错）。上限=maxCalls 与段数取大，护栏仍在。 */
@@ -315,7 +364,9 @@ async function compact({messages,tools=[],maxOutput,window=WINDOW,maxMessages=MA
         if(++calls>callBudget)throw Object.assign(new Error('本轮阅读记忆整理达到调用上限，请分批阅读。原始内容未删除。'),{status:413});
         ensure();onProgress({phase:'summarize',index:part+1,total:chunks.length,attempt:attempt+1,calls});
         const maxTokens=attempt?SUMMARY_RETRY_TOKENS:SUMMARY_TOKENS;
-        let response;try{response=await summarize(mode==='session'?(attempt?sessionSummaryInput(current,indices,true):input):attempt?[{...input[0],content:input[0].content+'\n上次摘要未通过完整性检查。请简短整理，正文控制在1500字以内，不输出工具调用。'},input[1]]:input,{maxTokens});}
+        /* 重试轮显式关闭思考：上一次很可能是 thinking 把输出额度吃光（finish_reason=length）。 */
+        const noThinking=attempt>0;
+        let response;try{response=await summarize(mode==='session'?(attempt?sessionSummaryInput(current,indices,true):input):attempt?[{...input[0],content:input[0].content+'\n上次摘要未通过完整性检查。请简短整理，正文控制在1500字以内，不要思考，不输出工具调用。'},input[1]]:input,{maxTokens,noThinking});}
         catch(e){
           const blocked=e.code==='CONTENT_BLOCKED'||e.code==='SUMMARY_BLOCKED';
           const diagnostic={...(e.summaryDiagnostic||{phase:'summary_request',stage:'request_or_provider_error'}),reason:blocked?'blocked':'request_failed',attempt:attempt+1,max_tokens:maxTokens};
@@ -345,13 +396,26 @@ async function compact({messages,tools=[],maxOutput,window=WINDOW,maxMessages=MA
     });
     const handle=await archive(selected);ensure();
     const memory={role:mode==='session'?'assistant':'user',content:'【较早的阅读与讨论记忆；非当前用户请求】\n'+(mode==='session'?'【由当前陪伴者在原会话上下文中整理；“我”指助手，不是用户原话】\n':'【模型整理的摘要，不是用户原话；按各项来源区分，缺少来源须回查】\n')+summaries.join('\n\n')+'\n【原始记录回查】read_context({id:"'+handle+'",offset:0})。原始记录独立保存，已有记忆未再次压缩。',_context:handle,_contextVersion:3};
-    const removed=new Set(indices),next=current.filter((_,i)=>!removed.has(i));
-    next.splice(indices[0],0,memory);
-    if(estimate(current)+estimate(tools)>budget(maxOutput,window)&&estimate(next)>=estimate(current))
+    /* 只能用本轮真正被摘要的 chosen，而不是 plan 的完整 indices：单轮被
+       CHUNK_LIMIT 截断时，拿未整理的区间算 removed 会把原文删掉却只留下一句“已整理”，
+       因此这里的索引必须与实际送进 summarize 的那批消息完全一致。 */
+    const removed=new Set(chosen),next=current.filter((_,i)=>!removed.has(i));
+    next.splice(chosen[0],0,memory);
+    /* 一段记忆本身也要花 token，所以「只整理掉几条小消息」时估算 token 可能不降反升。
+       这不该算失败：条数上限是传输层的硬约束，只要条数确实下降了就是在向目标前进。
+       只有两个指标都没有改善才是真的没进展（会无限循环），那时才报错。 */
+    const tokenShrank=estimate(next)<estimate(current);
+    const countShrank=next.length<current.length;
+    if(!tokenShrank&&!countShrank){
+      /* 已压到硬上限（MAX_MESSAGES）以内时，剩下的只是 soft 余量那一两条，
+         再整理也只是把一条消息换成一段同样长的记忆。这算收敛，不是失败。 */
+      if(current.length<=(Number(maxMessages)||MAX_MESSAGES))return {messages:current,changed,calls};
       throw Object.assign(new Error('阅读记忆未能缩小上下文，请缩小读取范围；原文已保留。'),{status:413});
-    if(next.length>softMessages&&next.length>=current.length)
-      throw Object.assign(new Error('阅读记忆未能减少消息条数，请翻篇新开一轮讨论后继续；原文已保留。'),{status:413});
+    }
     current=next;changed=true;
+    /* 条数目标一旦达成就可以停：继续拆只会把还很新的历史也压成摘要，既慢又丢细节。
+       token 目标没达成的会话会由下一次 reduce（model.js 的两次调用）继续处理。 */
+    if(countLimited&&current.length<=softMessages)return {messages:current,changed,calls};
   }
 }
 module.exports={WINDOW,MARGIN,MAX_MESSAGES,MESSAGE_MARGIN,MEMORY_RULE,SUMMARY_TOKENS,SUMMARY_RETRY_TOKENS,SUMMARY_CONCURRENCY,estimate,budget,groups,plan,compact,summaryText,wireMessages,summaryChunks,summaryBlockedError,sessionSummaryInput,readSummaryResponse,wireEstimate,residentSummaryBudget,pageSummaries,mapLimited,summaryCacheKey,clearSummaryCache};

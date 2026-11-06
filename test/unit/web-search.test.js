@@ -20,3 +20,26 @@ test('bounded results retain all sources, longer contents, explicit truncation a
   assert.ok(!searchError({},'401 secret-token').message.includes('secret-token'));
   assert.equal(isContentBlocked({code:'content_policy_violation'}),true);assert.equal(isContentBlocked('HTTP 422 invalid schema'),false);
 });
+
+test('single-day date ranges are legal, and CLI argument rejections are not reported as outages',()=>{
+  /* Regression (2026-11-06): Tavily refuses start_date === end_date with
+     "start_date and end_date cannot be the same". Asking for one day's news is the most
+     natural model request, and every such call surfaced as an opaque SEARCH_FAILED that
+     the model retried unchanged (14 failed search_web events in one real run). */
+  const args=buildArgs('search',{query:'2026-11-06 国际新闻',start_date:'2026-11-06',end_date:'2026-11-06'});
+  assert.equal(args.includes('--end-date'),false,'same-day end_date is dropped, not forwarded');
+  assert.equal(args[args.indexOf('--start-date')+1],'2026-11-06');
+  const range=buildArgs('search',{query:'x',start_date:'2026-11-01',end_date:'2026-11-06'});
+  assert.equal(range[range.indexOf('--start-date')+1],'2026-11-01');
+  assert.equal(range[range.indexOf('--end-date')+1],'2026-11-06','a genuine multi-day range is preserved');
+  assert.throws(()=>buildArgs('search',{query:'x',start_date:'2026-11-07',end_date:'2026-11-06'}),/晚于/);
+
+  const sameDay=searchError({code:4},'','{"error": "start_date and end_date cannot be the same"}');
+  assert.equal(sameDay.code,'SEARCH_ARGUMENT');
+  assert.equal(sameDay.status,400);
+  assert.match(sameDay.message,/start_date|参数/);
+  assert.equal(searchError({code:2},'Usage: tvly.py search [OPTIONS]','').code,'SEARCH_ARGUMENT');
+  /* A real rate limit / auth error still has to win over the argument branch. */
+  assert.equal(searchError({code:4},'','{"error":"429 rate limit exceeded"}').code,'SEARCH_RATE_LIMIT');
+  assert.equal(searchError({code:4},'401 unauthorized','').code,'SEARCH_AUTH');
+});

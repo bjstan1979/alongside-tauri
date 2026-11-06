@@ -237,10 +237,11 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
           /* 任务侧按次计模型调用预算（rounds/max_rounds），并发整理会在一轮内多花
              额度并跳过“整理需要额外模型调用”的确认；此处保持串行（默认并发 4 仅用于聊天侧）。 */
           concurrency:1,
-          summarize:async (input,{maxTokens=SUMMARY_TOKENS}={})=>{
+          summarize:async (input,{maxTokens=SUMMARY_TOKENS,noThinking=false}={})=>{
             if(rounds>=t.max_rounds-1)bad('整理阅读记忆需要额外模型调用，剩余轮数不足；进度已保留。');
             rounds++;checkpoint('model_pending');log('context','整理阅读记忆（计入模型调用预算）');
-            try{return await generate(t.user,{model:t.model,...(t.effort?{reasoning_effort:t.effort}:{}),messages:input,stream:false,max_tokens:Math.min(maxTokens,t.max_output_tokens),temperature:0.2},{signal:ctrl.signal});}
+            /* 重试轮关闭思考，让思考 token 不再挤占摘要正文的额度。 */
+            try{return await generate(t.user,{model:t.model,...(noThinking?{}:t.effort?{reasoning_effort:t.effort}:{}),...(noThinking?{no_thinking:true}:{}),messages:input,stream:false,max_tokens:Math.min(maxTokens,t.max_output_tokens),temperature:0.2},{signal:ctrl.signal});}
             catch(e){ctrl.signal.throwIfAborted();if(!e.status||e.status>=500)e.uncertain=true;throw e;}
           }});
         if(reduced.changed){messages.splice(0,messages.length,...reduced.messages);checkpoint('ready');}
@@ -367,9 +368,10 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
                   cp.webBlocked=true;result={ok:false,code:e.code,error:e.message};
                 }else if(e.code){
                   /* Tavily 的确定性错误（参数/日期/auth/额度）不是“结果不确定”。
-                     把它作为工具失败交给模型换查询；否则恢复时会反复重放同一请求。 */
+                     把它作为工具失败交给模型换查询；否则恢复时会反复重放同一请求。
+                     这里只写进工具结果，不再单独 log——下文统一 log('tool',name) 已经记了
+                     一次失败，旧的双写会让运行记录里每条失败出现两遍。 */
                   result={ok:false,code:e.code,error:e.message,notice:'本次搜索未完成；不要重复完全相同的参数，改用更宽泛的关键词或说明搜索失败。'};
-                  log('tool','search_web',{ok:false,code:e.code});
                 }else{
                   e.uncertain=true;throw e;
                 }
@@ -378,7 +380,8 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
               if(typeof a.url!=='string'||a.url.length>2000)bad('网址无效。');
               try{for(;;){try{result=await extract(a.url,ctrl.signal);break;}catch(e){ctrl.signal.throwIfAborted();if(e.status||retries>=2||callCount>=toolsCap)throw e;retries++;callCount++;log('retry','只读网页暂时失败，有限重试');checkpoint('tools');await new Promise((resolve,reject)=>{const stop=()=>{clearTimeout(timer);reject(ctrl.signal.reason);},timer=setTimeout(()=>{ctrl.signal.removeEventListener('abort',stop);resolve();},retryDelay);ctrl.signal.addEventListener('abort',stop,{once:true});});}}log('source','读取公开网页',{url:result.url,ok:true});}catch(e){let url;try{const u=new URL(a.url);if(['http:','https:'].includes(u.protocol)&&!u.username&&!u.password)url=u.href;}catch{}log('source','网页读取失败',{...(url?{url}:{}),ok:false});throw e;}
             }else bad('此任务不允许该工具。');
-            log('tool',name,{ok:result.ok!==false});
+            /* 单一记录点：带上 code 供界面/排障区分参数、额度、认证与网络失败。 */
+            log('tool',name,{ok:result.ok!==false,...(result&&typeof result==='object'&&result.code?{code:result.code}:{})});
           }catch(e){ctrl.signal.throwIfAborted();if(e.uncertain)throw e;result={error:e.status?e.message:'读取未完成，请尝试其他来源。'};log('tool',tc.function.name,{ok:false});}
           ensure();messages.push({role:'tool',tool_call_id:tc.id,content:result.image?[{type:'text',text:result.text},{type:'image_url',image_url:{url:result.image}}]:JSON.stringify(result)});
           if(t.execution_mode==='wake')(cp.wakeLog??=[]).push({role:'tool',tool_call_id:tc.id,tool_name:tc.function.name,text:result.image?JSON.stringify({text:result.text,notice:'图像未存入聊天历史，可用原工具参数重新读取。'}):JSON.stringify(result)});

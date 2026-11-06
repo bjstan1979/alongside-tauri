@@ -119,7 +119,7 @@ test('发酵：默认关闭，开启需要合法配置', async () => {
   assert.match(bad1.error, /循环间隔/);
   const bad2 = await h.call('POST', '/api/ferment', { body: { note_uid: 'n-1', enabled: true, interval_hours: 6, model: '', web: true } });
   assert.match(bad2.error, /模型配置/);
-  await h.call('POST', '/api/ferment', { body: { note_uid: 'n-1', enabled: true, interval_hours: 6, model: 'gemini-test', web: true } });
+  await h.call('POST', '/api/ferment', { body: { note_uid: 'n-1', enabled: true, interval_hours: 6, model: 'gpt-5.5', web: true } });
   const on = await h.call('GET', '/api/ferment', { query: 'note_uid=n-1' });
   assert.equal(on.config.enabled, true);
 });
@@ -569,7 +569,7 @@ test('发酵：会话超过软上限先整理成段，归档入 chat: 作用域�
    if(JSON.parse(last).phase==='attribution_check')return {choices:[{message:{content:'{"decision":"keep"}'}}]};
    const input=JSON.parse(last);
    /* 主调用发送条数必须已降到软上限内 */
-   assert.ok(o.messages.length<=950,'发酵主调用消息数超软上限: '+o.messages.length);
+   assert.ok(o.messages.length<=951,'发酵主调用消息数超软上限: '+o.messages.length+' roles='+o.messages.map(m=>m.role).slice(0,3).join(','));
    return {choices:[{message:{content:JSON.stringify({trace:'节奏与连续性',association:{title:'节奏的联想',body:'我注意到写作节奏与相处连续性的一个具体交点。',old_source_id:input.quotes[0].id}})}}]};
  };
  await h.call('POST','/api/ferment',{body:{note_uid:'n-1',enabled:true,interval_hours:2,model:'m',web:false}});

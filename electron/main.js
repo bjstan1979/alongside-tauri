@@ -63,7 +63,7 @@ let importedFlag = false;
 /* H8 修复：origin 判定不得用字符串前缀。url.startsWith(ready.base) 会被 userinfo 形式
    URL 绕过——http://127.0.0.1:8789@evil.example.com/ 的字符串前缀恰为 ready.base，
    真实 origin 却是 evil.example.com，放行即向攻击者域的渲染进程注入 --alongside-token
-   或落 localStorage。改为结构化判定（同 alongside-antigravity.js 回调校验范式）：
+   或落 localStorage。改为结构化判定（同 alongside-openai-oauth.js 回调校验范式）：
    new URL 解析后比对 protocol/hostname/port，且带 username/password 的 URL 一律拒绝。
    ready.base 由本机桥接生成（http://127.0.0.1:<port>，无 userinfo），合法流量不受影响。 */
 function isAppOrigin(raw){

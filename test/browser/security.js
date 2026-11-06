@@ -1155,7 +1155,7 @@ const model = http.createServer((req, res) => {
     let stream429 = {};
     await set("stream429");
     try{ await callRealAPI("x", null, () => {}, { streamIdleMs:1000, historyOverride:[], noTools:true }); }catch(e){ stream429 = {message:e.message,status:e.status,retrySafe:e.retrySafe}; }
-    const directMessages = ["对话已撤回或恢复，请重新读取上下文。","授权已取消或账号已切换。","Google 响应超时，请重试。"].map(message => friendlyError(new Error(message)));
+    const directMessages = ["对话已撤回或恢复，请重新读取上下文。","授权已取消或账号已切换。","OpenAI 响应超时，请重试。","Google 响应超时，请重试。"].map(message => friendlyError(new Error(message)));
     return { eof, len, error, elapsed, heartbeatError, heartbeatElapsed, stream429, directMessages };
   }, modelPort);
   const maxTokens = modelRequests.filter(req => req?.max_tokens != null).at(-1)?.max_tokens;
@@ -1231,7 +1231,7 @@ const model = http.createServer((req, res) => {
 /* ═══ https ═══════════════════════════════════════════════════════ */
 "https": { origin: "regression-https.js", run: (require, __dirname, __filename) => {
 'use strict';
-// Actual TLS sockets + isolated Chrome/SQLite + simulated Google, no live data.
+// Actual TLS sockets + isolated Chrome/SQLite + deterministic OpenAI Responses double, no live data.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -1342,7 +1342,7 @@ function request(url, options = {}, body){
     const preflight = await secure('/api/notes', {method:'OPTIONS',headers:{Origin:base,'Access-Control-Request-Method':'POST'}});
     assert.equal(preflight.status, 204);
     assert.equal(preflight.headers['access-control-allow-origin'], base);
-    for(const file of ['.alongside-tls/key.pem','.alongside-tls/cert.pem','.alongside-token','.alongside-antigravity.json','alongside.db','src/host/state.js'])
+    for(const file of ['.alongside-tls/key.pem','.alongside-tls/cert.pem','.alongside-token','.alongside-openai-oauth.json','alongside.db','src/host/state.js'])
       assert.equal((await secure('/'+file)).status, 404, file);
     const asset = await secure('/alongside-host.js');
     assert.equal(asset.text, fs.readFileSync(path.join(root,'alongside-host.js'),'utf8'));
@@ -1412,21 +1412,23 @@ function request(url, options = {}, body){
 
     await page.locator('#settingsBtn').click();
     await page.locator('[data-settings-view="model"]').click();await page.locator('#cfgProvider').waitFor({state:'visible'});
-    await page.locator('#cfgProvider').selectOption('antigravity');
+    await page.locator('#cfgProvider').selectOption('openai-oauth');
     await page.locator('#agLogin').click();
     await page.waitForFunction(() => document.querySelector('#agAuthLink').hasAttribute('href'));
     const link = new URL(await page.locator('#agAuthLink').getAttribute('href'));
-    assert.equal(link.searchParams.get('redirect_uri'),'http://localhost:51121/oauth-callback');
-    await page.locator('#agCallback').fill('http://localhost:51121/oauth-callback?state='+link.searchParams.get('state')+'&code=fixture-code');
+    const OAUTH_REDIRECT=require('../alongside-openai-oauth.js').REDIRECT;
+    assert.equal(link.searchParams.get('redirect_uri'),OAUTH_REDIRECT);
+    assert.equal(link.searchParams.get('client_id'),'dynamic_agent_client');
+    await page.locator('#agCallback').fill(OAUTH_REDIRECT+'?state='+link.searchParams.get('state')+'&code=fixture-code&client_id=dynamic_agent_client');
     await page.locator('#agComplete').click();
     await page.waitForFunction(() => document.querySelector('#agModel').options.length === 2);
-    await page.locator('#agModel').selectOption('gemini-test');
+    await page.locator('#agModel').selectOption('gpt-5.5');
     await page.locator('#cfgSave').click();await page.waitForFunction(()=>!document.querySelector('#cfgSave').disabled);
     // 同 regression-protection.js：保存后设置面板保持打开，需显式关闭以避免几何覆盖聊天输入区。
     await page.locator('#settingsBtn').click();
     await page.locator('#bInput').fill('通过 HTTPS 读取正文并回复');
     await page.locator('#bSend').click();
-    await page.waitForFunction(() => !state.generating && document.querySelector('#bThread').textContent.includes('Gemini 工具续接成功'));
+    await page.waitForFunction(() => !state.generating && document.querySelector('#bThread').textContent.includes('ChatGPT 工具续接成功'));
     await page.locator('#bInput').fill('stop-test'); await page.locator('#bSend').click();
     await page.waitForFunction(() => document.querySelector('#bThread').textContent.includes('等待停止测试'));
     await page.locator('#bSend').click();
@@ -1443,7 +1445,7 @@ function request(url, options = {}, body){
     assert.ok(imageCookie?.secure&&imageCookie.httpOnly&&imageCookie.sameSite==='Strict');
     assert.equal(await page.evaluate(url=>new Promise(resolve=>{const img=new Image();img.onload=()=>resolve(img.naturalWidth>0);img.onerror=()=>resolve(false);img.src=url;}),result),true);
     assert.deepEqual(errors, []);
-    console.log('PASS: HTTPS OAuth manual callback, streaming tool continuation, stop propagation and image delivery (mock Google)');
+    console.log('PASS: HTTPS OpenAI OAuth manual callback, streaming Responses tool continuation, stop propagation and image delivery');
     await context.close();
     await stop(child);
     child = await start({ALONGSIDE_HTTP_DISABLED:'1'});

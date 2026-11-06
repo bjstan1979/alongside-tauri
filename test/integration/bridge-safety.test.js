@@ -19,7 +19,7 @@ test('bridge privacy, input validation, literal search and atomic note deletion'
   await start();db=new DatabaseSync(path.join(tmp,'alongside.db'));
   const api=async(p,body,auth=token)=>{const r=await fetch(base+'/api/'+p,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':auth,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});return {status:r.status,data:await r.json(),cookie:r.headers.get('set-cookie')};};
   await t.test('null, primitive, arrays and invalid logs fail with 400',async()=>{
-    for(const p of ['antigravity/complete','messages','notes/get','logs'])assert.equal((await api(p,null)).status,400,p);
+    for(const p of ['openai-oauth/complete','antigravity/complete','messages','notes/get','logs'])assert.equal((await api(p,null)).status,400,p);
     for(const value of [true,3,'hello',[]])assert.equal((await api('messages',value)).status,400);
     assert.equal((await api('logs',[null])).status,400);
     assert.equal((await api('logs',[{tag:'fixture',detail:'ok'}])).status,200);

@@ -14,14 +14,15 @@ test('context memo remains correct after primitive, nested and schema mutations'
  context.plan([{role:'user',content:'tiny'}],tools,512,50000);tools.push({description:'字'.repeat(40000)});
  assert.throws(()=>context.plan([{role:'user',content:'tiny'}],tools,512,50000),e=>e.status===413);
 });
-test('Antigravity client-body errors retain status and balance foreground lifecycle',async t=>{
+test('OpenAI OAuth client-body errors retain status and balance foreground lifecycle',async t=>{
  const db=new DatabaseSync(':memory:');t.after(()=>db.close());const routes=new Map(),activity=[];
  class HttpError extends Error{constructor(status){super('client body');this.status=status;}}class ProviderError extends Error{}
  let error;
  require('../../alongside-bridge-routes-companion')({db,route:(m,p,h)=>routes.set(m+' '+p,h),HttpError,ProviderError,tasks:{foreground:n=>activity.push(n)},readBody:async()=>{throw error;}});
  const {EventEmitter}=require('node:events'),res=new EventEmitter();
  for(const candidate of [new HttpError(400),new HttpError(408),new HttpError(413),new SyntaxError('invalid JSON')]){
-  error=candidate;await assert.rejects(routes.get('POST /api/antigravity/chat/completions')({res,req:{},USER:'alice'}),e=>e===candidate);
+  error=candidate;await assert.rejects(routes.get('POST /api/openai-oauth/chat/completions')({res,req:{},USER:'alice'}),e=>e===candidate);
+  assert.ok(routes.get('POST /api/antigravity/chat/completions'),'legacy route remains an alias');
   assert.equal(res.listenerCount('close'),0);
  }
  assert.deepEqual(activity,[1,-1,1,-1,1,-1,1,-1]);

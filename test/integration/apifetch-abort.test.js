@@ -2,10 +2,11 @@
 /* apiFetch 中止语义回归：上游 signal 在流式响应 body 阶段仍然生效。
    背景：765f5ab 在 headers 到达后移除了上游 signal 的 abort 联动（防监听器积压），
    导致流式响应期间“停止生成”不再断开浏览器连接、服务端上游 SSE 不中止，
-   用户只能等 60s 空闲超时；regression-antigravity 的 stop-test 因此间歇超时。
+   用户只能等 60s 空闲超时；OpenAI OAuth 的 stop-test 因此间歇超时。
    修复：AbortSignal.any 合成 header-timeout 与上游 signal，全程有效、无手动监听器。 */
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const { REDIRECT: OAUTH_REDIRECT } = require('../../alongside-openai-oauth.js');
 
 test('apiFetch keeps upstream abort live through streaming body (real page)',async()=>{
   // 用真实 host bundle 在无头页里验证：SSE fetch 收到首块后 abort 上游 signal，
@@ -26,24 +27,24 @@ test('apiFetch keeps upstream abort live through streaming body (real page)',asy
       await tb(page,token);
       await page.goto(base+'/alongside-notes.html',{waitUntil:'commit'});
       await new Promise(r=>setTimeout(r,1500));
-      // 页面 UI 登录(与 regression-antigravity 相同链路;fixture 账号)
+      // 页面 UI 登录（与 OpenAI OAuth 浏览器回归相同链路；本地夹具账号）
       await page.locator('#settingsBtn').click();
       await page.locator('[data-settings-view="model"]').click();
       await page.locator('#cfgProvider').waitFor({state:'visible'});
-      await page.locator('#cfgProvider').selectOption('antigravity');
+      await page.locator('#cfgProvider').selectOption('openai-oauth');
       await page.locator('#agLogin').click();
       await page.waitForFunction(()=>document.querySelector('#agAuthLink')?.hasAttribute('href'),null,{timeout:15000});
       const link=new URL(await page.locator('#agAuthLink').getAttribute('href'));
-      await page.locator('#agCallback').fill('http://localhost:51121/oauth-callback?state='+link.searchParams.get('state')+'&code=fixture-code');
+      await page.locator('#agCallback').fill(OAUTH_REDIRECT+'?state='+link.searchParams.get('state')+'&code=fixture-code&client_id=dynamic_agent_client');
       await page.locator('#agComplete').click();
       await page.waitForFunction(()=>document.querySelector('#agModel')?.options?.length===2,null,{timeout:15000});
-      await page.locator('#agModel').selectOption('gemini-test');
+      await page.locator('#agModel').selectOption('gpt-5.5');
       await page.locator('#cfgSave').click();
       await page.waitForFunction(()=>!document.querySelector('#cfgSave').disabled,null,{timeout:15000});
       const result=await page.evaluate(async()=>{
         // 模拟 host 的 callRealAPI 形态：apiFetch(上游 signal) → SSE 首块 → abort 上游 signal
         const upstream=new AbortController();
-        const res=await apiFetch('/api/antigravity/chat/completions',{method:'POST',signal:upstream.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'gemini-test',messages:[{role:'user',content:'stop-test'}],stream:true})});
+        const res=await apiFetch('/api/openai-oauth/chat/completions',{method:'POST',signal:upstream.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'gpt-5.5',messages:[{role:'user',content:'stop-test'}],stream:true})});
         const reader=res.body.getReader();
         await reader.read(); // 首块到达（headers 已结算——旧实现在此之后不再响应 abort）
         const t0=Date.now();

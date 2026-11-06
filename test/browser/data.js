@@ -645,36 +645,43 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
   const harness=require('./_harness');
   const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-antigravity-browser-' });
   fs.copyFileSync(path.join(__dirname,'antigravity-fixture.cjs'),path.join(tmp,'fixture.cjs'));
-  const token='google-isolated-bridge';
+  const token='openai-isolated-bridge';
   const bridge=await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'], nodeArgs:['--require',path.join(tmp,'fixture.cjs')] });
   const base=bridge.base, child=bridge.child;
   let logs='',browser;child.stdout.on('data',b=>logs+=b);child.stderr.on('data',b=>logs+=b);
   const api=async(name,body,auth=token)=>{const r=await fetch(base+'/api/'+name,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':auth,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});return {status:r.status,data:await r.json()};};
+  const OAUTH_REDIRECT=require('../alongside-openai-oauth.js').REDIRECT;
+  const inputTextOf=item=>Array.isArray(item?.content)?item.content.map(part=>part?.text||'').join(''):'';
   try{
     await until(()=>fetch(base+'/alongside-notes.html').then(r=>r.ok).catch(()=>false));
-    assert.equal((await api('antigravity/status',undefined,'wrong')).status,401);
+    assert.equal((await api('openai-oauth/status',undefined,'wrong')).status,401);
+    assert.equal((await api('antigravity/status',undefined,'wrong')).status,401,'legacy alias remains protected');
     browser=await harness.launchBrowser();
     const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
     await tb(page,token);await page.addInitScript(()=>localStorage.setItem('alongside.mode','quiet'));
     await page.goto(base+'/alongside-notes.html',{waitUntil:'commit'});await tb.waitSettled(page);
     const settings=async()=>{await page.locator('#settingsBtn').click();await page.locator('[data-settings-view="model"]').click();await page.locator('#cfgProvider').waitFor({state:'visible'});};
     await settings();await page.locator('#cfgBase').fill('https://api.example.test/v1');await page.locator('#cfgKey').fill('old-api-key');await page.locator('#cfgModel').fill('old-model');
-    await page.locator('#cfgProvider').selectOption('antigravity');await page.locator('#agLogin').click();
+    await page.locator('#cfgProvider').selectOption('openai-oauth');await page.locator('#agLogin').click();
     await page.waitForFunction(()=>document.querySelector('#agAuthLink').hasAttribute('href'));
     const link=new URL(await page.locator('#agAuthLink').getAttribute('href'));
-    assert.equal(link.hostname,'accounts.google.com');assert.equal(link.searchParams.get('code_challenge_method'),'S256');
+    assert.equal(link.origin+link.pathname,'https://auth.openai.com/api/accounts/authorize');
+    assert.equal(link.searchParams.get('client_id'),'dynamic_agent_client');
+    assert.equal(link.searchParams.get('code_challenge_method'),'S256');
+    assert.equal(link.searchParams.get('redirect_uri'),OAUTH_REDIRECT);
+    assert.match(link.searchParams.get('scope')||'',/chatgpt\.tokens\.use\.direct/);
     /* 单用户改造后 /api/users 已移除（成员管理接口不存在），『另一个成员的 OAuth
        回调被拒』不再可达；对应契约改为『非 owner 令牌一律 401』。 */
-    const callback='http://localhost:51121/oauth-callback?state='+link.searchParams.get('state')+'&code=fixture-code';
-    assert.equal((await api('antigravity/complete',{callback},'not-the-owner-token')).status,401,
-      'antigravity callback must reject a non-owner token');
+    const callback=OAUTH_REDIRECT+'?state='+link.searchParams.get('state')+'&code=fixture-code&client_id=dynamic_agent_client';
+    assert.equal((await api('openai-oauth/complete',{callback},'not-the-owner-token')).status,401,
+      'OpenAI OAuth callback must reject a non-owner token');
     await page.locator('#agCallback').fill(callback);await page.locator('#agComplete').click();
     await page.waitForFunction(()=>document.querySelector('#agModel').options.length===2);
-    assert.ok((await page.locator('#agStatus').innerText()).includes('已连接 Google'));
+    assert.ok((await page.locator('#agStatus').innerText()).includes('已连接 ChatGPT'));
     assert.equal(await page.locator('#agCallback').inputValue(),'');
-    await page.locator('#agModel').selectOption('gemini-test');assert.equal(await page.locator('#cfgThinking').inputValue(),'');
+    await page.locator('#agModel').selectOption('gpt-5.5');assert.equal(await page.locator('#cfgThinking').inputValue(),'');
     await page.locator('#cfgThinking').selectOption('high');await page.locator('#cfgSave').click();await page.waitForFunction(()=>!document.querySelector('#cfgSave').disabled);
-    const config=await page.evaluate(()=>cfg());assert.equal(config.provider,'antigravity');assert.equal(config.openaiModel,'old-model');assert.equal(config.key,'');assert.equal(config.key_set,true);
+    const config=await page.evaluate(()=>cfg());assert.equal(config.provider,'openai-oauth');assert.equal(config.openaiModel,'old-model');assert.equal(config.key,'');assert.equal(config.key_set,true);
     await page.evaluate(()=>{
       const original=document.createElement;
       /* 2026-10-08 锁定语义：beginGenerating 的 isEditable 切换会让 PM 内部 renderHTML
@@ -697,21 +704,24 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     const idle=()=>page.waitForFunction(()=>!state.generating&&!bSend.disabled);
     const ask=async text=>{await page.locator('#bInput').fill(text);await page.locator('#bSend').click();};
     await ask('读取笔记并回复');await idle();
-    assert.ok((await page.locator('#bThread').innerText()).includes('Gemini 工具续接成功'));
+    assert.ok((await page.locator('#bThread').innerText()).includes('ChatGPT 工具续接成功'));
     const reasoningText = await page.locator('#bThread .b-msg.ai').last().evaluate(e => e._reasoning || '');
-    assert.ok(reasoningText.includes('Google 返回的续轮思考摘要'));
-    const hist=await page.evaluate(()=>fetchHistory());assert.ok(JSON.stringify(hist).includes('fixture-thought-signature'));
+    assert.ok(reasoningText.includes('OpenAI 返回的续轮思考摘要'));
+    const hist=await page.evaluate(()=>fetchHistory());assert.ok(!JSON.stringify(hist).includes('fixture-thought-signature'));
     assert.ok(!JSON.stringify(hist).includes('思考摘要'));
     const nativeRequests=fs.readFileSync(path.join(tmp,'fixture-requests.jsonl'),'utf8').trim().split('\n').map(JSON.parse);
-    assert.ok(nativeRequests.length>=2);assert.ok(nativeRequests.every(r=>r.request.generationConfig.thinkingConfig.thinkingBudget===-1));
-    await page.reload({waitUntil:'commit'});await tb.waitSettled(page);assert.equal(await page.evaluate(()=>cfg().provider),'antigravity');
+    assert.ok(nativeRequests.length>=2);
+    assert.ok(nativeRequests.every(r=>r.store===false&&r.stream===true&&Array.isArray(r.input)));
+    assert.ok(nativeRequests.every(r=>r.reasoning?.effort==='high'));
+    assert.ok(nativeRequests.every(r=>!('temperature' in r)&&!('max_output_tokens' in r)));
+    await page.reload({waitUntil:'commit'});await tb.waitSettled(page);assert.equal(await page.evaluate(()=>cfg().provider),'openai-oauth');
     assert.equal(await page.evaluate(()=>cfg().reasoning_effort),'high');
-    await ask('再次回复');await idle();assert.ok((await page.locator('#bThread .b-msg.ai').last().innerText()).includes('Gemini 工具续接成功'));
+    await ask('再次回复');await idle();assert.ok((await page.locator('#bThread .b-msg.ai').last().innerText()).includes('ChatGPT 工具续接成功'));
     await ask('quota-test');await idle();assert.ok((await page.locator('#bThread').innerText()).includes('额度不足'));assert.equal(await page.locator('#tokModal').count(),0);
     await ask('truncated-test');await idle();assert.ok((await page.locator('#bThread').innerText()).includes('提前结束'));
     await ask('safety-test');await idle();assert.ok((await page.locator('#bThread').innerText()).includes('隔离'));
-    await ask('继续普通讨论');await idle();assert.ok((await page.locator('#bThread .b-msg.ai').last().innerText()).includes('Gemini 工具续接成功'));
-    const afterSafety=JSON.parse(fs.readFileSync(path.join(tmp,'fixture-requests.jsonl'),'utf8').trim().split('\n').at(-1));assert.ok(!JSON.stringify(afterSafety.request.contents).includes('safety-test'));
+    await ask('继续普通讨论');await idle();assert.ok((await page.locator('#bThread .b-msg.ai').last().innerText()).includes('ChatGPT 工具续接成功'));
+    const afterSafety=JSON.parse(fs.readFileSync(path.join(tmp,'fixture-requests.jsonl'),'utf8').trim().split('\n').at(-1));assert.ok(!JSON.stringify(afterSafety.input).includes('safety-test'));
     await ask('stop-test');await page.waitForFunction(()=>document.querySelector('#bThread').textContent.includes('等待停止测试'));
     await page.locator('#bSend').click();await idle();await until(()=>fs.existsSync(path.join(tmp,'fixture-aborted')));
     // Actual image bridge, OAuth adapter, filesystem and editor; no CLI involved.
@@ -754,11 +764,14 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     await until(()=>fs.readFileSync(path.join(tmp,'fixture-requests.jsonl'),'utf8').includes('image-wait-switch'));
     await page.evaluate(()=>state.workspaceGeneration++);
     const stale=await page.evaluate(()=>lateImage);assert.equal(stale.ok,false);assert.ok(stale.error.includes('工作区已切换'));assert.equal(await countImages(),beforeCount);
-    const imageBodies=fs.readFileSync(path.join(tmp,'fixture-requests.jsonl'),'utf8').trim().split('\n').map(JSON.parse).filter(r=>r.model.includes('image'));
-    assert.ok(imageBodies.length>=3);assert.ok(imageBodies.every(r=>r.model==='gemini-3.1-flash-image'));
-    assert.ok(imageBodies.some(r=>r.request.contents.some(c=>c.parts.some(p=>p.text===imagePrompt))),'full prompt still reaches the image model');
+    const allBodies=fs.readFileSync(path.join(tmp,'fixture-requests.jsonl'),'utf8').trim().split('\n').map(JSON.parse);
+    const imageBodies=allBodies.filter(r=>r.tools?.some(t=>t.type==='image_generation'));
+    assert.ok(imageBodies.length>=3);
+    /* Also exercise the default 1:1 path here; the 16:9 insert_image path is asserted separately. */
+    assert.ok(imageBodies.every(r=>r.tools[0].model==='chatgpt-image-latest'&&['1024x1024','1536x1024'].includes(r.tools[0].size)));
+    assert.ok(imageBodies.some(r=>r.input.some(item=>inputTextOf(item)===imagePrompt)),'full prompt still reaches the Responses image tool');
     console.log('PASS: image prompt is model input only, absent from captions/exports/reload; writer captions remain supported');
-    console.log('PASS: Gemini image generation, exact model/ratio, OAuth isolation, disk-backed insertion/reload, stop and stale-workspace fence');
+    console.log('PASS: ChatGPT image_generation, exact tool/ratio, OAuth isolation, disk-backed insertion/reload, stop and stale-workspace fence');
     const compatibleRequests=[];
     await page.route('**/api/chat/completions*',async route=>{
       compatibleRequests.push(JSON.parse(route.request().postData()));
@@ -775,25 +788,25 @@ async function until(fn){for(let i=0;i<150;i++){if(await fn())return;await new P
     assert.deepEqual(compatibleRequests.slice(1).map(r=>r.reasoning_effort),['low','medium','high']);
     await settings();assert.equal(await page.locator('#cfgThinking').inputValue(),'high');
     await page.locator('#cfgProvider').selectOption('openai');assert.equal(await page.locator('#cfgModel').inputValue(),'old-model');
-    await page.locator('#cfgProvider').selectOption('antigravity');await page.waitForFunction(()=>document.querySelector('#agStatus').textContent.includes('已连接'));
-    await page.screenshot({path:path.join(tmp,'google-settings-desktop.png')});
-    await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(tmp,'google-settings-mobile.png')});
+    await page.locator('#cfgProvider').selectOption('openai-oauth');await page.waitForFunction(()=>document.querySelector('#agStatus').textContent.includes('已连接'));
+    await page.screenshot({path:path.join(tmp,'chatgpt-settings-desktop.png')});
+    await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(tmp,'chatgpt-settings-mobile.png')});
     assert.ok(await page.locator('#agLogin').isVisible());
     await page.locator('#cfgThinking').selectOption('');await page.locator('#cfgSave').click();await page.waitForFunction(()=>!document.querySelector('#cfgSave').disabled);
     assert.deepEqual(await page.evaluate(()=>modelThinkingParams(cfg())),{});
     await page.locator('[data-settings-view="model"]').click();await page.locator('#cfgProvider').waitFor({state:'visible'});
     await page.waitForFunction(()=>document.querySelector('#agStatus').textContent.includes('已连接'));
-    console.log('PASS: thinking effort UI persistence, native tool continuation budgets, compatible request parameters and default omission');
+    console.log('PASS: thinking effort UI persistence, Responses tool continuation, compatible request parameters and default omission');
     /* 单用户：没有「另一个成员」可查；改为断言非 owner 令牌读不到状态（401） */
-    assert.equal((await api('antigravity/status',undefined,'not-the-owner-token')).status,401);
-    for(const url of ['/.alongside-antigravity.json','/alongside-antigravity.js'])assert.equal((await fetch(base+url)).status,404);
+    assert.equal((await api('openai-oauth/status',undefined,'not-the-owner-token')).status,401);
+    for(const url of ['/.alongside-openai-oauth.json','/alongside-openai-oauth.js'])assert.equal((await fetch(base+url)).status,404);
     assert.ok(!JSON.stringify(await page.evaluate(()=>({...localStorage}))).includes('DO-NOT-LEAK'));
     assert.ok(!logs.includes('DO-NOT-LEAK'));
-    await page.locator('#agLogout').click();await page.waitForFunction(()=>document.querySelector('#agStatus').textContent==='尚未连接 Google。');
-    assert.equal((await api('antigravity/chat/completions',{model:'gemini-test',messages:[{role:'user',content:'hi'}]})).status,409);
+    await page.locator('#agLogout').click();await page.waitForFunction(()=>document.querySelector('#agStatus').textContent==='尚未连接 ChatGPT。');
+    assert.equal((await api('openai-oauth/chat/completions',{model:'gpt-5.5',messages:[{role:'user',content:'hi'}]})).status,409);
     assert.equal((await api('image',{prompt:'after logout'})).status,409);
     assert.deepEqual(errors,[]);
-    console.log('PASS: Google OAuth UI, account isolation, native tool continuation/history, quota/error/stop, provider switching, credentials boundary');
+    console.log('PASS: ChatGPT OAuth UI, account isolation, Responses tool continuation/history, quota/error/stop, provider switching, credentials boundary');
     console.log('Artifacts: '+tmp);
   }catch(err){console.error(logs);throw err;}
   finally{await browser?.close();if(child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await done;}fs.rmSync(tmp,{recursive:true,force:true});}

@@ -24,7 +24,7 @@
 | `panel` | 面板生命周期公共件：忙态守卫 `panelBusy`、语言切换订阅 `onLocaleRefresh`（backlinks/insights 等共用，勿复制公式） |
 | `agreement`、`alongside-core.js` | 固定全局相处规则（COMPANION_FOUNDATION，供聊天/发酵/任务共用）、按笔记保存的三项意图、六种陪伴方式与前后台共享的优先级提示；旧主动观察调度已移除 |
 | `history`、`bookshelf`、`backlinks`、`insights` | 来路版本/讨论/恢复与块传记、书架笔记搜索/加载/删除/移动、双向链接、本页洞察（大纲/相关段落/口语版回顾） |
-| `settings`、`oauth`、`appearance` | 设置与记忆、Google 授权表单、主题/字体/专注（含全局 Alt/Option 临时手型拖动与 Esc 退出） |
+| `settings`、`oauth`、`appearance` | 设置与记忆、Sign in with ChatGPT 授权表单（旧 `#ag*` ID 与 `antigravity` provider 值保留作兼容别名）、主题/字体/专注（含全局 Alt/Option 临时手型拖动与 Esc 退出） |
 | `companion-memory` | 书架级精炼记忆缓存、容量提示、保存错误结构化透传与最近 100 版修订读取/恢复。 |
 | `identity` | 用户级名字与人格的读取、版本校验保存、旧本地人格兼容与安全文本展示 |
 | `bubble`、`selection`、`formatting`、`export`、`layout` | 悬浮窗、选区引用、正文工具栏与预览、文件导入导出；`layout` 仅服务旧的无 `.workspace-shell` 页面（`--paper-max/--paper-shift` 测量与气泡避让），1.5.1 双栏工作区不再挂载其 resize/observer |
@@ -61,6 +61,7 @@ window 契约）、`state`/`dom`/`errors`/`bridge` 零宿主依赖、`logging` �
 网页刷新后加载新前端；已运行的后台进程需重启才能载入新 core，Windows 安装版需更新包。
 
 聊天与压缩的错误归属由 `model` 按实际请求阶段标记，`errors` 显示对应模型名称。
+ChatGPT OAuth 的规范路由为 `/api/openai-oauth/*`，`/api/antigravity/*` 仅作 1.6.1 配置兼容别名；
 只有本次调用完成过压缩才在聊天失败时说明“摘要整理已完成”；既有摘要缓存不算本次完成。
 `context-summary` 诊断记录压缩模型和 provider，聊天请求日志记录聊天模型和 provider；不记录凭据。
 这些提示不改变内容过滤后的隔离、摘要失败时保留原文或停止重试的规则。
@@ -135,7 +136,7 @@ window 契约）、`state`/`dom`/`errors`/`bridge` 零宿主依赖、`logging` �
 
 ## 账号模型配置与界面偏好
 
-- `model-config` 通过认证的 `GET/POST /api/model-config` 读取/保存 `model_configs` 表；键为服务端解析的 USER，令牌轮换不会改变归属。主模型、兼容接口地址/API Key、思考等级、备选模型以及压缩模型配置一起保存。页面只保留掩码配置（Key 为空字符串，另有 `key_set` 标记）；空 Key 提交表示保留旧值，`null` 才清除。数据库保存成功后才生效；`expected_version` 拒绝其他页面的过时覆盖。打开设置重新读取可解决冲突。
+- `model-config` 通过认证的 `GET/POST /api/model-config` 读取/保存 `model_configs` 表；键为服务端解析的 USER，令牌轮换不会改变归属。主模型、兼容接口地址/API Key、思考等级、备选模型以及压缩模型配置一起保存。`provider:'openai-oauth'` 为 Sign in with ChatGPT，旧值 `antigravity` 仍作别名；旧 Gemini 模型 ID 回落到 `gpt-5.5`，应在设置中重新选号。页面只保留掩码配置（Key 为空字符串，另有 `key_set` 标记）；空 Key 提交表示保留旧值，`null` 才清除。数据库保存成功后才生效；`expected_version` 拒绝其他页面的过时覆盖。打开设置重新读取可解决冲突。
 - `preferences` 管理 `GET/POST /api/preferences` 与 `user_preferences` 表。主题、字号、专注、审阅开关、EPUB 阅读模式、资料栏开关/宽度、气泡位置/大小/收起状态均按用户保存；布局恢复受当前视口约束。字段补丁串行提交，服务端合并字段，避免不同页面修改不同设置时相互覆盖。保存失败有提示，主题/字号/专注等恢复上次保存值。
 - 启动先读取账号设置，再恢复编辑器。未认证不读私有配置；请求跨越身份变化时丢弃结果。旧浏览器配置没有用户身份，只允许主账号在数据库尚无配置时自动迁移；成员账号不会继承旧全局 Key。迁移成功后移除对应 localStorage 键。成员应在自己的设置页保存一次。
 - file:// 可继续离线编辑；账号模型与偏好保存需要连接桥接服务。草稿/待发送队列/阅读进度等恢复数据不在本次迁移范围内。

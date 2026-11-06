@@ -17,7 +17,7 @@ const VENDOR = [
   { name: 'html-to-docx (@turbodocx)', version: '1.23.1', license: 'MIT', file: 'vendor-html-to-docx.txt', note: 'Word .docx 导出（vendor/html-to-docx.browser.js）' },
   { name: 'pdfjs-dist', version: pkg.dependencies?.['pdfjs-dist'] || '(见 package.json)', license: 'Apache-2.0', file: 'vendor-pdfjs.txt', note: 'PDF 渲染（node_modules 与 vendor/pdfjs）' },
   { name: '@phosphor-icons/web', version: '2.1.1', license: 'MIT', file: 'vendor-phosphor.txt', note: '界面图标（vendor/phosphor）' },
-  { name: 'pi-antigravity', version: '(vendored)', license: 'MIT', file: 'pi-antigravity-MIT.txt', note: 'Antigravity OAuth 客户端' },
+  { name: '@earendil-works/pi-ai', version: '1.4.0', license: 'MIT', file: 'pi-ai-1.4.0-MIT.txt', note: '服务端 ChatGPT OAuth／Responses 协议转写来源（transcribed，不是 vendored 运行时依赖）；源码 /home/stan/.local/share/pi-framework/pi-runtime-1.4.0-5c9007143-audit-r2' },
   { name: 'agent-base', version: '6.0.2', license: 'MIT', file: 'agent-base-6.0.2.txt', note: '传递依赖（代理连接）' },
   { name: 'https-proxy-agent', version: '5.0.1', license: 'MIT', file: 'https-proxy-agent-5.0.1.txt', note: '传递依赖（代理连接）' },
   { name: 'tr46', version: '0.0.3', license: 'MIT', file: 'tr46-0.0.3.txt', note: '传递依赖（URL IDNA）' },
@@ -64,7 +64,7 @@ function depMeta(name) {
 const vendorReadme = fs.readFileSync(path.join(root, 'vendor/README.md'), 'utf8');
 for(const vendor of VENDOR) {
   if(vendor.name === 'pdfjs-dist') { vendor.version = depMeta('pdfjs-dist')?.version || vendor.version; continue; }
-  if(vendor.name === 'pi-antigravity' || vendor.name === 'agent-base' || vendor.name === 'https-proxy-agent' || vendor.name === 'tr46' || vendor.name.startsWith('@') || vendor.name.startsWith('Skia')) continue;
+  if(vendor.name === '@earendil-works/pi-ai' || vendor.name === 'agent-base' || vendor.name === 'https-proxy-agent' || vendor.name === 'tr46' || vendor.name.startsWith('@') || vendor.name.startsWith('Skia')) continue;
   const asset = vendor.note.match(/vendor\/([^）]+)/)?.[1];
   const row = vendorReadme.split('\n').find(line => asset && line.includes('`' + asset + '`'));
   const version = row?.split('|')[2]?.trim();

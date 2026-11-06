@@ -40,14 +40,17 @@ function contextClient(c,identity,session,signal){
     archive:async (messages,options={})=>(await post('/archive',{messages,...options})).id,
     onSummaryError:details=>dlogErr('context-summary',JSON.stringify({...details,...(summaryModel?{model:summaryModel.model,provider:summaryModel.provider}:{} )})),
     summaryCacheNamespace:()=>{const selected=compressionConfig(c);return JSON.stringify({note_uid:identity.noteUid,session,provider:selected.provider,model:selected.model,reasoning_effort:selected.reasoning_effort||''});},
-    summarize:async (messages,{maxTokens=SUMMARY_TOKENS}={})=>{
+    summarize:async (messages,{maxTokens=SUMMARY_TOKENS,noThinking=false}={})=>{
       await verify();const useCompression=!!c.compression?.enabled;const selected=compressionConfig(c);summaryModel={model:selected.model,provider:selected.provider};
+      /* 重试轮必须把输出额度全留给正文：推理型压缩模型会把 thinking token 算进
+         同一个 max_tokens，思考一旦吃满就会出现 finish_reason=length、摘要被截断。 */
+      const thinking=noThinking?{}:modelThinkingParams(selected);
       /* apiFetch 的 timeout 只负责等响应头；压缩接口是 stream:false，服务端可能已经发出
          headers 却永远不结束 JSON body。必须把同一个截止时间绑定到整个 fetch/body 生命周期，
          否则 res.json() 会让“正在整理阅读记忆”永久占住生成状态。 */
       const deadline=summarySignal(signal);
       try{
-        const res=await apiFetch(modelEndpoint(selected,useCompression),{method:'POST',headers:modelHeaders(selected),signal:deadline.signal,timeoutMs:SUMMARY_RESPONSE_TIMEOUT_MS,body:JSON.stringify({model:selected.model,...modelThinkingParams(selected),messages:modelMessages(selected,messages),stream:false,max_tokens:maxTokens,temperature:0.2})});
+        const res=await apiFetch(modelEndpoint(selected,useCompression),{method:'POST',headers:modelHeaders(selected),signal:deadline.signal,timeoutMs:SUMMARY_RESPONSE_TIMEOUT_MS,body:JSON.stringify({model:selected.model,...thinking,...(noThinking?{no_thinking:true}:{}),messages:modelMessages(selected,messages),stream:false,max_tokens:maxTokens,temperature:0.2})});
         const data=await readSummaryResponse(res);await verify();return data;
       }catch(error){
         if(deadline.expired())throw Object.assign(new Error('compression timeout'),{code:'SUMMARY_TIMEOUT'});

@@ -159,7 +159,7 @@ test('上游首次提前断流且尚未输出增量时，自动重试一次', as
     const flaky = {
       config: base.config,
       generate: async (...args) => {
-        if (first) { first = false; throw new Error('Google 响应提前结束，请重试。'); }
+        if (first) { first = false; throw new Error('OpenAI 响应提前结束，请重试。'); }
         return base.generate(...args);
       },
     };

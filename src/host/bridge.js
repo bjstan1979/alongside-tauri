@@ -1,6 +1,6 @@
 // bridge: host-page module. See docs/host-modules.md for ownership and startup.
 
-/* 图片生成：走本机 alongside-bridge.js（Google Antigravity OAuth）。
+/* 图片生成：走本机 alongside-bridge.js（Sign in with ChatGPT / OpenAI Responses）。
    页面从哪里打开，就调同主机上的桥服务——图片生成/搜索/提取全部留在服务器端执行，
    Windows 等局域网设备访问时也能正常用。 */
 const BRIDGE_URL = location.protocol + "//" + location.host;
@@ -105,7 +105,7 @@ async function generateImageAtBridge(prompt,{signal,aspectRatio='1:1'}={}){
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ prompt, aspect_ratio:aspectRatio }),signal,
-    timeoutMs: 190000,   // 后端 Google 生图总预算 180s
+    timeoutMs: 190000,   // 后端 OpenAI 生图总预算 180s
   });
   const data = await res.json().catch(()=>({}));
   if(!res.ok || (!data.url&&!data.dataUrl)) throw new Error(data.error || ("HTTP " + res.status));

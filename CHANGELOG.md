@@ -3,6 +3,134 @@
 格式参考 Keep a Changelog；版本号语义化。条目按用户可感知的变化组织，
 工程细节见对应 git 提交与 docs/。
 
+## [1.6.5] — 2026-11-06
+
+### 修复
+
+- **长会话出现「本次摘要整理已完成」紧接着「无效的模型消息」**：真实会话的视图有
+  4481 条消息，而传输层（`buildRequest`）拒绝超过 1000 条。旧逻辑在条数压力下仍然
+  只按 token 预算 `cap` 截断，一次 compact 只摘掉 200 多条，4481 → 4275 条就返回，
+  于是「摘要整理已完成」但请求仍然超限，被上游按「无效的模型消息」拒绝。
+  现在条数压力是一条独立目标：分批（每批 ≤24 段）推进到 `MAX_MESSAGES - MARGIN`
+  以下才返回，实测同一份 4481 条视图一次调用即可压到 950 条。
+- 修正截断批次与「删除范围」不一致的隐患：单轮只摘要前若干单元时，删除与插入必须
+  都用真正送去摘要的 `chosen`，否则会把没整理的原文删掉、只留下一句「已整理」。
+- 批次截断改为按消息组（assistant `tool_calls` + 其 `tool` 结果）推进，不再按原始索引
+  切，避免切出孤立工具结果（会触发「工具历史缺少调用记录」）。
+- 修正「未缩小上下文」的误报：一段记忆本身也有 token 成本，只压掉少量消息时估算
+  token 可能不降反升；现在只要条数确有下降，就不算失败。
+- 发酵（后台联想）的条数预算改为按「不含 system」计算：`relation.messages` 自带
+  一条 system、调用方还会再补一条，旧算法会稳定多出两条并反复撞 `952 > 950`。
+
+### 验证边界
+
+- 新增单测：2600+ 条会话必须在**一次** compact 内压到 1000 条以下（旧实现只减几百条）、
+  最后一轮原话逐字保留、条数确实下降时不得报「未缩小」。
+- 用你机器上的真实视图（4481 条）离线复算：`compact` 后 950 条，满足传输上限。
+- `node --test test/unit/*.test.js` 593 项全通过；`browser/chat`、`browser/data`、
+  `browser/references`、`integration` 与全部静态门禁通过（`voice-local` 仍因缺语音模型 SKIP）。
+- 未验证：真实 ChatGPT 账号下这次修复后的整段长会话续聊。
+
+## [1.6.4] — 2026-11-06
+
+### 修复
+
+- **任务里 `search_web` 连续「未完成」**：根因是模型为「今天的新闻」自然写成
+  `start_date === end_date`，而 Tavily CLI 明确拒绝这种同日区间
+  （`start_date and end_date cannot be the same`），退出码 4。旧实现把它笼统归类成
+  `SEARCH_FAILED`，模型看到「服务失败、换个更宽泛的关键词」就换个措辞原地重试，
+  于是真实运行里连续出现 14 条搜索失败。现在同日区间在参数层就折叠成只是
+  `start_date`（语义仍是「该日及之后」），真正的多日区间原样保留。
+- 同时新增 `SEARCH_ARGUMENT` 错误类别（HTTP 400），把 CLI 的自有参数/用法错误与
+  服务故障区分开；提示直接告诉模型「日期区间需两天以上，只要单日请只传 start_date」，
+  不再让模型原样重放。识别只依据 CLI 的 stderr/stdout/退出码，避免把用户查询里的
+  `api-key` 之类字样误判成认证失败。
+- 运行记录里每条失败的工具调用只记一行。旧代码在 catch 分支和共用工具日志各写一次，
+  界面就出现成对的「search_web · 未完成」。
+
+### 验证边界
+
+- 单测覆盖同日区间折叠、多日区间保留、参数错误/限流/认证三类互不误判、
+  以及「一次失败只产生一条运行记录」；`browser/tools:web-search` 与 `integration` 通过。
+- 已在 Windows 安装版上实测：直接跑包内 `tvly` 对同一查询串行 3 次、并发 8 次全部成功，
+  说明搜索链路本身正常，失败完全来自同日日期参数。
+
+## [1.6.3] — 2026-11-06
+
+### 修复
+
+- **任务表单「执行预算」无法编辑**：任务表单是 flex 纵列，折叠的 `details` 被压缩成约 30px，
+  里面的数字输入被 `overflow` 裁掉却仍算 visible，点击落在标题上，四个预算字段都改不了。
+  现在 `.task-form>details{flex:0 0 auto}` 保证折叠块保持自然高度；已用真实 Chrome 验证
+  展开后 412px、四个输入可逐项填写，并补进 `browser/tasks:tasks` 回归。
+- **模型目录缺少 Pi 能用的新型号（如 `gpt-6.1-terra`）**：目录原来转写的是 pi-ai 包内自带的
+  `providers/data/openai.json` 快照，而 Pi 会从供应商实时刷新到 `~/.pi/agent/models-store.json`，
+  因此 1.6.2 少了 3 个型号（`gpt-6.1-terra`、`gpt-5.6-cyber`、`chat-latest`）。现改为完整转写
+  Pi 刷新后的 44 个 Responses 聊天型号，并加单测钉住这些 ID。
+- **独立压缩模型（如 `deepseek-flash`）报「摘要被截断」**：推理型压缩模型把 thinking token
+  计入同一个 `max_tokens`，4096/6144 的预算被思考吃光，两次都 `finish_reason=length`。
+  现在首轮给 8192、重试轮给 32768 且在重试时显式关闭思考（`no_thinking` →
+  `reasoning_effort:'none'` 与 DeepSeek 的 `thinking:{type:'disabled'}`），失败时也不再
+  让思考静默挤占正文额度；聊天、后台任务、发酵三条压缩路径一致。
+
+### 验证边界
+
+- 三处修复均有真实 Chrome / 本地 mock 上游的可复现证据：预算字段可编辑、
+  `gpt-6.1-terra` 出现在目录与选择器、压缩重试轮请求体不再带思考参数。
+- 仍属未验证：真实 ChatGPT 账号对新型号与 `image_generation` 的权限、真实 DeepSeek
+  账号下超长会话的完整压缩验收。
+
+## [1.6.2] — 2026-11-06
+
+### 接入方式与版本
+
+- 版本号从 1.6.1 升到 1.6.2；Windows 双目标产物已构建到
+  `desktop-dist/alongside-1.6.2-openai-oauth/`：`alongside Setup 1.6.2.exe`（NSIS）与
+  `alongside 1.6.2.exe`（portable），同目录含 `SHA256SUMS.txt` 与 `latest.yml`。
+  产物已从两个 exe 内层 `app-64.7z` 解包并与工作树逐字节比对，见下方验证记录；
+  安装、卸载与真实 ChatGPT 账号推理仍需使用者自行验收。
+- 用 OpenAI ChatGPT OAuth（「Sign in with ChatGPT / OpenAI OAuth」）替换
+  Google Antigravity／Gemini OAuth：登录走 `https://auth.openai.com/api/accounts/authorize`，
+  loopback 回调 `http://127.0.0.1:1455/auth/callback`（1455 可能与未完成的 Pi／Codex CLI 登录冲突），
+  端口占用或跨设备时手动粘贴完整回调 URL。旧 Google 凭据不复用、不迁移，必须重新登录。
+- 聊天、压缩、生图与后台任务由桥接统一调用 `POST https://api.openai.com/v1/responses`（SSE 流式）；
+  聊天模型目录来自 Pi 1.4.0 `@earendil-works/pi-ai` 的 `providers/data/openai.json` 快照（当时 41 个聊天型号，
+  不含 realtime／classifier；1.6.3 已补齐到 Pi 刷新后的 44 个），目录只是请求 ID，不保证账号或订阅有访问权限。
+- 生图改用 Responses 的 `image_generation` 工具：固定 `chatgpt-image-latest`、
+  `output_format:'png'`，一次一张、同一账号串行、总预算 180 秒；`insert_image` 的笔记锚点插入不变，
+  替换原 `gemini-3.1-flash-image` 描述。
+- 模型设置保留 `API Key（OpenAI 兼容）` 与 `Sign in with ChatGPT / OpenAI OAuth` 两个选择：
+  `provider:'antigravity'` 作为 `openai-oauth` 的旧值别名被接受，旧 Gemini 模型 ID 不再可用、
+  须改选 OpenAI 模型；独立的兼容接口链路未改动。
+- 凭据改为按 Alongside 用户隔离的 `.alongside-openai-oauth.json`（0600、原子替换），
+  access／refresh／id token 不下发浏览器；状态中的账号邮箱可能为 `null`，不从 id_token 推断身份。
+- 第三方许可：移除已无对应 Google 协议代码的 pi-antigravity MIT 归属，新增
+  `@earendil-works/pi-ai` 1.4.0（MIT，Copyright (c) 2025 Mario Zechner）许可全文；
+  OAuth／Responses 实现为转写，不是 vendored 的运行时依赖。
+
+### 验证边界
+
+- 本轮实际验证记录（全部为离线／模拟，不使用真实 OpenAI 账号）：
+  `node --test test/unit/*.test.js` 590 项全部通过；`npm run test:coverage` 677 项全部通过
+  （statements/lines 80.49%、functions 80.55%、branches 75.24%，均高于门禁）；
+  `node scripts/run-tests.cjs integration` 2/2 目标通过；`browser/chat`、`browser/data`、
+  `browser/references`、`browser/security`、`browser/tasks`、`browser/editor`、`browser/workspace`、
+  `browser/media`、`browser/pages`、`browser/tools`、`browser/companion` 全部通过；
+  `test/e2e/real-gen-lock.js` 与 `real-proposal-autosave.js` 两个 mock E2E 通过；
+  `depcruise` 与 `eslint` 无 error，其余静态门禁（runtime contract、package manifest、
+  测试登记、夹具复用、push 触发表）通过。`browser/tasks:voice-local` 因本机缺少 850MB 语音模型而
+  如期 SKIP（退出码 2），不属于本改动回归。
+- 产物可信性：两个 exe 分别解出内层 `$PLUGINSDIR/app-64.7z`，与 `win-unpacked` 目录 `diff -r`
+  无差异；`resources/server` 下 55 个 `alongside-*.js` 与页面/样式产物逐字节等于工作树，
+  `resources/server/package.json` 为 1.6.2，`latest.yml` 为 1.6.2，`SHA256SUMS.txt` 校验通过；
+  包内不含旧的 `alongside-antigravity.js`，也不含令牌、密钥、数据库或 OAuth 凭据。
+- Windows 冒烟：用 `ELECTRON_RUN_AS_NODE=1` 与隔离数据目录运行包内 `alongside.exe →
+  alongside-bridge.js`，`/api/environment`、`/api/openai-oauth/status` 与主页均 200；
+  `/api/openai-oauth/login` 返回 `auth.openai.com` 授权 URL（含 PKCE、`chatgpt.tokens.use.direct`、
+  `urn:uuid:` 设备标识）；旧 `/alongside-antigravity.js`、凭据文件与新 OAuth 模块均 404。
+- 仍属未验证：安装/卸载体验、真实 Windows 桌面窗口、真实 ChatGPT 账号登录与推理、
+  账号对所选模型与 `image_generation` 的权限，均需用户自行登录验收。
+
 ## [Unreleased]
 
 ### 修复

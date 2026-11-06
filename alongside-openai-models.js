@@ -1,0 +1,55 @@
+'use strict';
+// OpenAI Responses chat model catalog, transcribed from Pi 1.4.0's model refresh result
+// (~/.pi/agent/models-store.json: provider "openai", api "openai-responses", type "chat").
+// Pi starts from pi-ai providers/data/openai.json and refreshes it from the live provider,
+// so this list is a superset of that bundled file (e.g. gpt-6.1-terra, gpt-5.6-cyber,
+// chat-latest). Classifier ("openai-decisions") models are excluded: Sign in with
+// ChatGPT cannot call them. This is a catalog of request IDs, not a claim that any
+// account or subscription has access to them.
+const OPENAI_MODELS = [
+  {id:"chat-latest",name:"Chat Latest",reasoning:true,maxTokens:128000,contextWindow:400000,image:true,thinking:[],effortMap:{},off:undefined},
+  {id:"gpt-4",name:"GPT-4",reasoning:false,maxTokens:8192,contextWindow:8192,image:false,thinking:[],effortMap:{},off:undefined},
+  {id:"gpt-4-turbo",name:"GPT-4 Turbo",reasoning:false,maxTokens:4096,contextWindow:128000,image:true,thinking:[],effortMap:{},off:undefined},
+  {id:"gpt-4.1",name:"GPT-4.1",reasoning:false,maxTokens:32768,contextWindow:1047576,image:true,thinking:[],effortMap:{},off:undefined},
+  {id:"gpt-4.1-mini",name:"GPT-4.1 mini",reasoning:false,maxTokens:32768,contextWindow:1047576,image:true,thinking:[],effortMap:{},off:undefined},
+  {id:"gpt-4.1-nano",name:"GPT-4.1 nano",reasoning:false,maxTokens:32768,contextWindow:1047576,image:true,thinking:[],effortMap:{},off:undefined},
+  {id:"gpt-4o",name:"GPT-4o",reasoning:false,maxTokens:16384,contextWindow:128000,image:true,thinking:[],effortMap:{},off:undefined},
+  {id:"gpt-4o-2024-05-13",name:"GPT-4o (2024-05-13)",reasoning:false,maxTokens:4096,contextWindow:128000,image:true,thinking:[],effortMap:{},off:undefined},
+  {id:"gpt-4o-2024-08-06",name:"GPT-4o (2024-08-06)",reasoning:false,maxTokens:16384,contextWindow:128000,image:true,thinking:[],effortMap:{},off:undefined},
+  {id:"gpt-4o-2024-11-20",name:"GPT-4o (2024-11-20)",reasoning:false,maxTokens:16384,contextWindow:128000,image:true,thinking:[],effortMap:{},off:undefined},
+  {id:"gpt-4o-mini",name:"GPT-4o mini",reasoning:false,maxTokens:16384,contextWindow:128000,image:true,thinking:[],effortMap:{},off:undefined},
+  {id:"gpt-5",name:"GPT-5",reasoning:true,maxTokens:128000,contextWindow:400000,image:true,thinking:["low","medium","high"],effortMap:{"low":"low","medium":"medium","high":"high"},off:null},
+  {id:"gpt-5-chat-latest",name:"GPT-5 Chat Latest",reasoning:false,maxTokens:16384,contextWindow:128000,image:true,thinking:[],effortMap:{},off:null},
+  {id:"gpt-5-mini",name:"GPT-5 Mini",reasoning:true,maxTokens:128000,contextWindow:400000,image:true,thinking:["low","medium","high"],effortMap:{"low":"low","medium":"medium","high":"high"},off:null},
+  {id:"gpt-5-nano",name:"GPT-5 Nano",reasoning:true,maxTokens:128000,contextWindow:400000,image:true,thinking:["low","medium","high"],effortMap:{"low":"low","medium":"medium","high":"high"},off:null},
+  {id:"gpt-5-pro",name:"GPT-5 Pro",reasoning:true,maxTokens:128000,contextWindow:400000,image:true,thinking:["high"],effortMap:{"high":"high"},off:null},
+  {id:"gpt-5.1",name:"GPT-5.1",reasoning:true,maxTokens:128000,contextWindow:400000,image:true,thinking:["low","medium","high"],effortMap:{"low":"low","medium":"medium","high":"high"},off:"none"},
+  {id:"gpt-5.2",name:"GPT-5.2",reasoning:true,maxTokens:128000,contextWindow:400000,image:true,thinking:["low","medium","high"],effortMap:{"low":"low","medium":"medium","high":"high"},off:"none"},
+  {id:"gpt-5.2-pro",name:"GPT-5.2 Pro",reasoning:true,maxTokens:128000,contextWindow:400000,image:true,thinking:["medium","high"],effortMap:{"medium":"medium","high":"high"},off:null},
+  {id:"gpt-5.3-codex",name:"GPT-5.3 Codex",reasoning:true,maxTokens:128000,contextWindow:400000,image:true,thinking:["low","medium","high"],effortMap:{"low":"low","medium":"medium","high":"high"},off:"none"},
+  {id:"gpt-5.3-codex-spark",name:"GPT-5.3 Codex Spark",reasoning:true,maxTokens:32000,contextWindow:128000,image:true,thinking:["low","medium","high"],effortMap:{"low":"low","medium":"medium","high":"high"},off:null},
+  {id:"gpt-5.4",name:"GPT-5.4",reasoning:true,maxTokens:128000,contextWindow:272000,image:true,thinking:["low","medium","high"],effortMap:{"low":"low","medium":"medium","high":"high"},off:"none"},
+  {id:"gpt-5.4-mini",name:"GPT-5.4 mini",reasoning:true,maxTokens:128000,contextWindow:400000,image:true,thinking:["low","medium","high"],effortMap:{"low":"low","medium":"medium","high":"high"},off:"none"},
+  {id:"gpt-5.4-nano",name:"GPT-5.4 nano",reasoning:true,maxTokens:128000,contextWindow:400000,image:true,thinking:["low","medium","high"],effortMap:{"low":"low","medium":"medium","high":"high"},off:"none"},
+  {id:"gpt-5.4-pro",name:"GPT-5.4 Pro",reasoning:true,maxTokens:128000,contextWindow:1050000,image:true,thinking:["medium","high"],effortMap:{"medium":"medium","high":"high"},off:null},
+  {id:"gpt-5.5",name:"GPT-5.5",reasoning:true,maxTokens:128000,contextWindow:272000,image:true,thinking:["low","medium","high"],effortMap:{"low":"low","medium":"medium","high":"high"},off:"none"},
+  {id:"gpt-5.5-pro",name:"GPT-5.5 Pro",reasoning:true,maxTokens:128000,contextWindow:1050000,image:true,thinking:["medium","high"],effortMap:{"medium":"medium","high":"high"},off:null},
+  {id:"gpt-5.6-cyber",name:"GPT-5.6 Cyber",reasoning:true,maxTokens:128000,contextWindow:400000,image:true,thinking:["low","medium","high"],effortMap:{"low":"low","medium":"medium","high":"high"},off:null},
+  {id:"gpt-5.6-luna",name:"GPT-5.6 Luna",reasoning:true,maxTokens:128000,contextWindow:272000,image:true,thinking:["low","medium","high"],effortMap:{"low":"low","medium":"medium","high":"high"},off:"none"},
+  {id:"gpt-5.6-sol",name:"GPT-5.6 Sol",reasoning:true,maxTokens:128000,contextWindow:272000,image:true,thinking:["low","medium","high"],effortMap:{"low":"low","medium":"medium","high":"high"},off:"none"},
+  {id:"gpt-5.6-terra",name:"GPT-5.6 Terra",reasoning:true,maxTokens:128000,contextWindow:272000,image:true,thinking:["low","medium","high"],effortMap:{"low":"low","medium":"medium","high":"high"},off:"none"},
+  {id:"gpt-6-astra",name:"GPT-6 Astra",reasoning:true,maxTokens:128000,contextWindow:272000,image:true,thinking:["low","medium","high"],effortMap:{"low":"low","medium":"medium","high":"high"},off:null},
+  {id:"gpt-6-luna",name:"GPT-6 Luna",reasoning:true,maxTokens:128000,contextWindow:272000,image:true,thinking:["low","medium","high"],effortMap:{"low":"low","medium":"medium","high":"high"},off:"none"},
+  {id:"gpt-6-sol",name:"GPT-6 Sol",reasoning:true,maxTokens:128000,contextWindow:272000,image:true,thinking:["low","medium","high"],effortMap:{"low":"low","medium":"medium","high":"high"},off:"none"},
+  {id:"gpt-6.1-sol",name:"GPT-6.1 Sol",reasoning:true,maxTokens:128000,contextWindow:272000,image:true,thinking:["low","medium","high"],effortMap:{"low":"low","medium":"medium","high":"high"},off:null},
+  {id:"gpt-6.1-terra",name:"GPT-6.1 Terra",reasoning:true,maxTokens:128000,contextWindow:272000,image:true,thinking:["low","medium","high"],effortMap:{"low":"low","medium":"medium","high":"high"},off:"none"},
+  {id:"gpt-daybreak-blue-latest",name:"Daybreak Blue",reasoning:true,maxTokens:128000,contextWindow:1050000,image:true,thinking:["low","medium","high"],effortMap:{"low":"low","medium":"medium","high":"high"},off:"none"},
+  {id:"gpt-daybreak-red-latest",name:"Daybreak Red",reasoning:true,maxTokens:128000,contextWindow:400000,image:true,thinking:["low","medium","high"],effortMap:{"low":"low","medium":"medium","high":"high"},off:"none"},
+  {id:"o1",name:"o1",reasoning:true,maxTokens:100000,contextWindow:200000,image:true,thinking:["low","medium","high"],effortMap:{"low":"low","medium":"medium","high":"high"},off:null},
+  {id:"o1-pro",name:"o1-pro",reasoning:true,maxTokens:100000,contextWindow:200000,image:true,thinking:["low","medium","high"],effortMap:{"low":"low","medium":"medium","high":"high"},off:null},
+  {id:"o3",name:"o3",reasoning:true,maxTokens:100000,contextWindow:200000,image:true,thinking:["low","medium","high"],effortMap:{"low":"low","medium":"medium","high":"high"},off:null},
+  {id:"o3-mini",name:"o3-mini",reasoning:true,maxTokens:100000,contextWindow:200000,image:false,thinking:["low","medium","high"],effortMap:{"low":"low","medium":"medium","high":"high"},off:null},
+  {id:"o3-pro",name:"o3-pro",reasoning:true,maxTokens:100000,contextWindow:200000,image:true,thinking:["low","medium","high"],effortMap:{"low":"low","medium":"medium","high":"high"},off:null},
+  {id:"o4-mini",name:"o4-mini",reasoning:true,maxTokens:100000,contextWindow:200000,image:true,thinking:["low","medium","high"],effortMap:{"low":"low","medium":"medium","high":"high"},off:null}
+];
+module.exports = { OPENAI_MODELS };

@@ -63,15 +63,15 @@ curl --cacert .alongside-tls/cert.pem https://192.168.0.70:8443/ -o /dev/null
 HTTP 与 HTTPS（以及不同主机名／端口）是不同浏览器 Origin，localStorage 不互通：
 
 1. 在旧 HTTP 页面确认当前草稿已同步到数据库。若同步失败，先导出／保留内容，不要清除旧浏览器存储。
-2. 打开 HTTPS 页面，重新输入同一个桥接访问令牌。库内笔记、来路、对话、资料和服务端 Google 授权不需要搬迁。
-3. 模型配置和界面偏好已按用户存入数据库，用同一令牌登录 HTTPS 后会自动恢复。尚未迁移的主账号旧 localStorage 设置，应先在原 HTTP 页面刷新完成迁移；成员账号无归属的旧设置不自动导入，需保存一次。名字与人格在点保存后已同步至当前用户；尚未同步的旧本地人格应先在原页面点保存。Google 授权未失效时不必重新登录 Google。
+2. 打开 HTTPS 页面，重新输入同一个桥接访问令牌。库内笔记、来路、对话、资料和服务端 ChatGPT OAuth 授权不需要搬迁；旧的 Google 凭据不读取、不迁移。
+3. 模型配置和界面偏好已按用户存入数据库，用同一令牌登录 HTTPS 后会自动恢复。尚未迁移的主账号旧 localStorage 设置，应先在原 HTTP 页面刷新完成迁移；成员账号无归属的旧设置不自动导入，需保存一次。名字与人格在点保存后已同步至当前用户；尚未同步的旧本地人格应先在原页面点保存。ChatGPT 授权未失效时不必重新登录。
 4. 确认 HTTPS 下内容及配置正确后，可添加 `ALONGSIDE_HTTP_DISABLED=1` 并重启来关闭旧 HTTP。保留 HTTP 期间，它仍是明文入口，不代表所有流量都已加密。
 
 局域网 HTTP 属于非安全上下文，不能调用 `crypto.randomUUID()`；前台任务窗口及时间工具的标识使用 HTTP 也可用的 `crypto.getRandomValues()`。回归必须使用非 localhost 主机名，因为 localhost HTTP 被浏览器视为安全上下文，无法覆盖这类初始化故障。
 
 默认不重定向 HTTP，不开启 HSTS，避免用户还没迁移草稿或信任自签名证书就被锁出。数据库一致性保护照常工作，但不建议同时在 HTTP 与 HTTPS 两个页面编辑同一篇笔记。
 
-HTTPS 页面直连的 OpenAI 兼容接口也应使用 HTTPS，否则可能被浏览器作为混合内容拦截。Google OAuth 的 installed-app 回调仍是 `http://localhost:51121/oauth-callback`，只监听 loopback，不能改成网页的 HTTPS 地址；跨设备仍可手动粘贴回调。详见 [Google OAuth](antigravity.md)。
+HTTPS 页面直连的 OpenAI 兼容接口也应使用 HTTPS，否则可能被浏览器作为混合内容拦截。Sign in with ChatGPT 的 OAuth 回调仍是 `http://127.0.0.1:1455/auth/callback`，只监听 loopback，不能改成网页的 HTTPS 地址；跨设备或 1455 被占用时手动粘贴完整回调 URL。详见 [OpenAI OAuth](OpenAI-OAuth.md)。
 
 ## 续期、回退与验证
 
@@ -79,4 +79,4 @@ HTTPS 页面直连的 OpenAI 兼容接口也应使用 HTTPS，否则可能被浏
 
 需要回退时仅移除本次 HTTPS drop-in（或取消其中的 TLS／HTTPS-only 配置），daemon-reload 后重启，原 HTTP 入口与数据仍可用。代码回退到不支持 TLS 的版本前也要先处理服务配置。完整备份需保护证书私钥；之前制作的 tarball 不会自动包含后来生成的证书。
 
-`node scripts/run-tests.cjs browser/security:https` 使用 OpenSSL、真实 TLS、隔离 Chrome／SQLite 与模拟 Google，覆盖 SAN／信任拒绝、私钥权限、禁止覆盖、配置失败关闭、同源鉴权、静态白名单、HTTP／HTTPS 共库、首次登录、保存刷新、OAuth 手动回调、流式工具续接、停止、生图及仅 HTTPS 模式。Chrome 测试上下文单独接受测试证书；Node HTTPS 检查使用明确的公钥证书且不关闭校验。测试不替代客户端设备的网络与证书信任验收。
+`node scripts/run-tests.cjs browser/security:https` 使用 OpenSSL、真实 TLS、隔离 Chrome／SQLite 与模拟模型上游，覆盖 SAN／信任拒绝、私钥权限、禁止覆盖、配置失败关闭、同源鉴权、静态白名单、HTTP／HTTPS 共库、首次登录、保存刷新、OAuth 手动回调、流式工具续接、停止、生图及仅 HTTPS 模式。Chrome 测试上下文单独接受测试证书；Node HTTPS 检查使用明确的公钥证书且不关闭校验。离线／模拟测试不替代客户端设备的网络、证书信任与真实 ChatGPT 账号验收。

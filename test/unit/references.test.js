@@ -1,7 +1,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {DatabaseSync}=require('node:sqlite');
 const {installReferences,validateDocument}=require('../../alongside-references.js');
-const {buildRequest}=require('../../alongside-antigravity.js');
+const {buildRequest,resolveThinkingModel,catalog}=require('../../alongside-openai-oauth.js');
 const {zip,epubEntries,PNG}=require('../reference-fixtures.cjs');
 const {pdfFixture}=require('../pdf-fixture.cjs');
 const document={title:'共读',chapters:[{title:'第一章',blocks:[{type:'h1',text:'第一章'},{type:'p',text:'读书不是赶路'},{type:'p',text:'下一段'}]},{title:'第二章',blocks:[{type:'p',text:'另一个章节'}]}]};
@@ -152,18 +152,23 @@ test('short markdown reads in one request: default limit 100 and server 24K budg
   const r3=await api('GET','/read?id='+id+'&note_uid=alice-note&shared=1&limit=20');
   assert.equal(r3.data.blocks.length,20);assert.equal(r3.data.next,20);
 });
-test('Pi-style direct images and READ image results reach native Gemini 3.8 multimodal parts',()=>{
+test('direct images and READ image results reach Responses multimodal input without Google signatures',()=>{
   const image={type:'image_url',image_url:{url:'data:image/png;base64,'+PNG}};
-  const model={id:'gemini-3.8-flash',maxTokens:8192},call={id:'image-call',type:'function',function:{name:'read_reference',arguments:'{}'},extra_content:{google:{thought_signature:'sig'}}};
+  const model=resolveThinkingModel(catalog(),'gpt-5.5'),call={id:'image-call',type:'function',function:{name:'read_reference',arguments:'{}'},extra_content:{google:{thought_signature:'sig'}}};
   const messages=[{role:'user',content:[{type:'text',text:'看看这个'},image]},{role:'assistant',content:null,tool_calls:[call]},{role:'tool',tool_call_id:call.id,content:[{type:'text',text:'{"ok":true}'},image]}];
-  const native=buildRequest({messages},'fixture',model).request.contents;
-  assert.equal(native[0].parts[1].inlineData.data,PNG);assert.equal(native[1].parts[0].thoughtSignature,'sig');assert.equal(native[2].parts[0].functionResponse.parts[0].inlineData.data,PNG);
-  const old=buildRequest({messages},'fixture',{...model,id:'gemini-2.5-flash'}).request.contents;
-  assert.equal(old[2].parts[1].inlineData.data,PNG);
-  for(const url of ['https://evil.test/image','file:///etc/passwd','data:image/svg+xml;base64,'+PNG])assert.throws(()=>buildRequest({messages:[{role:'user',content:[{...image,image_url:{url}}]}]},'fixture',model));
-  assert.throws(()=>buildRequest({messages:[{role:'system',content:[image]}]},'fixture',model));
+  const request=buildRequest({messages},model);
+  assert.equal(request.model,'gpt-5.5');assert.equal(request.store,false);
+  assert.equal(request.input[0].content[1].type,'input_image');
+  assert.equal(request.input[0].content[1].image_url,'data:image/png;base64,'+PNG);
+  assert.equal(request.input[1].type,'function_call');assert.equal(request.input[1].call_id,'image-call');
+  const toolOutput=request.input[2];
+  assert.equal(toolOutput.type,'function_call_output');assert.equal(toolOutput.output[0].text,'{"ok":true}');
+  assert.equal(toolOutput.output[1].type,'input_image');assert.equal(toolOutput.output[1].image_url,'data:image/png;base64,'+PNG);
+  assert.doesNotMatch(JSON.stringify(request),/thoughtSignature|thought_signature|extra_content|gemini/i);
+  for(const url of ['https://evil.test/image','file:///etc/passwd','data:image/svg+xml;base64,'+PNG])assert.throws(()=>buildRequest({messages:[{role:'user',content:[{type:'text',text:'x'},{...image,image_url:{url}}]}]},model),/图片/);
+  assert.throws(()=>buildRequest({messages:[{role:'system',content:[image]}]},model),/文字消息/);
 });
-test('generic compatible providers receive tool text followed by real image user parts, with complete tool groups',async t=>{
+test('generic compatible providers flatten tool text/images, while ChatGPT OAuth keeps Responses input unchanged',async t=>{
   const previousLocation=global.location;global.location={protocol:'http:',host:'localhost'};t.after(()=>{if(previousLocation===undefined)delete global.location;else global.location=previousLocation;});
   const previous=global.window;global.window={};
   try{
@@ -171,8 +176,9 @@ test('generic compatible providers receive tool text followed by real image user
     const tc={id:'one',type:'function',function:{name:'read_reference',arguments:'{}'},extra_content:{google:{thought_signature:'only-google'}}};
     const image={type:'image_url',image_url:{url:'data:image/png;base64,'+PNG}};
     const raw=[{role:'assistant',tool_calls:[tc,{...tc,id:'two'}],content:null},{role:'tool',tool_call_id:'one',content:[{type:'text',text:'first'},image]},{role:'tool',tool_call_id:'two',content:'second'}];
-    const out=modelMessages({provider:'compatible'},raw);
+    const out=modelMessages({provider:'openai'},raw);
     assert.equal(out[0].tool_calls[0].extra_content,undefined);assert.deepEqual(out.map(m=>m.role),['assistant','tool','tool','user']);assert.equal(out[1].content,'first');assert.equal(out[3].content[1].image_url.url,image.image_url.url);
-    assert.equal(modelMessages({provider:'antigravity'},raw),raw);
+    assert.equal(modelMessages({provider:'openai-oauth'},raw),raw);
+    assert.equal(modelMessages({provider:'antigravity'},raw),raw,'legacy provider key is an accepted alias');
   }finally{if(previous===undefined)delete global.window;else global.window=previous;}
 });

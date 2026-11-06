@@ -7545,12 +7545,12 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## pi-antigravity (vendored) — MIT
-用途：Antigravity OAuth 客户端
+## @earendil-works/pi-ai 1.4.0 — MIT
+用途：服务端 ChatGPT OAuth／Responses 协议转写来源（transcribed，不是 vendored 运行时依赖）；源码 /home/stan/.local/share/pi-framework/pi-runtime-1.4.0-5c9007143-audit-r2
 
 MIT License
 
-Copyright (c) 2026 Rahul Arya
+Copyright (c) 2025 Mario Zechner
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

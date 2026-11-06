@@ -329,13 +329,13 @@ async function portOpen(port) {
       await tb(page, token);
       // Override _tb's optional real-provider exemption: this suite never permits external traffic.
       await page.route(/^https?:\/\//, route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
-      await page.route('**/api/antigravity/status', route => route.fulfill({ json: { connected: false } }));
-      await page.route(/\/api\/(?:chat|generate|antigravity\/(?:chat|login|complete))(?=[/?]|$)/, route => {
+      await page.route('**/api/openai-oauth/status', route => route.fulfill({ json: { connected: false } }));
+      await page.route(/\/api\/(?:chat|generate|openai-oauth\/(?:chat|login|complete))(?=[/?]|$)/, route => {
         evidence.blockedModelRequests.push(new URL(route.request().url()).pathname);
         return route.fulfill({ status: 503, json: { error: 'Models are forbidden in the workspace UI fixture' } });
       });
       let catalog = { status: 403, body: { error: 'Fixture disconnected' } };
-      await page.route('**/api/antigravity/models', route => route.fulfill({ status: catalog.status, json: catalog.body }));
+      await page.route('**/api/openai-oauth/models', route => route.fulfill({ status: catalog.status, json: catalog.body }));
       await page.addInitScript(() => {
         localStorage.setItem('alongside.mode', 'quiet');
         localStorage.setItem('alongside.cfg', JSON.stringify({ provider: 'openai', base: '', key: '', model: '' }));
@@ -423,11 +423,11 @@ async function portOpen(port) {
       }
       for (const id of ['skillsTab', 'commandsTab', 'inboxTab']) await page.locator('#' + id).click();
       await page.locator('#tasksTab').click();
-      /* 任务表单的「重试模型」只在 Google 目录请求失败时出现；openai+空配置走的是
-         「本地未配置」分支（无重试）。这里临时切到 antigravity 以覆盖目录状态机，
+      /* 任务表单的「重试模型」只在 ChatGPT OAuth 目录请求失败时出现；openai+空配置走的是
+         「本地未配置」分支（无重试）。这里临时切到 canonical OAuth 以覆盖目录状态机，
          段落结束后再切回 openai，避免影响后面的设置断言。 */
       const priorCfg = await page.evaluate(() => JSON.parse(localStorage.getItem('alongside.cfg') || '{}'));
-      await page.evaluate(() => saveModelConfig({ provider: 'antigravity', base: '', key: '', model: '' }));
+      await page.evaluate(() => saveModelConfig({ provider: 'openai-oauth', base: '', key: '', model: '' }));
       await page.locator('#taskNew').click();
       const model = page.locator('#taskForm select[name="model"]');
       const title = page.locator('#taskForm [name="title"]');
@@ -505,7 +505,7 @@ async function portOpen(port) {
         catalog = { status: 401, body: { error: 'Fixture disconnected' } };
         await page.locator('#referencesBtn').click();
         await page.locator('#tasksTab').click();
-        const catalogResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/antigravity/models' && response.status() === 401);
+        const catalogResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/openai-oauth/models' && response.status() === 401);
         await page.locator('#taskNew').click();
         await catalogResponse;
         await page.waitForFunction(() => {
@@ -514,8 +514,8 @@ async function portOpen(port) {
         });
         evidence.catalog401 = await page.evaluate(() => ({ state: document.querySelector('#taskPrerequisite').dataset.state,
           text: document.querySelector('#taskPrerequisiteText').textContent, tokenModal: !!document.querySelector('#tokModal') }));
-        assert.equal(evidence.catalog401.tokenModal, false, 'Google catalog 401 must not open bridge-token modal');
-        assert.equal(evidence.catalog401.state, 'connect-required', 'Google catalog 401 offers model connection');
+        assert.equal(evidence.catalog401.tokenModal, false, 'ChatGPT catalog 401 must not open bridge-token modal');
+        assert.equal(evidence.catalog401.state, 'connect-required', 'ChatGPT catalog 401 offers model connection');
         await page.locator('#taskFormBack').click();
         await page.locator('#materialsClose').click();
       }

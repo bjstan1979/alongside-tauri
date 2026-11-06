@@ -292,15 +292,15 @@ async function loadFermentBody(body){
       body.append(el('p','materials-help',tr('使用设置中的兼容接口模型；开启后可随时在此停止。')));
       return;
     }
-    body.append(el('p','materials-help',tr('模型列表来自设置里的 Google 账号。开启后可随时在此停止。')));
+    body.append(el('p','materials-help',tr('模型列表来自设置里的 ChatGPT 账号。开启后可随时在此停止。')));
     try{
-      const r=await apiFetch('/api/antigravity/models');const d=await r.json();if(!r.ok)throw new Error(d.error||'请先连接 Google OAuth');
+      const r=await apiFetch('/api/openai-oauth/models');const d=await r.json();if(!r.ok)throw new Error(d.error||'请先完成 Sign in with ChatGPT');
       model.replaceChildren(new Option(tr('选择发酵模型'),''));
       for(const m of d.models)model.add(new Option(m.name||m.id,m.id));
       effort.replaceChildren(new Option(tr('模型默认'),''));
       for(const level of (d.models.find(x=>x.id===model.value)?.thinking_efforts||[]))if(['low','medium','high'].includes(level))effort.add(new Option({low:tr('低'),medium:tr('中'),high:tr('高')}[level],level));
       model.addEventListener('change',()=>{effort.replaceChildren(new Option(tr('模型默认'),''));for(const level of (d.models.find(x=>x.id===model.value)?.thinking_efforts||[]))if(['low','medium','high'].includes(level))effort.add(new Option({low:tr('低'),medium:tr('中'),high:tr('高')}[level],level));});
-    }catch(e){model.replaceChildren(new Option(tr('模型列表读取失败'),''));body.append(el('p','task-error',e.message+'（开启前请先在设置里连接 Google 账号）'));}
+    }catch(e){model.replaceChildren(new Option(tr('模型列表读取失败'),''));body.append(el('p','task-error',e.message+'（开启前请先在设置里完成 ChatGPT 授权）'));}
     return;
   }
   const status=el('p','materials-help',tr('已开启')+' · '+(cfg.interval_hours>=24?tr('每天一次'):'每 '+cfg.interval_hours+' 小时')+' · 今日循环 '+cfg.cycles_today+'/3'+(cfg.last_cycle_at?' · 上次循环 '+date(cfg.last_cycle_at):' · '+tr('等待第一次离线循环'))+(cfg.web?' · '+tr('结合网页资料'):' · '+tr('不搜网页')));

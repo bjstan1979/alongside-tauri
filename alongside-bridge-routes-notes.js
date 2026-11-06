@@ -883,7 +883,7 @@ route("POST", "/api/image", async ({ req, res, USER }) => {
     return json(res,200,{url,model});
   }catch(err){
     if(controller.signal.aborted)return;
-    const message=err instanceof ProviderError?err.message:'Google 图片生成未完成，请重试。';
+    const message=err instanceof ProviderError?err.message:'OpenAI 图片生成未完成，请重试。';
     return json(res,err instanceof ProviderError||err instanceof HttpError?err.status:err instanceof SyntaxError?400:502,{error:message});
   }finally{res.off('close',abort);}
 });

@@ -14,13 +14,13 @@ HTTP成功返回 `{result,raw}`，前者为结构化对象，后者是同一对�
 ## 安全恢复而非绕过
 
 - Tavily拒绝内容时，返回中性的 `CONTENT_BLOCKED` 工具错误，不把CLI原始错误/命令/凭据输出给模型。该工具链本轮不再执行搜索/提取重试。认证、限流、超时另行报告，不伪造结果。
-- Google明确SAFETY/PROHIBITED_CONTENT等、兼容服务明确content_filter/content_policy_violation等，统一成CONTENT_BLOCKED。普通422、401、网络失败不自动当成内容安全事件。
+- 上游明确返回 SAFETY／PROHIBITED_CONTENT 等标记（历史 Google 链路曾出现，检测规则仍保留）或 content_filter／content_policy_violation 等，统一成 CONTENT_BLOCKED；规则由 `alongside-web.js` 的 `isContentBlocked` 判定。普通422、401、网络失败不自动当成内容安全事件。
 - 收到模型内容安全拦截后，停止本轮，不自动修改关键词或重新请求。按用户、笔记、session、turn_id写入 `context_excluded_turns`；messages原文保留，来路/笔记不变。该轮包括用户消息、工具调用和资料，不再自动带入后续模型输入。
 - 使该会话context_views失效并推进CAS版本，拒绝旧窗口迟到缓存写入；下次从其他原始消息重建。刷新后的模型输入也遵守隔离。界面明确告知隔离，可继续其他讨论。
 - 这不是禁词替换或降低模型安全设置。新请求仍可能被上游拒绝；如果隔离落库失败，会如实提示，当前页面下次调用先重试隔离写入，不重发被拒请求。外部资料及用户手动重新引用的资料仍需遵守提供方规则。
 
-服务端认证由tvly已有登录配置或TAVILY_API_KEY提供。默认 `~/.local/bin/tvly`，可设置ALONGSIDE_TVLY_BIN。切换后无需Google重新登录。原始查询及URL会交给Tavily，结果会进入所选模型的上下文；不读取用户日常浏览器登录态。
+服务端认证由tvly已有登录配置或TAVILY_API_KEY提供。默认 `~/.local/bin/tvly`，可设置ALONGSIDE_TVLY_BIN。切换 Tavily 认证无需重新进行 ChatGPT 授权，也不影响另存的兼容接口配置。原始查询及URL会交给Tavily，结果会进入所选模型的上下文；不读取用户日常浏览器登录态。
 
 后台任务的search_web复用同一搜索参数与CLI，任务extract_web仍为独立受限公共网页读取器，和前台web_extract不同。任务原有计费不确定确认及执行预算不变。
 
-验证：`node scripts/run-tests.cjs browser/tools:web-search`（隔离CLI/模型fixture和真实Chrome），`node --test test/unit/web-search.test.js test/unit/context.test.js test/unit/antigravity.test.js`；真实搜索/提取另做小规模公开资料烟测。合成拦截验证不是实际敏感内容攻击，也不保证任意服务的私有错误格式均被识别。
+验证：`node scripts/run-tests.cjs browser/tools:web-search`（隔离CLI/模型fixture和真实Chrome），`node --test test/unit/web-search.test.js test/unit/context.test.js test/unit/antigravity.test.js`（末项文件名保留为 1.6.1 兼容名，内容按 OpenAI OAuth 适配）；真实搜索/提取另做小规模公开资料烟测。合成拦截验证不是实际敏感内容攻击，也不保证任意服务的私有错误格式均被识别。

@@ -2,7 +2,7 @@
 /* Browser-facing model proxy. The API key stays in the server-side encrypted
    model_configs row; the page only knows whether a key is set. */
 const { openaiGenerate } = require('./alongside-llm.js');
-const { ProviderError } = require('./alongside-antigravity.js');
+const { ProviderError } = require('./alongside-openai-oauth.js');
 
 const MAX_BODY = 24 * 1024 * 1024;
 
@@ -24,7 +24,7 @@ function installModelProxy({ route, readBody, json, HttpError, db, secrets, task
       const config = secrets ? secrets.openConfig(stored) : stored;
       const selected = compression ? config.compression : config;
       if (compression && (!selected || !selected.enabled)) throw new HttpError(400, '未启用独立压缩模型。');
-      if (!selected || (selected.provider && selected.provider !== 'openai')) throw new HttpError(400, '当前模型不是 OpenAI 兼容接口。');
+      if (!selected || (selected.provider && selected.provider !== 'openai')) throw new HttpError(400, '当前模型不是 OpenAI 兼容接口；Sign in with ChatGPT 请使用独立的 OAuth 补全接口。');
       if (!selected.base || !selected.key || !selected.model) throw new HttpError(400, '兼容接口尚未配置完整（Base URL、Key、模型名）。');
 
       const stream = body.stream === true;

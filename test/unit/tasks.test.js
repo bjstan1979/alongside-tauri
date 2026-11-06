@@ -6,11 +6,11 @@ const {installTasks,reportDocument,publicIPv4,publicText,resolvePublicIPv4}=requ
 const {installReferences}=require('../../alongside-references.js');
 const {PNG}=require('../reference-fixtures.cjs');
 const final=text=>({choices:[{message:{role:'assistant',content:text},finish_reason:'stop'}]});
-const calls=(...names)=>({choices:[{message:{role:'assistant',content:null,tool_calls:names.map((n,i)=>({id:'call-'+i,type:'function',function:{name:typeof n==='string'?n:n.name,arguments:JSON.stringify(n.args||{})},extra_content:{google:{thought_signature:'preserve-me'}}}))},finish_reason:'tool_calls'}]});
+const calls=(...names)=>({choices:[{message:{role:'assistant',content:null,tool_calls:names.map((n,i)=>({id:'call-'+i,type:'function',function:{name:typeof n==='string'?n:n.name,arguments:JSON.stringify(n.args||{})},provider_metadata:{openai:{call_id:'preserve-me'}}}))},finish_reason:'tool_calls'}]});
 test('agent task CRUD is note-scoped, CAS checked, and wake authorization cannot be self-granted',async t=>{
   const f=fixture(t,{mainSession:true});
   const agent=(action,options={},scope={})=>f.api('POST','tasks/agent',{action,options,note_uid:'alice-note',session:'alice-session',...scope});
-  const created=await agent('create',{title:'委派',instruction:'问题背景明确',model:'gemini-test',due_at:null});assert.equal(created.status,200,JSON.stringify(created));
+  const created=await agent('create',{title:'委派',instruction:'问题背景明确',model:'gpt-5.5',due_at:null});assert.equal(created.status,200,JSON.stringify(created));
   let task=(await agent('list')).data.tasks[0];assert.equal(task.created_by,'agent');assert.equal(task.execution_mode,'background');
   /* 完成回报 = 派单的自然回执：默认开启、不需要授权（与「陪伴者定时唤醒」不是一回事） */
   assert.equal(task.notify,1);assert.equal(created.data.notify,1);
@@ -20,21 +20,21 @@ test('agent task CRUD is note-scoped, CAS checked, and wake authorization cannot
   assert.equal((await agent('edit',{id:task.id,expected_version:999,title:'冲突'})).status,409);
   assert.equal((await agent('edit',{id:task.id,expected_version:task.version,title:'新安排',schedule:{kind:'daily',time:'09:00',timezone:'Asia/Shanghai'}})).status,200);
   task=(await agent('list')).data.tasks[0];assert.equal(task.version,2);assert.equal(task.schedule.kind,'daily');
-  await agent('create',{title:'立即执行',instruction:'问题背景明确',model:'gemini-test'});   // 省略 due_at：立即入队产生运行记录
+  await agent('create',{title:'立即执行',instruction:'问题背景明确',model:'gpt-5.5'});   // 省略 due_at：立即入队产生运行记录
   const runs=(await agent('list')).data.runs;assert.ok(runs.length,'省略 due_at 的 create 应立即入队产生运行记录');
   /* id 类型错用（反向）：拿运行ID当任务编号，404 也必须指明类型 */
   const wrongTypeArchive=await agent('archive',{id:runs[0].id});assert.equal(wrongTypeArchive.status,404);assert.match(wrongTypeArchive.data.error,/任务编号/);
   assert.equal((await agent('list',{}, {note_uid:'bob-note',session:'bob-session'})).status,409);
-  assert.equal((await agent('create',{title:'唤醒',instruction:'继续想',model:'gemini-test',execution_mode:'wake'})).status,403);
+  assert.equal((await agent('create',{title:'唤醒',instruction:'继续想',model:'gpt-5.5',execution_mode:'wake'})).status,403);
   /* 误解修正（2026-10-16）：完成回报不是陪伴者自主定时唤醒，不要求本篇授权 */
-  const reported=await agent('create',{title:'回报唤醒',instruction:'查资料',model:'gemini-test',notify:true,due_at:null});
+  const reported=await agent('create',{title:'回报唤醒',instruction:'查资料',model:'gpt-5.5',notify:true,due_at:null});
   assert.equal(reported.status,200,JSON.stringify(reported));
   const readBack=async()=>(await agent('list')).data.tasks.find(x=>x.id===reported.data.id);
   assert.equal((await readBack()).notify,1);
   assert.equal((await agent('edit',{id:reported.data.id,expected_version:1,notify:false})).status,200);
   assert.equal((await readBack()).notify,0,'显式关闭完成回报必须被尊重');
   assert.equal((await f.api('POST','tasks/preferences',{note_uid:'alice-note',allow_ai_wake:true})).status,200);
-  assert.equal((await agent('create',{title:'唤醒',instruction:'继续想',model:'gemini-test',execution_mode:'wake',due_at:null})).status,200);
+  assert.equal((await agent('create',{title:'唤醒',instruction:'继续想',model:'gpt-5.5',execution_mode:'wake',due_at:null})).status,200);
 });
 test('background completion is delivered once to original session without a model turn or full report',async t=>{
   let calls=0;const f=fixture(t,{mainSession:true,generate:async()=>{calls++;return final('报告'.repeat(3000));}});
@@ -80,7 +80,7 @@ test('completion callback needs no wake authorization and never consumes the tim
   const agent=(action,options={})=>f.api('POST','tasks/agent',{action,options,note_uid:'alice-note',session:'alice-session'});
   /* 本篇从未开启「允许陪伴者为本篇安排定时唤醒」，完成回报仍必须送达原会话 */
   assert.equal((await f.api('GET','tasks/preferences?note_uid=alice-note')).data.allow_ai_wake,false);
-  const a=await agent('create',{title:'派单',instruction:'查资料',model:'gemini-test'});
+  const a=await agent('create',{title:'派单',instruction:'查资料',model:'gpt-5.5'});
   assert.equal(a.status,200,JSON.stringify(a));assert.equal(a.data.notify,1);
   await f.worker.tick();assert.equal(calls,1,'后台执行者各一次模型调用');
   await f.worker.tick();assert.equal(calls,2,'完成后唤醒陪伴者读成果并回应');
@@ -89,7 +89,7 @@ test('completion callback needs no wake authorization and never consumes the tim
   const reply=(await f.api('GET','tasks/replies?note_uid=alice-note&session=alice-session')).data.messages;
   assert.equal(reply.length,1);assert.equal(JSON.parse(reply[0].meta).kind,'task_wake');
   /* 连派多单：不被 24 小时 6 次定时唤醒额度拦住，也不因授权关闭而失败 */
-  for(let i=0;i<7;i++){await agent('create',{title:'派单'+i,instruction:'查资料',model:'gemini-test'});await f.worker.tick();await f.worker.tick();}
+  for(let i=0;i<7;i++){await agent('create',{title:'派单'+i,instruction:'查资料',model:'gpt-5.5'});await f.worker.tick();await f.worker.tick();}
   assert.equal(f.db.prepare("SELECT count(*) n FROM task_runs WHERE status='failed'").get().n,0);
   assert.equal(calls,16);
   assert.equal((await f.api('GET','tasks/preferences?note_uid=alice-note')).data.allow_ai_wake,false,'完成回报不会自行开启授权');
@@ -115,7 +115,7 @@ test('wake evidence and native tool signatures persist in the original session',
   const a=await f.create({execution_mode:'wake'});await f.worker.tick();assert.equal((await f.api('GET','tasks/run?id='+a.data.run_id)).data.status,'completed');
   const rows=f.db.prepare('SELECT * FROM messages ORDER BY id').all(),project=require('../../alongside-history').projectHistory(rows);
   assert.deepEqual(project.map(m=>m.role),['user','assistant','tool','assistant']);
-  assert.equal(project[1].tool_calls[0].extra_content.google.thought_signature,'preserve-me');assert.match(project[2].content,/固定正文/);
+  assert.equal(project[1].tool_calls[0].provider_metadata.openai.call_id,'preserve-me');assert.match(project[2].content,/固定正文/);
 });
 test('wake page draft is replaced within a run and committed only with successful original-session reply',async t=>{
   let round=0;const writes=[];
@@ -209,7 +209,7 @@ function fixture(t,options={}){
   const boot=()=>worker=installTasks({...shared,root:options.root,indexReference:options.indexReference,now:()=>clock,interval:0,retryDelay:1,connected:()=>true,generate:async()=>final('# 研究成果\n\n**结论**'),...options});boot();
   t.after(()=>{worker.close();db.close();});
   const api=(method,path,body={},USER='alice')=>{const u=new URL('http://test/api/'+path);return routes.get(method+' '+u.pathname)({USER,u,req:body,res:{setHeader(){}}});};
-  const create=(extra={})=>api('POST','tasks',{note_uid:'alice-note',title:'研究',instruction:'请研究',reference_ids:[],model:'gemini-test',effort:'high',web:false,...extra});
+  const create=(extra={})=>api('POST','tasks',{note_uid:'alice-note',title:'研究',instruction:'请研究',reference_ids:[],model:'gpt-5.5',effort:'high',web:false,...extra});
   const upload=async(image=false)=>(await api('POST','references/upload',{note_uid:'alice-note',name:image?'图.png':'书.md',kind:image?'image':'md',mime:image?'image/png':'text/markdown',data:image?PNG:Buffer.from('原文').toString('base64'),document:image?undefined:{title:'资料',chapters:[{title:'第一章',blocks:[{type:'p',text:'稳定资料'}]}]}})).data.reference.id;
   return {db,api,create,upload,get worker(){return worker;},advance:ms=>clock+=ms,restart(){worker.close();boot();}};
 }
@@ -295,10 +295,10 @@ test('draft, owner-scoped queue, duplicate prevention, foreground priority and i
   await f.api('POST','tasks/archive',{id:a.data.id});assert.equal((await f.api('POST','tasks/run',{id:a.data.id})).status,409);
   await f.api('POST','tasks/archive',{id:a.data.id,archived:false});assert.equal((await f.api('POST','tasks/run',{id:a.data.id})).status,200);
 });
-test('frozen note, selected-only material, real image parts, thought signatures and read-only tools',async t=>{
+test('frozen note, selected-only material, real image parts, call IDs and read-only tools',async t=>{
   let f,refs,round=0;
   f=fixture(t,{generate:async(_u,b)=>{
-    assert.equal(b.model,'gemini-test');assert.equal(b.reasoning_effort,'high');assert.ok(b.tools.every(x=>!['search_web','extract_web','edit_block'].includes(x.function.name)));
+    assert.equal(b.model,'gpt-5.5');assert.equal(b.reasoning_effort,'high');assert.ok(b.tools.every(x=>!['search_web','extract_web','edit_block'].includes(x.function.name)));
     if(!round++){
       f.db.prepare('UPDATE notes SET content_md=?,version=4 WHERE user=?').run('编辑后的正文','alice');
       await f.api('DELETE','references',{note_uid:'alice-note',id:refs[0]});
@@ -306,7 +306,7 @@ test('frozen note, selected-only material, real image parts, thought signatures 
     }
     const out=b.messages.filter(x=>x.role==='tool');assert.equal(JSON.parse(out[0].content).content_md,'固定正文');assert.equal(JSON.parse(out[1].content).blocks[0].text,'稳定资料');assert.equal(out[2].content[1].image_url.url,'data:image/png;base64,'+PNG);
     assert.match(out[3].content,/未授权/);assert.match(out[4].content,/不允许/);assert.match(out[5].content,/不允许/);
-    assert.equal(b.messages.find(x=>x.tool_calls).tool_calls[0].extra_content.google.thought_signature,'preserve-me');return final('报告');
+    assert.equal(b.messages.find(x=>x.tool_calls).tool_calls[0].provider_metadata.openai.call_id,'preserve-me');return final('报告');
   }});
   refs=[await f.upload(),await f.upload(true),await f.upload()];const a=await f.create({reference_ids:refs.slice(0,2)});await f.worker.tick();
   const r=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;assert.equal(r.status,'completed');assert.match(r.report,new RegExp(refs[0]));assert.ok(!r.report.includes(PNG));
@@ -372,7 +372,7 @@ test('uncertain model continuation preserves frozen input, completed tool output
   let requests=0;const f=fixture(t,{generate:async(_u,b)=>{
     requests++;if(requests===1)return calls('read_note');if(requests===2)throw new Error('socket lost');
     assert.equal(JSON.parse(b.messages.find(m=>m.role==='tool').content).content_md,'固定正文');
-    assert.equal(b.messages.find(m=>m.tool_calls).tool_calls[0].extra_content.google.thought_signature,'preserve-me');return final('已续完');
+    assert.equal(b.messages.find(m=>m.tool_calls).tool_calls[0].provider_metadata.openai.call_id,'preserve-me');return final('已续完');
   }}),a=await f.create();await f.worker.tick();
   let r=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;assert.equal(r.status,'awaiting_confirmation');assert.equal(r.recoverable,true);assert.equal(r.tool_count,1);assert.equal(r.checkpoint,undefined);
   f.db.exec("UPDATE notes SET content_md='现在的新正文' WHERE user='alice'");f.restart();await f.worker.tick();assert.equal(requests,2);
@@ -388,7 +388,12 @@ test('Tavily 确定性错误作为工具失败返回，不会让任务反复卡�
   const r=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;
   assert.equal(searches,1);
   assert.equal(r.status,'completed');
-  assert.ok(r.events.some(e=>e.label==='search_web'&&e.ok===false&&e.code==='SEARCH_FAILED'));
+  /* Exactly one failure record per failed call: the old code logged the same failure
+     twice (once in the catch branch, once in the shared tool log), which is what made a
+     real run show a wall of duplicated "search_web · 未完成" rows. */
+  const failed=r.events.filter(e=>e.label==='search_web'&&e.ok===false);
+  assert.equal(failed.length,1,'one log row per failed search_web call');
+  assert.equal(failed[0].code,'SEARCH_FAILED');
 });
 
 test('restart at a safe checkpoint resumes automatically; pending paid search needs consent',async t=>{
@@ -437,7 +442,7 @@ test('periodic previous report is explicit, follow-up inherits only selected own
   const result=(await f.api('GET','tasks/run?id='+child.data.run_id)).data;assert.equal(result.status,'completed');assert.equal(result.task.parent_run_id,first.id);assert.ok(result.related.some(r=>r.id===first.id));
   assert.ok((await f.api('GET','tasks/run?id='+first.id)).data.related.some(r=>r.id===result.id));assert.equal((await f.api('GET','tasks/run?id='+first.id)).data.report,first.report);
   assert.notEqual((await f.create({parent_run_id:first.id,reference_ids:[]})).status,200);
-  assert.equal((await f.api('POST','tasks',{note_uid:'bob-note',title:'窃取',instruction:'读',reference_ids:[first.reference_id],parent_run_id:first.id,model:'gemini-test',web:false},'bob')).status,404);
+  assert.equal((await f.api('POST','tasks',{note_uid:'bob-note',title:'窃取',instruction:'读',reference_ids:[first.reference_id],parent_run_id:first.id,model:'gpt-5.5',web:false},'bob')).status,404);
 });
 test('pause during a model request preserves checkpoint and requires confirmation; expired checkpoint cannot resume',async t=>{
   let start;const ready=new Promise(r=>start=r),f=fixture(t,{generate:async(_u,_b,{signal})=>{start();return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));}}),a=await f.create(),work=f.worker.tick();await ready;
@@ -534,7 +539,7 @@ test('wake uses bounded role-labelled segment summaries with the raised output b
   let summaries=0;
   const f=fixture(t,{mainSession:true,generate:async(_u,b)=>{
     if(b.messages[0]?.content?.startsWith('ALONGSIDE_CONTEXT_SUMMARY_V2')){
-      summaries++;assert.equal(b.messages.length,2);assert.equal(b.tools,undefined);assert.equal(b.max_tokens,4096);
+      summaries++;assert.equal(b.messages.length,2);assert.equal(b.tools,undefined);assert.ok([8192,32768].includes(b.max_tokens),'summary budget raised for reasoning models, got '+b.max_tokens);
       const records=JSON.parse(b.messages[1].content.slice(b.messages[1].content.indexOf('\n')+1)).records;
       assert.ok(records.every(r=>r.role&&Number.isInteger(r.message_index)));
       return final('用户明确喜欢观星；助手建议尚未确认。');

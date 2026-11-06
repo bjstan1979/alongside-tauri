@@ -16,6 +16,8 @@ import webContract from '../../alongside-web.js';
 import { excludeBlockedTurn } from './context.js';
 import {flushMessages} from './message-outbox.js';
 const blockedError=()=>Object.assign(new Error('模型服务触发内容安全拦截。'),{code:'CONTENT_BLOCKED'});
+/* 1.6.1 OAuth configs can still contain Gemini IDs; never send those to Responses. */
+const isLegacyProvider=c=>['openai-oauth','antigravity'].includes(c?.provider)&&/^gemini[-.]/i.test(String(c?.model||''));
 import { DISCUSSION_TOOLS } from './tool-runner.js';
 import { TOOLS } from './tools.js';
 import { referenceContext } from './references.js';
@@ -140,6 +142,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   prepared.messages[0].content=freshPrompt()+'\n'+MEMORY_RULE;
   const t0 = Date.now();
   chatStarted=true;
+  const effectiveModel = isLegacyProvider(c) ? 'gpt-5.5' : c.model;
   const res = await apiFetch(modelEndpoint(c), {
     method: "POST",
     headers: modelHeaders(c),
@@ -148,9 +151,9 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     timeoutMs: Math.min(3600000, Math.max(1000, Number(c.timeoutMs) || 180000)),
     signal: requestCtrl.signal,
     body: JSON.stringify({
-      model: c.model,
+      model: effectiveModel,
       ...modelThinkingParams(c),
-      // OpenAI 兼容的 user 字段：桥端用它派生同会话稳定的 Antigravity trajectory/ conversation（见 alongside-antigravity.js）。
+      // OpenAI 兼容的 user 字段：桥端把它作为 Responses prompt_cache_key（见 alongside-openai-oauth.js）。
       user: 'alongside:'+(options.session||state.session),
       messages: modelMessages(c, wireMessages(prepared.messages)),
       ...(options.noTools ? {} : {tools:options.readOnly ? TOOLS.filter(t => DISCUSSION_TOOLS.has(t.function.name)) : TOOLS, tool_choice:"auto"}),
@@ -165,9 +168,9 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   if(!res.ok){
     const errBody = await res.text().catch(() => "");
     if(webContract.isContentBlocked(errBody))throw blockedError();
-    if(c.provider === 'antigravity'){
+    if(c.provider === 'openai-oauth'||c.provider === 'antigravity'){
       let msg;try{msg=JSON.parse(errBody).error;}catch{}
-      const err = new Error(typeof msg==='string'?msg:'Google 模型请求失败（HTTP '+res.status+'）。');
+      const err = new Error(typeof msg==='string'?msg:'OpenAI 模型请求失败（HTTP '+res.status+'）。');
       err.status=res.status;err.retrySafe=res.status===429; /* 与服务端 retrySafe 同口径，工具续轮自动退避重试用 */
       throw err;
     }

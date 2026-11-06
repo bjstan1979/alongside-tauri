@@ -98,7 +98,11 @@ Windows 上 ASR 自动走 Vulkan（RDNA4 显卡实测 215ms/11s 音频）；无 
 - **技能库无法加载（WSL 已停）**：若技能运行环境此前设为 WSL，WSL 停止后 `/api/skills` 不再整体失败；面板会显示环境错误，同时保留“运行环境”下拉，可切回“本机”重新读取。回归：`node --test test/unit/skills.test.js && node scripts/run-tests.cjs browser/tasks:skills,skills-offline,voice-player`（test/regression-skills-offline.js）。
 
 
-## 搜索运行时构建与新机检查（2026-09-28）
+## 搜索运行时构建与新机检查（2026-09-28，历史记录）
+
+> 历史验收：以下小节记录 2026-09-28 的打包资源检查；当时的接入还是旧 Google OAuth。
+> 1.6.2 的双目标 Windows 包已在 `desktop-dist/alongside-1.6.2-openai-oauth/` 构建并做了包内文本比对，
+> 但不含真实 ChatGPT 账号的模型、额度或生图能力验收。
 
 构建机先运行 `python3 scripts/prepare-search-runtime.py`，按 `search-tools/windows-runtime.lock.json` 中的官方 URL 和 SHA-256 生成 `.search-runtime/win32-x64`。这是构建步骤，最终用户不用运行。`npm run desktop:package` 会先校验生成清单及 AnySearch 官方脚本校验和，随后将运行时一起装入 NSIS 与 portable。不要只复制开发机的 Linux tvly 入口。
 
@@ -112,7 +116,7 @@ Windows 上 ASR 自动走 Vulkan（RDNA4 显卡实测 215ms/11s 音频）；无 
 | Tavily 搜索与提取 | 内置 CLI + Python；配置 Key，能访问 Tavily |
 | 内置 rdt / zhihu-cli 搜索 | 内置工具包；在命令工具中设主密码、导入凭据并验证，能访问 Reddit/知乎 |
 | AnySearch 搜索、领域发现、批量与提取 | 内置 skill + Electron Node；启用技能，能访问 AnySearch |
-| 聊天、压缩、生图、后台研究 | 相应服务凭据/Google 授权、网络、模型权限和额度 |
+| 聊天、压缩、生图、后台研究 | 相应服务凭据／Sign in with ChatGPT（OpenAI OAuth）、网络、模型权限和额度；目录列出不等于账号有权限 |
 | 自定义技能、独立 CLI、WSL 命令 | 可选扩展；用户指定的外部程序/WSL 仍需自行配置 |
 | NAS 备份 | 当前 Windows 可访问的共享和映射，不沿用旧机不可用盘符 |
 | portable 数据 | exe 所在目录可写；不可写时明确报错 |

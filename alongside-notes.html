@@ -103,7 +103,7 @@
   <section id="tasksListView" class="materials-view" hidden><div class="mp-view-head"><h3 class="mp-view-title" data-i18n="这篇的预先安排">这篇的预先安排</h3><button id="taskNew" class="mp-btn mp-btn--primary" data-i18n="＋ 添加任务">＋ 添加任务</button></div><label class="mp-switch"><input id="taskAllowAIWake" type="checkbox"><span data-i18n="允许陪伴者为本篇安排定时唤醒">允许陪伴者为本篇安排定时唤醒</span></label><details class="mp-note"><summary data-i18n="定时唤醒的边界">定时唤醒的边界</summary><p data-i18n="默认关闭。开启后，陪伴者可为本篇安排定时唤醒（例如每天固定时刻主动回应）；每篇24小时最多6次，可在专属页留下想法，不改你的页，也不连续自我唤醒。陪伴者派出的后台任务，完成回报默认自动回传，不受这个开关控制。">默认关闭。开启后，陪伴者可为本篇安排定时唤醒（例如每天固定时刻主动回应）；每篇24小时最多6次，可在专属页留下想法，不改你的页，也不连续自我唤醒。陪伴者派出的后台任务，完成回报默认自动回传，不受这个开关控制。</p></details><div id="tasksList"></div></section>
   <form id="taskForm" class="task-form" hidden>
     <h3 id="taskFormTitle">预先安排的任务</h3>
-    <div id="taskPrerequisite" class="task-prerequisite" role="status"><p id="taskPrerequisiteText"></p><div class="task-actions"><button type="button" id="taskConnectModel" hidden>连接 Google 模型</button><button type="button" id="taskRetryModels" hidden>重新读取模型</button></div></div>
+    <div id="taskPrerequisite" class="task-prerequisite" role="status"><p id="taskPrerequisiteText"></p><div class="task-actions"><button type="button" id="taskConnectModel" hidden>连接 ChatGPT 模型</button><button type="button" id="taskRetryModels" hidden>重新读取模型</button></div></div>
     <p id="taskParent" class="materials-help" hidden></p><label><span data-i18n="任务名称">任务名称</span><input name="title" maxlength="120" required placeholder="例如：整理红学研究资料" data-i18n-placeholder="例如：整理红学研究资料"></label>
     <label><span data-i18n="要做什么">要做什么</span><textarea name="instruction" maxlength="6000" rows="5" required placeholder="说明问题、希望得到的成果和范围。" data-i18n-placeholder="说明问题、希望得到的成果和范围。"></textarea></label>
     <details class="task-options"><summary>执行与资料权限</summary>
@@ -113,7 +113,7 @@
     <label class="task-check"><input type="checkbox" name="web" checked><span data-i18n="允许搜索和读取公开网页">允许搜索和读取公开网页</span></label>
     <label><span data-i18n="思考等级">思考等级</span><select name="effort"><option value="" data-i18n="模型默认">模型默认</option><option value="low" data-i18n="低">低</option><option value="medium" data-i18n="中">中</option><option value="high" data-i18n="高">高</option></select></label>
     </details>
-    <label><span data-i18n="Google 模型">Google 模型</span><select name="model" required></select></label>
+    <label><span data-i18n="OpenAI 模型">OpenAI 模型</span><select name="model" required></select></label>
     <label><span data-i18n="执行方式">执行方式</span><select name="when"><option value="draft" data-i18n="先保存，稍后执行">先保存，稍后执行</option><option value="now" data-i18n="立即执行">立即执行</option><option value="schedule" data-i18n="指定时间（单次）">指定时间（单次）</option><option value="daily" data-i18n="每天">每天</option><option value="weekly" data-i18n="每周">每周</option></select></label><label id="taskTimeLabel" hidden><span data-i18n="执行时间（本机时区）">执行时间（本机时区）</span><input type="datetime-local" name="due"></label>
     <div id="taskRecurrence" hidden><label id="taskWeekday" hidden><span data-i18n="星期">星期</span><select name="weekday"><option value="1" data-i18n="星期一">星期一</option><option value="2" data-i18n="星期二">星期二</option><option value="3" data-i18n="星期三">星期三</option><option value="4" data-i18n="星期四">星期四</option><option value="5" data-i18n="星期五">星期五</option><option value="6" data-i18n="星期六">星期六</option><option value="0" data-i18n="星期日">星期日</option></select></label><label><span data-i18n="时间">时间</span><input type="time" name="time" value="09:00"></label><label><span data-i18n="时区">时区</span><input name="timezone" placeholder="Asia/Shanghai" maxlength="80"></label><p class="materials-help" data-i18n="每期单独保留成果；有上次报告时，重点整理新增、变化与待核实内容。">每期单独保留成果；有上次报告时，重点整理新增、变化与待核实内容。</p></div>
     <label id="taskMissedLabel"><span data-i18n="错过执行时间">错过执行时间</span><select name="missed"><option value="skip" data-i18n="跳过，保留记录">跳过，保留记录</option><option value="catch_up" data-i18n="恢复后只补执行一次">恢复后只补执行一次</option><option value="ask" data-i18n="等我确认后补执行">等我确认后补执行</option></select></label>
@@ -298,7 +298,7 @@
   <div class="settings-view" id="settingsModel">
     <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回" data-i18n-title="返回"><i class="ph ph-arrow-left"></i></button><h3 data-i18n="模型参数">模型参数</h3></div>
     <label for="cfgProvider" data-i18n="接入方式">接入方式</label>
-    <select id="cfgProvider"><option value="openai" data-i18n="API Key（OpenAI 兼容）">API Key（OpenAI 兼容）</option><option value="antigravity" data-i18n="Google Antigravity（OAuth）">Google Antigravity（OAuth）</option></select>
+    <select id="cfgProvider"><option value="openai" data-i18n="API Key（OpenAI 兼容）">API Key（OpenAI 兼容）</option><option value="openai-oauth" data-i18n="Sign in with ChatGPT（OpenAI OAuth）">Sign in with ChatGPT（OpenAI OAuth）</option></select>
     <div id="apiKeySettings">
     <label for="cfgBase" data-i18n="接口地址（OpenAI 兼容）">接口地址（OpenAI 兼容）</label>
     <input id="cfgBase" placeholder="https://api.minimax.cn/v1">
@@ -307,21 +307,21 @@
     <label for="cfgModel" data-i18n="模型">模型</label>
     <input id="cfgModel" placeholder="MiniMax-M3">
     <div class="hint" data-i18n="未配置时不会调用模型。模型配置保存在当前账号中，重新登录后自动恢复。">未配置时不会调用模型。模型配置保存在当前账号中，重新登录后自动恢复。</div>
-    <div class="hint" data-i18n="生图固定使用 Google Gemini。可在上方切换到 Google Antigravity 完成授权，再切回此处保留当前聊天模型。">生图固定使用 Google Gemini。可在上方切换到 Google Antigravity 完成授权，再切回此处保留当前聊天模型。</div>
+    <div class="hint" data-i18n="生图固定使用 ChatGPT 的 image_generation 能力。可在上方切换到 Sign in with ChatGPT 完成授权，再切回此处保留当前聊天模型。">生图固定使用 ChatGPT 的 image_generation 能力。可在上方切换到 Sign in with ChatGPT 完成授权，再切回此处保留当前聊天模型。</div>
     </div>
     <div id="antigravitySettings" hidden>
-      <p class="hint" id="agStatus" role="status" aria-live="polite" data-i18n="尚未连接 Google。">尚未连接 Google。</p>
-      <div class="row"><button id="agLogin" data-i18n="登录 Google">登录 Google</button><button id="agLogout" hidden data-i18n="断开连接">断开连接</button></div>
+      <p class="hint" id="agStatus" role="status" aria-live="polite" data-i18n="尚未连接 ChatGPT。">尚未连接 ChatGPT。</p>
+      <div class="row"><button id="agLogin" data-i18n="Sign in with ChatGPT">Sign in with ChatGPT</button><button id="agLogout" hidden data-i18n="断开连接">断开连接</button></div>
       <div id="agPending" hidden>
-        <a id="agAuthLink" target="_blank" rel="noopener noreferrer" data-i18n="打开 Google 授权页">打开 Google 授权页</a>
-        <div class="hint" data-i18n="授权完成后会自动识别。若 localhost 无法连接、显示校验失败，或此处仍在等待，请复制地址栏完整回调地址，粘贴到下方。回调含一次性授权码，请勿分享。">授权完成后会自动识别。若 localhost 无法连接、显示校验失败，或此处仍在等待，请复制地址栏完整回调地址，粘贴到下方。回调含一次性授权码，请勿分享。</div>
-        <label for="agCallback" data-i18n="回调地址">回调地址</label><input id="agCallback" type="password" autocomplete="off" placeholder="http://localhost:51121/oauth-callback?…">
+        <a id="agAuthLink" target="_blank" rel="noopener noreferrer" data-i18n="打开 OpenAI 授权页">打开 OpenAI 授权页</a>
+        <div class="hint" data-i18n="授权完成后会自动识别。若 127.0.0.1:1455 被 Pi/Codex CLI 占用、显示校验失败，或此处仍在等待，请复制地址栏完整回调地址，粘贴到下方。回调含一次性授权码，请勿分享。">授权完成后会自动识别。若 127.0.0.1:1455 被 Pi/Codex CLI 占用、显示校验失败，或此处仍在等待，请复制地址栏完整回调地址，粘贴到下方。回调含一次性授权码，请勿分享。</div>
+        <label for="agCallback" data-i18n="回调地址">回调地址</label><input id="agCallback" type="password" autocomplete="off" placeholder="http://127.0.0.1:1455/auth/callback?…">
         <div class="row"><button id="agComplete" data-i18n="完成授权">完成授权</button></div>
       </div>
-      <label for="agModel" data-i18n="Gemini 模型">Gemini 模型</label><select id="agModel"><option value="" data-i18n="登录后读取可用模型">登录后读取可用模型</option></select>
+      <label for="agModel" data-i18n="OpenAI 模型">OpenAI 模型</label><select id="agModel"><option value="" data-i18n="登录后读取可用模型">登录后读取可用模型</option></select>
       <div class="row"><button id="agRefresh" data-i18n="刷新模型列表">刷新模型列表</button></div>
-      <div class="hint" data-i18n="生图模型：gemini-3.1-flash-image（固定）。复用此 Google 账号，逐张生成，无需额外 API Key。">生图模型：gemini-3.1-flash-image（固定）。复用此 Google 账号，逐张生成，无需额外 API Key。</div>
-      <div class="hint" data-i18n="非 Google 官方集成，模型与额度取决于账号权限。首次授权会申请 Antigravity/Cloud Code、账号基本信息等权限，请在 Google 页面核对。令牌仅存桥接服务器，不读取 Pi 的登录信息。断开会删除并肩保存的凭据；如需撤销 Google 授权，请到 Google 账号权限页操作。">非 Google 官方集成，模型与额度取决于账号权限。首次授权会申请 Antigravity/Cloud Code、账号基本信息等权限，请在 Google 页面核对。令牌仅存桥接服务器，不读取 Pi 的登录信息。断开会删除并肩保存的凭据；如需撤销 Google 授权，请到 Google 账号权限页操作。</div>
+      <div class="hint" data-i18n="生图模型：chatgpt-image-latest（固定）。复用此 ChatGPT 账号，逐张生成，无需额外 API Key。">生图模型：chatgpt-image-latest（固定）。复用此 ChatGPT 账号，逐张生成，无需额外 API Key。</div>
+      <div class="hint" data-i18n="这是基于 Pi 1.4.0 当前默认登录流程的非官方 ChatGPT 接入；模型与额度取决于账号及订阅。授权会申请 Responses 调用、账号基本信息与离线刷新权限，请在 OpenAI 页面核对。令牌仅存桥接服务器，不读取 Pi 的登录信息。断开会删除并肩保存的凭据；如需撤销授权，请到 OpenAI 账号权限页操作。">这是基于 Pi 1.4.0 当前默认登录流程的非官方 ChatGPT 接入；模型与额度取决于账号及订阅。授权会申请 Responses 调用、账号基本信息与离线刷新权限，请在 OpenAI 页面核对。令牌仅存桥接服务器，不读取 Pi 的登录信息。断开会删除并肩保存的凭据；如需撤销授权，请到 OpenAI 账号权限页操作。</div>
     </div>
     <label for="cfgThinking" data-i18n="思考等级（Thinking effort）">思考等级（Thinking effort）</label>
     <select id="cfgThinking"><option value="" data-i18n="默认 · 跟随模型">默认 · 跟随模型</option><option value="low" data-i18n="低 · 更快响应">低 · 更快响应</option><option value="medium" data-i18n="中 · 均衡">中 · 均衡</option><option value="high" data-i18n="高 · 深入思考">高 · 深入思考</option></select>
@@ -330,14 +330,14 @@
     <label for="cfgSummaryMode" data-i18n="压缩模型">压缩模型</label>    <select id="cfgSummaryMode"><option value="inherit" data-i18n="沿用聊天模型">沿用聊天模型</option><option value="custom" data-i18n="单独配置">单独配置</option></select>    <div class="hint" data-i18n="用于当前聊天的阅读记忆分段整理。后台任务沿用各自的模型配置。">用于当前聊天的阅读记忆分段整理。后台任务沿用各自的模型配置。</div>
     <div id="cfgSummaryFields" hidden>
       <label for="cfgSummaryProvider" data-i18n="压缩模型接入方式">压缩模型接入方式</label>
-      <select id="cfgSummaryProvider"><option value="openai" data-i18n="API Key（OpenAI 兼容）">API Key（OpenAI 兼容）</option><option value="antigravity" data-i18n="已授权的 Google Antigravity">已授权的 Google Antigravity</option></select>
+      <select id="cfgSummaryProvider"><option value="openai" data-i18n="API Key（OpenAI 兼容）">API Key（OpenAI 兼容）</option><option value="openai-oauth" data-i18n="已授权的 ChatGPT">已授权的 ChatGPT</option></select>
       <div id="cfgSummaryAPI">
         <label for="cfgSummaryBase" data-i18n="接口地址（必填）">接口地址（必填）</label><input id="cfgSummaryBase" type="url" placeholder="https://api.example.com/v1" autocomplete="off">
         <label for="cfgSummaryKey" data-i18n="API Key（必填）">API Key（必填）</label><input id="cfgSummaryKey" type="password" autocomplete="off">
         <label for="cfgSummaryModel" data-i18n="压缩模型 ID（必填）">压缩模型 ID（必填）</label><input id="cfgSummaryModel" placeholder="填写服务提供的模型 ID" data-i18n-placeholder="填写服务提供的模型 ID" autocomplete="off">
       </div>
       <div id="cfgSummaryGoogle" hidden>
-        <p class="hint" id="cfgSummaryGoogleStatus" role="status" data-i18n="复用已连接的 Google 账号。">复用已连接的 Google 账号。</p>
+        <p class="hint" id="cfgSummaryGoogleStatus" role="status" data-i18n="复用已连接的 ChatGPT 账号。">复用已连接的 ChatGPT 账号。</p>
         <label for="cfgSummaryGoogleModel" data-i18n="可用压缩模型">可用压缩模型</label>
         <select id="cfgSummaryGoogleModel"><option value="" data-i18n="读取模型列表后选择">读取模型列表后选择</option></select>
         <div class="row"><button type="button" id="cfgSummaryRefresh" data-i18n="刷新可用模型">刷新可用模型</button></div>

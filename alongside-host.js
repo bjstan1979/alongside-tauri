@@ -427,11 +427,6 @@
         "API Key\uFF08OpenAI \u517C\u5BB9\uFF09": "API key (OpenAI-compatible)",
         "API Key\uFF08\u5FC5\u586B\uFF09": "API key (required)",
         "AnySearch \u6280\u80FD \xB7 API Key\uFF08\u53EF\u9009\uFF09": "AnySearch skill \xB7 API key (optional)",
-        "Gemini \u6A21\u578B": "Gemini model",
-        "Google Antigravity\uFF08OAuth\uFF09": "Google Antigravity (OAuth)",
-        "Google \u6A21\u578B": "Google model",
-        "Google \u6A21\u578B\u5217\u8868\u5DF2\u66F4\u65B0": "Google model list updated",
-        "Google \u767B\u5F55\u5DF2\u5931\u6548\uFF0C\u8BF7\u91CD\u65B0\u6388\u6743\u3002": "Google sign-in has expired; authorize again.",
         "HTML \u7F51\u9875": "HTML page",
         "Markdown \u6587\u4EF6": "Markdown file",
         "NAS \u526F\u672C": "NAS copy",
@@ -461,7 +456,6 @@
         "\u4E3B\u9898\u5DF2\u4FDD\u5B58": "Theme saved",
         "\u4EC5\u4E3B\u4EE4\u724C\u53EF\u7528": "Primary token only",
         "\u4EC5\u672C\u5730\u4FDD\u5B58": "Saved locally only",
-        "\u5305\u542B\u6570\u636E\u5E93\u3001\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u53C2\u8003\u8D44\u6599\u3001\u4EFB\u52A1\u4E0E\u751F\u6210\u56FE\u7247\u3002\u672A\u540C\u6B65\u7684\u6D4F\u89C8\u5668\u8349\u7A3F\u3001\u6A21\u578B\u8BBE\u7F6E\u3001\u8BBF\u95EE\u4EE4\u724C\u3001Google \u6388\u6743\u548C TLS \u5BC6\u94A5\u4E0D\u5305\u542B\u5728\u5185\u3002\u526F\u672C\u672A\u52A0\u5BC6\uFF0C\u8BF7\u4FDD\u62A4\u5907\u4EFD\u78C1\u76D8\u4E0E NAS \u6743\u9650\u3002": "Includes the database, conversations, provenance, references, tasks and generated images. Unsynced browser drafts, model settings, access tokens, Google authorization and TLS keys are not included. Copies are unencrypted \u2014 protect the backup disk and NAS permissions.",
         "\u4ECE\u7B2C\u4E00\u53E5\u8BDD\uFF0C\u5230\u81EA\u5DF1\u7684\u4F5C\u54C1": "From the first sentence to your own work",
         "\u4EE4\u724C\u5DF2\u590D\u5236\uFF0C\u8BF7\u79C1\u4E0B\u4EA4\u4ED8\u3002": "Token copied; deliver it privately.",
         "\u4EFB\u52A1": "Tasks",
@@ -470,7 +464,6 @@
         "\u4F4E \xB7 \u66F4\u5FEB\u54CD\u5E94": "Low \xB7 faster responses",
         "\u4F60\u4EEC\u4E00\u8D77\u8D70\u8FC7\u7684\u8BB0\u5F55": "the record of your journey together",
         "\u4F7F\u7528\u6307\u5357": "Guide",
-        "\u4F7F\u7528\u670D\u52A1\u4E3B\u8BBF\u95EE\u4EE4\u724C\u767B\u5F55\u7684\u7528\u6237\u662F\u7BA1\u7406\u5458\u3002Google \u6388\u6743\u7528\u4E8E\u8C03\u7528\u6A21\u578B\uFF0C\u4E0D\u51B3\u5B9A\u7BA1\u7406\u5458\u6743\u9650\u3002": "Users signed in with the service\u2019s primary access token are admins. Google authorization is for calling models and does not grant admin rights.",
         "\u4FA7\u680F\u5185\u5BB9": "Sidebar content",
         "\u4FDD\u5B58": "Save",
         "\u4FDD\u5B58 NAS \u8BBE\u7F6E": "Save NAS settings",
@@ -592,9 +585,6 @@
         "\u5907\u4EFD\u9700\u8981\u68C0\u67E5": "Backups need attention",
         "\u590D\u5236\u4EE4\u724C": "Copy token",
         "\u590D\u5236\u5168\u90E8": "Copy all",
-        "\u590D\u7528\u5DF2\u6388\u6743 Google \u8D26\u53F7\uFF1B\u4FDD\u5B58\u540E\u7528\u4E8E\u72EC\u7ACB\u538B\u7F29\u3002": "Reuses the authorized Google account; used for standalone compression after saving.",
-        "\u590D\u7528\u5DF2\u6388\u6743 Google \u8D26\u53F7\uFF1B\u5217\u8868\u4E2D\u7684\u578B\u53F7\u53EF\u7528\u4E8E\u72EC\u7ACB\u538B\u7F29\u3002": "Reuses the authorized Google account; listed models can be used for standalone compression.",
-        "\u590D\u7528\u5DF2\u8FDE\u63A5\u7684 Google \u8D26\u53F7\u3002": "Reuses the connected Google account.",
         "\u5916\u89C2": "Appearance",
         "\u591C\u8BFB": "Night reading",
         "\u6668\u767D\u7EB8\u9875": "Morning paper",
@@ -614,7 +604,6 @@
         "\u5BFC\u51FA\u8FC1\u79FB\u5305": "Export migration package",
         "\u5C06\u9009\u4E2D\u6587\u5B57\u52A0\u5165\u5F53\u524D\u8BB0\u5FC6\u8349\u7A3F": "Add selected text to the current memory draft",
         "\u5C1A\u65E0\u6210\u529F\u526F\u672C": "No successful copy yet",
-        "\u5C1A\u672A\u8FDE\u63A5 Google\u3002": "Not connected to Google yet.",
         "\u5C1A\u672A\u914D\u7F6E\u51ED\u636E\u3002": "No credentials configured yet.",
         "\u5C1A\u672A\u914D\u7F6E\uFF0C\u5728\u4E0B\u65B9\u201CNAS \u526F\u672C\u8BBE\u7F6E\u201D\u586B\u5199\u6302\u8F7D\u8DEF\u5F84": "Not configured; fill in the mount path under \u201CNAS copy settings\u201D below",
         "\u5C55\u5F00\u8D44\u6599\u4E0E\u4EFB\u52A1": "Expand references & tasks",
@@ -636,12 +625,9 @@
         "\u5DF2\u5F00\u542F\uFF1A\u5E76\u80A9\u7684\u4FEE\u6539\u4F1A\u5148\u9884\u89C8\uFF0C\u5E94\u7528\u540E\u751F\u6548": "On: Alongside\u2019s edits are previewed first and apply after confirmation",
         "\u5DF2\u6062\u590D\u793A\u4F8B\u7B14\u8BB0": "Sample note restored",
         "\u5DF2\u6062\u590D\u9ED8\u8BA4\u8BED\u6C14\uFF0C\u540D\u5B57\u91CD\u7F6E\u4E3A\u5E76\u80A9": "Default tone restored; name reset to Alongside",
-        "\u5DF2\u6388\u6743\u7684 Google Antigravity": "Authorized Google Antigravity",
         "\u5DF2\u63A5\u5165\u771F\u5B9E\u6A21\u578B": "Connected to a real model",
         "\u5DF2\u6682\u5B58\u3002\u5B8C\u5168\u9000\u51FA\u5E76\u80A9\uFF08\u6258\u76D8 \u2192 \u9000\u51FA\uFF09\u5E76\u91CD\u65B0\u6253\u5F00\u540E\u81EA\u52A8\u6536\u7F16\uFF0C\u65E7\u6570\u636E\u5907\u4EFD\u5728\u6570\u636E\u76EE\u5F55 .pre-migrate-* \u6587\u4EF6\u5939\u3002": "Staged. Fully quit Alongside (tray \u2192 Quit) and reopen to absorb it automatically; the old data is backed up in the .pre-migrate-* folder of the data directory.",
         "\u5DF2\u8BFB\u53D6": "Loaded",
-        "\u5DF2\u8FDE\u63A5 Google": "Connected to Google",
-        "\u5DF2\u8FDE\u63A5 Google\uFF0C\u6B63\u5728\u8BFB\u53D6\u53EF\u7528\u6A21\u578B\u2026": "Connected to Google; loading available models\u2026",
         "\u5DF2\u9000\u51FA\u4E13\u6CE8\u6A21\u5F0F\u5E76\u4FDD\u5B58": "Exited focus mode and saved",
         "\u5E26\u7740\u9009\u4E2D\u6587\u5B57\u4E00\u8D77\u60F3\uFF0C\u8FD9\u4E00\u8F6E\u4E0D\u6539\u6B63\u6587": "Think it through with the selection; the text isn\u2019t changed this turn",
         "\u5E72\u8106\u5229\u843D \xB7 \u963F\u7B80": "Crisp and direct \xB7 Ajian",
@@ -667,7 +653,6 @@
         "\u6211\u5728\u8FD9\u91CC\uFF0C\u4F60\u6162\u6162\u5199\u3002": "I\u2019m here \u2014 take your time writing.",
         "\u6211\u9700\u8981\u4F60\u505A\u4EC0\u4E48": "What do you need me to do",
         "\u6253\u5370 / \u5B58\u4E3A PDF": "Print / save as PDF",
-        "\u6253\u5F00 Google \u6388\u6743\u9875": "Open the Google authorization page",
         "\u6253\u5F00 Reddit \u767B\u5F55": "Open Reddit login",
         "\u6253\u5F00\u5BF9\u8BDD": "Open conversation",
         "\u70B9\u51FB\u6253\u5F00\u5BF9\u8BDD\uFF0C\u6309\u4F4F\u8BF4\u8BDD": "Click to open; hold to talk",
@@ -770,18 +755,14 @@
         "\u6E29\u548C\u771F\u8BDA\uFF0C\u6709\u5206\u5BF8\uFF1B\u50CF\u4E2A\u5B89\u9759\u53EF\u9760\u7684\u8001\u670B\u53CB\uFF0C\u4E0D\u5BA2\u5957\u4E0D\u5938\u5938\u3002": "Warm, sincere and measured; like a quiet, dependable old friend \u2014 no flattery, no gushing.",
         "\u6E29\u548C\u966A\u4F34 \xB7 \u5C0F\u6696": "Gentle company \xB7 Xiaonuan",
         "\u7075\u611F\u642D\u5B50 \xB7 \u963F\u6F88": "Spark companion \xB7 Ache",
-        "\u70B9\u51FB\u4E0B\u65B9\u94FE\u63A5\uFF0C\u5728 Google \u9875\u9762\u786E\u8BA4\u6388\u6743\u3002": "Click the link below and confirm authorization on the Google page.",
         "\u70B9\u51FB\u52A0\u8F7D\u5230\u5DE5\u4F5C\u533A\uFF1B\u5220\u9664\u9700\u4E8C\u6B21\u786E\u8BA4\uFF0C\u5F53\u524D\u7B14\u8BB0\u4E0D\u53EF\u5220\u3002": "Click to load into the workspace; deleting needs a second confirmation. The current note can\u2019t be deleted.",
         "\u70B9\u51FB\u6574\u884C\u6216\u5F00\u5173\u5207\u6362\u4FEE\u6539\u9884\u89C8": "Click the row or the toggle to switch edit review",
         "\u72EC\u7ACB\u540E\u53F0\u6267\u884C\u8005 \xB7 \u6210\u679C\u7559\u5728\u8D44\u6599\u5E93": "Standalone background runner \xB7 results go to References",
         "\u72EC\u7ACB\u8BBF\u95EE \xB7 \u91CD\u7F6E\u4E0E\u505C\u7528 \xB7 \u4FDD\u7559\u6210\u5458\u6570\u636E": "Independent access \xB7 reset & disable \xB7 member data kept",
-        "\u751F\u56FE\u56FA\u5B9A\u4F7F\u7528 Google Gemini\u3002\u53EF\u5728\u4E0A\u65B9\u5207\u6362\u5230 Google Antigravity \u5B8C\u6210\u6388\u6743\uFF0C\u518D\u5207\u56DE\u6B64\u5904\u4FDD\u7559\u5F53\u524D\u804A\u5929\u6A21\u578B\u3002": "Image generation always uses Google Gemini. You can switch to Google Antigravity above to authorize, then switch back here keeping the current chat model.",
-        "\u751F\u56FE\u6A21\u578B\uFF1Agemini-3.1-flash-image\uFF08\u56FA\u5B9A\uFF09\u3002\u590D\u7528\u6B64 Google \u8D26\u53F7\uFF0C\u9010\u5F20\u751F\u6210\uFF0C\u65E0\u9700\u989D\u5916 API Key\u3002": "Image model: gemini-3.1-flash-image (fixed). Reuses this Google account, one image at a time, no extra API key needed.",
         "\u7528\u4E8E\u5F53\u524D\u804A\u5929\u7684\u9605\u8BFB\u8BB0\u5FC6\u5206\u6BB5\u6574\u7406\u3002\u540E\u53F0\u4EFB\u52A1\u6CBF\u7528\u5404\u81EA\u7684\u6A21\u578B\u914D\u7F6E\u3002": "Used to organize this chat\u2019s reading memory in segments. Background tasks keep their own model configs.",
         "\u7528\u9014\u4E0E\u53C2\u6570\u793A\u4F8B": "Purpose and argument examples",
         "\u7531\u8C01\u6267\u884C": "Who runs it",
         "\u7559\u7A7A\u65F6\uFF0C\u6807\u9898\u680F\u53EA\u663E\u793A\u300C\u966A\u4F60\u5199\u2026\u300D\u3002\u6539\u540D\u4E0D\u4F1A\u91CD\u5199\u5386\u53F2\u6D88\u606F\u3002": "If left empty, the title bar just shows \u201CWriting with you\u2026\u201D. Renaming never rewrites past messages.",
-        "\u767B\u5F55 Google": "Sign in to Google",
         "\u767B\u5F55\u540E\u8BFB\u53D6\u53EF\u7528\u6A21\u578B": "Sign in to load available models",
         "\u76F4\u63A5\u4E86\u5F53\uFF0C\u5148\u7ED3\u8BBA\u540E\u539F\u56E0\uFF1B\u4E0D\u7ED5\u5F2F\u5B50\uFF0C\u80FD\u4E00\u53E5\u8BF4\u6E05\u5C31\u4E0D\u8BF4\u4E24\u53E5\u3002": "Straight to the point, conclusion before reasons; no detours \u2014 one sentence when one sentence will do.",
         "\u76F4\u63A5\u8FD0\u884C\u5DF2\u5B89\u88C5\u7684 CLI\uFF0C\u4E0D\u9700\u8981\u6280\u80FD\u6587\u4EF6\u3002\u7A0B\u5E8F\u8DEF\u5F84\u3001\u7528\u9014\u548C\u6267\u884C\u65B9\u5F0F\u6309\u966A\u4F34\u8005\u4FDD\u5B58\u3002": "Runs installed CLIs directly \u2014 no skill files needed. Program path, purpose and execution mode are saved per companion.",
@@ -799,7 +780,6 @@
         "\u7ACB\u5373\u6267\u884C": "Run now",
         "\u7B14\u8BB0\u4FEE\u6539": "Note edits",
         "\u7B14\u8BB0\u7FFB\u9875": "Note pages",
-        "\u7B49\u5F85 Google \u6388\u6743\u2026": "Waiting for Google authorization\u2026",
         "\u7B49\u6211\u786E\u8BA4\u540E\u8865\u6267\u884C": "Catch up after I confirm",
         "\u7B49\u7EA7\u8D8A\u9AD8\u901A\u5E38\u8D8A\u6162\u3002\u4E0D\u6539\u53D8\u8BED\u6C14\u6216\u966A\u4F34\u65B9\u5F0F\uFF0C\u4E0D\u5F71\u54CD\u751F\u56FE\u3002\u517C\u5BB9\u63A5\u53E3\u9700\u652F\u6301 reasoning_effort\uFF1B\u4E0D\u652F\u6301\u65F6\u9009\u9ED8\u8BA4\u3002": "Higher levels are usually slower. It doesn\u2019t change tone or companionship and doesn\u2019t affect image generation. Compatible endpoints must support reasoning_effort; choose the default if unsupported.",
         "\u7BA1\u7406\u5458\u5165\u53E3": "Admin",
@@ -834,9 +814,6 @@
         "\u8BF7\u91CD\u65B0\u9009\u62E9\u4E00\u6BB5\u539F\u6587\u3002": "Select a passage again.",
         "\u8BA9\u6B63\u65B9\u3001\u53CD\u65B9\u548C\u4E3B\u5BA1\u88C1\u5224\u4E00\u8D77\u5BA1\u8FD9\u53E5\u8BDD": "Have the pro, con and judge examine this sentence together",
         "\u8BF7\u5148\u5728\u65E7\u8BB0\u5FC6\u4E2D\u9009\u4E2D\u8981\u4EA4\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u6587\u5B57": "First select the text in the legacy memory to hand to this companion",
-        "\u8BF7\u5148\u5B8C\u6210 Google \u6388\u6743": "Finish Google authorization first",
-        "\u8BF7\u5148\u5B8C\u6210 Google \u6388\u6743\u5E76\u9009\u62E9\u53EF\u7528\u6A21\u578B": "Finish Google authorization and pick an available model first",
-        "\u8BF7\u5148\u901A\u8FC7\u4E0A\u65B9 Google \u63A5\u5165\u65B9\u5F0F\u5B8C\u6210\u6388\u6743\uFF0C\u518D\u9009\u62E9\u538B\u7F29\u6A21\u578B\u3002": "Finish Google authorization above before choosing a compression model.",
         "\u8BF7\u79C1\u4E0B\u4EA4\u4ED8\u4EE4\u724C\uFF0C\u4E0D\u8981\u53D1\u9001\u5230\u516C\u5F00\u5BF9\u8BDD\u6216\u622A\u56FE\u4E2D\u3002": "Deliver the token privately; never post it in public conversations or screenshots.",
         "\u8BF7\u9009\u4E2D\u8981\u4EA4\u7ED9\u5F53\u524D\u966A\u4F34\u8005\u7684\u6587\u5B57": "Select the text to hand to the current companion",
         "\u8BF7\u9009\u62E9\u538B\u7F29\u6A21\u578B": "Pick a compression model",
@@ -925,7 +902,6 @@
         "\u966A\u4F34\u8BBE\u7F6E\u5DF2\u4FDD\u5B58\uFF0C\u4E0B\u4E00\u8F6E\u5BF9\u8BDD\u751F\u6548": "Companion settings saved; takes effect from the next conversation",
         "\u9690\u85CF": "Hide",
         "\u9752\u7AF9": "Bamboo",
-        "\u975E Google \u5B98\u65B9\u96C6\u6210\uFF0C\u6A21\u578B\u4E0E\u989D\u5EA6\u53D6\u51B3\u4E8E\u8D26\u53F7\u6743\u9650\u3002\u9996\u6B21\u6388\u6743\u4F1A\u7533\u8BF7 Antigravity/Cloud Code\u3001\u8D26\u53F7\u57FA\u672C\u4FE1\u606F\u7B49\u6743\u9650\uFF0C\u8BF7\u5728 Google \u9875\u9762\u6838\u5BF9\u3002\u4EE4\u724C\u4EC5\u5B58\u6865\u63A5\u670D\u52A1\u5668\uFF0C\u4E0D\u8BFB\u53D6 Pi \u7684\u767B\u5F55\u4FE1\u606F\u3002\u65AD\u5F00\u4F1A\u5220\u9664\u5E76\u80A9\u4FDD\u5B58\u7684\u51ED\u636E\uFF1B\u5982\u9700\u64A4\u9500 Google \u6388\u6743\uFF0C\u8BF7\u5230 Google \u8D26\u53F7\u6743\u9650\u9875\u64CD\u4F5C\u3002": "Not an official Google integration; models and quota depend on account permissions. First authorization requests Antigravity/Cloud Code and basic account scopes \u2014 review them on the Google page. Tokens are stored only on the bridge server and never read Pi sign-in info. Disconnecting deletes the credentials Alongside saved; to revoke Google authorization, use your Google account permissions page.",
         "\u9884\u5148\u5B89\u6392\u7684\u4EFB\u52A1": "Scheduled tasks",
         "\u9A8C\u8BC1\u5E76\u4FDD\u5B58": "Verify and save",
         "\u9A8C\u8BC1\u901A\u8FC7\uFF0C\u51ED\u636E\u5DF2\u52A0\u5BC6\u4FDD\u5B58": "Verified; credentials saved encrypted",
@@ -1268,7 +1244,6 @@
         "\u67E5\u7B14\u8BB0\u4E2D\u7684\u9875": "Find pages in the note",
         "\u67E5\u8D44\u6599": "Search references",
         "\u6807\u51C6\u9519\u8BEF": "Standard error",
-        "\u6A21\u578B\u5217\u8868\u6765\u81EA\u8BBE\u7F6E\u91CC\u7684 Google \u8D26\u53F7\u3002\u5F00\u542F\u540E\u53EF\u968F\u65F6\u5728\u6B64\u505C\u6B62\u3002": "The model list comes from the Google account in Settings. You can stop it here anytime once enabled.",
         "\u6A21\u578B\u5217\u8868\u8BFB\u53D6\u5931\u8D25": "Failed to load the model list",
         "\u6B63\u5728\u4FDD\u5B58\u7F51\u9875\u6587\u5B57\u2026": "Saving the page text\u2026",
         "\u6B63\u5728\u52A0\u5165\u2026": "Adding\u2026",
@@ -1281,7 +1256,6 @@
         "\u6B63\u5728\u6574\u7406\u9605\u8BFB\u8BB0\u5FC6\uFF08\u539F\u6587\u4FDD\u7559\uFF09": "Organizing reading memory (original text preserved)",
         "\u6B63\u5728\u66F4\u65B0\u5BF9\u8BDD\uFF0C\u8BF7\u7A0D\u540E\u53D1\u9001\u3002": "The conversation is updating; please try sending again shortly.",
         "\u6B63\u5728\u7FFB\u9875\uFF0C\u7A0D\u540E\u518D\u53D1\u9001\u3002": "Turning the page; please send again shortly.",
-        "\u6B63\u5728\u8BFB\u53D6 Google \u6A21\u578B\u2026": "Loading Google models\u2026",
         "\u7B14\u8BB0\u64CD\u4F5C": "Note actions",
         "\u4FEE\u6539\u4E0E\u5BF9\u8BDD": "Edits and conversations",
         "\u6765\u8DEF \xB7 \u4FEE\u6539\u4E0E\u5BF9\u8BDD": "Provenance \xB7 Edits and conversations",
@@ -1294,8 +1268,6 @@
         "\u4EFB\u52A1\u8D44\u6599\u4E0D\u53EF\u7528": "Task materials unavailable",
         "\u4EFB\u52A1\u8D44\u6599\u52A0\u8F7D\u5931\u8D25\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u8868\u5355\u3002": "Could not load task materials. Reopen the form to try again.",
         "\u6A21\u578B\u76EE\u5F55\u683C\u5F0F\u65E0\u6548\uFF0C\u8BF7\u91CD\u8BD5\u3002": "The model catalog is invalid. Please retry.",
-        "\u6CA1\u6709\u53EF\u7528\u7684 Google \u6A21\u578B": "No Google models are available",
-        "\u6CA1\u6709\u53EF\u7528\u7684 Google \u6A21\u578B\u3002\u8BF7\u68C0\u67E5\u6A21\u578B\u8FDE\u63A5\u540E\u91CD\u8BD5\u3002": "No Google models are available. Check the model connection and retry.",
         "\u9009\u62E9\u540E\u53F0\u4EFB\u52A1\u6A21\u578B": "Choose a background task model",
         "\u6A21\u578B\u5DF2\u5C31\u7EEA\uFF0C\u8BF7\u9009\u62E9\u672C\u6B21\u4EFB\u52A1\u4F7F\u7528\u7684\u6A21\u578B\u3002": "Models are ready. Choose a model for this task.",
         "\u8BF7\u5148\u7B49\u5F85\u6A21\u578B\u5C31\u7EEA\u3002": "Wait for the models to be ready first.",
@@ -1328,7 +1300,6 @@
         "\u7B49\u5F85\u542F\u52A8": "Waiting to start",
         "\u7B49\u5F85\u786E\u8BA4": "Awaiting confirmation",
         "\u7B49\u5F85\u7B2C\u4E00\u6B21\u79BB\u7EBF\u5FAA\u73AF": "waiting for the first offline cycle",
-        "\u7B49\u5F85\u8FDE\u63A5 Google \u8D26\u53F7\u540E\u7EE7\u7EED\u3002": "Waiting for the Google account connection to continue.",
         "\u7B49\u5F85\u91CD\u8BD5": "Waiting to retry",
         "\u7B49\u8FD9\u6B21\u56DE\u5E94\u7ED3\u675F\uFF0C\u518D\u4E00\u8D77\u804A\u8FD9\u53E5\u3002": "Wait for this reply to finish, then we can talk about it.",
         "\u7ED3\u5408\u7F51\u9875\u65B0\u8D44\u6599": "with fresh web material",
@@ -1417,7 +1388,6 @@
         "\u5148\u5199\u4E24\u53E5\u8FD8\u4E0D\u6210\u719F\u7684\u60F3\u6CD5\u3002\u9009\u4E2D\u5176\u4E2D\u4E00\u6BB5\uFF0C\u70B9\u300C\u8BF4\u4E0D\u6E05\u8FD9\u91CC\u300D\u5373\u53D1\u9001\u4E00\u6B21\u53EA\u8BFB\u8BA8\u8BBA\u8BF7\u6C42\uFF1B\u8FD9\u4E00\u8F6E\u4E0D\u4F1A\u4FEE\u6539\u6B63\u6587\u3002\u300C\u804A\u804A\u8FD9\u53E5\u300D\u5219\u5148\u5E26\u5165\u5F15\u7528\uFF0C\u7B49\u4F60\u8F93\u5165\u95EE\u9898\u540E\u53D1\u9001\u3002\u666E\u901A\u804A\u5929\u53EF\u4EE5\u4F7F\u7528\u7F16\u8F91\u5DE5\u5177\uFF0C\u9ED8\u8BA4\u5148\u7ED9\u4F60\u4FEE\u6539\u9884\u89C8\u3002\u4EC5\u4EC5\u9009\u4E2D\u3001\u590D\u5236\u6216\u632A\u52A8\u6587\u5B57\uFF0C\u4E0D\u4F1A\u628A\u5B83\u53D1\u7ED9\u52A9\u624B\u3002": "Start with two unfinished sentences. Select one and choose \u201CI\u2019m unclear here\u201D for a read-only discussion that won\u2019t edit the note. \u201CDiscuss this\u201D brings in the quote and waits for your question. Ordinary chat can use editing tools and shows a preview first. Merely selecting, copying, or moving text never sends it to the companion.",
         "\u7B14\u8BB0\u91CC\u7684\u9875\u9762": "Pages inside the note",
         "\u9876\u680F\u7684\u9875\u9009\u62E9\u7528\u6765\u8DF3\u5230\u4EFB\u610F\u9875\uFF1B\u8BA9\u966A\u4F60\u5199\u300C\u53E6\u8D77\u4E00\u9875\u7EE7\u7EED\u5199\u300D\u4F1A\u65B0\u5EFA\u4E00\u5F20\u7A7A\u767D\u9875\u3002\u9875\u9762\u5C5E\u4E8E\u5F53\u524D\u4E3B\u9898\u7B14\u8BB0\uFF0C\u6765\u8DEF\u548C\u53CC\u5411\u94FE\u63A5\u4F1A\u8BB0\u4F4F\u5177\u4F53\u9875\u9762\u3002\u540C\u4E00\u4E66\u67B6\u91CC\u7684\u7B14\u8BB0\u5171\u4EAB\u966A\u4F34\u4E0A\u4E0B\u6587\uFF1B\u7EA6\u5B9A\u4ECD\u8DDF\u968F\u5177\u4F53\u7B14\u8BB0\uFF0C\u8D44\u6599\u7531\u4E66\u67B6\u5171\u4EAB\u3002\u4E5F\u53EF\u4EE5\u544A\u8BC9\u52A9\u624B\u300C\u53E6\u8D77\u4E00\u9875\u7EE7\u7EED\u5199\u300D\uFF0C\u52A9\u624B\u8BFB\u53D6\u65E7\u9875\u4E0D\u4F1A\u628A\u4F60\u773C\u524D\u7684\u7EB8\u7FFB\u8D70\u3002": "Use the page picker in the top bar to jump to any page; asking the companion to continue on a new page creates a blank one. Pages belong to the current topic note, and provenance and page links remember the exact page. Notes in the same bookshelf share companion context; agreements stay with the note and references are shared by the shelf. Reading an older page won\u2019t pull your current page away.",
-        "\u5148\u8FDE\u63A5\u5E76\u80A9\u5DE5\u4F5C\u533A\uFF0C\u518D\u5230\u6A21\u578B\u53C2\u6570\u4E2D\u767B\u5F55 Google OAuth\uFF0C\u6216\u586B\u5199\u517C\u5BB9\u63A5\u53E3\u7684 API Key\uFF0C\u5E76\u9009\u62E9\u6A21\u578B\u3002\u6CA1\u6709\u6A21\u578B\u4E5F\u80FD\u5199\u7B14\u8BB0\uFF1B\u53EA\u6709\u4F60\u53D1\u8D77\u5BF9\u8BDD\u6216\u5DF2\u5F00\u542F\u7684\u4E3B\u52A8\u966A\u4F34\u3001\u8BA1\u5212\u4EFB\u52A1\u624D\u4F1A\u8C03\u7528\u6A21\u578B\uFF0C\u53EF\u80FD\u4EA7\u751F\u8D39\u7528\u3002\u8FDE\u63A5\u5931\u8D25\u4E0D\u4F1A\u5220\u9664\u7B14\u8BB0\u3002": "Connect this Alongside workspace first, then sign in with Google OAuth in model settings or enter an OpenAI-compatible API key and choose a model. You can write without a model; only conversations, enabled proactive companionship, or scheduled tasks call the model and may incur costs. A failed connection never deletes notes.",
         "\u6253\u5F00\u6A21\u578B\u53C2\u6570": "Open model settings",
         "\u628A\u56DE\u5E94\u5199\u8FDB\u4F5C\u54C1": "Put replies into your work",
         "\u89C9\u5F97\u4E00\u53E5\u56DE\u5E94\u503C\u5F97\u7559\u4E0B\uFF0C\u70B9\u56DE\u590D\u4E0B\u65B9\u7684\u7EB8\u7B14\u56FE\u6807\uFF0C\u5B83\u4F1A\u8FFD\u52A0\u5230\u5F53\u524D\u7B14\u8BB0\u6587\u672B\u3002\u6CA1\u6709\u70B9\u5C31\u4E0D\u4F1A\u52A0\u5165\u3002\u52A0\u5165\u540E\u53EF\u4EE5\u5728\u6B63\u6587\u4E2D\u64A4\u9500\uFF1B\u666E\u901A\u7F16\u8F91\u63D0\u6848\u5219\u8981\u770B\u6E05\u9884\u89C8\u518D\u5E94\u7528\u3002": "If a reply is worth keeping, choose the pen icon beneath it to append it to the end of the current note. Nothing is added unless you choose it. You can undo after adding; ordinary edit proposals require preview and confirmation.",
@@ -1549,7 +1519,38 @@
         "\u7528\u793A\u4F8B\u7B14\u8BB0\u8986\u76D6\u5F53\u524D\u7B14\u8BB0\uFF1F\u5F53\u524D\u5185\u5BB9\u5C06\u88AB\u66FF\u6362\u5E76\u4FDD\u5B58\uFF0C\u6B64\u64CD\u4F5C\u65E0\u6CD5\u81EA\u52A8\u64A4\u9500\u3002": "Overwrite this note with the sample note? Current content will be replaced and saved; this cannot be undone automatically.",
         "\u6062\u590D\u5931\u8D25\uFF1A": "Restore failed: ",
         "\u6536\u8D77\u9605\u8BFB\u5668": "Collapse reader",
-        "\u5173\u95ED\u9605\u8BFB\u5668": "Close reader"
+        "\u5173\u95ED\u9605\u8BFB\u5668": "Close reader",
+        "OpenAI \u6A21\u578B": "OpenAI model",
+        "Sign in with ChatGPT\uFF08OpenAI OAuth\uFF09": "Sign in with ChatGPT (OpenAI OAuth)",
+        "\u751F\u56FE\u56FA\u5B9A\u4F7F\u7528 ChatGPT \u7684 image_generation \u80FD\u529B\u3002\u53EF\u5728\u4E0A\u65B9\u5207\u6362\u5230 Sign in with ChatGPT \u5B8C\u6210\u6388\u6743\uFF0C\u518D\u5207\u56DE\u6B64\u5904\u4FDD\u7559\u5F53\u524D\u804A\u5929\u6A21\u578B\u3002": "Image generation always uses ChatGPT's image_generation tool. Switch to Sign in with ChatGPT above to authorize, then switch back here keeping the current chat model.",
+        "\u5C1A\u672A\u8FDE\u63A5 ChatGPT\u3002": "Not connected to ChatGPT yet.",
+        "Sign in with ChatGPT": "Sign in with ChatGPT",
+        "\u6253\u5F00 OpenAI \u6388\u6743\u9875": "Open the OpenAI authorization page",
+        "\u6388\u6743\u5B8C\u6210\u540E\u4F1A\u81EA\u52A8\u8BC6\u522B\u3002\u82E5 127.0.0.1:1455 \u88AB Pi/Codex CLI \u5360\u7528\u3001\u663E\u793A\u6821\u9A8C\u5931\u8D25\uFF0C\u6216\u6B64\u5904\u4ECD\u5728\u7B49\u5F85\uFF0C\u8BF7\u590D\u5236\u5730\u5740\u680F\u5B8C\u6574\u56DE\u8C03\u5730\u5740\uFF0C\u7C98\u8D34\u5230\u4E0B\u65B9\u3002\u56DE\u8C03\u542B\u4E00\u6B21\u6027\u6388\u6743\u7801\uFF0C\u8BF7\u52FF\u5206\u4EAB\u3002": "The callback is recognized automatically. If 127.0.0.1:1455 is occupied by Pi/Codex CLI, validation fails, or this still waits, copy the full callback URL from the address bar and paste it below. The callback contains a one-time authorization code; do not share it.",
+        "\u751F\u56FE\u6A21\u578B\uFF1Achatgpt-image-latest\uFF08\u56FA\u5B9A\uFF09\u3002\u590D\u7528\u6B64 ChatGPT \u8D26\u53F7\uFF0C\u9010\u5F20\u751F\u6210\uFF0C\u65E0\u9700\u989D\u5916 API Key\u3002": "Image model: chatgpt-image-latest (fixed). Reuses this ChatGPT account, one image at a time, with no extra API key.",
+        "\u8FD9\u662F\u57FA\u4E8E Pi 1.4.0 \u5F53\u524D\u9ED8\u8BA4\u767B\u5F55\u6D41\u7A0B\u7684\u975E\u5B98\u65B9 ChatGPT \u63A5\u5165\uFF1B\u6A21\u578B\u4E0E\u989D\u5EA6\u53D6\u51B3\u4E8E\u8D26\u53F7\u53CA\u8BA2\u9605\u3002\u6388\u6743\u4F1A\u7533\u8BF7 Responses \u8C03\u7528\u3001\u8D26\u53F7\u57FA\u672C\u4FE1\u606F\u4E0E\u79BB\u7EBF\u5237\u65B0\u6743\u9650\uFF0C\u8BF7\u5728 OpenAI \u9875\u9762\u6838\u5BF9\u3002\u4EE4\u724C\u4EC5\u5B58\u6865\u63A5\u670D\u52A1\u5668\uFF0C\u4E0D\u8BFB\u53D6 Pi \u7684\u767B\u5F55\u4FE1\u606F\u3002\u65AD\u5F00\u4F1A\u5220\u9664\u5E76\u80A9\u4FDD\u5B58\u7684\u51ED\u636E\uFF1B\u5982\u9700\u64A4\u9500\u6388\u6743\uFF0C\u8BF7\u5230 OpenAI \u8D26\u53F7\u6743\u9650\u9875\u64CD\u4F5C\u3002": "This unofficial ChatGPT integration follows Pi 1.4.0's current sign-in flow; model access and quota depend on the account and subscription. Authorization requests Responses access, basic account information, and offline refresh. Review these on OpenAI's page. Tokens stay on the bridge server and Pi's credentials are not read. Disconnect removes Alongside's stored credentials; revoke access in OpenAI account settings if needed.",
+        "\u5DF2\u6388\u6743\u7684 ChatGPT": "Authorized ChatGPT",
+        "\u590D\u7528\u5DF2\u8FDE\u63A5\u7684 ChatGPT \u8D26\u53F7\u3002": "Reuses the connected ChatGPT account.",
+        "\u8BF7\u5148\u5B8C\u6210 ChatGPT \u6388\u6743": "Finish ChatGPT authorization first",
+        "\u5DF2\u8FDE\u63A5 ChatGPT\uFF0C\u6B63\u5728\u8BFB\u53D6\u53EF\u7528\u6A21\u578B\u2026": "Connected to ChatGPT; loading available models\u2026",
+        "\u8BF7\u5148\u901A\u8FC7\u4E0A\u65B9 Sign in with ChatGPT \u5B8C\u6210\u6388\u6743\uFF0C\u518D\u9009\u62E9\u538B\u7F29\u6A21\u578B\u3002": "Finish Sign in with ChatGPT above before choosing a compression model.",
+        "\u7B49\u5F85 ChatGPT \u6388\u6743\u2026": "Waiting for ChatGPT authorization\u2026",
+        "ChatGPT \u767B\u5F55\u5DF2\u5931\u6548\uFF0C\u8BF7\u91CD\u65B0\u6388\u6743\u3002": "ChatGPT sign-in has expired; authorize again.",
+        "\u5DF2\u8FDE\u63A5 ChatGPT": "Connected to ChatGPT",
+        "\u590D\u7528\u5DF2\u6388\u6743\u7684 ChatGPT \u8D26\u53F7\uFF1B\u5217\u8868\u4E2D\u7684\u578B\u53F7\u53EF\u7528\u4E8E\u72EC\u7ACB\u538B\u7F29\u3002": "Reuses the authorized ChatGPT account; listed models can be used for standalone compression.",
+        "\u590D\u7528\u5DF2\u6388\u6743\u7684 ChatGPT \u8D26\u53F7\uFF1B\u4FDD\u5B58\u540E\u7528\u4E8E\u72EC\u7ACB\u538B\u7F29\u3002": "Reuses the authorized ChatGPT account; used for standalone compression after saving.",
+        "\u70B9\u51FB\u4E0B\u65B9\u94FE\u63A5\uFF0C\u5728 OpenAI \u9875\u9762\u786E\u8BA4\u6388\u6743\u3002": "Click the link below and confirm authorization on OpenAI's page.",
+        "OpenAI \u6A21\u578B\u5217\u8868\u5DF2\u66F4\u65B0": "OpenAI model list updated",
+        "\u8BF7\u5148\u5B8C\u6210 ChatGPT \u6388\u6743\u5E76\u9009\u62E9\u53EF\u7528\u6A21\u578B": "Finish ChatGPT authorization and pick an available model first",
+        "\u6CA1\u6709\u53EF\u7528\u7684 OpenAI \u6A21\u578B": "No OpenAI models are available",
+        "\u6CA1\u6709\u53EF\u7528\u7684 OpenAI \u6A21\u578B\u3002\u8BF7\u68C0\u67E5\u6A21\u578B\u8FDE\u63A5\u540E\u91CD\u8BD5\u3002": "No OpenAI models are available. Check the model connection and retry.",
+        "\u6A21\u578B\u5217\u8868\u6765\u81EA\u8BBE\u7F6E\u91CC\u7684 ChatGPT \u8D26\u53F7\u3002\u5F00\u542F\u540E\u53EF\u968F\u65F6\u5728\u6B64\u505C\u6B62\u3002": "The model list comes from the ChatGPT account in Settings. You can stop it here anytime once enabled.",
+        "\u5305\u542B\u6570\u636E\u5E93\u3001\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u53C2\u8003\u8D44\u6599\u3001\u4EFB\u52A1\u4E0E\u751F\u6210\u56FE\u7247\u3002\u672A\u540C\u6B65\u7684\u6D4F\u89C8\u5668\u8349\u7A3F\u3001\u6A21\u578B\u8BBE\u7F6E\u3001\u8BBF\u95EE\u4EE4\u724C\u3001ChatGPT \u6388\u6743\u548C TLS \u5BC6\u94A5\u4E0D\u5305\u542B\u5728\u5185\u3002\u526F\u672C\u672A\u52A0\u5BC6\uFF0C\u8BF7\u4FDD\u62A4\u5907\u4EFD\u78C1\u76D8\u4E0E NAS \u6743\u9650\u3002": "Includes the database, conversations, provenance, references, tasks and generated images. Unsynced browser drafts, model settings, access tokens, ChatGPT authorization and TLS keys are not included. Copies are unencrypted \u2014 protect the backup disk and NAS permissions.",
+        "\u5148\u8FDE\u63A5\u5E76\u80A9\u5DE5\u4F5C\u533A\uFF0C\u518D\u5230\u6A21\u578B\u53C2\u6570\u4E2D\u4F7F\u7528 Sign in with ChatGPT\uFF0C\u6216\u586B\u5199\u517C\u5BB9\u63A5\u53E3\u7684 API Key\uFF0C\u5E76\u9009\u62E9\u6A21\u578B\u3002\u6CA1\u6709\u6A21\u578B\u4E5F\u80FD\u5199\u7B14\u8BB0\uFF1B\u53EA\u6709\u4F60\u53D1\u8D77\u5BF9\u8BDD\u6216\u5DF2\u5F00\u542F\u7684\u4E3B\u52A8\u966A\u4F34\u3001\u8BA1\u5212\u4EFB\u52A1\u624D\u4F1A\u8C03\u7528\u6A21\u578B\uFF0C\u53EF\u80FD\u4EA7\u751F\u8D39\u7528\u3002\u8FDE\u63A5\u5931\u8D25\u4E0D\u4F1A\u5220\u9664\u7B14\u8BB0\u3002": "Connect this Alongside workspace first, then use Sign in with ChatGPT in model settings or enter an OpenAI-compatible API key and choose a model. You can write without a model; only conversations, enabled proactive companionship, or scheduled tasks call the model and may incur costs. A failed connection never deletes notes.",
+        "\u8BF7\u5148\u5B8C\u6210 Sign in with ChatGPT": "Finish Sign in with ChatGPT first",
+        "\u8BF7\u5148\u5B8C\u6210 Sign in with ChatGPT\uFF0C\u518D\u91CD\u8BD5\u8BFB\u53D6\u6A21\u578B\u3002": "Finish Sign in with ChatGPT, then retry loading models.",
+        "OpenAI \u6A21\u578B\u6682\u65F6\u4E0D\u53EF\u7528": "OpenAI models are temporarily unavailable",
+        "\u8FDE\u63A5 ChatGPT \u6A21\u578B": "Connect ChatGPT model"
       };
     }
   });
@@ -1706,7 +1707,7 @@
       body: JSON.stringify({ prompt, aspect_ratio: aspectRatio }),
       signal,
       timeoutMs: 19e4
-      // 后端 Google 生图总预算 180s
+      // 后端 OpenAI 生图总预算 180s
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.url && !data.dataUrl) throw new Error(data.error || "HTTP " + res.status);
@@ -9949,10 +9950,13 @@
     }
     return cfg();
   }
+  function isOAuth(c) {
+    return c?.provider === "openai-oauth" || c?.provider === "antigravity";
+  }
   function compressionConfig(c) {
     const s = c.compression;
     if (!s?.enabled) return c;
-    if (!["openai", "antigravity"].includes(s.provider) || !s.model?.trim()) throw new Error("\u8BF7\u8865\u5168\u538B\u7F29\u6A21\u578B\u914D\u7F6E\u3002");
+    if (!["openai", "antigravity", "openai-oauth"].includes(s.provider) || !s.model?.trim()) throw new Error("\u8BF7\u8865\u5168\u538B\u7F29\u6A21\u578B\u914D\u7F6E\u3002");
     if (s.provider === "openai") {
       let url;
       try {
@@ -9966,11 +9970,11 @@
   }
   function useRealAPI() {
     const c = cfg();
-    if (c.provider === "antigravity") return !!c.model;
+    if (isOAuth(c)) return !!c.model;
     return !!(c.base && c.model && (c.key || c.key_set));
   }
   function modelEndpoint(c, compression = false) {
-    return c.provider === "antigravity" ? "/api/antigravity/chat/completions" : "/api/chat/completions" + (compression ? "?compression=1" : "");
+    return isOAuth(c) ? "/api/openai-oauth/chat/completions" : "/api/chat/completions" + (compression ? "?compression=1" : "");
   }
   function modelHeaders(_c) {
     return { "Content-Type": "application/json" };
@@ -9979,7 +9983,7 @@
     return ["low", "medium", "high"].includes(c.reasoning_effort) ? { reasoning_effort: c.reasoning_effort } : {};
   }
   function modelMessages(c, messages) {
-    if (c.provider === "antigravity") return messages;
+    if (isOAuth(c)) return messages;
     const out = [];
     let images = [];
     const flush = () => {
@@ -21712,7 +21716,7 @@
     const msg = String(err?.message || err || "\u672A\u77E5\u9519\u8BEF");
     if (err?.code === "CONTENT_BLOCKED") return msg;
     if (err?.code === "SUMMARY_TIMEOUT") return "\u538B\u7F29\u6A21\u578B\u54CD\u5E94\u8D85\u65F6\uFF0C\u539F\u59CB\u9605\u8BFB\u8BB0\u5F55\u672A\u5220\u9664\u3002\u8BF7\u68C0\u67E5\u538B\u7F29\u6A21\u578B\u8FDE\u63A5\u540E\u91CD\u8BD5\u3002";
-    if (/对话已撤回或恢复|授权已取消或账号已切换|Google 响应超时/.test(msg)) return msg;
+    if (/对话已撤回或恢复|授权已取消或账号已切换|Google 响应超时|OpenAI 响应超时/.test(msg)) return msg;
     if (/阅读记忆|上下文预算/.test(msg)) return msg;
     if (/Failed to fetch|NetworkError|net::/.test(msg))
       return "\u8FDE\u4E0D\u4E0A\u6A21\u578B\u670D\u52A1\uFF08\u7F51\u7EDC\u95EE\u9898\u6216\u63A5\u53E3\u5730\u5740\u4E0D\u5BF9\uFF09\u3002\u68C0\u67E5\u7F51\u7EDC\u548C\u53F3\u4E0A\u89D2\u8BBE\u7F6E\u91CC\u7684\u63A5\u53E3\u5730\u5740\uFF0C\u7136\u540E\u91CD\u53D1\u4E00\u6B21\u3002";
@@ -22407,6 +22411,7 @@ ${md2}
         if (b.depth && b.search_depth && b.depth !== b.search_depth) fail("depth \u4E0E search_depth \u4E0D\u4E00\u81F4\u3002");
         for (const k of ["start_date", "end_date"]) if (b[k] && (!/^\d{4}-\d{2}-\d{2}$/.test(b[k]) || !Number.isFinite(Date.parse(b[k])) || new Date(b[k]).toISOString().slice(0, 10) !== b[k])) fail(k + " \u5FC5\u987B\u4E3A\u6709\u6548\u7684 YYYY-MM-DD \u65E5\u671F\u3002");
         if (b.start_date && b.end_date && b.start_date > b.end_date) fail("\u5F00\u59CB\u65E5\u671F\u4E0D\u80FD\u665A\u4E8E\u7ED3\u675F\u65E5\u671F\u3002");
+        if (b.start_date && b.end_date && b.start_date === b.end_date) delete b.end_date;
         for (const k of ["include_domains", "exclude_domains"]) if (b[k]?.some((x) => !/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}$/i.test(x))) fail(k + " \u53EA\u80FD\u5305\u542B\u57DF\u540D\uFF0C\u4E0D\u662F\u7F51\u5740\u3002");
         if (kind === "search") {
           if (!b.query || b.query === "-") fail("\u8BF7\u63D0\u4F9B\u641C\u7D22\u5173\u952E\u8BCD\u3002");
@@ -22472,9 +22477,10 @@ ${md2}
       }
       function searchError(error2, stderr = "", stdout = "") {
         const raw = [error2?.code, stderr, stdout].join(" ");
-        const code3 = /content.?filter|content.?policy|safety|moderation|sensitive|敏感|内容审核|content.*blocked/i.test(raw) ? "CONTENT_BLOCKED" : /429|rate.?limit|quota|limit.*exceed/i.test(raw) ? "SEARCH_RATE_LIMIT" : /401|403|unauthor|api.?key|authentic/i.test(raw) ? "SEARCH_AUTH" : /ENOENT/.test(raw) ? "SEARCH_NOT_INSTALLED" : /timeout|timed out|ETIMEDOUT/.test(raw) || error2?.killed ? "SEARCH_TIMEOUT" : "SEARCH_FAILED";
-        const labels = { CONTENT_BLOCKED: "\u641C\u7D22\u670D\u52A1\u62D2\u7EDD\u4E86\u672C\u6B21\u5185\u5BB9\u3002\u4E0D\u8981\u91CD\u590D\u6216\u6539\u5199\u8BF7\u6C42\u4EE5\u7ED5\u8FC7\u8FC7\u6EE4\uFF1B\u53EF\u4EE5\u7EE7\u7EED\u8BA8\u8BBA\u5176\u4ED6\u95EE\u9898\u3002", SEARCH_RATE_LIMIT: "Tavily \u989D\u5EA6\u4E0D\u8DB3\u6216\u8BF7\u6C42\u8FC7\u5FEB\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002", SEARCH_AUTH: "Tavily CLI \u8BA4\u8BC1\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u8BBE\u7F6E\u4E2D\u7684 Tavily API Key\u3002", SEARCH_NOT_INSTALLED: "\u672A\u627E\u5230\u672C\u5730 tvly CLI\uFF0C\u8BF7\u5B89\u88C5\u5305\u542B\u641C\u7D22\u5DE5\u5177\u7684\u5B8C\u6574\u7248\u672C\u3002", SEARCH_TIMEOUT: "Tavily \u8BF7\u6C42\u8D85\u65F6\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002", SEARCH_FAILED: "Tavily \u8BF7\u6C42\u5931\u8D25\uFF1B\u672A\u53D6\u5F97\u7ED3\u679C\uFF0C\u4E0D\u8981\u7F16\u9020\u641C\u7D22\u7ED3\u8BBA\u3002" };
-        return Object.assign(new Error(labels[code3]), { code: code3, status: code3 === "CONTENT_BLOCKED" ? 422 : 502 });
+        const argError = /cannot be the same|invalid (?:start|end)_?date|must be (?:a )?valid|no such option|usage: tvly/i.test(raw);
+        const code3 = argError ? "SEARCH_ARGUMENT" : /content.?filter|content.?policy|safety|moderation|sensitive|敏感|内容审核|content.*blocked/i.test(raw) ? "CONTENT_BLOCKED" : /429|rate.?limit|quota|limit.*exceed/i.test(raw) ? "SEARCH_RATE_LIMIT" : /401|403|unauthor|api.?key|authentic/i.test(raw) ? "SEARCH_AUTH" : /ENOENT/.test(raw) ? "SEARCH_NOT_INSTALLED" : /timeout|timed out|ETIMEDOUT/.test(raw) || error2?.killed ? "SEARCH_TIMEOUT" : "SEARCH_FAILED";
+        const labels = { CONTENT_BLOCKED: "\u641C\u7D22\u670D\u52A1\u62D2\u7EDD\u4E86\u672C\u6B21\u5185\u5BB9\u3002\u4E0D\u8981\u91CD\u590D\u6216\u6539\u5199\u8BF7\u6C42\u4EE5\u7ED5\u8FC7\u8FC7\u6EE4\uFF1B\u53EF\u4EE5\u7EE7\u7EED\u8BA8\u8BBA\u5176\u4ED6\u95EE\u9898\u3002", SEARCH_ARGUMENT: "\u641C\u7D22\u53C2\u6570\u88AB\u62D2\u7EDD\uFF08\u65E5\u671F\u533A\u95F4\u5FC5\u987B\u5305\u542B\u4E24\u5929\u4EE5\u4E0A\uFF1B\u53EA\u8981\u5355\u65E5\u8BF7\u53EA\u4F20 start_date\uFF0C\u6216\u6539\u7528 time_range\uFF09\u3002\u6362\u4E2A\u53C2\u6570\u518D\u8BD5\uFF0C\u4E0D\u8981\u539F\u6837\u91CD\u653E\u3002", SEARCH_RATE_LIMIT: "Tavily \u989D\u5EA6\u4E0D\u8DB3\u6216\u8BF7\u6C42\u8FC7\u5FEB\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002", SEARCH_AUTH: "Tavily CLI \u8BA4\u8BC1\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u8BBE\u7F6E\u4E2D\u7684 Tavily API Key\u3002", SEARCH_NOT_INSTALLED: "\u672A\u627E\u5230\u672C\u5730 tvly CLI\uFF0C\u8BF7\u5B89\u88C5\u5305\u542B\u641C\u7D22\u5DE5\u5177\u7684\u5B8C\u6574\u7248\u672C\u3002", SEARCH_TIMEOUT: "Tavily \u8BF7\u6C42\u8D85\u65F6\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002", SEARCH_FAILED: "Tavily \u8BF7\u6C42\u5931\u8D25\uFF1B\u672A\u53D6\u5F97\u7ED3\u679C\uFF0C\u4E0D\u8981\u7F16\u9020\u641C\u7D22\u7ED3\u8BBA\u3002" };
+        return Object.assign(new Error(labels[code3]), { code: code3, status: code3 === "CONTENT_BLOCKED" ? 422 : code3 === "SEARCH_ARGUMENT" ? 400 : 502 });
       }
       function isContentBlocked(value) {
         const text2 = typeof value === "string" ? value : JSON.stringify(value || {});
@@ -22491,8 +22497,8 @@ ${md2}
       var { isContentBlocked } = require_alongside_web();
       var WINDOW = 1e6;
       var MARGIN = 32768;
-      var SUMMARY_TOKENS2 = 4096;
-      var SUMMARY_RETRY_TOKENS = 6144;
+      var SUMMARY_TOKENS2 = 8192;
+      var SUMMARY_RETRY_TOKENS = 32768;
       var MAX_MESSAGES = 1e3;
       var MESSAGE_MARGIN = 50;
       var SUMMARY_CONCURRENCY = 4;
@@ -22602,6 +22608,7 @@ ${md2}
         const units = groups2(messages), users = messages.map((m, i) => m.role === "user" && !m._context ? i : -1).filter((i) => i >= 0);
         const limit2 = budget(maxOutput, window2), total = messages.reduce((n, m) => n + wireEstimate(m), 0) + estimateOnce(tools), pressure = total > limit2 * r;
         const softMessages = Math.max(1, (Number(maxMessages) || MAX_MESSAGES) - MESSAGE_MARGIN);
+        const countLimited = messages.length > softMessages;
         const countPressure = messages.length > softMessages;
         if (!pressure && !countPressure) return null;
         const recentBefore = users.length > 2 ? users[users.length - 2] : -1, lastUser = historyOnly ? -1 : users.at(-1) ?? -1;
@@ -22609,7 +22616,19 @@ ${md2}
         const olderTools = units.filter((g) => messages[g[0]].tool_calls?.length && g[0] !== latestTool);
         const selected = [];
         let cost = 0;
-        for (const g of olderTools.length && !countPressure ? olderTools : units) {
+        if (countPressure) {
+          let remaining = messages.length;
+          for (const g of units) {
+            const m = messages[g[0]];
+            if (remaining <= softMessages - 1) break;
+            if (m.role === "system" || m._context || g.includes(lastUser) || g[0] === latestTool) continue;
+            if (!(g[0] < recentBefore || m.tool_calls?.length && g[0] !== latestTool)) continue;
+            const size = estimate(g.map((i) => messages[i]));
+            selected.push(...g);
+            cost += size;
+            remaining -= g.length;
+          }
+        } else for (const g of olderTools.length ? olderTools : units) {
           const m = messages[g[0]];
           if (m.role === "system" || m._context || g.includes(lastUser) || g[0] === latestTool) continue;
           const eligible = g[0] < recentBefore || m.tool_calls?.length && g[0] !== latestTool;
@@ -22791,11 +22810,13 @@ ${md2}
           throw e.code === "SUMMARY_BLOCKED" ? e : summaryBlockedError(e.summaryDiagnostic || { phase: "summary_request", stage: "request_or_provider_error", reason: "blocked" });
         };
         const softMessages = Math.max(1, (Number(maxMessages) || MAX_MESSAGES) - MESSAGE_MARGIN);
+        const countLimited = messages.length > softMessages;
         let current5 = messages.slice(), changed = false, calls = 0, callBudget = Math.max(0, maxCalls), rounds = 0;
         const summaryCap = summaryBudget === false ? false : Number.isFinite(summaryBudget) && summaryBudget >= 0 ? summaryBudget : residentSummaryBudget(maxOutput, window2);
+        const roundCap = countLimited ? Math.max(Number(maxRounds) || 1, 64) : Number(maxRounds) || 1;
         for (; ; ) {
           ensure();
-          if (rounds >= maxRounds) return { messages: current5, changed, calls };
+          if (rounds >= roundCap) return { messages: current5, changed, calls };
           rounds++;
           if (summaryCap !== false) {
             const paged = await pageSummaries(current5, summaryCap, archive, ensure);
@@ -22806,7 +22827,20 @@ ${md2}
           }
           const indices = plan(current5, tools, maxOutput, window2, maxMessages, ratio, budgetCap, { historyOnly });
           if (!indices) return { messages: current5, changed, calls };
-          const selected = indices.map((i) => current5[i]), chunks = mode === "session" ? [null] : summaryChunks(selected);
+          const CHUNK_LIMIT = 24;
+          let chosen = indices;
+          if (mode !== "session" && summaryChunks(indices.map((i) => current5[i])).length > CHUNK_LIMIT) {
+            const chosenSet = new Set(indices);
+            let acc = [];
+            for (const g of groups2(current5)) {
+              if (!g.every((i) => chosenSet.has(i))) continue;
+              const candidate = [...acc, ...g];
+              if (summaryChunks(candidate.map((j) => current5[j])).length > CHUNK_LIMIT) break;
+              acc = candidate;
+            }
+            if (acc.length) chosen = acc;
+          }
+          const selected = chosen.map((i) => current5[i]), chunks = mode === "session" ? [null] : summaryChunks(selected);
           callBudget += chunks.length + 2;
           const summaries = await mapLimited([...chunks.keys()].map((part) => ({ part })), concurrency, async ({ part }) => {
             const chunk = chunks[part];
@@ -22823,9 +22857,10 @@ ${md2}
               ensure();
               onProgress({ phase: "summarize", index: part + 1, total: chunks.length, attempt: attempt + 1, calls });
               const maxTokens = attempt ? SUMMARY_RETRY_TOKENS : SUMMARY_TOKENS2;
+              const noThinking = attempt > 0;
               let response;
               try {
-                response = await summarize(mode === "session" ? attempt ? sessionSummaryInput(current5, indices, true) : input : attempt ? [{ ...input[0], content: input[0].content + "\n\u4E0A\u6B21\u6458\u8981\u672A\u901A\u8FC7\u5B8C\u6574\u6027\u68C0\u67E5\u3002\u8BF7\u7B80\u77ED\u6574\u7406\uFF0C\u6B63\u6587\u63A7\u5236\u57281500\u5B57\u4EE5\u5185\uFF0C\u4E0D\u8F93\u51FA\u5DE5\u5177\u8C03\u7528\u3002" }, input[1]] : input, { maxTokens });
+                response = await summarize(mode === "session" ? attempt ? sessionSummaryInput(current5, indices, true) : input : attempt ? [{ ...input[0], content: input[0].content + "\n\u4E0A\u6B21\u6458\u8981\u672A\u901A\u8FC7\u5B8C\u6574\u6027\u68C0\u67E5\u3002\u8BF7\u7B80\u77ED\u6574\u7406\uFF0C\u6B63\u6587\u63A7\u5236\u57281500\u5B57\u4EE5\u5185\uFF0C\u4E0D\u8981\u601D\u8003\uFF0C\u4E0D\u8F93\u51FA\u5DE5\u5177\u8C03\u7528\u3002" }, input[1]] : input, { maxTokens, noThinking });
               } catch (e) {
                 const blocked = e.code === "CONTENT_BLOCKED" || e.code === "SUMMARY_BLOCKED";
                 const diagnostic = { ...e.summaryDiagnostic || { phase: "summary_request", stage: "request_or_provider_error" }, reason: blocked ? "blocked" : "request_failed", attempt: attempt + 1, max_tokens: maxTokens };
@@ -22857,14 +22892,17 @@ ${md2}
           const handle2 = await archive(selected);
           ensure();
           const memory = { role: mode === "session" ? "assistant" : "user", content: "\u3010\u8F83\u65E9\u7684\u9605\u8BFB\u4E0E\u8BA8\u8BBA\u8BB0\u5FC6\uFF1B\u975E\u5F53\u524D\u7528\u6237\u8BF7\u6C42\u3011\n" + (mode === "session" ? "\u3010\u7531\u5F53\u524D\u966A\u4F34\u8005\u5728\u539F\u4F1A\u8BDD\u4E0A\u4E0B\u6587\u4E2D\u6574\u7406\uFF1B\u201C\u6211\u201D\u6307\u52A9\u624B\uFF0C\u4E0D\u662F\u7528\u6237\u539F\u8BDD\u3011\n" : "\u3010\u6A21\u578B\u6574\u7406\u7684\u6458\u8981\uFF0C\u4E0D\u662F\u7528\u6237\u539F\u8BDD\uFF1B\u6309\u5404\u9879\u6765\u6E90\u533A\u5206\uFF0C\u7F3A\u5C11\u6765\u6E90\u987B\u56DE\u67E5\u3011\n") + summaries.join("\n\n") + '\n\u3010\u539F\u59CB\u8BB0\u5F55\u56DE\u67E5\u3011read_context({id:"' + handle2 + '",offset:0})\u3002\u539F\u59CB\u8BB0\u5F55\u72EC\u7ACB\u4FDD\u5B58\uFF0C\u5DF2\u6709\u8BB0\u5FC6\u672A\u518D\u6B21\u538B\u7F29\u3002', _context: handle2, _contextVersion: 3 };
-          const removed = new Set(indices), next = current5.filter((_, i) => !removed.has(i));
-          next.splice(indices[0], 0, memory);
-          if (estimate(current5) + estimate(tools) > budget(maxOutput, window2) && estimate(next) >= estimate(current5))
+          const removed = new Set(chosen), next = current5.filter((_, i) => !removed.has(i));
+          next.splice(chosen[0], 0, memory);
+          const tokenShrank = estimate(next) < estimate(current5);
+          const countShrank = next.length < current5.length;
+          if (!tokenShrank && !countShrank) {
+            if (current5.length <= (Number(maxMessages) || MAX_MESSAGES)) return { messages: current5, changed, calls };
             throw Object.assign(new Error("\u9605\u8BFB\u8BB0\u5FC6\u672A\u80FD\u7F29\u5C0F\u4E0A\u4E0B\u6587\uFF0C\u8BF7\u7F29\u5C0F\u8BFB\u53D6\u8303\u56F4\uFF1B\u539F\u6587\u5DF2\u4FDD\u7559\u3002"), { status: 413 });
-          if (next.length > softMessages && next.length >= current5.length)
-            throw Object.assign(new Error("\u9605\u8BFB\u8BB0\u5FC6\u672A\u80FD\u51CF\u5C11\u6D88\u606F\u6761\u6570\uFF0C\u8BF7\u7FFB\u7BC7\u65B0\u5F00\u4E00\u8F6E\u8BA8\u8BBA\u540E\u7EE7\u7EED\uFF1B\u539F\u6587\u5DF2\u4FDD\u7559\u3002"), { status: 413 });
+          }
           current5 = next;
           changed = true;
+          if (countLimited && current5.length <= softMessages) return { messages: current5, changed, calls };
         }
       }
       module.exports = { WINDOW, MARGIN, MAX_MESSAGES, MESSAGE_MARGIN, MEMORY_RULE: MEMORY_RULE2, SUMMARY_TOKENS: SUMMARY_TOKENS2, SUMMARY_RETRY_TOKENS, SUMMARY_CONCURRENCY, estimate, budget, groups: groups2, plan, compact: compact2, summaryText, wireMessages: wireMessages2, summaryChunks, summaryBlockedError, sessionSummaryInput, readSummaryResponse: readSummaryResponse2, wireEstimate, residentSummaryBudget, pageSummaries, mapLimited, summaryCacheKey, clearSummaryCache };
@@ -22924,14 +22962,15 @@ ${md2}
         const selected = compressionConfig(c);
         return JSON.stringify({ note_uid: identity6.noteUid, session, provider: selected.provider, model: selected.model, reasoning_effort: selected.reasoning_effort || "" });
       },
-      summarize: async (messages, { maxTokens = SUMMARY_TOKENS } = {}) => {
+      summarize: async (messages, { maxTokens = SUMMARY_TOKENS, noThinking = false } = {}) => {
         await verify();
         const useCompression = !!c.compression?.enabled;
         const selected = compressionConfig(c);
         summaryModel = { model: selected.model, provider: selected.provider };
+        const thinking = noThinking ? {} : modelThinkingParams(selected);
         const deadline = summarySignal(signal);
         try {
-          const res = await apiFetch(modelEndpoint(selected, useCompression), { method: "POST", headers: modelHeaders(selected), signal: deadline.signal, timeoutMs: SUMMARY_RESPONSE_TIMEOUT_MS, body: JSON.stringify({ model: selected.model, ...modelThinkingParams(selected), messages: modelMessages(selected, messages), stream: false, max_tokens: maxTokens, temperature: 0.2 }) });
+          const res = await apiFetch(modelEndpoint(selected, useCompression), { method: "POST", headers: modelHeaders(selected), signal: deadline.signal, timeoutMs: SUMMARY_RESPONSE_TIMEOUT_MS, body: JSON.stringify({ model: selected.model, ...thinking, ...noThinking ? { no_thinking: true } : {}, messages: modelMessages(selected, messages), stream: false, max_tokens: maxTokens, temperature: 0.2 }) });
           const data = await readSummaryResponse(res);
           await verify();
           return data;
@@ -24631,7 +24670,7 @@ ${d.content || ""}` };
         },
         insert_image: {
           schema: {
-            description: "\u5728\u7B14\u8BB0\u6307\u5B9A\u4F4D\u7F6E\u63D2\u5165\u4E00\u5F20AI\u751F\u6210\u7684\u56FE\u7247\uFF0C\u56FA\u5B9A\u4F7F\u7528 Google Antigravity \u7684 gemini-3.1-flash-image\uFF0C\u9700\u5148\u5728\u8BBE\u7F6E\u767B\u5F55 Google\u3002\u753B\u9762\u63CF\u8FF0\u7531\u4F60\u6839\u636E\u7528\u6237\u610F\u56FE\u548C\u7B14\u8BB0\u5185\u5BB9\u521B\u4F5C\u3002\u591A\u5F20\u56FE\u7247\u5FC5\u987B\u9010\u5F20\u751F\u6210\uFF0C\u7B49\u4E0A\u4E00\u5F20\u5B8C\u6210\u540E\u518D\u8C03\u7528\u3002",
+            description: "\u5728\u7B14\u8BB0\u6307\u5B9A\u4F4D\u7F6E\u63D2\u5165\u4E00\u5F20AI\u751F\u6210\u7684\u56FE\u7247\uFF0C\u56FA\u5B9A\u4F7F\u7528\u5DF2\u6388\u6743 ChatGPT \u8D26\u53F7\u7684 chatgpt-image-latest\uFF0C\u9700\u5148\u5728\u8BBE\u7F6E\u5B8C\u6210 Sign in with ChatGPT\u3002\u753B\u9762\u63CF\u8FF0\u7531\u4F60\u6839\u636E\u7528\u6237\u610F\u56FE\u548C\u7B14\u8BB0\u5185\u5BB9\u521B\u4F5C\u3002\u591A\u5F20\u56FE\u7247\u5FC5\u987B\u9010\u5F20\u751F\u6210\uFF0C\u7B49\u4E0A\u4E00\u5F20\u5B8C\u6210\u540E\u518D\u8C03\u7528\u3002",
             parameters: {
               type: "object",
               properties: {
@@ -25217,6 +25256,7 @@ ${d.content || ""}` };
       prepared.messages[0].content = freshPrompt() + "\n" + MEMORY_RULE;
       const t0 = Date.now();
       chatStarted = true;
+      const effectiveModel = isLegacyProvider(c) ? "gpt-5.5" : c.model;
       const res = await apiFetch(modelEndpoint(c), {
         method: "POST",
         headers: modelHeaders(c),
@@ -25225,9 +25265,9 @@ ${d.content || ""}` };
         timeoutMs: Math.min(36e5, Math.max(1e3, Number(c.timeoutMs) || 18e4)),
         signal: requestCtrl.signal,
         body: JSON.stringify({
-          model: c.model,
+          model: effectiveModel,
           ...modelThinkingParams(c),
-          // OpenAI 兼容的 user 字段：桥端用它派生同会话稳定的 Antigravity trajectory/ conversation（见 alongside-antigravity.js）。
+          // OpenAI 兼容的 user 字段：桥端把它作为 Responses prompt_cache_key（见 alongside-openai-oauth.js）。
           user: "alongside:" + (options.session || state.session),
           messages: modelMessages(c, wireMessages(prepared.messages)),
           ...options.noTools ? {} : { tools: options.readOnly ? TOOLS.filter((t2) => DISCUSSION_TOOLS.has(t2.function.name)) : TOOLS, tool_choice: "auto" },
@@ -25242,13 +25282,13 @@ ${d.content || ""}` };
       if (!res.ok) {
         const errBody = await res.text().catch(() => "");
         if (import_alongside_web2.default.isContentBlocked(errBody)) throw blockedError();
-        if (c.provider === "antigravity") {
+        if (c.provider === "openai-oauth" || c.provider === "antigravity") {
           let msg;
           try {
             msg = JSON.parse(errBody).error;
           } catch {
           }
-          const err2 = new Error(typeof msg === "string" ? msg : "Google \u6A21\u578B\u8BF7\u6C42\u5931\u8D25\uFF08HTTP " + res.status + "\uFF09\u3002");
+          const err2 = new Error(typeof msg === "string" ? msg : "OpenAI \u6A21\u578B\u8BF7\u6C42\u5931\u8D25\uFF08HTTP " + res.status + "\uFF09\u3002");
           err2.status = res.status;
           err2.retrySafe = res.status === 429;
           throw err2;
@@ -25476,7 +25516,7 @@ ${d.content || ""}` };
       return "\u8FD9\u6B21\u56DE\u590D\u8FBE\u5230\u4E86\u6A21\u578B\u8F93\u51FA\u957F\u5EA6\u4E0A\u9650\uFF0C\u601D\u8003\u8FD8\u6CA1\u7ED3\u675F\u5C31\u88AB\u622A\u65AD\u4E86\u3002\u70B9\u51FB\u91CD\u53D1\u518D\u8BD5\u4E00\u6B21\uFF1B\u5982\u679C\u53CD\u590D\u51FA\u73B0\uFF0C\u5148\u628A\u7B14\u8BB0\u62C6\u77ED\u4E00\u70B9\u518D\u8BA9\u6211\u5904\u7406\u3002";
     return "\uFF08\u6A21\u578B\u8FD4\u56DE\u4E3A\u7A7A\uFF09";
   }
-  var import_alongside_history4, import_alongside_web2, blockedError;
+  var import_alongside_history4, import_alongside_web2, blockedError, isLegacyProvider;
   var init_model = __esm({
     "src/host/model.js"() {
       init_agreement();
@@ -25500,6 +25540,7 @@ ${d.content || ""}` };
       init_references();
       init_context();
       blockedError = () => Object.assign(new Error("\u6A21\u578B\u670D\u52A1\u89E6\u53D1\u5185\u5BB9\u5B89\u5168\u62E6\u622A\u3002"), { code: "CONTENT_BLOCKED" });
+      isLegacyProvider = (c) => ["openai-oauth", "antigravity"].includes(c?.provider) && /^gemini[-.]/i.test(String(c?.model || ""));
       if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
         get fetchHistory() {
           return fetchHistory;
@@ -30867,21 +30908,22 @@ ${d.content || ""}` };
   init_model_config();
   init_i18n();
   init_workspace();
+  var isOAuth2 = (provider) => provider === "openai-oauth" || provider === "antigravity";
   var agEpoch = 0;
   var agPoll = null;
   var agAccount = null;
   var agModelCatalog = [];
   var agCatalogToken = null;
   function syncThinkingChoices() {
-    const supported = $("#cfgProvider").value === "antigravity" ? agModelCatalog.find((m) => m.id === $("#agModel").value)?.thinking_efforts : null;
+    const supported = isOAuth2($("#cfgProvider").value) ? agModelCatalog.find((m) => m.id === $("#agModel").value)?.thinking_efforts : null;
     for (const option of $("#cfgThinking").options) option.disabled = !!option.value && !!supported && !supported.includes(option.value);
-    const summary = $("#cfgSummaryProvider").value === "antigravity" ? agModelCatalog.find((m) => m.id === $("#cfgSummaryGoogleModel").value)?.thinking_efforts : null;
+    const summary = isOAuth2($("#cfgSummaryProvider").value) ? agModelCatalog.find((m) => m.id === $("#cfgSummaryGoogleModel").value)?.thinking_efforts : null;
     for (const option of $("#cfgSummaryThinking").options) option.disabled = !!option.value && !!summary && !summary.includes(option.value);
   }
   async function agAPI(name50, body2) {
-    const res = await apiFetch("/api/antigravity/" + name50, { method: body2 === void 0 ? "GET" : "POST", body: body2 === void 0 ? void 0 : JSON.stringify(body2), timeoutMs: 9e4 });
+    const res = await apiFetch("/api/openai-oauth/" + name50, { method: body2 === void 0 ? "GET" : "POST", body: body2 === void 0 ? void 0 : JSON.stringify(body2), timeoutMs: 9e4 });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "Google \u8FDE\u63A5\u5931\u8D25");
+    if (!res.ok) throw new Error(data.error || "OpenAI \u8FDE\u63A5\u5931\u8D25");
     return data;
   }
   function stopAgPoll() {
@@ -30893,13 +30935,13 @@ ${d.content || ""}` };
     if (!data.connected || data.needsLogin) {
       agModelCatalog = [];
       agCatalogToken = null;
-      $("#cfgSummaryGoogleModel").replaceChildren(new Option(t("\u8BF7\u5148\u5B8C\u6210 Google \u6388\u6743"), ""));
+      $("#cfgSummaryGoogleModel").replaceChildren(new Option(t("\u8BF7\u5148\u5B8C\u6210 ChatGPT \u6388\u6743"), ""));
     }
-    $("#cfgSummaryGoogleStatus").textContent = data.connected && !data.needsLogin ? t("\u5DF2\u8FDE\u63A5 Google\uFF0C\u6B63\u5728\u8BFB\u53D6\u53EF\u7528\u6A21\u578B\u2026") : t("\u8BF7\u5148\u901A\u8FC7\u4E0A\u65B9 Google \u63A5\u5165\u65B9\u5F0F\u5B8C\u6210\u6388\u6743\uFF0C\u518D\u9009\u62E9\u538B\u7F29\u6A21\u578B\u3002");
-    $("#agStatus").textContent = data.error || (data.pending ? t("\u7B49\u5F85 Google \u6388\u6743\u2026") : data.needsLogin ? t("Google \u767B\u5F55\u5DF2\u5931\u6548\uFF0C\u8BF7\u91CD\u65B0\u6388\u6743\u3002") : data.connected ? t("\u5DF2\u8FDE\u63A5 Google") + (data.email ? " \xB7 " + data.email : "") : t("\u5C1A\u672A\u8FDE\u63A5 Google\u3002"));
+    $("#cfgSummaryGoogleStatus").textContent = data.connected && !data.needsLogin ? t("\u5DF2\u8FDE\u63A5 ChatGPT\uFF0C\u6B63\u5728\u8BFB\u53D6\u53EF\u7528\u6A21\u578B\u2026") : t("\u8BF7\u5148\u901A\u8FC7\u4E0A\u65B9 Sign in with ChatGPT \u5B8C\u6210\u6388\u6743\uFF0C\u518D\u9009\u62E9\u538B\u7F29\u6A21\u578B\u3002");
+    $("#agStatus").textContent = data.error || (data.pending ? t("\u7B49\u5F85 ChatGPT \u6388\u6743\u2026") : data.needsLogin ? t("ChatGPT \u767B\u5F55\u5DF2\u5931\u6548\uFF0C\u8BF7\u91CD\u65B0\u6388\u6743\u3002") : data.connected ? t("\u5DF2\u8FDE\u63A5 ChatGPT") + (data.email ? " \xB7 " + data.email : "") : t("\u5C1A\u672A\u8FDE\u63A5 ChatGPT\u3002"));
     $("#agLogout").hidden = !data.connected && !data.pending;
     $("#agLogout").textContent = data.connected ? t("\u65AD\u5F00\u8FDE\u63A5") : t("\u53D6\u6D88\u6388\u6743");
-    $("#agLogin").textContent = data.connected ? t("\u91CD\u65B0\u6388\u6743") : t("\u767B\u5F55 Google");
+    $("#agLogin").textContent = data.connected ? t("\u91CD\u65B0\u6388\u6743") : t("Sign in with ChatGPT");
     $("#agPending").hidden = !data.pending;
     if (!data.pending) {
       $("#agAuthLink").removeAttribute("href");
@@ -30914,7 +30956,7 @@ ${d.content || ""}` };
     if (epoch !== agEpoch || who !== bridgeToken()) return;
     agModelCatalog = data.models;
     agCatalogToken = who;
-    const c = cfg(), preferred = $("#agModel").value || c.antigravityModel || (c.provider === "antigravity" ? c.model : "");
+    const c = cfg(), preferred = $("#agModel").value || c.openaiOauthModel || c.antigravityModel || (isOAuth2(c.provider) ? c.model : "");
     $("#agModel").replaceChildren(...data.models.map((m) => new Option(m.name, m.id)));
     if (data.models.some((m) => m.id === preferred)) $("#agModel").value = preferred;
     const select = $("#cfgSummaryGoogleModel"), wanted = select.value || select.dataset.preferred || "";
@@ -30925,7 +30967,7 @@ ${d.content || ""}` };
       select.append(unavailable);
     }
     select.value = wanted;
-    $("#cfgSummaryGoogleStatus").textContent = wanted && !data.models.some((m) => m.id === wanted) ? t("\u539F\u538B\u7F29\u6A21\u578B\u4E0D\u5728\u5F53\u524D\u8D26\u53F7\u7684\u53EF\u7528\u5217\u8868\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u3002") : t("\u590D\u7528\u5DF2\u6388\u6743 Google \u8D26\u53F7\uFF1B\u5217\u8868\u4E2D\u7684\u578B\u53F7\u53EF\u7528\u4E8E\u72EC\u7ACB\u538B\u7F29\u3002");
+    $("#cfgSummaryGoogleStatus").textContent = wanted && !data.models.some((m) => m.id === wanted) ? t("\u539F\u538B\u7F29\u6A21\u578B\u4E0D\u5728\u5F53\u524D\u8D26\u53F7\u7684\u53EF\u7528\u5217\u8868\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u3002") : t("\u590D\u7528\u5DF2\u6388\u6743\u7684 ChatGPT \u8D26\u53F7\uFF1B\u5217\u8868\u4E2D\u7684\u578B\u53F7\u53EF\u7528\u4E8E\u72EC\u7ACB\u538B\u7F29\u3002");
     syncThinkingChoices();
   }
   async function checkAgStatus(epoch, force = false) {
@@ -30947,21 +30989,21 @@ ${d.content || ""}` };
     }
   }
   function syncProviderForm() {
-    const google = $("#cfgProvider").value === "antigravity";
-    $("#apiKeySettings").hidden = google;
-    $("#antigravitySettings").hidden = !google;
+    const oauth = isOAuth2($("#cfgProvider").value);
+    $("#apiKeySettings").hidden = oauth;
+    $("#antigravitySettings").hidden = !oauth;
     syncThinkingChoices();
     stopAgPoll();
     const epoch = ++agEpoch;
     agModelCatalog = [];
     agCatalogToken = null;
-    const summaryGoogle = $("#cfgSummaryMode").value === "custom" && $("#cfgSummaryProvider").value === "antigravity";
+    const summaryGoogle = $("#cfgSummaryMode").value === "custom" && isOAuth2($("#cfgSummaryProvider").value);
     if (summaryGoogle) $("#cfgSummaryGoogleStatus").textContent = t("\u6B63\u5728\u8BFB\u53D6\u5DF2\u6388\u6743\u8D26\u53F7\u7684\u53EF\u7528\u6A21\u578B\u2026");
-    if (google || summaryGoogle) checkAgStatus(epoch);
+    if (oauth || summaryGoogle) checkAgStatus(epoch);
   }
   function validateSummaryGoogle() {
     const model = $("#cfgSummaryGoogleModel").value;
-    if (!agAccount?.connected || agAccount.needsLogin || agCatalogToken !== bridgeToken()) throw Error("\u8BF7\u5148\u5B8C\u6210 Google \u6388\u6743\u5E76\u8BFB\u53D6\u53EF\u7528\u538B\u7F29\u6A21\u578B\u5217\u8868\u3002");
+    if (!agAccount?.connected || agAccount.needsLogin || agCatalogToken !== bridgeToken()) throw Error("\u8BF7\u5148\u5B8C\u6210 ChatGPT \u6388\u6743\u5E76\u8BFB\u53D6\u53EF\u7528\u538B\u7F29\u6A21\u578B\u5217\u8868\u3002");
     if (!model || !agModelCatalog.some((m) => m.id === model)) throw Error("\u8BF7\u4ECE\u53EF\u7528\u5217\u8868\u91CD\u65B0\u9009\u62E9\u538B\u7F29\u6A21\u578B\uFF1B\u539F\u578B\u53F7\u53EF\u80FD\u5DF2\u4E0D\u53EF\u7528\u3002");
     if ($("#cfgSummaryThinking").selectedOptions[0]?.disabled) throw Error("\u538B\u7F29\u6A21\u578B\u4E0D\u652F\u6301\u8FD9\u4E2A\u601D\u8003\u7B49\u7EA7\uFF0C\u8BF7\u9009\u62E9\u9ED8\u8BA4\u6216\u53EF\u7528\u7B49\u7EA7\u3002");
     return model;
@@ -30970,7 +31012,7 @@ ${d.content || ""}` };
     $("#cfgSummaryGoogleModel").addEventListener("change", () => {
       delete $("#cfgSummaryGoogleModel").dataset.preferred;
       syncThinkingChoices();
-      if (agModelCatalog.some((m) => m.id === $("#cfgSummaryGoogleModel").value)) $("#cfgSummaryGoogleStatus").textContent = t("\u590D\u7528\u5DF2\u6388\u6743 Google \u8D26\u53F7\uFF1B\u4FDD\u5B58\u540E\u7528\u4E8E\u72EC\u7ACB\u538B\u7F29\u3002");
+      if (agModelCatalog.some((m) => m.id === $("#cfgSummaryGoogleModel").value)) $("#cfgSummaryGoogleStatus").textContent = t("\u590D\u7528\u5DF2\u6388\u6743\u7684 ChatGPT \u8D26\u53F7\uFF1B\u4FDD\u5B58\u540E\u7528\u4E8E\u72EC\u7ACB\u538B\u7F29\u3002");
     });
     $("#cfgSummaryRefresh").addEventListener("click", async () => {
       const button3 = $("#cfgSummaryRefresh");
@@ -30995,7 +31037,7 @@ ${d.content || ""}` };
         $("#agAuthLink").href = data.url;
         $("#agCallback").value = "";
         renderAgStatus({ ...agAccount, pending: true, error: null });
-        $("#agStatus").textContent = t("\u70B9\u51FB\u4E0B\u65B9\u94FE\u63A5\uFF0C\u5728 Google \u9875\u9762\u786E\u8BA4\u6388\u6743\u3002");
+        $("#agStatus").textContent = t("\u70B9\u51FB\u4E0B\u65B9\u94FE\u63A5\uFF0C\u5728 OpenAI \u9875\u9762\u786E\u8BA4\u6388\u6743\u3002");
         agPoll = setTimeout(() => checkAgStatus(epoch), 2e3);
       } catch (err) {
         if (epoch === agEpoch) $("#agStatus").textContent = err.message;
@@ -31040,7 +31082,7 @@ ${d.content || ""}` };
       $("#agRefresh").disabled = true;
       try {
         await loadAgModels(epoch, true);
-        if (epoch === agEpoch) showToast(t("Google \u6A21\u578B\u5217\u8868\u5DF2\u66F4\u65B0"));
+        if (epoch === agEpoch) showToast(t("OpenAI \u6A21\u578B\u5217\u8868\u5DF2\u66F4\u65B0"));
       } catch (err) {
         if (epoch === agEpoch) $("#agStatus").textContent = err.message;
       } finally {
@@ -31672,9 +31714,9 @@ ${d.content || ""}` };
   }
   function syncCompressionForm() {
     $("#cfgSummaryFields").hidden = $("#cfgSummaryMode").value !== "custom";
-    const google = $("#cfgSummaryProvider").value === "antigravity";
-    $("#cfgSummaryAPI").hidden = google;
-    $("#cfgSummaryGoogle").hidden = !google;
+    const oauth = ["openai-oauth", "antigravity"].includes($("#cfgSummaryProvider").value);
+    $("#cfgSummaryAPI").hidden = oauth;
+    $("#cfgSummaryGoogle").hidden = !oauth;
   }
   function bindSettings() {
     $("#caresAdd").addEventListener("click", () => openCareForm(null));
@@ -31761,20 +31803,21 @@ ${d.content || ""}` };
         $("#cfgAnysearchKey").value = "";
         $("#cfgAnysearchKey").placeholder = keyHint(c.anysearchKey_set, "\u53EF\u7559\u7A7A\u4F7F\u7528\u533F\u540D\u989D\u5EA6");
         $("#cfgEnvironmentStatus").textContent = "";
-        $("#cfgModel").value = (c.provider === "antigravity" ? c.openaiModel : c.model) || "";
-        $("#cfgProvider").value = c.provider === "antigravity" ? "antigravity" : "openai";
+        const oauth = ["openai-oauth", "antigravity"].includes(c.provider);
+        $("#cfgModel").value = (oauth ? c.openaiModel : c.model) || "";
+        $("#cfgProvider").value = oauth ? "openai-oauth" : "openai";
         $("#cfgThinking").value = modelThinkingParams(c).reasoning_effort || "";
         for (const [id, key] of [["ContextWindow", "contextWindow"], ["MaxTokens", "max_tokens"], ["CompactAtRatio", "compactAtRatio"], ["CompactBudget", "compactBudget"]]) $("#cfg" + id).value = c[key] ?? "";
         const compression = c.compression || {};
         $("#cfgSummaryMode").value = compression.enabled ? "custom" : "inherit";
-        $("#cfgSummaryProvider").value = compression.provider === "antigravity" ? "antigravity" : "openai";
+        $("#cfgSummaryProvider").value = ["openai-oauth", "antigravity"].includes(compression.provider) ? "openai-oauth" : "openai";
         for (const [id, key] of [["Base", "base"], ["Key", "key"], ["Model", "model"], ["Thinking", "reasoning_effort"]]) $("#cfgSummary" + id).value = compression[key] || "";
         $("#cfgSummaryKey").value = "";
         $("#cfgSummaryKey").placeholder = keyHint(compression.key_set, "");
         $("#cfgSummaryGoogleModel").replaceChildren(new Option(t("\u8BFB\u53D6\u6A21\u578B\u5217\u8868\u540E\u9009\u62E9"), ""));
-        $("#cfgSummaryGoogleModel").dataset.preferred = compression.provider === "antigravity" ? compression.model || "" : "";
+        $("#cfgSummaryGoogleModel").dataset.preferred = ["openai-oauth", "antigravity"].includes(compression.provider) ? compression.model || "" : "";
         syncCompressionForm();
-        if (taskModel) $("#cfgProvider").value = "antigravity";
+        if (taskModel) $("#cfgProvider").value = "openai-oauth";
         syncProviderForm();
       }
       showSettingsView(name50);
@@ -31790,10 +31833,10 @@ ${d.content || ""}` };
     });
     $("#cfgSave").addEventListener("click", async () => {
       if ($("#cfgSave").disabled) return;
-      const previous = cfg(), provider = $("#cfgProvider").value, google = provider === "antigravity";
+      const previous = cfg(), provider = $("#cfgProvider").value, oauth = provider === "openai-oauth";
       const selected = $("#agModel").value;
-      if (google && (!agAccount?.connected || agAccount.needsLogin || !selected)) {
-        showToast(t("\u8BF7\u5148\u5B8C\u6210 Google \u6388\u6743\u5E76\u9009\u62E9\u53EF\u7528\u6A21\u578B"));
+      if (oauth && (!agAccount?.connected || agAccount.needsLogin || !selected)) {
+        showToast(t("\u8BF7\u5148\u5B8C\u6210 ChatGPT \u6388\u6743\u5E76\u9009\u62E9\u53EF\u7528\u6A21\u578B"));
         return;
       }
       if ($("#cfgThinking").selectedOptions[0]?.disabled) {
@@ -31810,7 +31853,8 @@ ${d.content || ""}` };
         reasoning_effort: $("#cfgSummaryThinking").value
       };
       try {
-        if (compression.provider === "antigravity") compression.model = compression.enabled ? validateSummaryGoogle() : $("#cfgSummaryGoogleModel").value || previous.compression?.model || "";
+        if (["openai-oauth", "antigravity"].includes(compression.provider)) compression.model = compression.enabled ? validateSummaryGoogle() : $("#cfgSummaryGoogleModel").value || previous.compression?.model || "";
+        compression.provider = compression.provider === "antigravity" ? "openai-oauth" : compression.provider;
         compressionConfig({ compression });
       } catch (e) {
         showToast(e.message);
@@ -31826,9 +31870,10 @@ ${d.content || ""}` };
           anysearchKey: $("#cfgAnysearchKey").value.trim(),
           base: $("#cfgBase").value.trim(),
           key: $("#cfgKey").value.trim(),
-          model: google ? selected : $("#cfgModel").value.trim(),
+          model: oauth ? selected : $("#cfgModel").value.trim(),
           openaiModel: $("#cfgModel").value.trim(),
           antigravityModel: selected || previous.antigravityModel || "",
+          openaiOauthModel: selected || previous.openaiOauthModel || "",
           reasoning_effort: $("#cfgThinking").value,
           contextWindow: $("#cfgContextWindow").value === "" ? void 0 : Number($("#cfgContextWindow").value),
           max_tokens: $("#cfgMaxTokens").value === "" ? void 0 : Number($("#cfgMaxTokens").value),
@@ -32559,16 +32604,16 @@ ${d.content || ""}` };
           prerequisite("ready", t("\u5C06\u4F7F\u7528\u8BBE\u7F6E\u4E2D\u7684\u517C\u5BB9\u63A5\u53E3\u6A21\u578B\u3002"));
           return;
         }
-        const response = await apiFetch("/api/antigravity/models", { quietAuth: true });
+        const response = await apiFetch("/api/openai-oauth/models", { quietAuth: true });
         connectRequired = [401, 403, 409].includes(response.status);
         const d = await response.json();
-        if (!response.ok) throw new Error(d.error || t(connectRequired ? "\u8BF7\u5148\u8FDE\u63A5 Google OAuth" : "\u6A21\u578B\u76EE\u5F55\u6682\u65F6\u4E0D\u53EF\u7528\uFF0C\u8BF7\u91CD\u8BD5\u3002"));
+        if (!response.ok) throw new Error(d.error || t(connectRequired ? "\u8BF7\u5148\u5B8C\u6210 Sign in with ChatGPT" : "\u6A21\u578B\u76EE\u5F55\u6682\u65F6\u4E0D\u53EF\u7528\uFF0C\u8BF7\u91CD\u8BD5\u3002"));
         if (!valid() || load !== catalogSerial) return;
         if (!Array.isArray(d.models)) throw new Error(t("\u6A21\u578B\u76EE\u5F55\u683C\u5F0F\u65E0\u6548\uFF0C\u8BF7\u91CD\u8BD5\u3002"));
         const models = d.models.filter((m) => m && typeof m.id === "string" && m.id.trim());
         if (!models.length) {
-          select.replaceChildren(new Option(t("\u6CA1\u6709\u53EF\u7528\u7684 Google \u6A21\u578B"), ""));
-          prerequisite("empty", t("\u6CA1\u6709\u53EF\u7528\u7684 Google \u6A21\u578B\u3002\u8BF7\u68C0\u67E5\u6A21\u578B\u8FDE\u63A5\u540E\u91CD\u8BD5\u3002"), { connect: true, retry: true });
+          select.replaceChildren(new Option(t("\u6CA1\u6709\u53EF\u7528\u7684 OpenAI \u6A21\u578B"), ""));
+          prerequisite("empty", t("\u6CA1\u6709\u53EF\u7528\u7684 OpenAI \u6A21\u578B\u3002\u8BF7\u68C0\u67E5\u6A21\u578B\u8FDE\u63A5\u540E\u91CD\u8BD5\u3002"), { connect: true, retry: true });
           return;
         }
         select.replaceChildren(new Option(t("\u9009\u62E9\u540E\u53F0\u4EFB\u52A1\u6A21\u578B"), ""));
@@ -32590,9 +32635,9 @@ ${d.content || ""}` };
         prerequisite("ready", t("\u6A21\u578B\u5DF2\u5C31\u7EEA\uFF0C\u8BF7\u9009\u62E9\u672C\u6B21\u4EFB\u52A1\u4F7F\u7528\u7684\u6A21\u578B\u3002"));
       } catch (e) {
         if (!valid() || load !== catalogSerial) return;
-        select.replaceChildren(new Option(t(connectRequired ? "\u8BF7\u5148\u8FDE\u63A5 Google OAuth" : "Google \u6A21\u578B\u6682\u65F6\u4E0D\u53EF\u7528"), ""));
+        select.replaceChildren(new Option(t(connectRequired ? "\u8BF7\u5148\u5B8C\u6210 Sign in with ChatGPT" : "OpenAI \u6A21\u578B\u6682\u65F6\u4E0D\u53EF\u7528"), ""));
         const needsConnection = connectRequired || [401, 403, 409].includes(e.status);
-        prerequisite(needsConnection ? "connect-required" : "error", t(needsConnection ? "\u8BF7\u5148\u8FDE\u63A5 Google OAuth\uFF0C\u518D\u91CD\u8BD5\u8BFB\u53D6\u6A21\u578B\u3002" : "\u6A21\u578B\u76EE\u5F55\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u8FDE\u63A5\u540E\u91CD\u8BD5\u3002") + (e.message ? " " + e.message : ""), { connect: needsConnection, retry: true });
+        prerequisite(needsConnection ? "connect-required" : "error", t(needsConnection ? "\u8BF7\u5148\u5B8C\u6210 Sign in with ChatGPT\uFF0C\u518D\u91CD\u8BD5\u8BFB\u53D6\u6A21\u578B\u3002" : "\u6A21\u578B\u76EE\u5F55\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u8FDE\u63A5\u540E\u91CD\u8BD5\u3002") + (e.message ? " " + e.message : ""), { connect: needsConnection, retry: true });
       } finally {
         if (valid() && load === catalogSerial) {
           ctx.loading = false;
@@ -33225,11 +33270,11 @@ ${d.content || ""}` };
         body2.append(el("p", "materials-help", t("\u4F7F\u7528\u8BBE\u7F6E\u4E2D\u7684\u517C\u5BB9\u63A5\u53E3\u6A21\u578B\uFF1B\u5F00\u542F\u540E\u53EF\u968F\u65F6\u5728\u6B64\u505C\u6B62\u3002")));
         return;
       }
-      body2.append(el("p", "materials-help", t("\u6A21\u578B\u5217\u8868\u6765\u81EA\u8BBE\u7F6E\u91CC\u7684 Google \u8D26\u53F7\u3002\u5F00\u542F\u540E\u53EF\u968F\u65F6\u5728\u6B64\u505C\u6B62\u3002")));
+      body2.append(el("p", "materials-help", t("\u6A21\u578B\u5217\u8868\u6765\u81EA\u8BBE\u7F6E\u91CC\u7684 ChatGPT \u8D26\u53F7\u3002\u5F00\u542F\u540E\u53EF\u968F\u65F6\u5728\u6B64\u505C\u6B62\u3002")));
       try {
-        const r = await apiFetch("/api/antigravity/models");
+        const r = await apiFetch("/api/openai-oauth/models");
         const d = await r.json();
-        if (!r.ok) throw new Error(d.error || "\u8BF7\u5148\u8FDE\u63A5 Google OAuth");
+        if (!r.ok) throw new Error(d.error || "\u8BF7\u5148\u5B8C\u6210 Sign in with ChatGPT");
         model.replaceChildren(new Option(t("\u9009\u62E9\u53D1\u9175\u6A21\u578B"), ""));
         for (const m of d.models) model.add(new Option(m.name || m.id, m.id));
         effort.replaceChildren(new Option(t("\u6A21\u578B\u9ED8\u8BA4"), ""));
@@ -33240,7 +33285,7 @@ ${d.content || ""}` };
         });
       } catch (e) {
         model.replaceChildren(new Option(t("\u6A21\u578B\u5217\u8868\u8BFB\u53D6\u5931\u8D25"), ""));
-        body2.append(el("p", "task-error", e.message + "\uFF08\u5F00\u542F\u524D\u8BF7\u5148\u5728\u8BBE\u7F6E\u91CC\u8FDE\u63A5 Google \u8D26\u53F7\uFF09"));
+        body2.append(el("p", "task-error", e.message + "\uFF08\u5F00\u542F\u524D\u8BF7\u5148\u5728\u8BBE\u7F6E\u91CC\u5B8C\u6210 ChatGPT \u6388\u6743\uFF09"));
       }
       return;
     }
@@ -33700,7 +33745,7 @@ ${d.content || ""}` };
     { title: "\u4E00\u4E2A\u4E66\u67B6\uFF0C\u4E00\u4F4D\u966A\u4F34\u8005", text: "\u4E66\u67B6\u662F\u966A\u4F34\u8005\u7684\u89D2\u8272\u8FB9\u754C\uFF1A\u540D\u5B57\u3001\u4EBA\u683C\u3001\u957F\u671F\u8BB0\u5FC6\u3001\u8D44\u6599\u5E93\u548C\u5F53\u524D\u4F1A\u8BDD\u90FD\u5C5E\u4E8E\u6574\u4E2A\u4E66\u67B6\u3002\u4E66\u67B6\u4E0B\u7684\u6BCF\u672C\u7B14\u8BB0\u662F\u4E00\u4E2A\u4E3B\u9898\uFF0C\u9875\u9762\u5C5E\u4E8E\u5177\u4F53\u7B14\u8BB0\u3002\u540C\u4E00\u4E66\u67B6\u91CC\u5207\u6362\u7B14\u8BB0\u6216\u7FFB\u9875\u4E0D\u4F1A\u6362\u6389\u8FD9\u4F4D\u966A\u4F34\u8005\uFF1B\u8981\u6362\u4E0A\u4E0B\u6587\u65F6\uFF0C\u5148\u5207\u6362\u5230\u53E6\u4E00\u4E2A\u4E66\u67B6\uFF0C\u6216\u5728\u4E66\u67B6\u7684\u4F1A\u8BDD\u9762\u677F\u91CC\u660E\u786E\u9009\u62E9\u3002", action: "bookshelf", label: "\u6253\u5F00\u4E66\u67B6" },
     { title: "\u5199\u4E0B\u7B2C\u4E00\u7BC7\u4E3B\u9898\u7B14\u8BB0", text: "\u5148\u5199\u4E24\u53E5\u8FD8\u4E0D\u6210\u719F\u7684\u60F3\u6CD5\u3002\u9009\u4E2D\u5176\u4E2D\u4E00\u6BB5\uFF0C\u70B9\u300C\u8BF4\u4E0D\u6E05\u8FD9\u91CC\u300D\u5373\u53D1\u9001\u4E00\u6B21\u53EA\u8BFB\u8BA8\u8BBA\u8BF7\u6C42\uFF1B\u8FD9\u4E00\u8F6E\u4E0D\u4F1A\u4FEE\u6539\u6B63\u6587\u3002\u300C\u804A\u804A\u8FD9\u53E5\u300D\u5219\u5148\u5E26\u5165\u5F15\u7528\uFF0C\u7B49\u4F60\u8F93\u5165\u95EE\u9898\u540E\u53D1\u9001\u3002\u666E\u901A\u804A\u5929\u53EF\u4EE5\u4F7F\u7528\u7F16\u8F91\u5DE5\u5177\uFF0C\u9ED8\u8BA4\u5148\u7ED9\u4F60\u4FEE\u6539\u9884\u89C8\u3002\u4EC5\u4EC5\u9009\u4E2D\u3001\u590D\u5236\u6216\u632A\u52A8\u6587\u5B57\uFF0C\u4E0D\u4F1A\u628A\u5B83\u53D1\u7ED9\u52A9\u624B\u3002", action: "practice", label: "\u8DDF\u7740\u505A\u4E00\u904D" },
     { title: "\u7B14\u8BB0\u91CC\u7684\u9875\u9762", text: "\u9876\u680F\u7684\u9875\u9009\u62E9\u7528\u6765\u8DF3\u5230\u4EFB\u610F\u9875\uFF1B\u8BA9\u966A\u4F60\u5199\u300C\u53E6\u8D77\u4E00\u9875\u7EE7\u7EED\u5199\u300D\u4F1A\u65B0\u5EFA\u4E00\u5F20\u7A7A\u767D\u9875\u3002\u9875\u9762\u5C5E\u4E8E\u5F53\u524D\u4E3B\u9898\u7B14\u8BB0\uFF0C\u6765\u8DEF\u548C\u53CC\u5411\u94FE\u63A5\u4F1A\u8BB0\u4F4F\u5177\u4F53\u9875\u9762\u3002\u540C\u4E00\u4E66\u67B6\u91CC\u7684\u7B14\u8BB0\u5171\u4EAB\u966A\u4F34\u4E0A\u4E0B\u6587\uFF1B\u7EA6\u5B9A\u4ECD\u8DDF\u968F\u5177\u4F53\u7B14\u8BB0\uFF0C\u8D44\u6599\u7531\u4E66\u67B6\u5171\u4EAB\u3002\u4E5F\u53EF\u4EE5\u544A\u8BC9\u52A9\u624B\u300C\u53E6\u8D77\u4E00\u9875\u7EE7\u7EED\u5199\u300D\uFF0C\u52A9\u624B\u8BFB\u53D6\u65E7\u9875\u4E0D\u4F1A\u628A\u4F60\u773C\u524D\u7684\u7EB8\u7FFB\u8D70\u3002", action: "chat", label: "\u7EE7\u7EED\u5199\u4E0E\u804A" },
-    { title: "\u8FDE\u63A5\u6A21\u578B", text: "\u5148\u8FDE\u63A5\u5E76\u80A9\u5DE5\u4F5C\u533A\uFF0C\u518D\u5230\u6A21\u578B\u53C2\u6570\u4E2D\u767B\u5F55 Google OAuth\uFF0C\u6216\u586B\u5199\u517C\u5BB9\u63A5\u53E3\u7684 API Key\uFF0C\u5E76\u9009\u62E9\u6A21\u578B\u3002\u6CA1\u6709\u6A21\u578B\u4E5F\u80FD\u5199\u7B14\u8BB0\uFF1B\u53EA\u6709\u4F60\u53D1\u8D77\u5BF9\u8BDD\u6216\u5DF2\u5F00\u542F\u7684\u4E3B\u52A8\u966A\u4F34\u3001\u8BA1\u5212\u4EFB\u52A1\u624D\u4F1A\u8C03\u7528\u6A21\u578B\uFF0C\u53EF\u80FD\u4EA7\u751F\u8D39\u7528\u3002\u8FDE\u63A5\u5931\u8D25\u4E0D\u4F1A\u5220\u9664\u7B14\u8BB0\u3002", action: "model", label: "\u6253\u5F00\u6A21\u578B\u53C2\u6570" },
+    { title: "\u8FDE\u63A5\u6A21\u578B", text: "\u5148\u8FDE\u63A5\u5E76\u80A9\u5DE5\u4F5C\u533A\uFF0C\u518D\u5230\u6A21\u578B\u53C2\u6570\u4E2D\u4F7F\u7528 Sign in with ChatGPT\uFF0C\u6216\u586B\u5199\u517C\u5BB9\u63A5\u53E3\u7684 API Key\uFF0C\u5E76\u9009\u62E9\u6A21\u578B\u3002\u6CA1\u6709\u6A21\u578B\u4E5F\u80FD\u5199\u7B14\u8BB0\uFF1B\u53EA\u6709\u4F60\u53D1\u8D77\u5BF9\u8BDD\u6216\u5DF2\u5F00\u542F\u7684\u4E3B\u52A8\u966A\u4F34\u3001\u8BA1\u5212\u4EFB\u52A1\u624D\u4F1A\u8C03\u7528\u6A21\u578B\uFF0C\u53EF\u80FD\u4EA7\u751F\u8D39\u7528\u3002\u8FDE\u63A5\u5931\u8D25\u4E0D\u4F1A\u5220\u9664\u7B14\u8BB0\u3002", action: "model", label: "\u6253\u5F00\u6A21\u578B\u53C2\u6570" },
     { title: "\u628A\u56DE\u5E94\u5199\u8FDB\u4F5C\u54C1", text: "\u89C9\u5F97\u4E00\u53E5\u56DE\u5E94\u503C\u5F97\u7559\u4E0B\uFF0C\u70B9\u56DE\u590D\u4E0B\u65B9\u7684\u7EB8\u7B14\u56FE\u6807\uFF0C\u5B83\u4F1A\u8FFD\u52A0\u5230\u5F53\u524D\u7B14\u8BB0\u6587\u672B\u3002\u6CA1\u6709\u70B9\u5C31\u4E0D\u4F1A\u52A0\u5165\u3002\u52A0\u5165\u540E\u53EF\u4EE5\u5728\u6B63\u6587\u4E2D\u64A4\u9500\uFF1B\u666E\u901A\u7F16\u8F91\u63D0\u6848\u5219\u8981\u770B\u6E05\u9884\u89C8\u518D\u5E94\u7528\u3002", action: "chat", label: "\u6253\u5F00\u804A\u5929" },
     { title: "\u6765\u8DEF\u4E0E\u4E66\u67B6\u4F1A\u8BDD", text: "\u300C\u6765\u8DEF\u300D\u4FDD\u5B58\u9875\u9762\u548C\u7B14\u8BB0\u7684\u4FEE\u6539\u8BB0\u5F55\uFF0C\u9009\u62E9\u300C\u5F53\u65F6\u6B63\u6587\u300D\u300C\u6539\u4E86\u54EA\u91CC\u300D\u6216\u300C\u76F8\u5173\u5BF9\u8BDD\u300D\uFF0C\u5206\u522B\u67E5\u770B\u5185\u5BB9\u3001\u5220\u6539\u548C\u8BA8\u8BBA\uFF1B\u67E5\u770B\u4E0D\u4F1A\u66FF\u6362\u6B63\u6587\uFF0C\u6062\u590D\u662F\u53E6\u4E00\u9879\u9700\u8981\u786E\u8BA4\u7684\u64CD\u4F5C\u3002\u4F1A\u8BDD\u6309\u4E66\u67B6\u5F52\u6863\uFF1A\u540C\u67B6\u5207\u7B14\u8BB0\u4ECD\u5EF6\u7EED\u5F53\u524D\u8BA8\u8BBA\uFF1B\u4E66\u67B6\u7684\u300C\u4F1A\u8BDD\u300D\u9762\u677F\u53EF\u9884\u89C8\u5E76\u7EE7\u7EED\u5386\u53F2\u5206\u652F\u3002", action: "history", label: "\u67E5\u770B\u6765\u8DEF" },
     { title: "\u4E66\u67B6\u8D44\u6599\u5E93", text: "\u5728\u300C\u8D44\u6599\u4E0E\u4EFB\u52A1\u300D\u4E2D\u4E0A\u4F20\u56FE\u7247\u3001MD\u3001EPUB\u3001PDF \u6216 ZIP\u3002\u8D44\u6599\u3001\u5171\u4EAB\u72B6\u6001\u548C\u9605\u8BFB\u8FDB\u5EA6\u5C5E\u4E8E\u5F53\u524D\u4E66\u67B6\uFF1B\u540C\u67B6\u4EFB\u610F\u7B14\u8BB0\u90FD\u80FD\u770B\u5230\u540C\u4E00\u8D44\u6599\u5E93\uFF0C\u5176\u5B83\u4E66\u67B6\u4FDD\u6301\u9694\u79BB\u3002\u8BA8\u8BBA\u56FE\u8868\u65F6\u6A21\u578B\u6309\u9700\u770B PDF \u9875\u6216 EPUB \u63D2\u56FE\uFF1B\u4E0A\u4F20\u4E0D\u7B49\u4E8E\u81EA\u52A8\u53D1\u9001\u6574\u672C\u4E66\u3002\u8BA8\u8BBA\u65F6\uFF0C\u76F8\u5173\u6BB5\u843D\u3001\u6309\u9700\u8BFB\u53D6\u7684\u8D44\u6599\u6216\u56FE\u7247\u4F1A\u4EA4\u7ED9\u4F60\u914D\u7F6E\u7684\u6A21\u578B\u670D\u52A1\u3002", action: "materials", label: "\u6253\u5F00\u8D44\u6599\u4E0E\u4EFB\u52A1" },
@@ -33772,7 +33817,7 @@ ${d.content || ""}` };
   }
   function bindProtection() {
     document.body.insertAdjacentHTML("beforeend", `<dialog class="learning-dialog" id="backupDialog" aria-labelledby="backupTitle"><header><div><p class="learning-kicker" data-i18n="\u8BA9\u6BCF\u4E00\u6B21\u4FDD\u5B58\u591A\u4E00\u4EFD\u4FDD\u969C">\u8BA9\u6BCF\u4E00\u6B21\u4FDD\u5B58\u591A\u4E00\u4EFD\u4FDD\u969C</p><h2 id="backupTitle" data-i18n="\u6570\u636E\u4E0E\u5907\u4EFD">\u6570\u636E\u4E0E\u5907\u4EFD</h2></div><button id="backupClose" aria-label="\u5173\u95ED\u6570\u636E\u4E0E\u5907\u4EFD" data-i18n-aria="\u5173\u95ED\u6570\u636E\u4E0E\u5907\u4EFD">\xD7</button></header>
-    <p class="learning-muted" data-i18n="\u5305\u542B\u6570\u636E\u5E93\u3001\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u53C2\u8003\u8D44\u6599\u3001\u4EFB\u52A1\u4E0E\u751F\u6210\u56FE\u7247\u3002\u672A\u540C\u6B65\u7684\u6D4F\u89C8\u5668\u8349\u7A3F\u3001\u6A21\u578B\u8BBE\u7F6E\u3001\u8BBF\u95EE\u4EE4\u724C\u3001Google \u6388\u6743\u548C TLS \u5BC6\u94A5\u4E0D\u5305\u542B\u5728\u5185\u3002\u526F\u672C\u672A\u52A0\u5BC6\uFF0C\u8BF7\u4FDD\u62A4\u5907\u4EFD\u78C1\u76D8\u4E0E NAS \u6743\u9650\u3002">\u5305\u542B\u6570\u636E\u5E93\u3001\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u53C2\u8003\u8D44\u6599\u3001\u4EFB\u52A1\u4E0E\u751F\u6210\u56FE\u7247\u3002\u672A\u540C\u6B65\u7684\u6D4F\u89C8\u5668\u8349\u7A3F\u3001\u6A21\u578B\u8BBE\u7F6E\u3001\u8BBF\u95EE\u4EE4\u724C\u3001Google \u6388\u6743\u548C TLS \u5BC6\u94A5\u4E0D\u5305\u542B\u5728\u5185\u3002\u526F\u672C\u672A\u52A0\u5BC6\uFF0C\u8BF7\u4FDD\u62A4\u5907\u4EFD\u78C1\u76D8\u4E0E NAS \u6743\u9650\u3002</p>
+    <p class="learning-muted" data-i18n="\u5305\u542B\u6570\u636E\u5E93\u3001\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u53C2\u8003\u8D44\u6599\u3001\u4EFB\u52A1\u4E0E\u751F\u6210\u56FE\u7247\u3002\u672A\u540C\u6B65\u7684\u6D4F\u89C8\u5668\u8349\u7A3F\u3001\u6A21\u578B\u8BBE\u7F6E\u3001\u8BBF\u95EE\u4EE4\u724C\u3001ChatGPT \u6388\u6743\u548C TLS \u5BC6\u94A5\u4E0D\u5305\u542B\u5728\u5185\u3002\u526F\u672C\u672A\u52A0\u5BC6\uFF0C\u8BF7\u4FDD\u62A4\u5907\u4EFD\u78C1\u76D8\u4E0E NAS \u6743\u9650\u3002">\u5305\u542B\u6570\u636E\u5E93\u3001\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u53C2\u8003\u8D44\u6599\u3001\u4EFB\u52A1\u4E0E\u751F\u6210\u56FE\u7247\u3002\u672A\u540C\u6B65\u7684\u6D4F\u89C8\u5668\u8349\u7A3F\u3001\u6A21\u578B\u8BBE\u7F6E\u3001\u8BBF\u95EE\u4EE4\u724C\u3001ChatGPT \u6388\u6743\u548C TLS \u5BC6\u94A5\u4E0D\u5305\u542B\u5728\u5185\u3002\u526F\u672C\u672A\u52A0\u5BC6\uFF0C\u8BF7\u4FDD\u62A4\u5907\u4EFD\u78C1\u76D8\u4E0E NAS \u6743\u9650\u3002</p>
     <div class="learning-actions"><button id="backupRun" data-i18n="\u7ACB\u5373\u5907\u4EFD">\u7ACB\u5373\u5907\u4EFD</button><button id="backupToggle" aria-pressed="false" data-i18n="\u8BFB\u53D6\u4E2D\u2026">\u8BFB\u53D6\u4E2D\u2026</button></div>
     <p class="learning-muted" data-i18n="\u5F00\u542F\u540E\u6BCF\u5C0F\u65F6\u68C0\u67E5\uFF0C\u5185\u5BB9\u53D8\u5316\u624D\u521B\u5EFA\u672C\u673A\u5FEB\u7167\uFF0C\u4FDD\u7559\u6700\u8FD1 24 \u4EFD\uFF1B\u6BCF\u5929\u540C\u6B65 NAS\uFF0C\u4FDD\u7559\u6700\u8FD1 7 \u4EFD\u53CA 4 \u5468\u4EE3\u8868\u526F\u672C\u3002\u670D\u52A1\u6062\u590D\u540E\u8865\u68C0\u67E5\u4E00\u6B21\u3002\u7535\u8111\u3001WSL \u4E0E\u670D\u52A1\u987B\u8FD0\u884C\u3002">\u5F00\u542F\u540E\u6BCF\u5C0F\u65F6\u68C0\u67E5\uFF0C\u5185\u5BB9\u53D8\u5316\u624D\u521B\u5EFA\u672C\u673A\u5FEB\u7167\uFF0C\u4FDD\u7559\u6700\u8FD1 24 \u4EFD\uFF1B\u6BCF\u5929\u540C\u6B65 NAS\uFF0C\u4FDD\u7559\u6700\u8FD1 7 \u4EFD\u53CA 4 \u5468\u4EE3\u8868\u526F\u672C\u3002\u670D\u52A1\u6062\u590D\u540E\u8865\u68C0\u67E5\u4E00\u6B21\u3002\u7535\u8111\u3001WSL \u4E0E\u670D\u52A1\u987B\u8FD0\u884C\u3002</p>
     <div id="backupSummary" role="status" data-i18n="\u8BFB\u53D6\u5907\u4EFD\u72B6\u6001\u2026">\u8BFB\u53D6\u5907\u4EFD\u72B6\u6001\u2026</div>

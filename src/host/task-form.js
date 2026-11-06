@@ -99,7 +99,7 @@ export async function openTaskForm({edit=null,parent=null,scheduled=null,materia
     prerequisite('loading',t('正在读取模型…'),{retry:true,pending:true});
     let connectRequired=false;
     try{
-      /* 兼容接口只有一个当前配置模型：不请求 Google 目录，也不要求 OAuth。 */
+      /* 兼容接口只有一个当前配置模型：不请求模型目录，也不要求 OAuth。 */
       if(c.provider==='openai'){
         const model=String(c.model||'').trim();
         if(!(c.base&&(c.key||c.key_set)&&model)){
@@ -117,16 +117,16 @@ export async function openTaskForm({edit=null,parent=null,scheduled=null,materia
         return;
       }
       // Catalog availability is rendered inside this prerequisite; never interrupt the task draft with the bridge-token modal.
-      const response=await apiFetch('/api/antigravity/models',{quietAuth:true});
+      const response=await apiFetch('/api/openai-oauth/models',{quietAuth:true});
       connectRequired=[401,403,409].includes(response.status);
       const d=await response.json();
-      if(!response.ok)throw new Error(d.error||t(connectRequired?'请先连接 Google OAuth':'模型目录暂时不可用，请重试。'));
+      if(!response.ok)throw new Error(d.error||t(connectRequired?'请先完成 Sign in with ChatGPT':'模型目录暂时不可用，请重试。'));
       if(!valid()||load!==catalogSerial)return;
       if(!Array.isArray(d.models))throw new Error(t('模型目录格式无效，请重试。'));
       const models=d.models.filter(m=>m&&typeof m.id==='string'&&m.id.trim());
       if(!models.length){
-        select.replaceChildren(new Option(t('没有可用的 Google 模型'),''));
-        prerequisite('empty',t('没有可用的 Google 模型。请检查模型连接后重试。'),{connect:true,retry:true});
+        select.replaceChildren(new Option(t('没有可用的 OpenAI 模型'),''));
+        prerequisite('empty',t('没有可用的 OpenAI 模型。请检查模型连接后重试。'),{connect:true,retry:true});
         return;
       }
       select.replaceChildren(new Option(t('选择后台任务模型'),''));
@@ -144,9 +144,9 @@ export async function openTaskForm({edit=null,parent=null,scheduled=null,materia
       prerequisite('ready',t('模型已就绪，请选择本次任务使用的模型。'));
     }catch(e){
       if(!valid()||load!==catalogSerial)return;
-      select.replaceChildren(new Option(t(connectRequired?'请先连接 Google OAuth':'Google 模型暂时不可用'),''));
+      select.replaceChildren(new Option(t(connectRequired?'请先完成 Sign in with ChatGPT':'OpenAI 模型暂时不可用'),''));
       const needsConnection=connectRequired||[401,403,409].includes(e.status);
-      prerequisite(needsConnection?'connect-required':'error',t(needsConnection?'请先连接 Google OAuth，再重试读取模型。':'模型目录读取失败，请检查连接后重试。')+(e.message?' '+e.message:''),{connect:needsConnection,retry:true});
+      prerequisite(needsConnection?'connect-required':'error',t(needsConnection?'请先完成 Sign in with ChatGPT，再重试读取模型。':'模型目录读取失败，请检查连接后重试。')+(e.message?' '+e.message:''),{connect:needsConnection,retry:true});
     }finally{
       if(valid()&&load===catalogSerial){ctx.loading=false;$('#taskSave').disabled=!ctx.ready||ctx.saving;}
     }

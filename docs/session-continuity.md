@@ -47,7 +47,7 @@
 
 长期记忆仍是可编辑文本，并非已核验的用户事实库。固定全局规则要求保存时标明归属和可用来源；无来源旧条目在声称“你说过”前须回查。此规则不能自动验证模型的语义推断，不能保证摘要从不写错归属，也不据此改写用户已有记忆。
 
-验证：`test/unit/context.test.js`、`test/integration/bridge-safety.test.js` 与隔离 Chrome 的 `test/regression-context.js` / `test/regression-tool-continuation.js` 覆盖实际请求、摘要分片、旧视图重建、搜索摘录与工具前助手原话持久化。提供商转换另以 `test/unit/antigravity.test.js` 验证。
+验证：`test/unit/context.test.js`、`test/integration/bridge-safety.test.js` 与隔离 Chrome 的 `test/regression-context.js` / `test/regression-tool-continuation.js` 覆盖实际请求、摘要分片、旧视图重建、搜索摘录与工具前助手原话持久化。Responses 请求转换另以 `test/unit/antigravity.test.js`（文件名保留为 1.6.1 兼容名）验证。
 
 摘要整理默认预留 4096 输出 tokens（截断/思考未结束时重试提高到 6144）；后台任务仍受自身配置的输出上限约束。截断、未结束的思考、仅有思考而无正文、摘要超长最多自动重试一次，重试要求更简短；两次调用均计入既有整理/任务预算。安全拒绝、工具调用及普通空返回不自动重试。诊断日志仅含完成原因、长度和预算，不记录摘要或思考正文。最终失败时不保存残缺摘要，原始上下文保留。
 
@@ -63,8 +63,8 @@
 
 ## 独立压缩模型设置
 
-模型参数新增“压缩模型”：默认沿用聊天模型，可选单独配置 OpenAI 兼容接口（地址、Key、模型 ID、思考等级）或已授权的 Google Antigravity（模型 ID、思考等级）。配置随账号模型设置保存在桥接数据库，不按笔记保存；Key 加密保存且不下发浏览器，页面只看到 `key_set`。关闭单独配置保留表单内容以便再次启用。
+模型参数新增“压缩模型”：默认沿用聊天模型，可选单独配置 OpenAI 兼容接口（地址、Key、模型 ID、思考等级）或已授权的 Sign in with ChatGPT / OpenAI OAuth（从内置 OpenAI 模型目录选择模型 ID 与思考等级）。配置随账号模型设置保存在桥接数据库，不按笔记保存；兼容接口 Key 加密保存且不下发浏览器，页面只看到 `key_set`；ChatGPT OAuth 令牌只存桥接端 `.alongside-openai-oauth.json`。关闭单独配置保留表单内容以便再次启用。
 
 只有前台聊天的阅读记忆分段整理使用该配置。聊天正文、工具续轮及后台任务继续各自的模型配置，统一经桥接模型代理读取服务端凭据。界面明确待整理历史分段将发送给独立模型服务；启用时校验必填字段和接口 URL。独立请求不继承聊天 API Key 或思考等级，默认输出预算为 4096，截断重试为 6144。整理失败不自动切换服务；原有非审核截断等最多一次同服务简短重试保留。保存配置引起正在整理的请求归属检查失败时，旧请求不能覆盖当前记忆。
 
-验证：compression-config 单元覆盖默认沿用、独立凭据、Google OAuth 路由、缺失/不合法配置；context 浏览器回归覆盖表单保存与刷新、不同 endpoint/model 的代理请求、恢复沿用、独立服务拒绝只请求一次且不回退聊天模型。所有请求均用隔离模拟响应，未使用生产聊天或真实模型服务。
+验证：compression-config 单元覆盖默认沿用、独立凭据、ChatGPT OAuth 路由、缺失/不合法配置；context 浏览器回归覆盖表单保存与刷新、不同 endpoint/model 的代理请求、恢复沿用、独立服务拒绝只请求一次且不回退聊天模型。所有请求均用隔离模拟响应，未使用生产聊天或真实模型服务；离线／模拟验收不等于真实 ChatGPT 账号验收。

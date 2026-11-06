@@ -478,8 +478,8 @@ function bindPersonaTemplates(){
 
 function syncCompressionForm(){
   $('#cfgSummaryFields').hidden=$('#cfgSummaryMode').value!=='custom';
-  const google=$('#cfgSummaryProvider').value==='antigravity';
-  $('#cfgSummaryAPI').hidden=google;$('#cfgSummaryGoogle').hidden=!google;
+  const oauth=['openai-oauth','antigravity'].includes($('#cfgSummaryProvider').value);
+  $('#cfgSummaryAPI').hidden=oauth;$('#cfgSummaryGoogle').hidden=!oauth;
 }
 
 export function bindSettings(){
@@ -551,20 +551,21 @@ export function bindSettings(){
       $('#cfgAnysearchKey').value='';
       $('#cfgAnysearchKey').placeholder=keyHint(c.anysearchKey_set,'可留空使用匿名额度');
       $('#cfgEnvironmentStatus').textContent='';
-      $("#cfgModel").value = (c.provider === "antigravity" ? c.openaiModel : c.model) || "";
-      $("#cfgProvider").value = c.provider === "antigravity" ? "antigravity" : "openai";
+      const oauth=['openai-oauth','antigravity'].includes(c.provider);
+      $("#cfgModel").value = (oauth ? c.openaiModel : c.model) || "";
+      $("#cfgProvider").value = oauth ? "openai-oauth" : "openai";
       $("#cfgThinking").value = modelThinkingParams(c).reasoning_effort || "";
       for(const [id,key] of [['ContextWindow','contextWindow'],['MaxTokens','max_tokens'],['CompactAtRatio','compactAtRatio'],['CompactBudget','compactBudget']])$('#cfg'+id).value = c[key] ?? '';
       const compression=c.compression||{};
       $('#cfgSummaryMode').value=compression.enabled?'custom':'inherit';
-      $('#cfgSummaryProvider').value=compression.provider==='antigravity'?'antigravity':'openai';
+      $('#cfgSummaryProvider').value=['openai-oauth','antigravity'].includes(compression.provider)?'openai-oauth':'openai';
       for(const [id,key] of [['Base','base'],['Key','key'],['Model','model'],['Thinking','reasoning_effort']])$('#cfgSummary'+id).value=compression[key]||'';
       $('#cfgSummaryKey').value='';
       $('#cfgSummaryKey').placeholder=keyHint(compression.key_set,'');
       $('#cfgSummaryGoogleModel').replaceChildren(new Option(t('读取模型列表后选择'),''));
-      $('#cfgSummaryGoogleModel').dataset.preferred=compression.provider==='antigravity'?compression.model||'':'';
+      $('#cfgSummaryGoogleModel').dataset.preferred=['openai-oauth','antigravity'].includes(compression.provider)?compression.model||'':'';
       syncCompressionForm();
-      if(taskModel)$('#cfgProvider').value='antigravity';
+      if(taskModel)$('#cfgProvider').value='openai-oauth';
       syncProviderForm();
     }
     showSettingsView(name);
@@ -575,16 +576,17 @@ export function bindSettings(){
   document.addEventListener("click", ()=> { if(!settingsDownIn) closeSettings({restoreFocus:false}); settingsDownIn = false; });
   $("#cfgSave").addEventListener("click", async ()=>{
     if($("#cfgSave").disabled)return;
-    const previous=cfg(), provider=$("#cfgProvider").value, google=provider==="antigravity";
+    const previous=cfg(), provider=$("#cfgProvider").value, oauth=provider==="openai-oauth";
     const selected=$("#agModel").value;
-    if(google && (!agAccount?.connected || agAccount.needsLogin || !selected)){showToast(t("请先完成 Google 授权并选择可用模型"));return;}
+    if(oauth && (!agAccount?.connected || agAccount.needsLogin || !selected)){showToast(t("请先完成 ChatGPT 授权并选择可用模型"));return;}
     if($("#cfgThinking").selectedOptions[0]?.disabled){showToast(t("当前模型不支持这个思考等级，请选择默认或可用等级"));return;}
     const compression={enabled:$('#cfgSummaryMode').value==='custom',provider:$('#cfgSummaryProvider').value,
       base:$('#cfgSummaryBase').value.trim(),key:$('#cfgSummaryKey').value.trim(),
       key_set:!!($('#cfgSummaryKey').value.trim()||previous.compression?.key_set),
       model:$('#cfgSummaryModel').value.trim(),reasoning_effort:$('#cfgSummaryThinking').value};
     try{
-      if(compression.provider==='antigravity')compression.model=compression.enabled?validateSummaryGoogle():$('#cfgSummaryGoogleModel').value||previous.compression?.model||'';
+      if(['openai-oauth','antigravity'].includes(compression.provider))compression.model=compression.enabled?validateSummaryGoogle():$('#cfgSummaryGoogleModel').value||previous.compression?.model||'';
+      compression.provider=compression.provider==='antigravity'?'openai-oauth':compression.provider;
       compressionConfig({compression});
     }catch(e){showToast(e.message);return;}
     $("#cfgSave").disabled=true;
@@ -592,8 +594,8 @@ export function bindSettings(){
       ...previous, provider, compression,
       tavilyKey:$('#cfgTavilyKey').value.trim(), anysearchKey:$('#cfgAnysearchKey').value.trim(),
       base: $("#cfgBase").value.trim(), key: $("#cfgKey").value.trim(),
-      model: google ? selected : $("#cfgModel").value.trim(),
-      openaiModel: $("#cfgModel").value.trim(), antigravityModel: selected || previous.antigravityModel || "",
+      model: oauth ? selected : $("#cfgModel").value.trim(),
+      openaiModel: $("#cfgModel").value.trim(), antigravityModel: selected || previous.antigravityModel || "", openaiOauthModel: selected || previous.openaiOauthModel || "",
       reasoning_effort: $("#cfgThinking").value,
       contextWindow: $('#cfgContextWindow').value === '' ? undefined : Number($('#cfgContextWindow').value),
       max_tokens: $('#cfgMaxTokens').value === '' ? undefined : Number($('#cfgMaxTokens').value),

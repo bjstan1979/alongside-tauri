@@ -114,7 +114,7 @@ test("validateModelConfig：只接受白名单字段，超长/越界一律拒绝
 
   assert.throws(() => validateModelConfig(null), /config 必须是对象/);
   assert.throws(() => validateModelConfig([]), /config 必须是对象/);
-  assert.throws(() => validateModelConfig({ provider: "gemini" }), /模型接入方式无效/);
+  assert.throws(() => validateModelConfig({ provider: "removed-gemini-provider" }), /模型接入方式无效/);
   assert.throws(() => validateModelConfig({ reasoning_effort: "extreme" }), /思考等级无效/);
   assert.throws(() => validateModelConfig({ key: "x".repeat(8193) }), /字段无效/);
   assert.throws(() => validateModelConfig({ timeoutMs: 10 }), /字段无效/, "超时下限 1000ms");

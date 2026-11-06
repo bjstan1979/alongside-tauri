@@ -87,7 +87,10 @@ function installFerment({db,route,readBody,json,generate,connected,search,semant
      完整性检查；任一失败都整体抛出，不静默丢弃任何相处经历。 */
   const compactedRelation=async(c,n,relation)=>{
     const {compact,MAX_MESSAGES,MESSAGE_MARGIN}=require('./alongside-context.js');
-    const reduced=await compact({messages:relation.messages,mode:'segments',maxMessages:MAX_MESSAGES,
+    /* 按「不含 system」的条数算上限：relation.messages 自带一条 system，调用方后面
+       还会再补 system。若按 MAX_MESSAGES 判，长会话会稳定多出两条，
+       反复撞 952 > 950（实测报「发酵主调用消息数超软上限: 952」）。 */
+    const reduced=await compact({messages:relation.messages,mode:'segments',maxMessages:MAX_MESSAGES-MESSAGE_MARGIN-2,
       archive:(selected,options)=>archiveFermentMemory(c.user,n,selected,options),
       onSummaryError:details=>console.error('[ferment] 记忆整理诊断',JSON.stringify(details)),
       /* 发酵是无人值守单次循环：没有「翻篇/分批」交互可用，首次遇到多年长会话时
@@ -96,9 +99,10 @@ function installFerment({db,route,readBody,json,generate,connected,search,semant
          用户前台聊天仍用默认并发（见 alongside-context.js 的 SUMMARY_CONCURRENCY）。 */
       maxCalls:24,
       concurrency:1,
-      summarize:async(input,{maxTokens}={})=>{
+      summarize:async(input,{maxTokens,noThinking=false}={})=>{
         console.log('[ferment] 整理阅读记忆（条数/预算超限，先整理再发酵）');
-        return await generate(c.user,{model:c.model,...(c.effort?{reasoning_effort:c.effort}:{}),
+        /* 重试轮关闭思考：推理型模型会把 thinking token 也算进摘要的输出额度。 */
+        return await generate(c.user,{model:c.model,...(noThinking?{no_thinking:true}:c.effort?{reasoning_effort:c.effort}:{}),
           messages:input,stream:false,max_tokens:maxTokens,temperature:0.2},{signal:AbortSignal.timeout(120000)});
       }});
     return reduced;

@@ -37,7 +37,9 @@ memory-*.md
 # 凭据加密主密钥（丢失后已保存的 API Key / 可查看成员令牌不可恢复）
 .alongside-secret*
 
-# Google OAuth credentials (server-side, owner-only)
+# OpenAI ChatGPT OAuth credentials (server-side, owner-only, per Alongside user)
+.alongside-openai-oauth.json*
+# Legacy Google OAuth credentials (1.6.1 and earlier; not reused or migrated)
 .alongside-antigravity.json*
 
 # Semantic search embedding config (contains SiliconFlow API key)

@@ -364,7 +364,7 @@ const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'
 "background-openai": { origin: "regression-background-openai.js", run: (require, __dirname, __filename) => {
 'use strict';
 /* 后台任务走用户配置的 OpenAI 兼容接口（1.5.1 审计项）：
-   不连 Google、不读浏览器密钥，任务调度→模型请求→报告落库全链路。
+   不连供应商、不读浏览器密钥，任务调度→模型请求→报告落库全链路。
    本地 mock /chat/completions，不触真实供应商。 */
 const fs = require('node:fs'), path = require('node:path');
 const http = require('node:http');
@@ -428,7 +428,7 @@ token='bg-openai-fixture-owner';
     assert.match(detail.report || '', /兼容接口报告/, '报告应落库：' + String(detail.report).slice(0, 200));
     assert.ok(seen.length >= 1, '兼容接口应收到请求');
     assert.equal(seen[0].auth, 'Bearer sk-bg-test', '应使用用户配置的 Key');
-    assert.equal(seen[0].body.model, 'gpt-4o-mini', '老任务的 Gemini 模型 id 应回落到当前配置模型');
+    assert.equal(seen[0].body.model, 'gpt-4o-mini', '老任务的 gemini-* 模型 id 应回落到当前配置模型');
     assert.equal(seen[0].body.stream, true, '任务应走流式');
     check('后台任务走兼容接口：Key/模型回落/流式/报告落库');
   } finally {

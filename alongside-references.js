@@ -4,7 +4,7 @@
 const crypto = require('node:crypto');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { imageDataUrl } = require('./alongside-antigravity.js');
+const { imageDataUrl } = require('./alongside-openai-oauth.js');
 const MAX_FILE = 20 * 1024 * 1024;
 function fail(message, status=400){ const e=new Error(message);e.status=status;throw e; }
 function identity(value){ if(typeof value!=='string'||!value||value.length>160)fail('无效的资料或笔记标识。');return value; }

@@ -30,7 +30,7 @@ It is not a cloud-hosted note service, multi-user collaborative editor, general 
 - The information architecture is bookshelf -> topic note -> pages. A bookshelf represents one companion role; notes under it share that role's conversation, persona, long-term memory, and reference library. Pages, revisions, agreements, and page links remain tied to the specific note and page.
 - The same bookshelf keeps one canonical live session across its notes and pages. Historical sessions remain selectable from the bookshelf session picker.
 - References, reading progress, sharing state, tasks, reports, generated images, and companion memory are durable parts of the working context. References belong to the bookshelf and are shared across its notes.
-- Models are externally configured through Google Antigravity OAuth or an OpenAI-compatible endpoint. Network search and image generation are also explicit external services. The application has no telemetry path of its own.
+- Models are externally configured through Sign in with ChatGPT / OpenAI OAuth (Pi 1.4.0 default flow transcription) or an OpenAI-compatible endpoint. Network search and image generation are also explicit external services. The application has no telemetry path of its own.
 - Writing can continue without a configured model; conversation, tasks, image generation, and search require the relevant external service and may incur cost.
 
 ## Capabilities and Constraints

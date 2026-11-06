@@ -32,7 +32,7 @@
 
 ### 一边读，一边讨论，一边记笔记
 
-模型返回思考内容或摘要时，回复旁显示默认收起的「查看思考」，点击展开、再次点击收起，流式生成时也可查看。支持 Google 的思考片段、兼容接口的 `reasoning_content`／文本 `reasoning` 及 `<think>` 内容；未返回时不显示。它不是完整内部过程，签名不展示。思考随对话保存，每个模型回合最多保留 64000 字符；不会随「加入笔记」收录，也不会自动带入后续对话上下文。
+模型返回思考内容或摘要时，回复旁显示默认收起的「查看思考」，点击展开、再次点击收起，流式生成时也可查看。支持 Responses 的推理摘要片段、兼容接口的 `reasoning_content`／文本 `reasoning` 及 `<think>` 内容；未返回时不显示。它不是完整内部过程，加密推理内容不展示。思考随对话保存，每个模型回合最多保留 64000 字符；不会随「加入笔记」收录，也不会自动带入后续对话上下文。
 
 通过输入框旁的附件按钮上传图片、Markdown、未加密 EPUB、无需密码的 PDF，或 ZIP 压缩包（flomo 导出等：内含 MD／Word／HTML 与图片，按月或按文件分章，图片逐张读取），也可将文件拖入对话栏、将图片粘贴到输入框。
 
@@ -52,7 +52,7 @@
 
 任务可选择「唤醒本篇陪伴者」，或为后台任务勾选「完成后唤醒」（陪伴者自己派出的后台任务默认开启完成回报，不需要额外授权；用户自建任务默认不勾，成果只留在资料区）。唤醒带上原会话历史、名字、人格、意图与长期记忆，回应留在原聊天；有值得留下的想法时，还可写到同一本笔记的专属页「醒来后留下的想法」。首次实际写入时创建，后续复用并追加，保留时间、署名与来路；不改用户页，不自动翻页，不把整个聊天搬进笔记。任务成功才落笔，失败或停止不发布半成品。切换笔记不串话，关闭网页后仍可执行。AI自行安排的定时唤醒（例如每天固定时刻主动回应）需在任务列表开启本篇授权，默认关闭；每篇24小时最多6次（完成回报不占这个额度），唤醒期间不开放再次安排任务的工具。写作、输入、查看专属页、待审核修改或前台生成时延后；若唤醒已经开始，发送会提示稍候并保留输入。每次后台执行与完成回报分别计入各自预算，可能产生两次任务的模型费用。
 
-**关闭网页不影响后台任务，但运行服务的电脑、桥接服务与网络必须在线；使用 WSL 部署时，WSL 也须保持运行。** 后台任务与发酵使用你当前配置的聊天模型（Google OAuth 或兼容接口），密钥只在桥接端读取，不下发浏览器。任务持久保存进度；重启后安全阶段可继续，模型／搜索结果不确定时先等确认，用户停止的任务不会自动恢复。可设置累计时限与请求上限（最多10分钟、9轮模型请求、16次工具调用）；重试计入上限，这不是精确费用预算。完整边界见 [后台任务](docs/planned-tasks.md)。
+**关闭网页不影响后台任务，但运行服务的电脑、桥接服务与网络必须在线；使用 WSL 部署时，WSL 也须保持运行。** 后台任务与发酵使用你当前配置的聊天模型（Sign in with ChatGPT / OpenAI OAuth 或兼容接口），密钥只在桥接端读取，不下发浏览器。任务持久保存进度；重启后安全阶段可继续，模型／搜索结果不确定时先等确认，用户停止的任务不会自动恢复。可设置累计时限与请求上限（最多10分钟、9轮模型请求、16次工具调用）；重试计入上限，这不是精确费用预算。完整边界见 [后台任务](docs/planned-tasks.md)。
 
 ### 来路：版本、差异与当时的讨论
 
@@ -64,7 +64,7 @@
 
 导图由项目统一呈现：暖白底、深色中心、低饱和分支、中文换行与夜间适配；保留源码编辑、放射／树形布局、分栏与放大，模型负责结构和内容。见 [导图主题](docs/diagram-theme.md)。
 
-生图使用 Google Antigravity OAuth，固定调用 `gemini-3.1-flash-image`，逐张生成并插入笔记，不再依赖 mmx CLI，也不自动把长提示词写成图注。需要账号实际提供该模型；聊天可以使用另一家兼容接口。
+生图由 `insert_image` 工具经桥接 `/api/image` 调用 OpenAI Responses 的 `image_generation` 工具，固定 `chatgpt-image-latest` 与 PNG 输出，逐张生成并插入笔记锚点，不自动把长提示词写成图注；需要已授权的 ChatGPT 账号实际提供该能力。聊天仍可使用另一家兼容接口。
 
 ## 快速开始
 
@@ -77,7 +77,7 @@ npm start
 
 打开 `http://localhost:8787/alongside-notes.html`。未配置 `ALONGSIDE_TOKEN` 且没有已有令牌文件时，服务生成主访问令牌并保存到项目的 `.alongside-token`（0600）；**首次生成时**会在终端完整展示一次供保存，此后启动只显示前 8 位——完整令牌始终在令牌文件里，不会反复出现在终端日志与截图中。页面提示时粘贴，浏览器会记住它。`ALONGSIDE_TOKEN` 优先于文件，环境变量中的令牌不会自动写回该文件。
 
-主令牌就是唯一访问凭据，不是模型 API Key，也不是 Google 登录。不要提交进 Git 或公开。旧版成员入口已移除；如果需要找回旧成员数据，请直接用 sqlite3 按 `user='成员名'` 查询或导出。
+主令牌就是唯一访问凭据，不是模型 API Key，也不是 ChatGPT 登录。不要提交进 Git 或公开。旧版成员入口已移除；如果需要找回旧成员数据，请直接用 sqlite3 按 `user='成员名'` 查询或导出。
 
 也可以打包成 **Windows 桌面应用**（Electron 窗口 + 内嵌桥接服务，数据落 `%APPDATA%\alongside`，令牌自动注入免粘贴）：`npm run desktop:package` 同时产出 **NSIS 安装包**（装进本机，升级覆盖安装、数据不动）与**便携版单文件 exe**（数据写 exe 旁的 `alongside-data\`，整个文件拷进 U 盘即带走全部笔记），支持从 WSL 一键迁移既有数据，详见 [Windows 桌面应用](docs/desktop-windows.md)。
 
@@ -101,7 +101,7 @@ ALONGSIDE_HOST=127.0.0.1 npm start
 
 `npm start` 不会自动安装 systemd 服务。若已配置 `alongside` 用户服务，日常仍用 `systemctl --user restart alongside` 重启，用 `systemctl --user status alongside` 查看状态；修改 unit 或 drop-in 后先执行 `systemctl --user daemon-reload`。WSL 本机访问可使用 `localhost`；另一台设备需要实际可达的宿主机地址、端口转发／防火墙与匹配证书，不能仅凭服务正在监听就认定局域网可访问。
 
-仓库保留页面所需的构建产物，修改源码后用 `npm run build` 重建。直接打开 `alongside-notes.html` 可用于本地编辑与草稿，但完整功能以 HTTP 桥接模式为准：数据库同步、来路、资料共读、Google OAuth 等依赖桥接；外部模型直连还受提供方 CORS 限制。
+仓库保留页面所需的构建产物，修改源码后用 `npm run build` 重建。直接打开 `alongside-notes.html` 可用于本地编辑与草稿，但完整功能以 HTTP 桥接模式为准：数据库同步、来路、资料共读、ChatGPT OAuth 等依赖桥接；外部模型直连还受提供方 CORS 限制。
 
 聊天的网络搜索与网页提取、后台任务的网络搜索使用 **Tavily CLI (`tvly`)**。默认执行当前用户的 `~/.local/bin/tvly`，可由服务端 `ALONGSIDE_TVLY_BIN` 指定绝对路径；认证使用该 CLI 的服务端配置或 `TAVILY_API_KEY`，不接受网页传入密钥。`npm ci` 不安装 CLI。后台任务的网页正文读取仍使用独立的公开地址校验和有界 HTTP 读取器。
 
@@ -113,15 +113,15 @@ ALONGSIDE_HOST=127.0.0.1 npm start
 
 右上角「设置」→「模型参数」。未连接模型时仍可编辑笔记，聊天会提示配置，不会模拟模型回复。
 
-### Google Antigravity OAuth
+### Sign in with ChatGPT（OpenAI OAuth）
 
-1. 选择 Google Antigravity OAuth，点击登录并打开授权页面。
-2. 完成 Google 授权；若回调无法自动完成，可在设置中粘贴完整回调 URL。该 URL 含敏感授权信息，不要分享。
-3. 从账号返回的模型目录选择聊天模型，设置思考等级，保存模型参数。
+1. 在「设置 → 模型参数」选择 `Sign in with ChatGPT（OpenAI OAuth）`，点击登录并打开 OpenAI 授权页。
+2. 在 OpenAI 页面核对权限并完成授权；若回调无法自动完成，把浏览器地址栏的完整回调 URL 粘贴到设置里的「回调地址」再点「完成授权」。该 URL 含一次性授权码，不要分享。
+3. 从内置 OpenAI 模型目录选择聊天模型，设置可用思考等级，点「保存模型参数」。目录转写自 Pi 1.4.0 刷新后的 44 个 Responses 聊天型号（不含 classifier），只是请求 ID，不保证账号或订阅有访问权限。
 
-回调监听 `127.0.0.1:51121`；跨设备登录或端口占用时使用手动回调流程。并肩使用自己的凭据文件，不读取 Pi 的凭据，也不要求 Pi 进程运行。
+自动回调监听 `http://127.0.0.1:1455/auth/callback`；若 1455 被占用（常见于未完成的 Pi／Codex CLI 登录）或跨设备访问，使用手动粘贴流程。并肩使用自己的凭据文件，不读取 Pi 的凭据，也不要求 Pi 进程运行；旧的 Google 凭据不复用、不迁移。`provider:'antigravity'` 与 `/api/antigravity/*` 仅作 1.6.1 配置的兼容别名，旧 Gemini 模型 ID 在 OAuth 链路会回落到 `gpt-5.5`，须在设置中重新选择可用 OpenAI 模型。
 
-这是参考 Pi Antigravity 适配的非官方 Google 接入方式，并非 Gemini API Key 接入；可用模型、额度和服务可用性取决于账号及上游。完整流程、凭据位置、退出登录与生图边界见 [Google OAuth 说明](docs/antigravity.md)。
+这是按 Pi 1.4.0 默认登录流程转写的非官方 ChatGPT 接入，并非 API Key 接入；模型权限、额度和服务可用性取决于账号及上游。完整流程、凭据位置、退出登录与生图边界见 [OpenAI OAuth 说明](docs/OpenAI-OAuth.md)。
 
 ### OpenAI 兼容接口
 
@@ -134,7 +134,7 @@ ALONGSIDE_HOST=127.0.0.1 npm start
 
 兼容接口由桥接服务转发到提供方；浏览器只请求 `/api/chat/completions`（压缩模型使用 `?compression=1`），不接触 API Key，也不需要提供方支持 CORS。提供方需支持流式响应和工具调用；讨论图片还需要模型支持多模态输入。API Key 按登录用户加密保存在桥接 SQLite 数据库中；设置接口只返回空字符串和 `key_set` 标记，桥接进程解密后通过 Authorization 发给提供方。**不是“不上传”**：对话正文仍会发送给所选提供方。
 
-非默认思考等级向兼容接口发送 `reasoning_effort`；Google 接入按账号目录解析同模型系列的等级变体，不虚构可用型号。该设置不改变人格、参与模式或固定生图模型。切换提供方会保留原兼容接口配置。
+非默认思考等级向兼容接口发送 `reasoning_effort`；ChatGPT OAuth 按内置目录列出的模型等级（默认／低／中／高）映射为 Responses `reasoning.effort`，目录不支持的等级会被禁用，不虚构可用型号。该设置不改变人格、参与模式或固定生图模型。切换提供方会保留原兼容接口配置。
 
 ## Agent 工具
 
@@ -186,7 +186,7 @@ ALONGSIDE_HOST=127.0.0.1 npm start
 - **对话连续性**：「重新阅读」只重读当前页，不清空历史或更换 session。聊天记录先进入本地待同步队列，失败明确提示并暂停后续模型请求；刷新、恢复连接或点击重试可补交，服务端去重。队列不是服务端备份的一部分，清理网站数据会丢失尚未同步的记录。见[对话连续性说明](docs/session-continuity.md)。
 - **本地数据**：浏览器 localStorage 保存访问令牌、草稿与待同步数据；模型参数和界面偏好按用户存入数据库，重新登录后恢复；桥接的 `alongside.db` 保存书架、笔记、页面、修订、对话、约定、书架角色名字与人格、长期记忆、共读资料、阅读记忆及回查存档、后台任务、执行记录、报告和引导状态。当前单用户数据使用内部常量 `owner`；旧版成员数据仍在库中，但不再有登录入口。HTTPS／HTTP、不同主机名及端口的浏览器存储不互通。
 - **模型数据边界**：本地部署不代表 AI 离线运行。使用 AI 时，相关正文、引用、对话、约定／记忆和读取的资料会作为上下文发送给所选提供方；搜索词、待提取 URL 也会交给搜索服务。编辑和停顿不再触发后台观察请求；明确安排的后台任务仍会调用模型。
-- **凭据**：兼容接口 Key 与搜索 Key 在桥接数据库中 AES-256-GCM 加密，页面只收到掩码和 `key_set` 标记，不会收到明文；主密钥在数据目录 `.alongside-secret`（0600，可用 `ALONGSIDE_SECRET` 覆盖），丢失后已保存的 Key 需重填。单用户只使用数据目录的主访问令牌；旧版成员令牌不再参与鉴权。Google OAuth 凭据在桥接端 `.alongside-antigravity.json`，不把 Google access／refresh token 下发浏览器。访问令牌、凭据、数据库等运行数据不应提交 Git。
+- **凭据**：兼容接口 Key 与搜索 Key 在桥接数据库中 AES-256-GCM 加密，页面只收到掩码和 `key_set` 标记，不会收到明文；主密钥在数据目录 `.alongside-secret`（0600，可用 `ALONGSIDE_SECRET` 覆盖），丢失后已保存的 Key 需重填。单用户只使用数据目录的主访问令牌；旧版成员令牌不再参与鉴权。ChatGPT OAuth 的 access／refresh／id token 只存桥接端按用户隔离的 `.alongside-openai-oauth.json`（0600、原子替换），不下发浏览器；状态中的账号邮箱可能为 `null`。访问令牌、凭据、数据库等运行数据不应提交 Git。
 - **图片与资料均受权限保护**：生成图片在 `images/`，`/images/` 校验登录身份和图片归属，不再是公开链接；浏览器通过仅限图片路径的 HttpOnly 凭据加载，不把主令牌写入图片 URL。主令牌轮换后旧图片凭据失效。旧图片只在历史记录能确定唯一归属时自动登记，归属不明的文件保持不可访问、不会删除。上传作为参考资料的图片仍通过资料 API 鉴权。
 - **删除边界**：笔记、修订、约定、资料关联、任务及运行记录、上下文视图与绑定在同一事务中删除；运行中或仍在收尾的任务会阻止删除。仅回收没有其他关联、未分享且未被任务保留的临时资料；已引用资料、历史对话和阅读回查存档不随笔记静默抹除。
 - **展示安全**：聊天原始 HTML 不执行，链接使用协议白名单；Markdown 远程图片显示为可点击链接，不自动加载。静态服务只公开白名单资源，不公开源码、数据库、令牌或 `.git`。这些防护不等于对恶意模型输出或公网部署的绝对安全保证。
@@ -229,8 +229,8 @@ ALONGSIDE_HOST=127.0.0.1 npm start
 | `src/entry-md.js`、`src/bn/md-import.js` | Markdown 导入解析 |
 | `alongside-core.js` | 浏览器与桥接共用的文档格式和异步身份逻辑 |
 | `alongside-bridge.js` | HTTP、鉴权、SQLite、搜索与运行接口 |
-| `alongside-antigravity.js` | Google OAuth、聊天与图片适配 |
-| `alongside-llm.js` | 后台任务/发酵的模型门面：按用户当前配置在 Google OAuth 与 OpenAI 兼容接口之间选路 |
+| `alongside-openai-oauth.js`、`alongside-openai-models.js` | Sign in with ChatGPT 的 OAuth／Responses 适配与内置模型目录 |
+| `alongside-llm.js` | 后台任务/发酵的模型门面：按用户当前配置在 ChatGPT OAuth 与 OpenAI 兼容接口之间选路 |
 | `alongside-references.js` | 私有参考资料存储与接口 |
 | `alongside-tasks.js` | 持久任务队列、错过策略、执行预算、受限只读执行与成果 |
 | `alongside-task-session.js` / `alongside-history.js` | 主会话占用、任务回报、唤醒身份与前后台共用历史投影 |
@@ -279,7 +279,7 @@ npm run desktop:package                  # Windows NSIS 与便携版打包
 ## 文档入口
 
 - 上手与管理：[第一篇笔记／结束练习](docs/first-note.md)、[单用户说明](docs/member-access.md)、[数据保护与恢复](docs/data-protection.md)、[HTTPS 部署](docs/https.md)。
-- 使用与功能：[语义检索与回访](docs/semantic-enhancements.md)、[Google OAuth](docs/antigravity.md)、[资料共读](docs/reference-reading.md)、[后台任务](docs/planned-tasks.md)、[阅读记忆](docs/reading-memory.md)、[来路](docs/history-browser.md)、[参与模式](docs/companion-modes.md)、[导图](docs/diagram-theme.md)。
+- 使用与功能：[语义检索与回访](docs/semantic-enhancements.md)、[OpenAI OAuth](docs/OpenAI-OAuth.md)、[资料共读](docs/reference-reading.md)、[后台任务](docs/planned-tasks.md)、[阅读记忆](docs/reading-memory.md)、[来路](docs/history-browser.md)、[参与模式](docs/companion-modes.md)、[导图](docs/diagram-theme.md)。
 - 架构与维护：[宿主模块](docs/host-modules.md)、[结构化持久化](docs/structured-persistence.md)、[编辑架构](docs/workspace-edit-architecture.md)、[上下文完整性](docs/context-integrity.md)、[依赖升级](docs/upgrade-policy.md)。
 - 设计与历史：[产品叙事（取舍裁判）](docs/product-narrative.md)、[产品方向](docs/product-direction.md)、[设计决策](docs/design-decisions.md)、[修订账本设计](docs/note-lifecycle-design.md)。审计、迁移和验收记录在 [docs 索引](docs/README.md)，反映各自编写时的状态，不代替当前源码和测试。
 
@@ -331,6 +331,6 @@ npm run desktop:package                  # Windows NSIS 与便携版打包
 
 Markdown 形式为 `[链接文字](#alongside/NOTE_UID/PAGE_ID)`，也保存在结构化正文中；备份/恢复与笔记正文一起进行。反向引用只查询当前用户的已保存页面。
 
-### Google 独立压缩模型
+### ChatGPT 独立压缩模型
 
-设置 → 模型参数 → 压缩模型“单独配置” → “已授权的 Google Antigravity”，会读取已授权账号的可用型号，直接从“可用压缩模型”列表选择；不需要更改当前聊天模型。支持刷新列表，思考等级随所选模型限制。旧型号不在列表、授权失效或列表读取失败时会提示并阻止保存，不自动改成别的型号。OpenAI 兼容接口仍手动填写模型 ID。
+设置 → 模型参数 → 压缩模型「单独配置」→「Sign in with ChatGPT（OpenAI OAuth）」，复用已授权的 ChatGPT 账号与内置 OpenAI 模型目录，从「可用压缩模型」列表选择；不需要更改当前聊天模型。支持刷新列表，思考等级随所选模型限制。旧型号不在列表、授权失效或列表读取失败时会提示并阻止保存，不自动改成别的型号。OpenAI 兼容接口仍手动填写模型 ID。

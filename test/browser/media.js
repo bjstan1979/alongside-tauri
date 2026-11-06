@@ -264,7 +264,7 @@ const WAV=(()=>{const rate=8000,n=Math.floor(rate*0.3),data=Buffer.alloc(n*2);
 
     browser=await harness.launchBrowser();page=await browser.newPage({viewport:{width:1440,height:960}});page.on('pageerror',e=>errors.push(e.message));await tb(page,token);
     await page.addInitScript(()=>localStorage.setItem('alongside.cfg',JSON.stringify({base:location.origin+'/model',key:'fixture',model:'test'})));
-    /* 图片生成端点：喂 1x1 PNG dataUrl（不入真实 antigravity） */
+    /* 图片生成端点：喂 1x1 PNG dataUrl（不入真实 OpenAI 生图服务） */
     await page.route('**/api/image',route=>route.fulfill({json:{url:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='}}));
     await page.goto(base,{waitUntil:'commit'});await tb.waitSettled(page);
     /* 审阅模式默认开；建笔记 */
@@ -412,7 +412,7 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
 
   /* ---------- 审阅模式主场景 ---------- */
   await page.addInitScript(() => localStorage.setItem("alongside.cfg", JSON.stringify({ base: location.origin + "/model", key: "fixture", model: "test" })));
-  /* 图片生成端点：喂 1x1 PNG dataUrl（不入真实 antigravity） */
+  /* 图片生成端点：喂 1x1 PNG dataUrl（不入真实 OpenAI 生图服务） */
   await page.route("**/api/image", route => route.fulfill({ json: { dataUrl: PNG } }));
   await page.goto(base, { waitUntil: "commit" });
   await tb.waitSettled(page);

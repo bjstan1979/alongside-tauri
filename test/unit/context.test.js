@@ -5,7 +5,7 @@ const {estimate,budget,groups,plan,compact,summaryText,wireMessages,clearSummary
 const {createContextStore,installContext}=require('../../alongside-context-store.js');
 const smallOutput=1000000-32768-100000;
 const result=text=>({choices:[{message:{content:text},finish_reason:'stop'}]});
-const pair=(id,text)=>[{role:'assistant',content:null,tool_calls:[{id,type:'function',function:{name:'read_reference',arguments:'{"id":"ref-book","chapter":2,"offset":7}'},extra_content:{google:{thought_signature:'opaque'}}}]},{role:'tool',tool_call_id:id,content:text}];
+const pair=(id,text)=>[{role:'assistant',content:null,tool_calls:[{id,type:'function',function:{name:'read_reference',arguments:'{"id":"ref-book","chapter":2,"offset":7}'},provider_metadata:{openai:{call_id:'opaque'}}}]},{role:'tool',tool_call_id:id,content:text}];
 test('budget reserves output and schemas, treats CJK conservatively and images independently of base64 length',()=>{
   assert.equal(estimate('中文'),4);assert.equal(estimate('abcdef'),2);
   assert.equal(estimate({type:'image_url',image_url:{url:'x'.repeat(100000)}}),4096);
@@ -45,18 +45,35 @@ test('token-light sessions exceeding the message cap compact by count: early tur
   assert.ok(!out.messages.some(m=>m.content==='问题1'),'最早轮次应已被整理而非逐字发送');
   const wire=wireMessages(out.messages);assert.equal(wire.length,out.messages.length);assert.ok(wire.every(m=>!('_contextVersion' in m)));
 });
+test('a very long session is actually brought under the transport cap in one compact call',async()=>{
+  /* Regression (2026-11-06): a real 4481-message view compacted to 4275 messages and the
+     next send still failed with 「无效的模型消息」 (buildRequest rejects >1000), while the UI
+     had already announced 「本次摘要整理已完成」. The count target must be reached, not just
+     started. */
+  const messages=[{role:'system',content:'sys'},...Array.from({length:2600},(_,i)=>[{role:'user',content:'问题'+i},{role:'assistant',content:'解释'+i}]).flat()];
+  assert.ok(messages.length>1000,'precondition: over the transport cap');
+  let calls=0;
+  const out=await compact({messages,maxOutput:16384,archive:async()=>'ctx-big',summarize:async()=>{calls++;return result('整理后的记忆。');}});
+  assert.ok(out.changed);
+  assert.ok(out.messages.length<=1000,'must end under the transport cap, got '+out.messages.length);
+  assert.ok(calls>1,'a big backlog needs more than one summary round');
+  groups(out.messages);
+  assert.ok(out.messages.some(m=>m._context&&m.role==='user'));
+  assert.ok(out.messages.some(m=>m.content==='问题2599'),'the newest turn stays verbatim');
+});
+
 test('count pressure without eligible early units fails closed instead of truncating silently',async()=>{
   // All messages live inside the last two turns（如近两轮巨型工具扇出）：无可整理单元。
   const messages=[{role:'system',content:'sys'},{role:'user',content:'当前问题A'},...Array.from({length:479},(_,i)=>({role:'assistant',content:'答'+i})),{role:'user',content:'当前问题B'},...Array.from({length:479},(_,i)=>({role:'assistant',content:'答b'+i}))];
   assert.ok(messages.length>950);
   await assert.rejects(compact({messages,archive:async()=>'ctx-x',summarize:async()=>result('摘要')}),/消息数已超过整理阈值|翻篇/);
 });
-test('large tool reads compact atomically, retain current quote and latest result and preserve native signatures',async()=>{
+test('large tool reads compact atomically, retain current quote and latest result and preserve provider-neutral tool metadata',async()=>{
   const current={role:'user',content:'【当前选区】绝不能改变的原文'},messages=[{role:'system',content:'sys'},current,...pair('one','中'.repeat(24000)),...pair('two','文'.repeat(24000)),...pair('three','原'.repeat(8000))];
   const archives=[];let calls=0;
-  const out=await compact({messages,maxOutput:smallOutput,archive:async m=>{groups(m.filter(x=>!x._context));archives.push(m);return 'ctx-'+archives.length;},summarize:async m=>{calls++;assert.ok(estimate(m)<210000);assert.ok(!JSON.stringify(m).includes('opaque'));return result('ref-book 第2章第7段：已读；精确文字需回查。');}});
+  const out=await compact({messages,maxOutput:smallOutput,archive:async m=>{groups(m.filter(x=>!x._context));archives.push(m);return 'ctx-'+archives.length;},summarize:async m=>{calls++;assert.ok(estimate(m)<210000);assert.ok(!JSON.stringify(m).includes('thought_signature'));return result('ref-book 第2章第7段：已读；精确文字需回查。');}});
   groups(out.messages);assert.ok(out.messages.includes(current));assert.ok(out.messages.some(m=>m.tool_call_id==='three'));
-  assert.equal(out.messages.find(m=>m.tool_calls)?.tool_calls[0].extra_content.google.thought_signature,'opaque');assert.ok(calls>0);
+  assert.equal(out.messages.find(m=>m.tool_calls)?.tool_calls[0].provider_metadata.openai.call_id,'opaque');assert.ok(calls>0);
   assert.ok(estimate(out.messages)<budget());assert.ok(JSON.stringify(archives).includes('ref-book'));
 });
 test('invalid or incomplete protocols and summaries fail closed; cancellation cannot archive or alter originals',async()=>{
@@ -278,8 +295,8 @@ test('truncated or reasoning-only summaries use reasoning-capable output budgets
  const messages=[{role:'user',content:'问题'},...pair('big','中'.repeat(60000)),...pair('latest','最新')];
  for(const first of [{choices:[{message:{content:'未完摘要'},finish_reason:'length'}]},{choices:[{message:{content:'',reasoning_content:'思考'},finish_reason:'stop'}]}]){
   const budgets=[],diagnostics=[];let archives=0;
-  const out=await compact({messages,maxOutput:smallOutput,archive:async()=>{archives++;assert.equal(budgets.length,2);return 'ctx-valid';},onSummaryError:d=>diagnostics.push(d),summarize:async(_m,{maxTokens})=>{budgets.push(maxTokens);return budgets.length===1?first:result('助手提出的观点，用户未确认。');}});
-  assert.deepEqual(budgets,[4096,6144]);assert.equal(out.calls,2);assert.equal(archives,1);assert.equal(diagnostics.length,1);assert.ok(!JSON.stringify(out.messages).includes('未完摘要'));
+  const out=await compact({messages,maxOutput:smallOutput,archive:async()=>{archives++;assert.equal(budgets.length,2);return 'ctx-valid';},onSummaryError:d=>diagnostics.push(d),summarize:async(_m,{maxTokens,noThinking})=>{budgets.push(maxTokens);if(budgets.length===2)assert.equal(noThinking,true,'重试轮必须关闭思考');return budgets.length===1?first:result('助手提出的观点，用户未确认。');}});
+  assert.deepEqual(budgets,[8192,32768]);assert.equal(out.calls,2);assert.equal(archives,1);assert.equal(diagnostics.length,1);assert.ok(!JSON.stringify(out.messages).includes('未完摘要'));
  }
 });
 test('persistent summary failure is bounded, preserves originals, and reports a specific reason',async()=>{

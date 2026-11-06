@@ -1,36 +1,45 @@
 'use strict';
-/* 后台任务的模型门面：把「用户当前配置的聊天模型」暴露成 antigravity.generate 同形状的
-   generate(user, body, {signal,onChunk})，让 tasks / ferment 不再硬绑 Google OAuth。
+/* 后台任务的模型门面：把「用户当前配置的聊天模型」暴露成统一形状的
+   generate(user, body, {signal,onChunk})。
 
-   - provider === 'antigravity'：原样委托 alongside-antigravity.js（行为不变）。
+   - provider === 'openai-oauth'（兼容旧值 'antigravity'）：委托 Sign in with ChatGPT /
+     OpenAI Responses 适配器；其返回契约仍是 Chat Completions 形状。
    - provider === 'openai'：调用用户配置的 OpenAI 兼容 /chat/completions，
      支持非流式、SSE 流式、工具调用与 reasoning_content。
-   老任务的 model 是 Google 模型 id（如 gemini-3-pro-high）：切到兼容接口后自动回落到
-   配置里的 model，避免把 Gemini 名字发给别的供应商。 */
-const { ProviderError } = require('./alongside-antigravity.js');
+   老任务可能存着 Gemini 模型 id 或任意旧名字：切到别的供应商后自动回落到
+   配置里的 model，避免把旧名字发给不认识它的服务。 */
+const { ProviderError } = require('./alongside-openai-oauth.js');
 const { isContentBlocked } = require('./alongside-web.js');
 
 const HEADER_TIMEOUT_MS = 180000;
 const IDLE_TIMEOUT_MS = 120000;
 const MAX_RESPONSE_BYTES = 16 * 1024 * 1024;
+const DEFAULT_OAUTH_MODEL = 'gpt-5.5';
 
 function configOf(db, user, vault) {
   try {
     const parsed = JSON.parse(db.prepare('SELECT config FROM model_configs WHERE user=?').get(user)?.config || '{}');
-    return vault ? vault.openConfig(parsed) : parsed;
+    const config = vault ? vault.openConfig(parsed) : parsed;
+    if (config?.provider === 'antigravity') { config.provider = 'openai-oauth'; if (/^gemini[-.]/i.test(String(config.model||''))) config.model = DEFAULT_OAUTH_MODEL; }
+    if (config?.compression?.provider === 'antigravity') { config.compression.provider = 'openai-oauth'; if (/^gemini[-.]/i.test(String(config.compression.model||''))) config.compression.model = DEFAULT_OAUTH_MODEL; }
+    return config;
   } catch { return {}; }
 }
 
 function isOpenAI(config) { return config && config.provider === 'openai'; }
+function isOAuth(config) { return config && (config.provider === 'openai-oauth' || config.provider === 'antigravity'); }
+function isLegacyModel(config) { return isOAuth(config) && /^gemini[-.]/i.test(String(config?.model || '')); }
 
 function resolveModel(config, requested) {
   const asked = typeof requested === 'string' ? requested.trim() : '';
   const own = typeof config?.model === 'string' ? config.model.trim() : '';
   if (!asked) return own;
-  /* 兼容接口固定使用设置里的当前模型：老任务可能存着 Gemini/Claude/DeepSeek
-     等任意旧名字，换供应商后继续发旧 id 会直接 404。 */
-  if (isOpenAI(config) && own) return own;
-  /* Antigravity 内仍有非 Gemini 模型；仅老的 Google id 需要回落到当前配置。 */
+  /* 兼容接口与 ChatGPT OAuth 都固定使用设置里的当前模型：老任务可能存着
+     Gemini/Claude/DeepSeek 等任意旧名字，换供应商后继续发旧 id 会直接失败。 */
+  if ((isOpenAI(config) || isOAuth(config)) && own) {
+    /* 1.6.1 saved Gemini IDs with provider `antigravity`; they are not Responses IDs. */
+    return /^gemini[-.]/i.test(own) && isOAuth(config) ? DEFAULT_OAUTH_MODEL : own;
+  }
   if (own && /^gemini[-.]/i.test(asked)) return own;
   return asked;
 }
@@ -41,7 +50,7 @@ function endpointOf(base) {
   return b + '/chat/completions';
 }
 
-/* 请求侧只保留 OpenAI 兼容字段：去掉 antigravity 的 extra_content/thought 签名，
+/* 请求侧只保留 OpenAI 兼容字段：去掉历史 Google extra_content/thought 签名，
    以及内部上下文标记；tool_calls 只留 id/type/function。 */
 function normalizeMessages(messages) {
   if (!Array.isArray(messages)) return [];
@@ -109,7 +118,14 @@ async function openaiGenerate(config, body, { signal, onChunk } = {}, fetchImpl 
   if (Number.isFinite(temperature)) payload.temperature = temperature;
   const maxTokens = Number(body?.max_tokens);
   if (Number.isFinite(maxTokens) && maxTokens > 0) payload[isReasoningModel(model) ? 'max_completion_tokens' : 'max_tokens'] = Math.floor(maxTokens);
-  if (['low', 'medium', 'high'].includes(body?.reasoning_effort)) payload.reasoning_effort = body.reasoning_effort;
+  /* no_thinking：压缩重试专用的「关闭思考」信号。推理型兼容接口（DeepSeek 等）
+     把 thinking token 算进同一个输出额度，重试时要把它全留给摘要正文。
+     只影响本次请求，不改用户的思考等级设置。 */
+  if (body?.no_thinking === true) {
+    payload.reasoning_effort = 'none';
+    const bareBase = String(config.base || '').toLowerCase();
+    if (/deepseek/.test(bareBase) || /deepseek/i.test(model)) payload.thinking = { type: 'disabled' };
+  } else if (['low', 'medium', 'high'].includes(body?.reasoning_effort)) payload.reasoning_effort = body.reasoning_effort;
   if (Array.isArray(body?.tools) && body.tools.length) payload.tools = body.tools;
   if (body?.tool_choice !== undefined) payload.tool_choice = body.tool_choice;
 
@@ -238,17 +254,19 @@ function createLLM({ db, antigravity, secrets, fetchImpl }) {
   const readConfig = user => configOf(db, user, secrets);
   return {
     config: readConfig,
-    provider: user => isOpenAI(readConfig(user)) ? 'openai' : 'antigravity',
+    provider: user => isOpenAI(readConfig(user)) ? 'openai' : 'antigravity', /* internal label; OAuth branch is resolved by isOAuth */
     connected(user) {
       const config = readConfig(user);
       if (isOpenAI(config)) return !!(config.base && config.key && config.model);
+      if (!isOAuth(config)) return false;
       const status = antigravity.status(user);
       return status.connected && !status.needsLogin;
     },
     generate(user, body, options) {
       const config = readConfig(user);
-      if (!isOpenAI(config)) return antigravity.generate(user, body, options);
-      return openaiGenerate(config, body, options, fetchFn);
+      if (isOpenAI(config)) return openaiGenerate(config, body, options, fetchFn);
+      if (isOAuth(config)) return antigravity.generate(user, { ...body, model: isLegacyModel(config) ? DEFAULT_OAUTH_MODEL : resolveModel(config, body?.model) }, options);
+      throw new ProviderError('请先在设置中选择聊天模型接入方式。', 400);
     },
   };
 }

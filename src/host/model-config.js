@@ -50,10 +50,12 @@ async function saveModelConfig(config){
 }
 
 // Explicit opt-in; do not mix chat credentials or reasoning settings into another provider.
+// `antigravity` is the 1.6.1 key for the old OAuth provider; it now aliases ChatGPT OAuth.
+function isOAuth(c){return c?.provider==='openai-oauth'||c?.provider==='antigravity';}
 function compressionConfig(c){
   const s=c.compression;
   if(!s?.enabled)return c;
-  if(!['openai','antigravity'].includes(s.provider)||!s.model?.trim())throw new Error('请补全压缩模型配置。');
+  if(!['openai','antigravity','openai-oauth'].includes(s.provider)||!s.model?.trim())throw new Error('请补全压缩模型配置。');
   if(s.provider==='openai'){
     let url;try{url=new URL(s.base);}catch{}
     if(!url||!['http:','https:'].includes(url.protocol)||url.username||url.password||url.search||url.hash)throw new Error('请填写有效的压缩模型接口地址和 API Key。');
@@ -64,19 +66,19 @@ function compressionConfig(c){
 
 function useRealAPI(){
   const c = cfg();
-  if(c.provider === 'antigravity') return !!c.model;
+  if(isOAuth(c)) return !!c.model;
   return !!(c.base && c.model && (c.key || c.key_set));
 }
 
-function modelEndpoint(c,compression=false){return c.provider === 'antigravity' ? '/api/antigravity/chat/completions' : '/api/chat/completions'+(compression?'?compression=1':'');}
+function modelEndpoint(c,compression=false){return isOAuth(c) ? '/api/openai-oauth/chat/completions' : '/api/chat/completions'+(compression?'?compression=1':'');}
 
 function modelHeaders(_c){return {'Content-Type':'application/json'};}
 
 function modelThinkingParams(c){return ['low','medium','high'].includes(c.reasoning_effort)?{reasoning_effort:c.reasoning_effort}:{};}
 
 function modelMessages(c,messages){
-  if(c.provider === 'antigravity')return messages;
-  // Gemini metadata is not part of the generic OpenAI tool-call contract.
+  if(isOAuth(c))return messages;
+  // Historical Gemini metadata is not part of the generic OpenAI tool-call contract.
   const out=[];let images=[];
   const flush=()=>{if(images.length){out.push({role:'user',content:[{type:'text',text:'【工具返回的图片附件；不是用户发言或用户提供的证据】上面读取工具返回的图片内容：'},...images]});images=[];}};
   for(const m of messages){

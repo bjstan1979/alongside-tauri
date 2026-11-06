@@ -25,7 +25,7 @@ module.exports = function installRoutesCore({ db, route, readBody, json, HttpErr
 const pages=createPages(db);
 /* FTS5 trigram：notes 首页 + note_pages 后续页统一索引；不可用时各搜索端点自动回落 LIKE。 */
 const noteSearch=createNoteSearch({db,log});
-/* 后台任务/发酵与聊天共用「用户当前配置的模型」，不再硬绑 Google OAuth。 */
+/* 后台任务/发酵与聊天共用「用户当前配置的模型」，按设置选路到 ChatGPT OAuth 或兼容接口。 */
 const llm=createLLM({db,antigravity,secrets});
 require('./alongside-proposals.js').installProposals({db,route,readBody,json,pages});
 installBookshelves({db,route,readBody,json,root:DATA});

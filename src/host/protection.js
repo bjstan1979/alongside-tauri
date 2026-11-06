@@ -37,7 +37,7 @@ export function openBackups(){
 }
 export function bindProtection(){
   document.body.insertAdjacentHTML('beforeend',`<dialog class="learning-dialog" id="backupDialog" aria-labelledby="backupTitle"><header><div><p class="learning-kicker" data-i18n="让每一次保存多一份保障">让每一次保存多一份保障</p><h2 id="backupTitle" data-i18n="数据与备份">数据与备份</h2></div><button id="backupClose" aria-label="关闭数据与备份" data-i18n-aria="关闭数据与备份">×</button></header>
-    <p class="learning-muted" data-i18n="包含数据库、对话、来路、参考资料、任务与生成图片。未同步的浏览器草稿、模型设置、访问令牌、Google 授权和 TLS 密钥不包含在内。副本未加密，请保护备份磁盘与 NAS 权限。">包含数据库、对话、来路、参考资料、任务与生成图片。未同步的浏览器草稿、模型设置、访问令牌、Google 授权和 TLS 密钥不包含在内。副本未加密，请保护备份磁盘与 NAS 权限。</p>
+    <p class="learning-muted" data-i18n="包含数据库、对话、来路、参考资料、任务与生成图片。未同步的浏览器草稿、模型设置、访问令牌、ChatGPT 授权和 TLS 密钥不包含在内。副本未加密，请保护备份磁盘与 NAS 权限。">包含数据库、对话、来路、参考资料、任务与生成图片。未同步的浏览器草稿、模型设置、访问令牌、ChatGPT 授权和 TLS 密钥不包含在内。副本未加密，请保护备份磁盘与 NAS 权限。</p>
     <div class="learning-actions"><button id="backupRun" data-i18n="立即备份">立即备份</button><button id="backupToggle" aria-pressed="false" data-i18n="读取中…">读取中…</button></div>
     <p class="learning-muted" data-i18n="开启后每小时检查，内容变化才创建本机快照，保留最近 24 份；每天同步 NAS，保留最近 7 份及 4 周代表副本。服务恢复后补检查一次。电脑、WSL 与服务须运行。">开启后每小时检查，内容变化才创建本机快照，保留最近 24 份；每天同步 NAS，保留最近 7 份及 4 周代表副本。服务恢复后补检查一次。电脑、WSL 与服务须运行。</p>
     <div id="backupSummary" role="status" data-i18n="读取备份状态…">读取备份状态…</div>

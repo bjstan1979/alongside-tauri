@@ -14,7 +14,7 @@ function baseFriendlyError(err){
   const msg = String(err?.message || err || "未知错误");
   if(err?.code==='CONTENT_BLOCKED')return msg;
   if(err?.code==='SUMMARY_TIMEOUT')return '压缩模型响应超时，原始阅读记录未删除。请检查压缩模型连接后重试。';
-  if(/对话已撤回或恢复|授权已取消或账号已切换|Google 响应超时/.test(msg))return msg;
+  if(/对话已撤回或恢复|授权已取消或账号已切换|Google 响应超时|OpenAI 响应超时/.test(msg))return msg;
   if(/阅读记忆|上下文预算/.test(msg))return msg;
   if(/Failed to fetch|NetworkError|net::/.test(msg))
     return "连不上模型服务（网络问题或接口地址不对）。检查网络和右上角设置里的接口地址，然后重发一次。";

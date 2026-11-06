@@ -20,6 +20,12 @@ function buildArgs(kind,input){
   if(b.depth&&b.search_depth&&b.depth!==b.search_depth)fail('depth 与 search_depth 不一致。');
   for(const k of ['start_date','end_date'])if(b[k]&&(!/^\d{4}-\d{2}-\d{2}$/.test(b[k])||!Number.isFinite(Date.parse(b[k]))||new Date(b[k]).toISOString().slice(0,10)!==b[k]))fail(k+' 必须为有效的 YYYY-MM-DD 日期。');
   if(b.start_date&&b.end_date&&b.start_date>b.end_date)fail('开始日期不能晚于结束日期。');
+  /* Tavily rejects start_date === end_date with "start_date and end_date cannot be the
+     same". Asking for a single day (e.g. today's news) is the most natural thing a model
+     does, and it used to fail with an opaque SEARCH_FAILED for every such attempt.
+     A single day is a legal half-open range, so drop the redundant end_date and keep the
+     caller's intent (results on/after that day). */
+  if(b.start_date&&b.end_date&&b.start_date===b.end_date)delete b.end_date;
   for(const k of ['include_domains','exclude_domains'])if(b[k]?.some(x=>! /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}$/i.test(x)))fail(k+' 只能包含域名，不是网址。');
   if(kind==='search'){
     if(!b.query||b.query==='-')fail('请提供搜索关键词。');
@@ -65,10 +71,17 @@ function boundedResult(data){
   return out;
 }
 function searchError(error,stderr='',stdout=''){
+  /* Only the CLI's own stderr/stdout/exit code are evidence. The Error message can
+     contain the query or a key fragment, which used to be mis-read as an auth failure. */
   const raw=[error?.code,stderr,stdout].join(' ');
-  const code=/content.?filter|content.?policy|safety|moderation|sensitive|敏感|内容审核|content.*blocked/i.test(raw)?'CONTENT_BLOCKED':/429|rate.?limit|quota|limit.*exceed/i.test(raw)?'SEARCH_RATE_LIMIT':/401|403|unauthor|api.?key|authentic/i.test(raw)?'SEARCH_AUTH':/ENOENT/.test(raw)?'SEARCH_NOT_INSTALLED':/timeout|timed out|ETIMEDOUT/.test(raw)||error?.killed?'SEARCH_TIMEOUT':'SEARCH_FAILED';
-  const labels={CONTENT_BLOCKED:'搜索服务拒绝了本次内容。不要重复或改写请求以绕过过滤；可以继续讨论其他问题。',SEARCH_RATE_LIMIT:'Tavily 额度不足或请求过快，请稍后再试。',SEARCH_AUTH:'Tavily CLI 认证失败，请检查设置中的 Tavily API Key。',SEARCH_NOT_INSTALLED:'未找到本地 tvly CLI，请安装包含搜索工具的完整版本。',SEARCH_TIMEOUT:'Tavily 请求超时，请稍后重试。',SEARCH_FAILED:'Tavily 请求失败；未取得结果，不要编造搜索结论。'};
-  return Object.assign(new Error(labels[code]),{code,status:code==='CONTENT_BLOCKED'?422:502});
+  /* Tavily's CLI reports its own validation errors as plain text on stdout with exit
+     code 4, e.g. {"error":"start_date and end_date cannot be the same"}. Those are our
+     bug / a bad argument, not a service outage: surfacing them as SEARCH_FAILED made
+     callers retry the same doomed request and hid the real reason. */
+  const argError=/cannot be the same|invalid (?:start|end)_?date|must be (?:a )?valid|no such option|usage: tvly/i.test(raw);
+  const code=argError?'SEARCH_ARGUMENT':/content.?filter|content.?policy|safety|moderation|sensitive|敏感|内容审核|content.*blocked/i.test(raw)?'CONTENT_BLOCKED':/429|rate.?limit|quota|limit.*exceed/i.test(raw)?'SEARCH_RATE_LIMIT':/401|403|unauthor|api.?key|authentic/i.test(raw)?'SEARCH_AUTH':/ENOENT/.test(raw)?'SEARCH_NOT_INSTALLED':/timeout|timed out|ETIMEDOUT/.test(raw)||error?.killed?'SEARCH_TIMEOUT':'SEARCH_FAILED';
+  const labels={CONTENT_BLOCKED:'搜索服务拒绝了本次内容。不要重复或改写请求以绕过过滤；可以继续讨论其他问题。',SEARCH_ARGUMENT:'搜索参数被拒绝（日期区间必须包含两天以上；只要单日请只传 start_date，或改用 time_range）。换个参数再试，不要原样重放。',SEARCH_RATE_LIMIT:'Tavily 额度不足或请求过快，请稍后再试。',SEARCH_AUTH:'Tavily CLI 认证失败，请检查设置中的 Tavily API Key。',SEARCH_NOT_INSTALLED:'未找到本地 tvly CLI，请安装包含搜索工具的完整版本。',SEARCH_TIMEOUT:'Tavily 请求超时，请稍后重试。',SEARCH_FAILED:'Tavily 请求失败；未取得结果，不要编造搜索结论。'};
+  return Object.assign(new Error(labels[code]),{code,status:code==='CONTENT_BLOCKED'?422:code==='SEARCH_ARGUMENT'?400:502});
 }
 function isContentBlocked(value){
   const text=typeof value==='string'?value:JSON.stringify(value||{});

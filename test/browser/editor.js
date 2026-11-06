@@ -778,7 +778,7 @@ async function until(fn) {
       const cached = await fetch(base + '/' + file, { headers: { 'If-None-Match': response.headers.get('etag') } });
       assert.equal(cached.status, 304);
     }
-    for (const file of ['src/host/state.js', 'src/entry-host.js', '.alongside-token', '.alongside-antigravity.json', 'alongside.db']) {
+    for (const file of ['src/host/state.js', 'src/entry-host.js', '.alongside-token', '.alongside-openai-oauth.json', 'alongside.db']) {
       assert.equal((await fetch(base + '/' + file)).status, 404);
     }
     check('shipped host assets are served and cacheable; source and credentials stay private');
