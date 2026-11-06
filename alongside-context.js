@@ -185,7 +185,10 @@ async function readSummaryResponse(res){
   let raw;
   try{raw=await res.text();}catch(e){e.summaryDiagnostic={...transport,stage:'response_body'};throw e;}
   let data;try{data=JSON.parse(raw);}catch{}
-  const diagnostic=summaryDiagnostic(data,{...transport,stage:res.ok?'response_json':'http_error',response_format:data===undefined?'non_json':'json'});
+  /* 桥接会把上游失败映射成自己的状态码（多为 502），只记 http_status 无法判断
+     是限流、鉴权还是服务端故障；把上游真实码一起留下。 */
+  const upstream=Number.isInteger(data?.upstream_status)?data.upstream_status:null;
+  const diagnostic=summaryDiagnostic(data,{...transport,...(upstream!==null?{upstream_status:upstream}:{}),stage:res.ok?'response_json':'http_error',response_format:data===undefined?'non_json':'json'});
   if(!res.ok){
     if(isContentBlocked(raw))throw summaryBlockedError({...diagnostic,blocked_signal:diagnostic.blocked_signal||'http_body_keyword'});
     throw Object.assign(new Error('阅读记忆整理失败（HTTP '+res.status+'），原始讨论和资料已保留。'),{summaryDiagnostic:diagnostic});
@@ -201,8 +204,12 @@ function summaryText(response){
   const text=typeof m?.content==='string'?m.content.replace(/<think>[\s\S]*?<\/think>/g,'').trim():'';
   const blocked=isContentBlocked(response?.error)||isContentBlocked(choice?.finish_reason)||m?.refusal;
   if(blocked)throw summaryBlockedError(summaryDiagnostic(response,responseDiagnostics.get(response)||{phase:'summary_response',stage:'response_json'}));
+  /* 长度上限放到 20000 字：单个 100k 字符的原文分片，模型按要求分项整理时
+     写 7000-8000 字很常见。旧上限 8000 会在「已经写完、finish_reason=stop」时
+     把这段判成失败，重试仍然要它写 1800 字——结果必然再次超限，整轮 22 段白跑。
+     记忆本身再长也有 read_context 回查原文，不该因此作废。 */
   const reason=blocked?'blocked':m?.tool_calls?.length?'tool_calls':choice?.finish_reason==='length'?'length':
-    text.includes('<think>')?'unfinished_thinking':!text?'empty':text.length>8000||estimate(text)>7000?'too_long':null;
+    text.includes('<think>')?'unfinished_thinking':!text?'empty':text.length>20000||estimate(text)>18000?'too_long':null;
   if(reason){
     const labels={blocked:'模型服务拒绝生成摘要',tool_calls:'摘要返回了工具调用',length:'模型输出达到上限，摘要被截断',unfinished_thinking:'模型思考尚未结束',empty:'模型没有返回摘要正文',too_long:'摘要超过保存长度限制'};
     throw Object.assign(new Error('阅读记忆整理未完整完成：'+labels[reason]+'。原始上下文已保留，请重试。'),{
@@ -388,6 +395,12 @@ async function compact({messages,tools=[],maxOutput,window=WINDOW,maxMessages=MA
           const blocked=e.code==='SUMMARY_BLOCKED'||e.code==='CONTENT_BLOCKED';
           onSummaryError({...e.summaryDiagnostic,reason:blocked?'blocked':e.summaryDiagnostic?.reason,attempt:attempt+1,max_tokens:maxTokens});
           if(blocked)return mode==='session'?throwBlocked(e):'（本段原文因模型服务的内容安全机制未能整理成记忆；原始记录已独立保存，可用 read_context 按需回查。）';
+          /* segments 模式：单段失败不再作废整轮。旧实现在这里 throw，
+             于是「已花掉的 22 段摘要」全部丢弃、一段原文也没归档，用户还得再付一遍钱。
+             现在用占位记忆推进本段，其余段照常保留；session 模式无法降级，仍抛出。 */
+          if(mode!=='session'&&attempt===1){
+            return '（本段原文摘要未通过完整性检查（'+String(e.code||'SUMMARY_FAILED')+'），未写入记忆；原始记录已独立保存，可用 read_context 按需回查。）';
+          }
           if(!e.retryable||attempt===1)throw e;
         }
       }

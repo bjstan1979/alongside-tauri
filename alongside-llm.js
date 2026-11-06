@@ -79,15 +79,22 @@ function isReasoningModel(model) {
 
 function providerErrorFor(status, detail) {
   if (detail && isContentBlocked(detail)) return Object.assign(new ProviderError('模型服务触发内容安全拦截，本轮未完成。', 422), { code: 'CONTENT_BLOCKED' });
+  /* 把上游状态码带进文案：以前所有非 401/404/429 都压成笼统的 502，
+     用户只看到「整理失败（HTTP 502）」而无法判断是限流、超时还是服务端故障。 */
   const reason = status === 401 || status === 403
     ? '兼容接口认证失败，请检查 API Key 与访问权限。'
     : status === 404
       ? '兼容接口地址或模型不存在，请检查 Base URL 与模型名。'
       : status === 429
         ? '模型额度不足或请求过快，请稍后再试。'
-        : '兼容接口暂时不可用（HTTP ' + status + '）。';
+        : status === 400 || status === 422
+          ? '兼容接口拒绝了本次请求（HTTP ' + status + '），通常是模型名或参数不被接受。'
+          : status >= 500
+            ? '兼容接口服务端故障（HTTP ' + status + '），稍后重试。'
+            : '兼容接口暂时不可用（HTTP ' + status + '）。';
   const error = new ProviderError(reason, status === 429 ? 429 : 502);
-  error.retrySafe = status === 429;
+  error.retrySafe = status === 429 || status >= 500;
+  error.upstreamStatus = status;
   return error;
 }
 
@@ -108,6 +115,34 @@ function readWithIdleTimeout(reader, signal) {
   });
 }
 
+/* 非流式响应体读取：上游可能在发完响应头后长期不发 body（或连接被重置）。
+   给它一个明确的上限，失败时报 504 而不是让外层看门狗产生误导性的 502。 */
+async function readBodyWithDeadline(response, ms, message) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new Error('body timeout')), ms);
+  try {
+    const reader = response.body?.getReader();
+    if (!reader) return await response.text();
+    const decoder = new TextDecoder();
+    let text = '', total = 0;
+    for (;;) {
+      if (controller.signal.aborted) break;
+      const packet = await Promise.race([
+        reader.read(),
+        new Promise((_, reject) => {
+          const stop = () => reject(new ProviderError(message, 504));
+          controller.signal.addEventListener('abort', stop, { once: true });
+        }),
+      ]);
+      if (packet.done) { text += decoder.decode(); return text; }
+      total += packet.value.length;
+      if (total > MAX_RESPONSE_BYTES) { try { await reader.cancel(); } catch {} throw new ProviderError('兼容接口响应超出大小限制。', 502); }
+      text += decoder.decode(packet.value, { stream: true });
+    }
+    throw new ProviderError(message, 504);
+  } finally { clearTimeout(timer); }
+}
+
 async function openaiGenerate(config, body, { signal, onChunk } = {}, fetchImpl = globalThis.fetch) {
   const model = resolveModel(config, body?.model);
   if (!config?.base || !config?.key || !model) throw new ProviderError('兼容接口尚未配置完整（Base URL、Key、模型名）。', 400);
@@ -125,6 +160,11 @@ async function openaiGenerate(config, body, { signal, onChunk } = {}, fetchImpl 
     payload.reasoning_effort = 'none';
     const bareBase = String(config.base || '').toLowerCase();
     if (/deepseek/.test(bareBase) || /deepseek/i.test(model)) payload.thinking = { type: 'disabled' };
+  } else if (body?.reasoning_effort === 'none') {
+    /* 「关闭思考」：摘要是纯整理任务，思考只会吃掉同一个 max_tokens 额度。
+       DeepSeek 用 thinking 字段，其它兼容接口用 reasoning_effort:'none'。 */
+    payload.reasoning_effort = 'none';
+    if (/deepseek/i.test(String(config.base || '')) || /deepseek/i.test(model)) payload.thinking = { type: 'disabled' };
   } else if (['low', 'medium', 'high'].includes(body?.reasoning_effort)) payload.reasoning_effort = body.reasoning_effort;
   if (Array.isArray(body?.tools) && body.tools.length) payload.tools = body.tools;
   if (body?.tool_choice !== undefined) payload.tool_choice = body.tool_choice;
@@ -148,6 +188,7 @@ async function openaiGenerate(config, body, { signal, onChunk } = {}, fetchImpl 
     throw new ProviderError('无法连接兼容接口：' + (error?.message || error), 502);
   } finally {
     clearTimeout(headerTimer);
+    signal?.removeEventListener('abort', forwardAbort);
   }
 
   if (!response.ok) {
@@ -156,7 +197,10 @@ async function openaiGenerate(config, body, { signal, onChunk } = {}, fetchImpl 
   }
 
   if (!stream) {
-    const text = await response.text();
+    /* 非流式（压缩摘要走这里）必须自己管 body 超时：上面只清掉了「等响应头」的定时器，
+       body 一卡就会一直挂着，最后由外层 60 秒摘要看门狗抛出一个与上游无关的 502，
+       用户只看到「阅读记忆整理失败（HTTP 502）」，无从判断是限流、超时还是断连。 */
+    const text = await readBodyWithDeadline(response, IDLE_TIMEOUT_MS, '兼容接口响应超时，请重试。');
     if (text.length > MAX_RESPONSE_BYTES) throw new ProviderError('兼容接口响应超出大小限制。', 502);
     let data;
     try { data = JSON.parse(text); } catch { throw new ProviderError('兼容接口返回了无法解析的 JSON。', 502); }

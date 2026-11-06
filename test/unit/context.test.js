@@ -78,7 +78,7 @@ test('large tool reads compact atomically, retain current quote and latest resul
 });
 test('invalid or incomplete protocols and summaries fail closed; cancellation cannot archive or alter originals',async()=>{
   assert.throws(()=>groups(pair('x','a').slice(0,1)),/不完整/);assert.throws(()=>groups(pair('x','a').slice(1)),/缺少/);
-  for(const response of [result(''),result('<think>secret'),{choices:[{message:{content:'未完'},finish_reason:'length'}]},result('中'.repeat(9000))])assert.throws(()=>summaryText(response));
+  for(const response of [result(''),result('<think>secret'),{choices:[{message:{content:'未完'},finish_reason:'length'}]},result('中'.repeat(21000))])assert.throws(()=>summaryText(response));
   let aborted=false,archives=0;const messages=Array.from({length:14},(_,i)=>({role:'user',content:'问题'+i+'中'.repeat(4000)})),original=JSON.stringify(messages);
   await assert.rejects(compact({messages,maxOutput:smallOutput,ensure:()=>{if(aborted)throw new Error('stopped');},archive:async()=>{archives++;},summarize:async()=>{aborted=true;return result('摘要');}}),/stopped/);
   assert.equal(archives,0);assert.equal(JSON.stringify(messages),original);
@@ -299,10 +299,36 @@ test('truncated or reasoning-only summaries use reasoning-capable output budgets
   assert.deepEqual(budgets,[8192,32768]);assert.equal(out.calls,2);assert.equal(archives,1);assert.equal(diagnostics.length,1);assert.ok(!JSON.stringify(out.messages).includes('未完摘要'));
  }
 });
+test('one over-long segment must not discard the summaries already paid for',async()=>{
+  /* Real incident (2026-11-07): a 24-segment compaction reached 22/24, then two segments
+     returned summaries above the length cap. The old code threw on the first failure, so
+     ALL 22 finished summaries were dropped and nothing was archived — the user paid for
+     22 model calls and got zero progress, then had to pay again on retry. */
+  const messages=[{role:'system',content:'sys'},...Array.from({length:900},(_,i)=>[{role:'user',content:'第'+i+'轮'+ '中'.repeat(4000)},{role:'assistant',content:'回应'+i+'乙'.repeat(2000)}]).flat()];
+  let calls=0, archives=0;
+  const out=await compact({messages,mode:'segments',archive:async()=>{archives++;return 'ctx-'+archives;},concurrency:1,maxCalls:24,maxRounds:1,summaryBudget:false,
+    summarize:async()=>{calls++; return calls>=5
+      ? {choices:[{message:{content:'中'.repeat(21000)},finish_reason:'stop'}]}   // over the length cap
+      : {choices:[{message:{content:'摘要正文'+calls},finish_reason:'stop'}]};},
+    ensure:()=>{},onProgress:()=>{},onSummaryError:()=>{}});
+  assert.ok(archives>=1,'已完成的工作必须归档，不能整轮丢弃');
+  const mem=out.messages.find(m=>m._context);
+  assert.ok(mem,'压缩必须推进');
+  const kept=(mem.content.match(/摘要正文\d+/g)||[]);
+  assert.ok(kept.length>=4,'先前成功的摘要必须保留，实际保留 '+kept.length+' 段');
+  assert.ok(mem.content.includes('未通过完整性检查'),'失败段要有占位说明，不能静默丢掉原文');
+});
+
 test('persistent summary failure is bounded, preserves originals, and reports a specific reason',async()=>{
  const messages=[{role:'user',content:'问题'},...pair('big','中'.repeat(60000)),...pair('latest','最新')],before=JSON.stringify(messages);let calls=0;
- await assert.rejects(compact({messages,maxOutput:smallOutput,archive:()=>assert.fail('must not save incomplete summary'),summarize:async()=>{calls++;return {choices:[{message:{content:''},finish_reason:'length'}]};}}),e=>e.code==='SUMMARY_LENGTH'&&/截断/.test(e.message));
- assert.equal(calls,2);assert.equal(JSON.stringify(messages),before);
+ /* segments 模式：一段正文被截断不再作废整轮（旧行为会把已完成的其他段一起丢掉），
+    改为用占位记忆推进，且绝不把半截摘要写进记忆。session 模式仍整体失败（见下一个用例）。 */
+ const degradedTrunc=await compact({messages,maxOutput:smallOutput,archive:async m=>'ctx-trunc',summarize:async()=>{calls++;return {choices:[{message:{content:''},finish_reason:'length'}]};}});
+ assert.equal(calls,2,'截断段仍重试一次');
+ const truncMem=degradedTrunc.messages.find(m=>m._context==='ctx-trunc');
+ assert.ok(truncMem,'截断段也要推进压缩，否则每轮都重付同一批摘要');
+ assert.ok(truncMem.content.includes('未通过完整性检查'),'占位记忆要说明该段没有整理成记忆');
+ assert.equal(JSON.stringify(messages),before,'原始消息不得被改动');
  /* 2026-10-06：segments 模式 blocked 段降级为占位记忆（原文仍在 archives），不再整轮失败 */
  calls=0;const degraded=await compact({messages,maxOutput:smallOutput,archive:async m=>'ctx-degraded',summarize:async()=>{calls++;return {choices:[{message:{content:''},finish_reason:'content_filter'}]};}});
  assert.equal(calls,1);   // blocked 段不再重试第二次
@@ -366,6 +392,18 @@ test('summary diagnostics retain structured transport evidence without response 
  await assert.rejects(readSummaryResponse(new Response('sensitive content '+privateText,{status:403})),e=>e.summaryDiagnostic.blocked_signal==='http_body_keyword'&&!JSON.stringify(e.summaryDiagnostic).includes(privateText));
  await assert.rejects(readSummaryResponse(new Response('<html>'+privateText,{status:502})),e=>e.summaryDiagnostic.http_status===502&&e.summaryDiagnostic.response_format==='non_json');
  await assert.rejects(readSummaryResponse(new Response(privateText,{status:200})),e=>e.summaryDiagnostic.stage==='response_json'&&!JSON.stringify(e.summaryDiagnostic).includes(privateText));
+});
+
+test('summary diagnostics keep the upstream status, not only the bridge-mapped one',async()=>{
+  /* Regression (2026-11-07): 「整理失败（HTTP 502）」 was all the user saw because the bridge
+     maps every upstream failure to 502. Keep the real upstream code in the diagnostic. */
+  const {readSummaryResponse}=require('../../alongside-context');
+  const res=new Response(JSON.stringify({error:'兼容接口服务端故障（HTTP 503），稍后重试。',status:502,upstream_status:503}),{status:502});
+  await assert.rejects(()=>readSummaryResponse(res),e=>{
+    assert.equal(e.summaryDiagnostic.http_status,502);
+    assert.equal(e.summaryDiagnostic.upstream_status,503,'upstream code must survive');
+    return true;
+  });
 });
 
 test('compaction records HTTP refusal metadata once without archive or retry',async()=>{

@@ -74,7 +74,11 @@ function modelEndpoint(c,compression=false){return isOAuth(c) ? '/api/openai-oau
 
 function modelHeaders(_c){return {'Content-Type':'application/json'};}
 
-function modelThinkingParams(c){return ['low','medium','high'].includes(c.reasoning_effort)?{reasoning_effort:c.reasoning_effort}:{};}
+function modelThinkingParams(c){
+  /* 'none' = 明确关闭思考（只用于压缩模型）。'' 或未设置 = 不传，跟随模型默认。 */
+  if(c?.reasoning_effort==='none')return {reasoning_effort:'none'};
+  return ['low','medium','high'].includes(c.reasoning_effort)?{reasoning_effort:c.reasoning_effort}:{};
+}
 
 function modelMessages(c,messages){
   if(isOAuth(c))return messages;

@@ -1421,6 +1421,17 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
  await p.locator('#cfgSummaryGoogleModel').selectOption('gpt-5.5');assert.equal(await p.locator('#cfgSummaryThinking option[value=medium]').isDisabled(),false);
  await p.locator('#cfgSummaryGoogleModel').selectOption('gpt-5.5-pro');assert.equal(await p.locator('#cfgSummaryThinking option[value=low]').isDisabled(),true);
  await p.locator('#cfgSummaryThinking').selectOption('medium');await p.locator('#cfgSave').click();await p.waitForFunction(()=>!document.querySelector('#cfgSave').disabled);
+ /* 压缩模型可以明确「关闭思考」：界面「默认 · 跟随模型」对推理型模型仍是开着思考的
+    （DeepSeek 实测不传 reasoning_effort 会产生 394 字思考），所以必须有一个真正的关闭项。 */
+ assert.equal(await p.locator('#cfgSummaryThinking option[value=none]').count(),1,'关闭思考选项必须存在');
+ /* 保存后只回到设置首页（面板仍开着），改设置项前切回模型视图即可。 */
+ await p.locator('[data-settings-view="model"]').click();
+ await p.locator('#cfgSummaryThinking').waitFor({state:'visible'});
+ await p.locator('#cfgSummaryThinking').selectOption('none');await p.locator('#cfgSave').click();await p.waitForFunction(()=>!document.querySelector('#cfgSave').disabled);
+ assert.equal(await p.evaluate(()=>cfg().compression.reasoning_effort),'none','关闭思考必须能保存');
+ await p.reload({waitUntil:'domcontentloaded'});await tb.waitSettled(p);await open();
+ await p.waitForFunction(()=>document.querySelector('#cfgSummaryThinking').value==='none');
+ await p.locator('#cfgSummaryThinking').selectOption('medium');await p.locator('#cfgSave').click();await p.waitForFunction(()=>!document.querySelector('#cfgSave').disabled);
  assert.equal(await p.evaluate(()=>cfg().compression.model),'gpt-5.5-pro');assert.equal(await p.evaluate(()=>cfg().model),'chat-only');
  await p.reload({waitUntil:'domcontentloaded'});await tb.waitSettled(p);await open();await p.waitForFunction(()=>document.querySelector('#cfgSummaryGoogleModel').value==='gpt-5.5-pro');
  // Catalog drift: no silent replacement with the first model.

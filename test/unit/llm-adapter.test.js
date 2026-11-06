@@ -125,6 +125,36 @@ test('no_thinking 只影响本次压缩重试：关闭思考并保留用户设�
   } finally { server.close(); }
 });
 
+test('压缩模型的「关闭思考」真的关掉思考，而「默认」是不传、跟随模型', async () => {
+  /* Measured against DeepSeek: omitting reasoning_effort leaves thinking on (394 chars of
+     reasoning for one summary), so the UI's 「默认 · 跟随模型」 is NOT "thinking off".
+     Only an explicit switch stops it. */
+  let seen;
+  const { server, base } = await startServer((req, res) => {
+    let body = ''; req.on('data', c => body += c); req.on('end', () => {
+      seen = JSON.parse(body);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' }] }));
+    });
+  });
+  try {
+    const cfg = { provider: 'openai', base, key: 'k', model: 'deepseek-flash' };
+    const body = { model: 'deepseek-flash', messages: [{ role: 'user', content: 'x' }] };
+
+    await openaiGenerate(cfg, { ...body });
+    assert.equal(seen.reasoning_effort, undefined, 'default must not send an effort');
+    assert.equal(seen.thinking, undefined, 'default must not disable thinking');
+
+    await openaiGenerate(cfg, { ...body, reasoning_effort: 'none' });
+    assert.equal(seen.reasoning_effort, 'none');
+    assert.deepEqual(seen.thinking, { type: 'disabled' }, 'DeepSeek needs its own switch');
+
+    await openaiGenerate(cfg, { ...body, reasoning_effort: 'low' });
+    assert.equal(seen.reasoning_effort, 'low');
+    assert.equal(seen.thinking, undefined);
+  } finally { server.close(); }
+});
+
 test('错误映射：429 retrySafe，401 明确认证失败', async () => {
   let status = 429;
   const { server, base } = await startServer((req, res) => { req.resume(); res.writeHead(status, { 'Content-Type': 'text/plain' }); res.end('quota'); });
@@ -133,6 +163,59 @@ test('错误映射：429 retrySafe，401 明确认证失败', async () => {
     status = 401;
     await assert.rejects(() => openaiGenerate({ provider: 'openai', base, key: 'k', model: 'm' }, { model: 'm', messages: [] }), e => e.status === 502 && /认证失败/.test(e.message));
   } finally { server.close(); }
+});
+
+test('上游失败保留真实状态码与可重试标记，不把一切压成无名 502', async () => {
+  /* Regression (2026-11-07): a summary run failed with 「整理失败（HTTP 502）」 and the
+     upstream status was invisible — it turned out to be an unclassified 5xx/transport
+     failure. Callers need the real status to decide between retry and re-auth. */
+  const cases = [
+    [400, /HTTP 400/, false],
+    [422, /HTTP 422/, false],
+    [503, /HTTP 503/, true],
+    [500, /HTTP 500/, true],
+    [418, /HTTP 418/, false],
+  ];
+  for (const [upstream, pattern, retrySafe] of cases) {
+    const { server, base } = await startServer((req, res) => { req.resume(); res.writeHead(upstream, { 'Content-Type': 'text/plain' }); res.end('upstream says no'); });
+    try {
+      await assert.rejects(
+        () => openaiGenerate({ provider: 'openai', base, key: 'k', model: 'm' }, { model: 'm', messages: [] }),
+        e => {
+          assert.match(e.message, pattern, 'upstream status must be visible');
+          assert.equal(e.upstreamStatus, upstream);
+          assert.equal(e.retrySafe, retrySafe, 'retrySafe follows the real upstream class');
+          return true;
+        },
+      );
+    } finally { server.close(); }
+  }
+});
+
+test('非流式响应体卡住时按超时失败，而不是让外层看门狗产生误导性的 502', async () => {
+  /* The header timer used to be cleared as soon as headers arrived, leaving
+     response.text() unbounded; the summary watchdog then reported a 502 unrelated to
+     the real cause. */
+  const http = require('node:http');
+  const sockets = [];
+  const server = http.createServer((req, res) => {
+    req.resume();
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.write('{"partial":');
+    sockets.push(res);           // never end: body stays open
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const base = 'http://127.0.0.1:' + server.address().port + '/v1';
+  try {
+    await assert.rejects(
+      () => openaiGenerate({ provider: 'openai', base, key: 'k', model: 'm', timeoutMs: 300 }, { model: 'm', messages: [] }),
+      e => e.status === 504 || e.status === 502,
+    );
+  } finally {
+    for (const res of sockets) { try { res.destroy(); } catch {} }
+    server.closeAllConnections?.();
+    server.close();
+  }
 });
 
 test('createLLM：按 provider 选路，connected 与配置一致', async () => {

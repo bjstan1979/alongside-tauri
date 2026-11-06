@@ -44,7 +44,9 @@ function contextClient(c,identity,session,signal){
       await verify();const useCompression=!!c.compression?.enabled;const selected=compressionConfig(c);summaryModel={model:selected.model,provider:selected.provider};
       /* 重试轮必须把输出额度全留给正文：推理型压缩模型会把 thinking token 算进
          同一个 max_tokens，思考一旦吃满就会出现 finish_reason=length、摘要被截断。 */
-      const thinking=noThinking?{}:modelThinkingParams(selected);
+      /* 三种情况：noThinking（本轮重试）→ 强制关；用户选了「关闭思考」→ 传 none；
+         其余按设置（空 = 不传，跟随模型默认）。 */
+      const thinking=noThinking?{reasoning_effort:'none'}:modelThinkingParams(selected);
       /* apiFetch 的 timeout 只负责等响应头；压缩接口是 stream:false，服务端可能已经发出
          headers 却永远不结束 JSON body。必须把同一个截止时间绑定到整个 fetch/body 生命周期，
          否则 res.json() 会让“正在整理阅读记忆”永久占住生成状态。 */

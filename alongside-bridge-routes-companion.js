@@ -197,7 +197,9 @@ function validateModelConfig(input){
     out[key]=n;
   }
   if(out.provider!==undefined&&!['openai','antigravity','openai-oauth'].includes(out.provider))throw new HttpError(400,'模型接入方式无效');
-  if(out.reasoning_effort!==undefined&&!['','low','medium','high'].includes(out.reasoning_effort))throw new HttpError(400,'思考等级无效');
+  /* 'none' 只对压缩模型有意义：摘要是纯整理任务，关闭思考能避免 reasoning
+     吃掉同一个输出额度。主模型不接受它（保持默认/低/中/高）。 */
+  if(out.reasoning_effort!==undefined&&!['','none','low','medium','high'].includes(out.reasoning_effort))throw new HttpError(400,'思考等级无效');
   if(input.compression!==undefined){
     const c=input.compression;
     if(!c||typeof c!=='object'||Array.isArray(c)||typeof c.enabled!=='boolean')throw new HttpError(400,'压缩模型配置无效');

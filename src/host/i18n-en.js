@@ -725,6 +725,7 @@ export const EN = {
   "高": "High",
   "高 · 深入思考": "High · deeper thinking",
   "默认 · 跟随模型": "Default · follow the model",
+  "关闭思考 · 只输出摘要": "Thinking off · answer only",
   "默认关闭。开启后，陪伴者可为本篇安排定时唤醒（例如每天固定时刻主动回应）；每篇24小时最多6次，可在专属页留下想法，不改你的页，也不连续自我唤醒。陪伴者派出的后台任务，完成回报默认自动回传，不受这个开关控制。": "Off by default. When on, the companion can schedule timed wake-ups for this note (for example a daily reply at a fixed hour); at most 6 per note per 24 hours. It can leave thoughts on its dedicated page without touching yours, and never wakes itself repeatedly. Completion callbacks for background tasks the companion dispatched are automatic and are not governed by this switch.",
   "默认导出到数据目录的 migrate-export 文件夹。": "Exports to the migrate-export folder in the data directory by default.",
   "（本机副本不受影响）": " (local copies are unaffected)",

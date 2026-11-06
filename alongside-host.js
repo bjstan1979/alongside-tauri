@@ -908,6 +908,7 @@
         "\u9AD8": "High",
         "\u9AD8 \xB7 \u6DF1\u5165\u601D\u8003": "High \xB7 deeper thinking",
         "\u9ED8\u8BA4 \xB7 \u8DDF\u968F\u6A21\u578B": "Default \xB7 follow the model",
+        "\u5173\u95ED\u601D\u8003 \xB7 \u53EA\u8F93\u51FA\u6458\u8981": "Thinking off \xB7 answer only",
         "\u9ED8\u8BA4\u5173\u95ED\u3002\u5F00\u542F\u540E\uFF0C\u966A\u4F34\u8005\u53EF\u4E3A\u672C\u7BC7\u5B89\u6392\u5B9A\u65F6\u5524\u9192\uFF08\u4F8B\u5982\u6BCF\u5929\u56FA\u5B9A\u65F6\u523B\u4E3B\u52A8\u56DE\u5E94\uFF09\uFF1B\u6BCF\u7BC724\u5C0F\u65F6\u6700\u591A6\u6B21\uFF0C\u53EF\u5728\u4E13\u5C5E\u9875\u7559\u4E0B\u60F3\u6CD5\uFF0C\u4E0D\u6539\u4F60\u7684\u9875\uFF0C\u4E5F\u4E0D\u8FDE\u7EED\u81EA\u6211\u5524\u9192\u3002\u966A\u4F34\u8005\u6D3E\u51FA\u7684\u540E\u53F0\u4EFB\u52A1\uFF0C\u5B8C\u6210\u56DE\u62A5\u9ED8\u8BA4\u81EA\u52A8\u56DE\u4F20\uFF0C\u4E0D\u53D7\u8FD9\u4E2A\u5F00\u5173\u63A7\u5236\u3002": "Off by default. When on, the companion can schedule timed wake-ups for this note (for example a daily reply at a fixed hour); at most 6 per note per 24 hours. It can leave thoughts on its dedicated page without touching yours, and never wakes itself repeatedly. Completion callbacks for background tasks the companion dispatched are automatic and are not governed by this switch.",
         "\u9ED8\u8BA4\u5BFC\u51FA\u5230\u6570\u636E\u76EE\u5F55\u7684 migrate-export \u6587\u4EF6\u5939\u3002": "Exports to the migrate-export folder in the data directory by default.",
         "\uFF08\u672C\u673A\u526F\u672C\u4E0D\u53D7\u5F71\u54CD\uFF09": " (local copies are unaffected)",
@@ -9980,6 +9981,7 @@
     return { "Content-Type": "application/json" };
   }
   function modelThinkingParams(c) {
+    if (c?.reasoning_effort === "none") return { reasoning_effort: "none" };
     return ["low", "medium", "high"].includes(c.reasoning_effort) ? { reasoning_effort: c.reasoning_effort } : {};
   }
   function modelMessages(c, messages) {
@@ -22688,7 +22690,8 @@ ${md2}
           data = JSON.parse(raw);
         } catch {
         }
-        const diagnostic = summaryDiagnostic(data, { ...transport, stage: res.ok ? "response_json" : "http_error", response_format: data === void 0 ? "non_json" : "json" });
+        const upstream = Number.isInteger(data?.upstream_status) ? data.upstream_status : null;
+        const diagnostic = summaryDiagnostic(data, { ...transport, ...upstream !== null ? { upstream_status: upstream } : {}, stage: res.ok ? "response_json" : "http_error", response_format: data === void 0 ? "non_json" : "json" });
         if (!res.ok) {
           if (isContentBlocked(raw)) throw summaryBlockedError({ ...diagnostic, blocked_signal: diagnostic.blocked_signal || "http_body_keyword" });
           throw Object.assign(new Error("\u9605\u8BFB\u8BB0\u5FC6\u6574\u7406\u5931\u8D25\uFF08HTTP " + res.status + "\uFF09\uFF0C\u539F\u59CB\u8BA8\u8BBA\u548C\u8D44\u6599\u5DF2\u4FDD\u7559\u3002"), { summaryDiagnostic: diagnostic });
@@ -22705,7 +22708,7 @@ ${md2}
         const text2 = typeof m?.content === "string" ? m.content.replace(/<think>[\s\S]*?<\/think>/g, "").trim() : "";
         const blocked = isContentBlocked(response?.error) || isContentBlocked(choice?.finish_reason) || m?.refusal;
         if (blocked) throw summaryBlockedError(summaryDiagnostic(response, responseDiagnostics.get(response) || { phase: "summary_response", stage: "response_json" }));
-        const reason = blocked ? "blocked" : m?.tool_calls?.length ? "tool_calls" : choice?.finish_reason === "length" ? "length" : text2.includes("<think>") ? "unfinished_thinking" : !text2 ? "empty" : text2.length > 8e3 || estimate(text2) > 7e3 ? "too_long" : null;
+        const reason = blocked ? "blocked" : m?.tool_calls?.length ? "tool_calls" : choice?.finish_reason === "length" ? "length" : text2.includes("<think>") ? "unfinished_thinking" : !text2 ? "empty" : text2.length > 2e4 || estimate(text2) > 18e3 ? "too_long" : null;
         if (reason) {
           const labels = { blocked: "\u6A21\u578B\u670D\u52A1\u62D2\u7EDD\u751F\u6210\u6458\u8981", tool_calls: "\u6458\u8981\u8FD4\u56DE\u4E86\u5DE5\u5177\u8C03\u7528", length: "\u6A21\u578B\u8F93\u51FA\u8FBE\u5230\u4E0A\u9650\uFF0C\u6458\u8981\u88AB\u622A\u65AD", unfinished_thinking: "\u6A21\u578B\u601D\u8003\u5C1A\u672A\u7ED3\u675F", empty: "\u6A21\u578B\u6CA1\u6709\u8FD4\u56DE\u6458\u8981\u6B63\u6587", too_long: "\u6458\u8981\u8D85\u8FC7\u4FDD\u5B58\u957F\u5EA6\u9650\u5236" };
           throw Object.assign(new Error("\u9605\u8BFB\u8BB0\u5FC6\u6574\u7406\u672A\u5B8C\u6574\u5B8C\u6210\uFF1A" + labels[reason] + "\u3002\u539F\u59CB\u4E0A\u4E0B\u6587\u5DF2\u4FDD\u7559\uFF0C\u8BF7\u91CD\u8BD5\u3002"), {
@@ -22881,6 +22884,9 @@ ${md2}
                 const blocked = e.code === "SUMMARY_BLOCKED" || e.code === "CONTENT_BLOCKED";
                 onSummaryError({ ...e.summaryDiagnostic, reason: blocked ? "blocked" : e.summaryDiagnostic?.reason, attempt: attempt + 1, max_tokens: maxTokens });
                 if (blocked) return mode === "session" ? throwBlocked(e) : "\uFF08\u672C\u6BB5\u539F\u6587\u56E0\u6A21\u578B\u670D\u52A1\u7684\u5185\u5BB9\u5B89\u5168\u673A\u5236\u672A\u80FD\u6574\u7406\u6210\u8BB0\u5FC6\uFF1B\u539F\u59CB\u8BB0\u5F55\u5DF2\u72EC\u7ACB\u4FDD\u5B58\uFF0C\u53EF\u7528 read_context \u6309\u9700\u56DE\u67E5\u3002\uFF09";
+                if (mode !== "session" && attempt === 1) {
+                  return "\uFF08\u672C\u6BB5\u539F\u6587\u6458\u8981\u672A\u901A\u8FC7\u5B8C\u6574\u6027\u68C0\u67E5\uFF08" + String(e.code || "SUMMARY_FAILED") + "\uFF09\uFF0C\u672A\u5199\u5165\u8BB0\u5FC6\uFF1B\u539F\u59CB\u8BB0\u5F55\u5DF2\u72EC\u7ACB\u4FDD\u5B58\uFF0C\u53EF\u7528 read_context \u6309\u9700\u56DE\u67E5\u3002\uFF09";
+                }
                 if (!e.retryable || attempt === 1) throw e;
               }
             }
@@ -22967,7 +22973,7 @@ ${md2}
         const useCompression = !!c.compression?.enabled;
         const selected = compressionConfig(c);
         summaryModel = { model: selected.model, provider: selected.provider };
-        const thinking = noThinking ? {} : modelThinkingParams(selected);
+        const thinking = noThinking ? { reasoning_effort: "none" } : modelThinkingParams(selected);
         const deadline = summarySignal(signal);
         try {
           const res = await apiFetch(modelEndpoint(selected, useCompression), { method: "POST", headers: modelHeaders(selected), signal: deadline.signal, timeoutMs: SUMMARY_RESPONSE_TIMEOUT_MS, body: JSON.stringify({ model: selected.model, ...thinking, ...noThinking ? { no_thinking: true } : {}, messages: modelMessages(selected, messages), stream: false, max_tokens: maxTokens, temperature: 0.2 }) });
@@ -30915,10 +30921,11 @@ ${d.content || ""}` };
   var agModelCatalog = [];
   var agCatalogToken = null;
   function syncThinkingChoices() {
+    const supports2 = (s, value) => value === "none" || !s || s.includes(value);
     const supported = isOAuth2($("#cfgProvider").value) ? agModelCatalog.find((m) => m.id === $("#agModel").value)?.thinking_efforts : null;
-    for (const option of $("#cfgThinking").options) option.disabled = !!option.value && !!supported && !supported.includes(option.value);
+    for (const option of $("#cfgThinking").options) option.disabled = !!option.value && !supports2(supported, option.value);
     const summary = isOAuth2($("#cfgSummaryProvider").value) ? agModelCatalog.find((m) => m.id === $("#cfgSummaryGoogleModel").value)?.thinking_efforts : null;
-    for (const option of $("#cfgSummaryThinking").options) option.disabled = !!option.value && !!summary && !summary.includes(option.value);
+    for (const option of $("#cfgSummaryThinking").options) option.disabled = !!option.value && !supports2(summary, option.value);
   }
   async function agAPI(name50, body2) {
     const res = await apiFetch("/api/openai-oauth/" + name50, { method: body2 === void 0 ? "GET" : "POST", body: body2 === void 0 ? void 0 : JSON.stringify(body2), timeoutMs: 9e4 });

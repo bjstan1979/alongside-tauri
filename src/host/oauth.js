@@ -12,10 +12,13 @@ const isOAuth=provider=>provider==='openai-oauth'||provider==='antigravity';
 let agEpoch=0, agPoll=null, agAccount=null, agModelCatalog=[], agCatalogToken=null;
 
 function syncThinkingChoices(){
+  /* 'none' = 明确关闭思考，与具体模型的思考等级无关（压缩模型专用），
+     不能因为模型的 thinking_efforts 不含它就被禁用。 */
+  const supports=(s,value)=>value==='none'||!s||s.includes(value);
   const supported=isOAuth($("#cfgProvider").value)?agModelCatalog.find(m=>m.id===$("#agModel").value)?.thinking_efforts:null;
-  for(const option of $("#cfgThinking").options)option.disabled=!!option.value&&!!supported&&!supported.includes(option.value);
+  for(const option of $("#cfgThinking").options)option.disabled=!!option.value&&!supports(supported,option.value);
   const summary=isOAuth($('#cfgSummaryProvider').value)?agModelCatalog.find(m=>m.id===$('#cfgSummaryGoogleModel').value)?.thinking_efforts:null;
-  for(const option of $('#cfgSummaryThinking').options)option.disabled=!!option.value&&!!summary&&!summary.includes(option.value);
+  for(const option of $('#cfgSummaryThinking').options)option.disabled=!!option.value&&!supports(summary,option.value);
 }
 
 async function agAPI(name, body){

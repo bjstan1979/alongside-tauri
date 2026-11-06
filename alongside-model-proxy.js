@@ -70,6 +70,9 @@ function installModelProxy({ route, readBody, json, HttpError, db, secrets, task
       const payload = {
         error: error instanceof ProviderError ? error.message : '兼容接口请求失败，请重试。',
         status,
+        /* 上游真实状态码：status 是桥接对外映射后的码（多为 502），
+           只报它就分不清是限流、鉴权还是服务端故障。 */
+        ...(Number.isInteger(error?.upstreamStatus) ? { upstream_status: error.upstreamStatus } : {}),
         retrySafe: error?.retrySafe === true || status === 429,
       };
       if (headersSent) {
