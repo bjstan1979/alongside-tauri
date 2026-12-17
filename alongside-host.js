@@ -984,6 +984,10 @@
         "\u6587\u6863\u5185\u5BB9\u4E3A\u7A7A\u6216\u65E0\u6CD5\u8BC6\u522B": "The document is empty or could not be recognized",
         "\u65B0\u589E\u7684\u6587\u5B57": "Added text",
         "\u65E0\u6CD5\u521B\u5EFA\u672C\u5730\u5907\u4EFD\uFF0C\u5DF2\u53D6\u6D88\u5BFC\u5165": "Could not create a local backup; import cancelled",
+        "\u5F53\u524D\u6B63\u6587\u533A\u5DF2\u9501\u5B9A\uFF0C\u8BF7\u7A0D\u540E\u518D\u5BFC\u5165": "The editor is currently locked; please try importing again shortly",
+        "Markdown \u6587\u4EF6\u8FC7\u5927\uFF08\u4E0A\u9650 5 MB\uFF09\uFF0C\u65E0\u6CD5\u5BFC\u5165": "Markdown file is too large (5 MB limit) to import",
+        "\u5DF2\u5BFC\u5165 Markdown\uFF1A": "Imported Markdown: ",
+        "\u677E\u5F00\u9F20\u6807\u5BFC\u5165 Markdown \u5230\u6B63\u6587\u533A": "Drop to import Markdown into the note",
         "\u65F6\u95F4\u672A\u8BB0\u5F55": "Time not recorded",
         "\u663E\u793A\u66F4\u591A": "Show more",
         "\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u6570\u636E\u5E93\uFF1A": "Temporarily unable to read the database: ",
@@ -29866,31 +29870,105 @@ ${d.content || ""}` };
       showToast(t("\u5BFC\u51FA\u5931\u8D25\uFF1A") + e.message);
     }
   }
+  var MD_DROP_ACCEPT = /\.(?:md|markdown)$/i;
+  var MAX_MD_DROP_BYTES = 5 * 1024 * 1024;
+  function isWorkspaceEmpty() {
+    const text2 = getView()?.state?.doc?.textContent || "";
+    return !text2.trim();
+  }
+  function readFileAsText(file) {
+    if (typeof file.text === "function") return file.text();
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result || ""));
+      r.onerror = () => reject(new Error("read failed"));
+      r.readAsText(file);
+    });
+  }
+  async function importMarkdownFile(file, { confirmIfNonEmpty = true } = {}) {
+    if (!file) return false;
+    if (isWorkspaceLocked()) {
+      showToast(t("\u5F53\u524D\u6B63\u6587\u533A\u5DF2\u9501\u5B9A\uFF0C\u8BF7\u7A0D\u540E\u518D\u5BFC\u5165"));
+      return false;
+    }
+    if (typeof file.size === "number" && file.size > MAX_MD_DROP_BYTES) {
+      showToast(t("Markdown \u6587\u4EF6\u8FC7\u5927\uFF08\u4E0A\u9650 5 MB\uFF09\uFF0C\u65E0\u6CD5\u5BFC\u5165"));
+      return false;
+    }
+    const hasContent = !isWorkspaceEmpty();
+    if (confirmIfNonEmpty && hasContent) {
+      if (!await askConfirm(t("\u5BFC\u5165 Markdown \u4F1A\u8986\u76D6\u5F53\u524D\u5DE5\u4F5C\u533A\u5185\u5BB9\uFF08\u4F1A\u5148\u5728\u672C\u6D4F\u89C8\u5668\u521B\u5EFA\u4E00\u4EFD\u672C\u5730\u5907\u4EFD\uFF09\uFF0C\u7EE7\u7EED\u5417\uFF1F"))) return false;
+    }
+    let raw;
+    try {
+      raw = await readFileAsText(file);
+    } catch {
+      showToast(t("\u6587\u4EF6\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5"));
+      return false;
+    }
+    const text2 = String(raw || "").replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+    if (hasContent) {
+      try {
+        localStorage.setItem("alongside.note.backup." + Date.now(), workspaceHTML());
+      } catch {
+        showToast(t("\u65E0\u6CD5\u521B\u5EFA\u672C\u5730\u5907\u4EFD\uFF0C\u5DF2\u53D6\u6D88\u5BFC\u5165"));
+        return false;
+      }
+    }
+    const ok = await setEditorHTML2(mdToNoteHTMLSafe(text2), "\u5BFC\u5165 Markdown");
+    if (!ok) return false;
+    saveAll();
+    updateWatch();
+    showToast(hasContent ? "\u5DF2\u8BFB\u5165\u300C" + file.name + "\u300D\uFF1B\u539F\u5185\u5BB9\u5DF2\u672C\u5730\u5907\u4EFD" : t("\u5DF2\u5BFC\u5165 Markdown\uFF1A") + file.name);
+    return true;
+  }
   async function loadMDFile() {
     if (!await askConfirm(t("\u5BFC\u5165 Markdown \u4F1A\u8986\u76D6\u5F53\u524D\u5DE5\u4F5C\u533A\u5185\u5BB9\uFF08\u4F1A\u5148\u5728\u672C\u6D4F\u89C8\u5668\u521B\u5EFA\u4E00\u4EFD\u672C\u5730\u5907\u4EFD\uFF09\uFF0C\u7EE7\u7EED\u5417\uFF1F"))) return;
     const inp = document.createElement("input");
     inp.type = "file";
     inp.accept = ".md,.markdown,.txt";
-    inp.onchange = () => {
+    inp.onchange = async () => {
       const f = inp.files[0];
       if (!f) return;
-      const r = new FileReader();
-      r.onload = async () => {
-        try {
-          localStorage.setItem("alongside.note.backup." + Date.now(), workspaceHTML());
-        } catch (e) {
-          showToast(t("\u65E0\u6CD5\u521B\u5EFA\u672C\u5730\u5907\u4EFD\uFF0C\u5DF2\u53D6\u6D88\u5BFC\u5165"));
-          return;
-        }
-        await setEditorHTML2(mdToNoteHTMLSafe(String(r.result)), "\u6062\u590D\u65E7\u7248\u672C");
-        saveAll();
-        updateWatch();
-        showToast("\u5DF2\u8BFB\u5165\u300C" + f.name + "\u300D\uFF1B\u539F\u5185\u5BB9\u5DF2\u672C\u5730\u5907\u4EFD");
-      };
-      r.onerror = () => showToast(t("\u6587\u4EF6\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5"));
-      r.readAsText(f);
+      await importMarkdownFile(f, { confirmIfNonEmpty: false });
     };
     inp.click();
+  }
+  function hasDraggedFiles(dt) {
+    return !!dt && Array.from(dt.types || []).includes("Files");
+  }
+  function isImageOnlyDrag(dt) {
+    const items = dt?.items ? Array.from(dt.items).filter((it) => it.kind === "file") : [];
+    return items.length > 0 && items.every((it) => /^image\//i.test(it.type || ""));
+  }
+  function bindMarkdownDrop() {
+    const noteColumn = $(".workspace-note-column") || $(".page");
+    if (!noteColumn) return;
+    const setActive = (on) => {
+      noteColumn.classList.toggle("md-drop-active", on);
+      if (on) noteColumn.dataset.mdDropHint = t("\u677E\u5F00\u9F20\u6807\u5BFC\u5165 Markdown \u5230\u6B63\u6587\u533A");
+    };
+    const onDragOver = (e) => {
+      if (!hasDraggedFiles(e.dataTransfer) || isImageOnlyDrag(e.dataTransfer)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+      setActive(true);
+    };
+    noteColumn.addEventListener("dragenter", onDragOver, true);
+    noteColumn.addEventListener("dragover", onDragOver, true);
+    noteColumn.addEventListener("dragleave", (e) => {
+      if (!e.relatedTarget || !noteColumn.contains(e.relatedTarget)) setActive(false);
+    }, true);
+    noteColumn.addEventListener("drop", async (e) => {
+      setActive(false);
+      const files = e.dataTransfer?.files ? Array.from(e.dataTransfer.files) : [];
+      if (!files.length) return;
+      const mdFile = files.find((f) => MD_DROP_ACCEPT.test(f.name));
+      if (!mdFile) return;
+      e.preventDefault();
+      e.stopPropagation();
+      await importMarkdownFile(mdFile, { confirmIfNonEmpty: true });
+    }, true);
   }
   function buildPrettyExportHTML() {
     const bodyStyle = getComputedStyle(document.body);
@@ -30030,6 +30108,7 @@ ${d.content || ""}` };
     documentActions.open = false;
   }
   function bindExport() {
+    bindMarkdownDrop();
     $("#saveMdBtn").addEventListener("click", downloadMD);
     $("#printBtn").addEventListener("click", () => window.print());
     documentActions.querySelectorAll("[data-exp]").forEach((btn) => btn.addEventListener("click", async () => {

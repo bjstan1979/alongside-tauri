@@ -54,7 +54,7 @@ const root=path.resolve(__dirname,'..');
       bg:getComputedStyle(document.body).backgroundColor,
       ink:getComputedStyle(document.body).color,
       paper:getComputedStyle(document.querySelector('#pmHost')).backgroundColor,
-      accent:getComputedStyle(document.querySelector('.brand-mark')).backgroundColor,
+      accent:getComputedStyle(document.querySelector('#bSend')).backgroundColor,
     }));
     assert.match(palette.bg,/23, 24, 27/,'夜读底色');
     assert.match(palette.ink,/236, 234, 228/,'夜读正文色');

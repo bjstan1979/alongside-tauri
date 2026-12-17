@@ -890,9 +890,6 @@ body.hand-scroll #pmHost{ user-select:none; }
 /* 写作桌：格式工具独立一行，纸面与陪伴各有层次。使用主题变量兼容四套主题。 */
 body{ --toolbar-height:112px; }
 .topbar{ height:var(--toolbar-height); padding:0 28px 48px; gap:10px; position:relative; }
-.brand{ display:flex; align-items:center; gap:9px; margin-right:18px; flex-shrink:0; font-weight:650; font-size:15px; }
-.brand small{ display:block; font-size:10px; letter-spacing:.13em; font-weight:450; color:var(--ink-2); margin-top:1px; }
-.brand-mark{ width:30px; height:34px; display:grid; place-items:center; background:var(--accent); color:var(--paper); border-radius:10px 3px 10px 3px; font-size:26px; }
 .topbar > .note-title{ min-width:0; max-width:260px; font-size:15px; color:var(--ink-2); display:flex; flex-direction:column; gap:2px; }
 #noteName{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .note-title .autosave{ margin-left:0; font-size:11.5px; }
@@ -1052,13 +1049,11 @@ body[data-theme="night"] #revisionDialog{ --diff-delete:#f3a49b; --diff-insert:#
 .revision-foot{ border-top:1px solid var(--line); padding:14px 28px; color:var(--ink-2); font-size:12px; }
 @media (max-width:1200px){
   .topbar{ padding-left:16px; padding-right:16px; gap:5px; }
-  .brand{ margin-right:6px; }
   .topbar > .note-title{ max-width:130px; }
   .topbar > .icon-btn{ width:28px; }
 }
 @media (max-width:900px){
   body{ --toolbar-height:146px; }
-  .brand{ margin-right:10px; }
   .topbar > .note-title{ max-width:calc(100vw - 160px); flex:1; }
   .topbar > .topbar-spacer{ flex-basis:100%; height:0; }
   .page{ padding:24px 12px 60px; }

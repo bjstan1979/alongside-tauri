@@ -57,13 +57,6 @@ body{
   border-top:1px dashed color-mix(in srgb,var(--ink) 20%,var(--paper));
   background:color-mix(in srgb,var(--bg) 34%,var(--paper));
 }
-.brand{font-size:15px}
-.brand small{letter-spacing:.08em}
-.brand small{font-size:10px}
-.brand-mark{
-  background:var(--accent); color:var(--paper); border-radius:8px 3px 8px 3px;
-  box-shadow:2px 3px 9px var(--riso-brand-shadow);
-}
 .topbar > .note-title{color:var(--ink-2)}
 .note-title .autosave{color:var(--ink-3)}
 .note-title .autosave[data-sync="error"],.note-title .autosave[data-sync="conflict"]{color:var(--accent)}

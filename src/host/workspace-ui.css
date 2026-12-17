@@ -48,7 +48,6 @@
 @media(max-width:700px){
  body{--toolbar-height:200px}
  .topbar{height:var(--toolbar-height);padding:8px 10px 122px;gap:4px;align-items:center}
- .brand{margin-right:4px;gap:0}.brand>span:last-child{display:none}.brand-mark{width:28px;height:32px}
  .topbar>.note-title{font-size:13px;min-width:0;align-self:center;padding-bottom:0}
  #noteName{max-width:100%}
  .note-title .autosave{position:absolute;left:12px;right:12px;top:57px;line-height:18px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -84,7 +83,6 @@
 }
 @media(max-width:360px){
  .topbar>#bookshelfBtn{width:40px;min-width:40px}
- .brand{display:none}
  .topbar>.note-title{font-size:12px}
 }
 
@@ -181,3 +179,7 @@
 
 /* 空白处直接抓取正文列；文字区域仍保留选区，触屏使用原生滚动。 */
 @media(hover:hover){.workspace-note-column.hand-blank{cursor:grab}.workspace-note-column.hand-blank .page,.workspace-note-column.hand-blank #pmHost{cursor:grab}.workspace-note-column.hand-grabbing,.workspace-note-column.hand-grabbing *{cursor:grabbing!important;user-select:none}}
+
+/* 拖拽 .md 文件到正文区导入时的视觉反馈 */
+.workspace-note-column.md-drop-active,.page.md-drop-active{position:relative;outline:2px dashed var(--accent);outline-offset:-6px;background:color-mix(in srgb,var(--accent-soft) 28%,var(--paper))}
+.workspace-note-column.md-drop-active::after,.page.md-drop-active::after{content:attr(data-md-drop-hint);position:sticky;bottom:24px;left:50%;display:block;width:fit-content;margin:0 auto;padding:8px 16px;border-radius:999px;border:1px solid var(--accent-line);background:color-mix(in srgb,var(--paper) 94%,var(--accent-soft));color:var(--accent);font:500 13px/1.4 var(--font);box-shadow:0 6px 20px color-mix(in srgb,var(--ink) 12%,transparent);pointer-events:none;z-index:25}

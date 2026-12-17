@@ -34,25 +34,102 @@ async function downloadMD(){
   }catch(e){showToast(t('导出失败：')+e.message);}
 }
 
+const MD_DROP_ACCEPT = /\.(?:md|markdown)$/i;
+const MAX_MD_DROP_BYTES = 5 * 1024 * 1024;
+
+function isWorkspaceEmpty(){
+  const text = editorAdapter.getView()?.state?.doc?.textContent || "";
+  return !text.trim();
+}
+
+function readFileAsText(file){
+  if(typeof file.text === "function") return file.text();
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result || ""));
+    r.onerror = () => reject(new Error("read failed"));
+    r.readAsText(file);
+  });
+}
+
+async function importMarkdownFile(file, { confirmIfNonEmpty = true } = {}){
+  if(!file) return false;
+  if(editorAdapter.isWorkspaceLocked()){
+    showToast(t("当前正文区已锁定，请稍后再导入"));
+    return false;
+  }
+  if(typeof file.size === "number" && file.size > MAX_MD_DROP_BYTES){
+    showToast(t("Markdown 文件过大（上限 5 MB），无法导入"));
+    return false;
+  }
+  const hasContent = !isWorkspaceEmpty();
+  if(confirmIfNonEmpty && hasContent){
+    if(!await askConfirm(t("导入 Markdown 会覆盖当前工作区内容（会先在本浏览器创建一份本地备份），继续吗？"))) return false;
+  }
+  let raw;
+  try{ raw = await readFileAsText(file); }
+  catch{ showToast(t("文件读取失败，请重试")); return false; }
+  const text = String(raw || "").replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  if(hasContent){
+    try{ localStorage.setItem("alongside.note.backup." + Date.now(), workspaceHTML()); }
+    catch{ showToast(t("无法创建本地备份，已取消导入")); return false; }
+  }
+  const ok = await setEditorHTML(mdToNoteHTMLSafe(text), "导入 Markdown");
+  if(!ok) return false;
+  saveAll(); updateWatch();
+  showToast(hasContent ? ("已读入「" + file.name + "」；原内容已本地备份") : (t("已导入 Markdown：") + file.name));
+  return true;
+}
+
 async function loadMDFile(){
   if(!await askConfirm(t("导入 Markdown 会覆盖当前工作区内容（会先在本浏览器创建一份本地备份），继续吗？"))) return;
   const inp = document.createElement("input");
   inp.type = "file"; inp.accept = ".md,.markdown,.txt";
-  inp.onchange = () => {
+  inp.onchange = async () => {
     const f = inp.files[0];
     if(!f) return;
-    const r = new FileReader();
-    r.onload = async () => {
-      try{ localStorage.setItem("alongside.note.backup." + Date.now(), workspaceHTML()); }
-      catch(e){ showToast(t("无法创建本地备份，已取消导入")); return; }
-      await setEditorHTML(mdToNoteHTMLSafe(String(r.result)), "恢复旧版本");
-      saveAll(); updateWatch();
-      showToast("已读入「" + f.name + "」；原内容已本地备份");
-    };
-    r.onerror = () => showToast(t("文件读取失败，请重试"));
-    r.readAsText(f);
+    await importMarkdownFile(f, { confirmIfNonEmpty: false });
   };
   inp.click();
+}
+
+function hasDraggedFiles(dt){
+  return !!dt && Array.from(dt.types || []).includes("Files");
+}
+
+function isImageOnlyDrag(dt){
+  const items = dt?.items ? Array.from(dt.items).filter(it => it.kind === "file") : [];
+  return items.length > 0 && items.every(it => /^image\//i.test(it.type || ""));
+}
+
+function bindMarkdownDrop(){
+  const noteColumn = $(".workspace-note-column") || $(".page");
+  if(!noteColumn) return;
+  const setActive = on => {
+    noteColumn.classList.toggle("md-drop-active", on);
+    if(on) noteColumn.dataset.mdDropHint = t("松开鼠标导入 Markdown 到正文区");
+  };
+  const onDragOver = e => {
+    if(!hasDraggedFiles(e.dataTransfer) || isImageOnlyDrag(e.dataTransfer)) return;
+    e.preventDefault();
+    if(e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+    setActive(true);
+  };
+  noteColumn.addEventListener("dragenter", onDragOver, true);
+  noteColumn.addEventListener("dragover", onDragOver, true);
+  noteColumn.addEventListener("dragleave", e => {
+    if(!e.relatedTarget || !noteColumn.contains(e.relatedTarget)) setActive(false);
+  }, true);
+  noteColumn.addEventListener("drop", async e => {
+    setActive(false);
+    const files = e.dataTransfer?.files ? Array.from(e.dataTransfer.files) : [];
+    if(!files.length) return;
+    const mdFile = files.find(f => MD_DROP_ACCEPT.test(f.name));
+    if(!mdFile) return;
+    e.preventDefault();
+    e.stopPropagation();
+    await importMarkdownFile(mdFile, { confirmIfNonEmpty: true });
+  }, true);
 }
 
 /* 导出笔记：精美单文件 HTML 由 HTML/PNG 两条导出共用 */
@@ -198,6 +275,7 @@ function closeDocumentActions(){
 }
 
 export function bindExport(){
+  bindMarkdownDrop();
   $("#saveMdBtn").addEventListener("click", downloadMD);
   /* 打印 / 导出 PDF：print 样式只留笔记本体 */
   $("#printBtn").addEventListener("click", () => window.print());
@@ -226,7 +304,7 @@ export function bindExport(){
   }, true);
 }
 
-export { downloadMD, loadMDFile };
+export { downloadMD, importMarkdownFile, loadMDFile };
 
 
 
