@@ -6,8 +6,7 @@ import { beginGenerating, finishGenerating, isGenerationStopped, showGenerationS
 import { t } from './i18n.js';
 import { dlogErr, dlogReq } from './logging.js';
 import { addAIMsg, addStreamingMsg, addToolActivityUI, addUserMsg, offerReplyAppend, removeMsgRow, showTyping } from './messages.js';
-import { readoutAbort, readoutEnd, readoutFeed } from './readout.js';
-import { bindVoiceInput } from './voice-input.js';
+import { bindReadoutControls, readoutAbort, readoutEnd, readoutFeed } from './readout.js';
 import { callRealAPI, stripThink } from './model.js';
 import { useRealAPI } from './model-config.js';
 import { hideRef } from './selection.js';
@@ -194,7 +193,7 @@ function noModelNotice(full){
 }
 
 export function bindChat(){
-  bindVoiceInput();   /* 输入行「按住说话」：录音→本地转写→填入输入框 */
+  bindReadoutControls();
   /* ---------- 气泡输入 ---------- */
   bInput.addEventListener("input", ()=>{
     if(document.getElementById('bubble')?.style.display === 'none') return;
@@ -213,20 +212,6 @@ export function bindChat(){
       stopGenerating();
       return;
     }
-    send();
-  });
-  document.addEventListener('alongside:voice-transcript', e => {
-    const text = String(e.detail?.text || '').trim();
-    if(!text || state.generating) return;
-    const preview = document.getElementById('orbVoicePreview');
-    if(preview && document.getElementById('bubble')?.style.display === 'none'){
-      preview.textContent = text;
-      preview.hidden = false;
-      clearTimeout(preview._voiceTimer);
-      preview._voiceTimer = setTimeout(() => { preview.hidden = true; }, 5000);
-    }
-    bInput.value = text;
-    bInput.dispatchEvent(new Event('input', { bubbles: true }));
     send();
   });
 }

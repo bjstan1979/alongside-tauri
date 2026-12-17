@@ -48,7 +48,14 @@ const generatePKCE = () => {
   const verifier=randomValue();
   return {verifier,challenge:crypto.createHash('sha256').update(verifier).digest('base64url')};
 };
-const catalog = () => OPENAI_MODELS.map(m => ({id:m.id,name:m.name,maxTokens:m.maxTokens,reasoning:m.reasoning,thinking_efforts:[...m.thinking]}));
+const catalog = () => OPENAI_MODELS.map(m => ({
+  id:m.id,name:m.name,maxTokens:m.maxTokens,reasoning:m.reasoning,
+  thinking_efforts:[...m.thinking],
+  /* UI 需要知道这个模型能不能关思考。非推理模型本来就不思考，「关闭」对它来说
+     是既成事实（不需要选项，也不算不支持）；推理模型看 thinkingLevelMap.off：
+     'none' 支持关闭，null 不支持（如 gpt-6.1-sol、gpt-5.5-pro）。 */
+  can_disable_thinking:!m.reasoning||m.off==='none',
+}));
 function thinkingEfforts(_models, model){ return MODEL_BY_ID.get(model?.id)?.thinking || []; }
 function resolveThinkingModel(_models, id, effort){
   if(effort && !['low','medium','high'].includes(effort))throw new ProviderError('无效的思考等级。',400);
@@ -159,15 +166,30 @@ function buildRequest(body,model){
      prompt-cache retention fields. Keep only the Pi-verified compatible fields. */
   const params={model:model.id,input,stream:!!body.stream,store:false};
   if(typeof body.user==='string'&&body.user)params.prompt_cache_key=body.user.slice(0,128);
-  if(model.reasoning){
+  const wantsOffEarly=body.no_thinking===true||body.reasoning_effort==='none';
+  if(!model.reasoning&&wantsOffEarly){
+    /* 非推理模型本来就不思考：把「关闭思考」当成既成事实，不发任何 reasoning 字段。 */
+  }else if(model.reasoning){
     /* no_thinking：压缩重试专用。推理 token 也计入 Responses 的输出额度，
        重试时把它全留给正文；不改用户保存的思考等级。 */
-    const effort=body.no_thinking===true?'':body.reasoning_effort;
+    /* reasoning_effort:'none' 与 no_thinking 都是「这一轮不要思考」：
+       给压缩模型用（摘要不需要推理，思考只会抢走同一份输出额度）。
+       模型的 thinkingLevelMap.off 决定能不能关：'none' 表示支持；
+       为 null（如 gpt-6.1-sol）表示该模型不支持关闭，这时明确报错而不是静默忽略。 */
+    const wantsOff=body.no_thinking===true||body.reasoning_effort==='none';
+    const effort=wantsOff?'':body.reasoning_effort;
     if(effort){
       if(!['low','medium','high'].includes(effort))throw new ProviderError('无效的思考等级。',400);
       params.reasoning={effort:model.effortMap[effort]||effort,summary:'auto'};
       params.include=['reasoning.encrypted_content'];
-    }else if(model.effortMap.off!==undefined&&model.effortMap.off!==null)params.reasoning={effort:model.effortMap.off||'none'};
+    }else if(wantsOff){
+      /* 目录里 off 是模型的独立字段（thinkingLevelMap.off）：'none' 表示支持关闭，
+         null 表示该模型不能关（如 gpt-6.1-sol）。 */
+      if(model.off===undefined||model.off===null)
+        throw new ProviderError('当前模型不支持关闭思考，请改用支持该选项的模型或选择默认等级。',400);
+      params.reasoning={effort:model.off||'none'};
+    }
+    /* 默认（不传等级）：跟随模型，保持不发送 reasoning 字段。 */
   }
   /* Ignore a stale effort from a different provider rather than sending an unsupported field. */
   if(Array.isArray(body.tools)&&body.tools.length){

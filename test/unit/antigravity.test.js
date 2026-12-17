@@ -661,3 +661,23 @@ test('upstream abort cancels a stalled Responses stream', async t => {
   await assert.rejects(pending, e => e.message === 'user-stop');
   state.override = null;
 });
+
+test('closing thinking follows the catalog: gpt-6-luna supports it, gpt-6.1-sol does not', () => {
+  /* gpt-6-luna's thinkingLevelMap.off is 'none' → it CAN stop thinking.
+     gpt-6.1-sol's is null → it cannot, and the adapter must say so instead of
+     silently ignoring the request (that silence is why "close thinking" appeared to
+     do nothing on ChatGPT OAuth models). */
+  const build = (id, body) => buildRequest({ messages: [{ role: 'user', content: 'x' }], ...body }, resolveThinkingModel(catalog(), id, ''));
+  for (const id of ['gpt-6-luna', 'gpt-6-sol', 'gpt-6.1-terra', 'gpt-5.5', 'gpt-5.6-luna']) {
+    assert.deepEqual(build(id, { reasoning_effort: 'none' }).reasoning, { effort: 'none' }, id + ' must support thinking off');
+    assert.equal(build(id, {}).reasoning, undefined, id + ' default must not send reasoning');
+    assert.deepEqual(build(id, { reasoning_effort: 'high' }).reasoning, { effort: 'high', summary: 'auto' });
+  }
+  assert.throws(() => build('gpt-6.1-sol', { reasoning_effort: 'none' }), /不支持关闭思考/);
+  assert.equal(build('gpt-6.1-sol', {}).reasoning, undefined);
+  /* 非推理模型本来就不思考：「关闭思考」是既成事实，不该报错，也不发 reasoning 字段。 */
+  assert.equal(build('gpt-4o', { reasoning_effort: 'none' }).reasoning, undefined);
+  assert.equal(catalog().find(m => m.id === 'gpt-4o').can_disable_thinking, true);
+  assert.equal(catalog().find(m => m.id === 'gpt-6-luna').can_disable_thinking, true);
+  assert.equal(catalog().find(m => m.id === 'gpt-6.1-sol').can_disable_thinking, false);
+});

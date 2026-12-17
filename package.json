@@ -1,6 +1,6 @@
 {
   "name": "alongside",
-  "version": "1.6.8",
+  "version": "1.6.9",
   "private": true,
   "license": "UNLICENSED",
   "author": "bjstan1979",
@@ -51,7 +51,6 @@
     "pdfjs-dist": "6.3.289",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "transcribe-cpp": "^0.2.4",
     "ws": "^8.22.0"
   },
   "devDependencies": {

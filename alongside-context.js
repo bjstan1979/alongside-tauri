@@ -104,55 +104,56 @@ function groups(messages){
     out.push(indices);
   }return out;
 }
-function plan(messages,tools,maxOutput,window=WINDOW,maxMessages=MAX_MESSAGES,ratio=0.9,budget_=100000,{historyOnly=false}={}){
-  /* 压缩阈值与单次预算可配（2026-10-08，本地小窗口模型诉求）：ratio=触发压力线（估算
-     token 达预算的百分比即开始整理，调低更早压缩、调高更贴近窗口上限）；budget_=单次
-     整理最多抽取的估算 token（防一次拆走过长历史、摘要模型应接不暇）。非法值静默回
-     默认——配置错误不能让聊天不可用。 */
+/* 滞回目标水位（Hysteresis）：
+   触发线与停止线拉开缓冲带，避免对话卡在阈值边缘导致连续多轮反复压缩。
+   - token 触发线 = limit * r（默认 0.90）；压缩目标水位 = limit * targetRatio(r)（默认 ~0.65）
+   - 条数触发线 = softMessages（默认 950）；压缩目标水位 = targetMessages（默认 70% ≈ 665） */
+function targetRatio(ratio=0.9){
+  const r=Number.isFinite(Number(ratio))&&Number(ratio)>=0.5&&Number(ratio)<=0.95?Number(ratio):0.9;
+  return Math.max(0.35,Math.min(r-0.20,r*0.72));
+}
+function targetMessageCap(softMessages){
+  return Math.max(1,Math.floor(softMessages*0.7));
+}
+function plan(messages,tools,maxOutput,window=WINDOW,maxMessages=MAX_MESSAGES,ratio=0.9,budget_=100000,{historyOnly=false,continuing=false}={}){
   const r=Number.isFinite(Number(ratio))&&Number(ratio)>=0.5&&Number(ratio)<=0.95?Number(ratio):0.9;
   const cap=Number.isFinite(Number(budget_))&&Number(budget_)>=20000&&Number(budget_)<=500000?Number(budget_):100000;
   const units=groups(messages),users=messages.map((m,i)=>m.role==='user'&&!m._context?i:-1).filter(i=>i>=0);
-  const limit=budget(maxOutput,window),total=messages.reduce((n,m)=>n+wireEstimate(m),0)+estimateOnce(tools),pressure=total>limit*r;
+  const limit=budget(maxOutput,window),total=messages.reduce((n,m)=>n+wireEstimate(m),0)+estimateOnce(tools);
   const softMessages=Math.max(1,(Number(maxMessages)||MAX_MESSAGES)-MESSAGE_MARGIN);
-  /* 入口就超条数上限 → 本轮的主目标是条数（传输层硬约束），而不是 token 预算。 */
-  const countLimited=messages.length>softMessages;
-  const countPressure=messages.length>softMessages;
+  const targetTokens=Math.floor(limit*targetRatio(r));
+  const targetMessages=targetMessageCap(softMessages);
+  const tokenTrigger=continuing?targetTokens:limit*r;
+  const countTrigger=continuing?targetMessages:softMessages;
+  const pressure=total>tokenTrigger;
+  const countPressure=messages.length>countTrigger;
   if(!pressure&&!countPressure)return null;
   const recentBefore=users.length>2?users[users.length-2]:-1,lastUser=historyOnly?-1:users.at(-1)??-1;
-  // Prefer keeping recent turns and the newest tool group verbatim under normal
-  // pressure. Loaded history has no current user turn, even if it ends in a user.
   const latestTool=units.findLast(g=>messages[g[0]].tool_calls?.length)?.[0]??-1;
   const olderTools=units.filter(g=>messages[g[0]].tool_calls?.length&&g[0]!==latestTool);
   const selected=[];let cost=0;
-  /* 条数压力下按时间顺序整理一切可整理单元（含普通对话轮）；token 压力仍优先工具组。 */
   if(countPressure){
-    /* 条数上限是传输层硬约束（buildRequest 拒绝 >1000 条），不能像 token 预算那样
-       「拆到 cap 就停」：长会话一次只整理两百多条，4481 条压到 4275 条，下一轮依旧
-       超限，用户看到的就是「摘要整理已完成」紧接「无效的模型消息」。
-       这里同时盯住两个目标——条数降到 softMessages 以下、估算 token 降到硬上限以下——
-       任一不满足就继续取更早的可整理单元；两者都满足才停。 */
-    /* 预留一个名额给整理后插入的那条记忆，否则压到 softMessages 再插一条正好越界。 */
     let remaining=messages.length;
+    const msgGoal=Math.max(0,targetMessages-1);
     for(const g of units){const m=messages[g[0]];
-      if(remaining<=softMessages-1)break;
+      if(remaining<=msgGoal)break;
       if(m.role==='system'||m._context||g.includes(lastUser)||g[0]===latestTool)continue;
       if(!(g[0]<recentBefore||m.tool_calls?.length&&g[0]!==latestTool))continue;
       const size=estimate(g.map(i=>messages[i]));
       selected.push(...g);cost+=size;remaining-=g.length;
     }
-  }else for(const g of olderTools.length?olderTools:units){const m=messages[g[0]];
-    if(m.role==='system'||m._context||g.includes(lastUser)||g[0]===latestTool)continue;
-    const eligible=g[0]<recentBefore||m.tool_calls?.length&&g[0]!==latestTool;
-    if(!eligible)continue;
-    const size=estimate(g.map(i=>messages[i]));
-    selected.push(...g);cost+=size;
-    if(cost>=cap)break;
+  }else{
+    const tokenGoal=Math.min(cap,Math.max(1,total-targetTokens+2048));
+    const ordered=olderTools.length?[...olderTools,...units.filter(g=>!olderTools.includes(g))]:units;
+    for(const g of ordered){const m=messages[g[0]];
+      if(m.role==='system'||m._context||g.includes(lastUser)||g[0]===latestTool)continue;
+      const eligible=g[0]<recentBefore||m.tool_calls?.length&&g[0]!==latestTool;
+      if(!eligible)continue;
+      const size=estimate(g.map(i=>messages[i]));
+      selected.push(...g);cost+=size;
+      if(cost>=tokenGoal)break;
+    }
   }
-  // A window downgrade can make the normally retained recent history too big.
-  // Relax retention only at the hard token limit and only for raw historical
-  // groups. Never archive any part of the active user/tool turn in this fallback;
-  // historyOnly explicitly says there is no active turn yet. Tool groups remain
-  // atomic, including a historical latest result, and memories stay immutable.
   if(!selected.length&&total>limit){
     for(const g of units){
       if(g.some(i=>messages[i].role==='system'||messages[i]._context||!historyOnly&&i===latestTool||lastUser>=0&&i>=lastUser))continue;
@@ -161,9 +162,8 @@ function plan(messages,tools,maxOutput,window=WINDOW,maxMessages=MAX_MESSAGES,ra
     }
   }
   if(!selected.length){if(total>limit)throw Object.assign(new Error('当前问题、最近原文或工具定义超过上下文预算，请缩小本次读取范围。原始资料未删除。'),{status:413});
-    if(countPressure)throw Object.assign(new Error('对话消息数已超过整理阈值（'+softMessages+'条），且近期轮次之外没有可整理的早期记录；请翻篇新开一轮讨论后继续。原始记录未删除。'),{status:413});
+    if(messages.length>softMessages)throw Object.assign(new Error('对话消息数已超过整理阈值（'+softMessages+'条），且近期轮次之外没有可整理的早期记录；请翻篇新开一轮讨论后继续。原始记录未删除。'),{status:413});
     return null;}
-  // Existing segment memories are immutable: never summarize a summary again.
   return [...new Set(selected)].sort((a,b)=>a-b);
 }
 // Only structured metadata is retained; response prose can echo private input.
@@ -299,14 +299,15 @@ async function pageSummaries(messages,cap,archive,ensure){
   messages.forEach((m,i)=>{if(i===insertion)next.push(locator);if(m!==existing&&!removed.has(i))next.push(m);});
   return next;
 }
-async function compact({messages,tools=[],maxOutput,window=WINDOW,maxMessages=MAX_MESSAGES,ratio,budget:budgetCap,summaryBudget,historyOnly=false,archive,summarize,ensure=()=>{},onProgress=()=>{},onSummaryError=()=>{},maxCalls=12,maxRounds=3,mode='segments',concurrency=SUMMARY_CONCURRENCY,summaryCacheNamespace=''}){
+async function compact({messages,tools=[],maxOutput,window=WINDOW,maxMessages=MAX_MESSAGES,ratio,budget:budgetCap,summaryBudget,historyOnly=false,archive,summarize,ensure=()=>{},onProgress=()=>{},onSummaryError=()=>{},maxCalls=12,maxRounds=4,mode='segments',concurrency=SUMMARY_CONCURRENCY,summaryCacheNamespace=''}){
   /* session 模式是对“当前活跃会话”本身的整理：没有独立归档可供回查，被拦的段不能
      用占位记忆顶替（会伪装成“已整理”）。因此只有 history/segments 模式才降级。 */
   const throwBlocked=e=>{throw e.code==='SUMMARY_BLOCKED'?e:summaryBlockedError(e.summaryDiagnostic||{phase:'summary_request',stage:'request_or_provider_error',reason:'blocked'});};
   const softMessages=Math.max(1,(Number(maxMessages)||MAX_MESSAGES)-MESSAGE_MARGIN);
   /* 入口就超条数上限 → 本轮的主目标是条数（传输层硬约束），而不是 token 预算。 */
   const countLimited=messages.length>softMessages;
-  let current=messages.slice(),changed=false,calls=0,callBudget=Math.max(0,maxCalls),rounds=0;
+  const limit=budget(maxOutput,window),targetMessages=targetMessageCap(softMessages);
+  let current=messages.slice(),changed=false,compactedOnce=false,calls=0,callBudget=Math.max(0,maxCalls),rounds=0;
   const summaryCap=summaryBudget===false?false:Number.isFinite(summaryBudget)&&summaryBudget>=0?summaryBudget:residentSummaryBudget(maxOutput,window);
   /* 条数超限时必须真的压到上限以内：一次 compact 只做 maxRounds 轮的话，
      4481 条的会话每轮只减几百条，调用方又只调一两轮，就会一直停在
@@ -323,7 +324,7 @@ async function compact({messages,tools=[],maxOutput,window=WINDOW,maxMessages=MA
       const paged=await pageSummaries(current,summaryCap,archive,ensure);
       if(paged!==current){current=paged;changed=true;}
     }
-    const indices=plan(current,tools,maxOutput,window,maxMessages,ratio,budgetCap,{historyOnly});if(!indices)return {messages:current,changed,calls};
+    const indices=plan(current,tools,maxOutput,window,maxMessages,ratio,budgetCap,{historyOnly,continuing:compactedOnce});if(!indices)return {messages:current,changed,calls};
     /* 单轮摘要调用硬上限：长会话首次追上条数上限时，plan 会一次选出几千条
        （如 4481 → 951 条，66 段）。一是不该把 66 次并发摘要丢给压缩模型，
        二是界面会长时间停在一个不可中断的整理里。超过上限就只取最早的 prefix，
@@ -350,7 +351,7 @@ async function compact({messages,tools=[],maxOutput,window=WINDOW,maxMessages=MA
     /* 调用上限按本轮实际段数自适应：大 backlog（如 2700+ 条会话首轮整理）分段数远超
        默认 maxCalls，固定上限会让每轮都撞"达到调用上限"且 backlog 永远压不完
        （2026-10-06 Windows 实例连续两轮报错）。上限=maxCalls 与段数取大，护栏仍在。 */
-    callBudget+=chunks.length+2;   // 累计制：每轮整理按实际段数扩预算，跨轮不重置
+    callBudget+=chunks.length*2+2;   // 累计制：每轮整理按实际段数扩预算，跨轮不重置
     /* 段级整理有界并发（2026-10-15 Windows 实测）：单段摘要真实耗时 12-44 秒，
        5 段串行≈2 分钟，用户每次都看到"正在整理阅读记忆"卡住。实测本机压缩通道
        并发 5 段共 32 秒且输出长度分布与串行一致，故按段并发、按段位序回填摘要。
@@ -420,15 +421,12 @@ async function compact({messages,tools=[],maxOutput,window=WINDOW,maxMessages=MA
     const tokenShrank=estimate(next)<estimate(current);
     const countShrank=next.length<current.length;
     if(!tokenShrank&&!countShrank){
-      /* 已压到硬上限（MAX_MESSAGES）以内时，剩下的只是 soft 余量那一两条，
-         再整理也只是把一条消息换成一段同样长的记忆。这算收敛，不是失败。 */
-      if(current.length<=(Number(maxMessages)||MAX_MESSAGES))return {messages:current,changed,calls};
+      const curTokens=current.reduce((n,m)=>n+wireEstimate(m),0)+estimateOnce(tools);
+      if(current.length<=(Number(maxMessages)||MAX_MESSAGES)&&curTokens<=limit)return {messages:current,changed,calls};
       throw Object.assign(new Error('阅读记忆未能缩小上下文，请缩小读取范围；原文已保留。'),{status:413});
     }
-    current=next;changed=true;
-    /* 条数目标一旦达成就可以停：继续拆只会把还很新的历史也压成摘要，既慢又丢细节。
-       token 目标没达成的会话会由下一次 reduce（model.js 的两次调用）继续处理。 */
-    if(countLimited&&current.length<=softMessages)return {messages:current,changed,calls};
+    current=next;changed=true;compactedOnce=true;
+    if(countLimited&&current.length<=targetMessages)return {messages:current,changed,calls};
   }
 }
-module.exports={WINDOW,MARGIN,MAX_MESSAGES,MESSAGE_MARGIN,MEMORY_RULE,SUMMARY_TOKENS,SUMMARY_RETRY_TOKENS,SUMMARY_CONCURRENCY,estimate,budget,groups,plan,compact,summaryText,wireMessages,summaryChunks,summaryBlockedError,sessionSummaryInput,readSummaryResponse,wireEstimate,residentSummaryBudget,pageSummaries,mapLimited,summaryCacheKey,clearSummaryCache};
+module.exports={WINDOW,MARGIN,MAX_MESSAGES,MESSAGE_MARGIN,MEMORY_RULE,SUMMARY_TOKENS,SUMMARY_RETRY_TOKENS,SUMMARY_CONCURRENCY,estimate,budget,targetRatio,targetMessageCap,groups,plan,compact,summaryText,wireMessages,summaryChunks,summaryBlockedError,sessionSummaryInput,readSummaryResponse,wireEstimate,residentSummaryBudget,pageSummaries,mapLimited,summaryCacheKey,clearSummaryCache};

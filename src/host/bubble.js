@@ -9,7 +9,6 @@ import { $, bInput, bubble, orb, showToast } from './dom.js';
 import { beginGenerating, finishGenerating } from './generation.js';
 import { useRealAPI } from './model-config.js';
 import { hideRef } from './selection.js';
-import { beginVoicePress, endVoicePress } from './voice-input.js';
 import { clearBubbleThread, logExchange, newId, setSession, syncSessionPointer } from './sessions.js';
 import { state, workspaceScope } from './state.js';
 import { dbSaveTimer, persistCurrentWorkspace, toolSaveNote, updateWatch } from './workspace.js';
@@ -196,19 +195,14 @@ export function bindBubble(){
     dragging=false;
     saveBubblePos();relayoutPaper();
   });
-  /* 收起态：主体点击展开，长按调用现有 push-to-talk；右下角 handler 只负责拖动。 */
+  /* 收起态：主体点击展开；右下角 handler 负责拖动。 */
   const orbHandle = orb.querySelector('.orb-handle');
-  let orbPressTimer = 0;
-  let orbVoice = false;
-  let orbMoved = false;
+  let orbMoved = false, orbPressX = 0, orbPressY = 0;
   const endOrbPress = cancelled => {
-    clearTimeout(orbPressTimer); orbPressTimer = 0;
     window.removeEventListener('pointermove', moveOrb);
     window.removeEventListener('pointerup', upOrb);
     window.removeEventListener('pointercancel', cancelOrb);
-    const wasVoice = orbVoice;
-    if(orbVoice){ orbVoice = false; endVoicePress(); }
-    if(!cancelled && !orbMoved && !wasVoice) toggleBubble();
+    if(!cancelled && !orbMoved) toggleBubble();
   };
   const moveOrb = e => {
     if(Math.hypot(e.clientX - orbPressX, e.clientY - orbPressY) > 8) orbMoved = true;
@@ -219,12 +213,10 @@ export function bindBubble(){
     if(e.button !== 0 || e.target.closest('.orb-handle')) return;
     e.preventDefault();
     orbMoved = false; orbPressX = e.clientX; orbPressY = e.clientY;
-    orbPressTimer = setTimeout(()=>{ if(!orbMoved){ orbVoice = true; beginVoicePress(); } }, 450);
     window.addEventListener('pointermove', moveOrb);
     window.addEventListener('pointerup', upOrb);
     window.addEventListener('pointercancel', cancelOrb);
   });
-  let orbPressX = 0, orbPressY = 0;
   orbHandle?.addEventListener('pointerdown', e=>{
     if(e.button !== 0) return;
     e.preventDefault(); e.stopPropagation();

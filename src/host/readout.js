@@ -58,6 +58,12 @@ function syncBar(){
   }
 }
 
+export function bindReadoutControls(){
+  const rPause = document.getElementById('readoutPause'), rStop = document.getElementById('readoutStop');
+  rPause?.addEventListener('click', () => { readoutIsPaused() ? readoutResume() : readoutPause(); });
+  rStop?.addEventListener('click', () => readoutAbort());
+}
+
 export function readoutIsPaused(){ return state.paused; }
 
 export function readoutPause(){

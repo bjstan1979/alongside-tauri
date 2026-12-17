@@ -493,3 +493,50 @@ test('blocked segments degrade instead of voiding the whole round, and parallel 
  assert.equal(archivedOnFailure,0,'并发摘要失败时必须阻止归档');
  assert.ok(peakFailure>1,'失败测试必须覆盖并发中的兄弟请求');
 });
+
+test('hysteresis prevents consecutive-turn re-compaction under both token pressure and count pressure',async()=>{
+  /* Token pressure: once triggered above 90%, compact must push usage well below trigger
+     (to targetRatio ~65%) so several subsequent turns do not immediately re-trigger compaction. */
+  const win=200000, maxOut=16384, lim=budget(maxOut,win); // ~150,848
+  const turn=(i,chars=4500)=>[{role:'user',content:'第'+i+'轮问题'+'甲'.repeat(chars)},{role:'assistant',content:'第'+i+'轮回复'+'乙'.repeat(chars)}];
+  let msgs=[{role:'system',content:'sys'}];
+  for(let i=0;i<8;i++)msgs.push(...turn(i)); // ~145k tokens > 0.9*lim (~135.7k)
+  assert.ok(estimate(wireMessages(msgs))>lim*0.9,'precondition: above trigger threshold');
+  const first=await compact({messages:msgs,window:win,maxOutput:maxOut,ratio:0.9,budget:100000,
+    archive:async()=>'ctx-hyst-1',summarize:async()=>result('精简记忆。')});
+  assert.ok(first.changed);
+  const afterFirst=estimate(wireMessages(first.messages));
+  assert.ok(afterFirst<=lim*0.72,'must leave wide headroom below 90% trigger, got '+(afterFirst/lim).toFixed(2));
+  /* Adding two more normal turns must NOT re-trigger compaction. */
+  const nextTurns=[...first.messages,...turn(8,1500),...turn(9,1500)];
+  assert.equal(plan(nextTurns,[],maxOut,win,1000,0.9,100000),null,'subsequent turns should not re-trigger compaction');
+
+  /* Count pressure: triggering above 950 messages must drop to ~70% (<=665), not 949. */
+  const countMsgs=[{role:'system',content:'sys'},...Array.from({length:480},(_,i)=>[{role:'user',content:'q'+i},{role:'assistant',content:'a'+i}]).flat()];
+  assert.ok(countMsgs.length>950);
+  const countOut=await compact({messages:countMsgs,archive:async()=>'ctx-hyst-cnt',summarize:async()=>result('条数记忆。')});
+  assert.ok(countOut.changed);
+  assert.ok(countOut.messages.length<=700,'count hysteresis must leave headroom, got '+countOut.messages.length);
+  const afterMore=[...countOut.messages,{role:'user',content:'q480'},{role:'assistant',content:'a480'}];
+  assert.equal(plan(afterMore,[]),null,'next turn after count compaction must not re-trigger');
+});
+
+test('small older tool calls do not starve token compaction under token pressure',async()=>{
+  /* Regression: a single tiny older tool call previously caused plan() to select ONLY that
+     tool call and ignore bulky earlier prose turns, leaving token usage above the trigger. */
+  const win=200000, maxOut=16384;
+  const msgs=[
+    {role:'system',content:'sys'},
+    {role:'user',content:'早期长文'+'甲'.repeat(35000)},
+    {role:'assistant',content:'早期长答'+'乙'.repeat(35000)},
+    ...pair('tiny-old','小结果'),
+    {role:'user',content:'近轮1'},{role:'assistant',content:'近答1'},
+    ...pair('latest','最新工具'),
+    {role:'user',content:'当前问题'}
+  ];
+  const indices=plan(msgs,[],maxOut,win,1000,0.9,100000);
+  assert.ok(Array.isArray(indices)&&indices.length>2,'must fall through from tiny olderTool to earlier prose units');
+  assert.ok(indices.includes(1),'earlier bulky prose turn must be included when olderTools is tiny');
+  const out=await compact({messages:msgs,window:win,maxOutput:maxOut,ratio:0.9,budget:100000,archive:async()=>'ctx-fallthrough',summarize:async()=>result('精简记忆。')});
+  assert.ok(estimate(wireMessages(out.messages))<=budget(maxOut,win)*0.75,'must compact down to healthy headroom');
+});

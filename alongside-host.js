@@ -275,7 +275,7 @@
         "\u5DF2\u56DE\u590D": "Replied",
         "\u8FDB\u884C\u4E2D": "In progress",
         "\u5BF9\u8BDD\u9875": "Page",
-        // ---- 语音输入与播报（voice-input.js / readout.js / settings） ----
+        // ---- 语音播报（readout.js / settings） ----
         "\u6309\u4F4F\u8BF4\u8BDD": "Hold to talk",
         "\u6309\u4F4F\u8BF4\u8BDD\uFF08Ctrl+M\uFF09": "Hold to talk (Ctrl+M)",
         "\u6B63\u5728\u6717\u8BFB": "Reading aloud",
@@ -655,7 +655,7 @@
         "\u6253\u5370 / \u5B58\u4E3A PDF": "Print / save as PDF",
         "\u6253\u5F00 Reddit \u767B\u5F55": "Open Reddit login",
         "\u6253\u5F00\u5BF9\u8BDD": "Open conversation",
-        "\u70B9\u51FB\u6253\u5F00\u5BF9\u8BDD\uFF0C\u6309\u4F4F\u8BF4\u8BDD": "Click to open; hold to talk",
+        "\u70B9\u51FB\u6253\u5F00\u5BF9\u8BDD": "Click to open chat",
         "\u62D6\u52A8\u4F4D\u7F6E": "Drag to move",
         "\u62D6\u52A8\u6536\u8D77\u7684\u5BF9\u8BDD\u6846": "Drag collapsed conversation",
         "\u6267\u884C\u65B9\u5F0F": "Execution mode",
@@ -3949,6 +3949,13 @@
       btn.setAttribute("aria-label", btn.title);
       btn.innerHTML = `<i class="ph ${state2.paused ? "ph-play" : "ph-pause"}" aria-hidden="true"></i>`;
     }
+  }
+  function bindReadoutControls() {
+    const rPause = document.getElementById("readoutPause"), rStop = document.getElementById("readoutStop");
+    rPause?.addEventListener("click", () => {
+      readoutIsPaused() ? readoutResume() : readoutPause();
+    });
+    rStop?.addEventListener("click", () => readoutAbort());
   }
   function readoutIsPaused() {
     return state2.paused;
@@ -21745,335 +21752,6 @@
     }
   });
 
-  // src/host/voice-input.js
-  function setMicState(st) {
-    const b = document.getElementById("bMic");
-    const orb2 = document.getElementById("orb");
-    if (b) {
-      if (st) b.setAttribute("data-state", st);
-      else b.removeAttribute("data-state");
-    }
-    if (orb2) {
-      if (st) orb2.setAttribute("data-voice-state", st);
-      else orb2.removeAttribute("data-voice-state");
-    }
-  }
-  function encodeWav(pcm, rate = 16e3) {
-    const data = new DataView(new ArrayBuffer(pcm.length * 2));
-    for (let i = 0; i < pcm.length; i++) {
-      const s = Math.max(-1, Math.min(1, pcm[i]));
-      data.setInt16(i * 2, s < 0 ? s * 32768 : s * 32767, true);
-    }
-    const header = new ArrayBuffer(44), h = new DataView(header);
-    const str = (off, s) => {
-      for (let i = 0; i < s.length; i++) h.setUint8(off + i, s.charCodeAt(i));
-    };
-    str(0, "RIFF");
-    h.setUint32(4, 36 + data.byteLength, true);
-    str(8, "WAVE");
-    str(12, "fmt ");
-    h.setUint32(16, 16, true);
-    h.setUint16(20, 1, true);
-    h.setUint16(22, 1, true);
-    h.setUint32(24, rate, true);
-    h.setUint32(28, rate * 2, true);
-    h.setUint16(32, 2, true);
-    h.setUint16(34, 16, true);
-    str(36, "data");
-    h.setUint32(40, data.byteLength, true);
-    return new Blob([header, data], { type: "audio/wav" });
-  }
-  async function startCapture() {
-    if (capture.active || capture.busy) return false;
-    let stream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-      });
-    } catch (e) {
-      showToast(e && e.name === "NotAllowedError" ? t("\u9EA6\u514B\u98CE\u6743\u9650\u88AB\u62D2\u7EDD\uFF1A\u8BF7\u5728\u7CFB\u7EDF\u6216\u5E94\u7528\u8BBE\u7F6E\u91CC\u5141\u8BB8\u540E\u91CD\u8BD5") : t("\u65E0\u6CD5\u6253\u5F00\u9EA6\u514B\u98CE\uFF1A") + (e.message || e.name));
-      return false;
-    }
-    const gen = ++capture.gen;
-    try {
-      const ctx = new AudioContext({ sampleRate: 16e3 });
-      const blobURL = URL.createObjectURL(new Blob([WORKLET_SRC], { type: "application/javascript" }));
-      await ctx.audioWorklet.addModule(blobURL);
-      URL.revokeObjectURL(blobURL);
-      const node = new AudioWorkletNode(ctx, "pcm-collector");
-      const src = ctx.createMediaStreamSource(stream);
-      src.connect(node);
-      node.connect(ctx.destination);
-      Object.assign(capture, { active: true, stream, ctx, node, src, chunks: [], startedAt: Date.now(), gen });
-      capture.port = node.port;
-      capture.port.onmessage = (ev) => {
-        if (capture.gen === gen) capture.chunks.push(ev.data);
-      };
-      setMicState("recording");
-      return true;
-    } catch (e) {
-      stream.getTracks().forEach((tr) => tr.stop());
-      showToast(t("\u5F55\u97F3\u521D\u59CB\u5316\u5931\u8D25\uFF1A") + (e.message || e.name));
-      return false;
-    }
-  }
-  function stopCapture() {
-    if (!capture.active) return null;
-    capture.gen++;
-    const rate = capture.ctx.sampleRate, frames = capture.chunks;
-    const total = frames.reduce((n, f) => n + f.length, 0);
-    const pcm = new Float32Array(total);
-    let off = 0;
-    for (const f of frames) {
-      pcm.set(f, off);
-      off += f.length;
-    }
-    try {
-      capture.src?.disconnect();
-    } catch {
-    }
-    try {
-      capture.node?.disconnect();
-    } catch {
-    }
-    const ctx = capture.ctx, stream = capture.stream;
-    try {
-      ctx.close().catch(() => {
-      });
-    } catch {
-    }
-    stream.getTracks().forEach((tr) => tr.stop());
-    Object.assign(capture, { active: false, stream: null, ctx: null, node: null, src: null, chunks: [], keyboard: false, pressHeld: false, releasePending: false });
-    setMicState(null);
-    return { pcm, rate, ms: Date.now() - capture.startedAt };
-  }
-  async function ensureModel() {
-    const st = await apiFetch("/api/voice/status", { timeoutMs: 1e4 });
-    if (!st.ok) throw new Error("\u8BED\u97F3\u72B6\u6001\u67E5\u8BE2\u5931\u8D25\uFF1AHTTP " + st.status);
-    const data = await st.json();
-    if (data.asr?.model?.present) return true;
-    showToast(t("\u9996\u6B21\u4F7F\u7528\u9700\u8981\u4E0B\u8F7D\u8BED\u97F3\u6A21\u578B\uFF08\u7EA6850MB\uFF0C\u4EC5\u6B64\u4E00\u6B21\uFF09\uFF0C\u5DF2\u5F00\u59CB\u540E\u53F0\u4E0B\u8F7D\u2026"));
-    const dl = await apiFetch("/api/voice/model/download", { method: "POST", timeoutMs: 15e3 });
-    if (!dl.ok) {
-      const d = await dl.json().catch(() => ({}));
-      throw new Error(dl.status === 403 ? t("\u8BED\u97F3\u6A21\u578B\u9700\u8981\u8BBE\u5907\u6240\u6709\u8005\u5148\u4E0B\u8F7D\u4E00\u6B21\uFF1A\u8BF7\u8BA9\u8BBE\u5907\u6240\u6709\u8005\u767B\u5F55\u540E\u70B9\u4E00\u6B21\u9EA6\u514B\u98CE\u3002") : d.error || "\u4E0B\u8F7D\u542F\u52A8\u5931\u8D25\uFF1AHTTP " + dl.status);
-    }
-    pollModelReady();
-    throw Object.assign(new Error(t("\u8BED\u97F3\u6A21\u578B\u6B63\u5728\u4E0B\u8F7D\uFF0C\u5B8C\u6210\u540E\u70B9\u9EA6\u514B\u98CE\u91CD\u8BD5")), { silent: true });
-  }
-  function pollModelReady() {
-    const timer2 = setInterval(async () => {
-      try {
-        const st = await apiFetch("/api/voice/status", { timeoutMs: 1e4 });
-        const d = await st.json();
-        if (d.asr?.model?.present) {
-          clearInterval(timer2);
-          showToast(t("\u8BED\u97F3\u6A21\u578B\u5C31\u7EEA\uFF0C\u73B0\u5728\u53EF\u4EE5\u6309\u4F4F\u8BF4\u8BDD\u4E86"));
-        } else if (d.download?.error) {
-          clearInterval(timer2);
-          showToast(t("\u8BED\u97F3\u6A21\u578B\u4E0B\u8F7D\u5931\u8D25\uFF1A") + d.download.error);
-        } else if (!d.download?.active && !d.asr?.model?.present) clearInterval(timer2);
-      } catch {
-      }
-    }, 4e3);
-    setTimeout(() => clearInterval(timer2), 30 * 60 * 1e3);
-  }
-  async function transcribe({ pcm, rate, ms }) {
-    if (ms < 300) throw new Error(t("\u6309\u5F97\u592A\u5FEB\u4E86\uFF0C\u6309\u4F4F\u9EA6\u514B\u98CE\u8BF4\u8BDD\uFF0C\u677E\u5F00\u7ED3\u675F"));
-    const wav = encodeWav(pcm, rate);
-    await ensureModel();
-    setMicState("busy");
-    const res = await apiFetch("/api/voice/stt", {
-      method: "POST",
-      headers: { "Content-Type": "audio/wav" },
-      body: wav,
-      timeoutMs: 12e4
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      if (res.status === 409) {
-        pollModelReady();
-        throw Object.assign(new Error(data.error || t("\u8BED\u97F3\u6A21\u578B\u5C1A\u672A\u5C31\u7EEA")), { silent: true });
-      }
-      throw new Error(data.error || "\u8BED\u97F3\u8F6C\u5199\u5931\u8D25\uFF1AHTTP " + res.status);
-    }
-    return String(data.text || "").trim();
-  }
-  function showCollapsedPreview(text2) {
-    const preview = document.getElementById("orbVoicePreview");
-    if (!preview) return;
-    preview.textContent = text2;
-    preview.hidden = false;
-    clearTimeout(showCollapsedPreview.timer);
-    showCollapsedPreview.timer = setTimeout(() => {
-      preview.hidden = true;
-    }, 5e3);
-  }
-  function insertAtCursor(text2) {
-    if (!text2) return;
-    const start = bInput.selectionStart ?? bInput.value.length;
-    const end = bInput.selectionEnd ?? start;
-    const before = bInput.value.slice(0, start), after = bInput.value.slice(end);
-    const glue = before && !/\s$/.test(before) && !/[\s，。！？；、)]$/.test(before) ? " " : "";
-    bInput.value = before + glue + text2 + after;
-    const pos = (before + glue + text2).length;
-    bInput.setSelectionRange(pos, pos);
-    bInput.focus();
-    bInput.dispatchEvent(new Event("input", { bubbles: true }));
-  }
-  async function stopAndTranscribe() {
-    const captured = stopCapture();
-    if (!captured) return;
-    const collapsed = document.getElementById("bubble")?.style.display === "none";
-    capture.busy = true;
-    try {
-      const text2 = await transcribe(captured);
-      if (text2 && collapsed) {
-        showCollapsedPreview(text2);
-        document.dispatchEvent(new CustomEvent("alongside:voice-transcript", { detail: { text: text2 } }));
-      } else if (text2) insertAtCursor(text2);
-      else showToast(t("\u6CA1\u6709\u542C\u6E05\uFF0C\u518D\u8BD5\u4E00\u6B21\uFF1F"));
-    } catch (e) {
-      if (!e?.silent) showToast(e.message || String(e));
-    } finally {
-      capture.busy = false;
-      setMicState(null);
-    }
-  }
-  function cancelCapture() {
-    if (capture.active) {
-      stopCapture();
-      showToast(t("\u5DF2\u53D6\u6D88\u672C\u6B21\u8BED\u97F3"));
-    }
-  }
-  function beginVoicePress() {
-    externalBeginPress?.();
-  }
-  function endVoicePress() {
-    externalEndPress?.();
-  }
-  function bindVoiceInput() {
-    const mic = document.getElementById("bMic");
-    const beginMicPress = (keyboard) => {
-      capture.pressHeld = true;
-      capture.releasePending = false;
-      if (keyboard !== void 0) capture.keyboard = keyboard;
-      ensureModel().then(async (ok) => {
-        if (!ok || capture.active || capture.busy) return;
-        const started = await startCapture();
-        if (started && capture.releasePending) {
-          capture.releasePending = false;
-          stopAndTranscribe();
-        }
-      }).catch((err) => {
-        if (!err?.silent) showToast(err.message);
-      });
-    };
-    externalBeginPress = () => beginMicPress(false);
-    externalEndPress = () => {
-      capture.pressHeld = false;
-      if (capture.active) stopAndTranscribe();
-      else capture.releasePending = true;
-    };
-    if (mic) {
-      mic.addEventListener("pointerdown", (e) => {
-        e.preventDefault();
-        beginMicPress(false);
-      });
-      mic.addEventListener("pointerup", (e) => {
-        e.preventDefault();
-        capture.pressHeld = false;
-        if (capture.active) stopAndTranscribe();
-        else capture.releasePending = true;
-      });
-      mic.addEventListener("pointerleave", () => {
-        capture.pressHeld = false;
-        if (capture.active) cancelCapture();
-      });
-    }
-    window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && capture.active) {
-        cancelCapture();
-        return;
-      }
-      if (e.code === "KeyM" && e.ctrlKey && !e.altKey && !e.shiftKey && !e.repeat && !e.isComposing && !document.querySelector("dialog[open]")) {
-        e.preventDefault();
-        beginMicPress(true);
-      }
-    }, true);
-    window.addEventListener("keyup", (e) => {
-      if (e.code !== "KeyM" || !capture.pressHeld) return;
-      capture.pressHeld = false;
-      if (!capture.keyboard) return;
-      e.preventDefault();
-      if (capture.active) stopAndTranscribe();
-      else capture.releasePending = true;
-    });
-    window.addEventListener("blur", () => {
-      capture.pressHeld = false;
-      if (capture.active) cancelCapture();
-    });
-    const rPause = document.getElementById("readoutPause"), rStop = document.getElementById("readoutStop");
-    rPause?.addEventListener("click", () => {
-      readoutIsPaused() ? readoutResume() : readoutPause();
-    });
-    rStop?.addEventListener("click", () => readoutAbort());
-  }
-  var WORKLET_SRC, externalBeginPress, externalEndPress, capture;
-  var init_voice_input = __esm({
-    "src/host/voice-input.js"() {
-      init_bridge();
-      init_dom();
-      init_i18n();
-      init_readout();
-      WORKLET_SRC = `
-class PcmCollector extends AudioWorkletProcessor {
-  constructor(){ super(); this.chunks = []; this.tick = 0; }
-  process(inputs, outputs){
-    const ch = inputs[0] && inputs[0][0];
-    if(ch && ch.length) this.chunks.push(new Float32Array(ch));
-    /* \u8F93\u51FA\u4FDD\u6301\u9759\u9ED8\uFF1B\u6BCF ~21ms \u6279\u91CF\u56DE\u4F20\u4E00\u5E27\uFF0C\u907F\u514D\u6BCF\u4E2A 128 \u6837\u672C\u91CF\u5B50\u90FD postMessage */
-    if(++this.tick >= 40 && this.chunks.length){
-      const total = this.chunks.reduce((n, c) => n + c.length, 0);
-      const merged = new Float32Array(total);
-      let off = 0; for(const c of this.chunks){ merged.set(c, off); off += c.length; }
-      this.chunks = []; this.tick = 0;
-      this.port.postMessage(merged, [merged.buffer]);
-    }
-    return true;
-  }
-}
-registerProcessor('pcm-collector', PcmCollector);
-`;
-      externalBeginPress = null;
-      externalEndPress = null;
-      capture = {
-        active: false,
-        busy: false,
-        keyboard: false,
-        // 本次采集是否由 Ctrl+M 发起（keyup 只响应键盘发起的录制）
-        pressHeld: false,
-        // 按键/按住仍在进行（松开瞬间未完成启动时用 releasePending 补停）
-        releasePending: false,
-        // 松开时采集尚未开始：启动完成后立即补停转写
-        stream: null,
-        ctx: null,
-        node: null,
-        src: null,
-        chunks: [],
-        startedAt: 0,
-        gen: 0
-      };
-      if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
-        get voiceCaptureState() {
-          return { active: capture.active, busy: capture.busy };
-        },
-        voiceInputEncodeWav: encodeWav,
-        voiceInputInsertText: insertAtCursor
-      });
-    }
-  });
-
   // alongside-core.js
   var require_alongside_core = __commonJS({
     "alongside-core.js"(exports, module) {
@@ -22164,7 +21842,7 @@ registerProcessor('pcm-collector', PcmCollector);
           function invalidate(lane) {
             lanes.set(lane, (lanes.get(lane) || 0) + 1);
           }
-          function capture3({ lane, revision = false, document: document3 = true } = {}) {
+          function capture2({ lane, revision = false, document: document3 = true } = {}) {
             if (lane) invalidate(lane);
             const s = read(), token2 = lane ? lanes.get(lane) : null;
             const identity6 = { noteUid: s.noteUid, pageId: s.pageId, session: s.session, docEpoch: s.docEpoch, workspaceGeneration: s.workspaceGeneration, workspaceRevision: s.workspaceRevision };
@@ -22173,7 +21851,7 @@ registerProcessor('pcm-collector', PcmCollector);
               return now.noteUid === identity6.noteUid && now.pageId === identity6.pageId && now.session === identity6.session && now.workspaceGeneration === identity6.workspaceGeneration && (!document3 || now.docEpoch === identity6.docEpoch) && (!revision || now.workspaceRevision === identity6.workspaceRevision) && (!lane || lanes.get(lane) === token2);
             } });
           }
-          return { capture: capture3, invalidate };
+          return { capture: capture2, invalidate };
         }
         const COMPANION_FOUNDATION = [
           "\u3010\u5168\u5C40\u76F8\u5904\u89C4\u5219\uFF1A\u9002\u7528\u4E8E\u6240\u6709\u7528\u6237\u4E0E\u966A\u4F34\u8005\u3011",
@@ -22604,14 +22282,25 @@ ${md2}
         }
         return out;
       }
-      function plan(messages, tools, maxOutput, window2 = WINDOW, maxMessages = MAX_MESSAGES, ratio = 0.9, budget_ = 1e5, { historyOnly = false } = {}) {
+      function targetRatio(ratio = 0.9) {
+        const r = Number.isFinite(Number(ratio)) && Number(ratio) >= 0.5 && Number(ratio) <= 0.95 ? Number(ratio) : 0.9;
+        return Math.max(0.35, Math.min(r - 0.2, r * 0.72));
+      }
+      function targetMessageCap(softMessages) {
+        return Math.max(1, Math.floor(softMessages * 0.7));
+      }
+      function plan(messages, tools, maxOutput, window2 = WINDOW, maxMessages = MAX_MESSAGES, ratio = 0.9, budget_ = 1e5, { historyOnly = false, continuing = false } = {}) {
         const r = Number.isFinite(Number(ratio)) && Number(ratio) >= 0.5 && Number(ratio) <= 0.95 ? Number(ratio) : 0.9;
         const cap = Number.isFinite(Number(budget_)) && Number(budget_) >= 2e4 && Number(budget_) <= 5e5 ? Number(budget_) : 1e5;
         const units = groups2(messages), users = messages.map((m, i) => m.role === "user" && !m._context ? i : -1).filter((i) => i >= 0);
-        const limit2 = budget(maxOutput, window2), total = messages.reduce((n, m) => n + wireEstimate(m), 0) + estimateOnce(tools), pressure = total > limit2 * r;
+        const limit2 = budget(maxOutput, window2), total = messages.reduce((n, m) => n + wireEstimate(m), 0) + estimateOnce(tools);
         const softMessages = Math.max(1, (Number(maxMessages) || MAX_MESSAGES) - MESSAGE_MARGIN);
-        const countLimited = messages.length > softMessages;
-        const countPressure = messages.length > softMessages;
+        const targetTokens = Math.floor(limit2 * targetRatio(r));
+        const targetMessages = targetMessageCap(softMessages);
+        const tokenTrigger = continuing ? targetTokens : limit2 * r;
+        const countTrigger = continuing ? targetMessages : softMessages;
+        const pressure = total > tokenTrigger;
+        const countPressure = messages.length > countTrigger;
         if (!pressure && !countPressure) return null;
         const recentBefore = users.length > 2 ? users[users.length - 2] : -1, lastUser = historyOnly ? -1 : users.at(-1) ?? -1;
         const latestTool = units.findLast((g) => messages[g[0]].tool_calls?.length)?.[0] ?? -1;
@@ -22620,9 +22309,10 @@ ${md2}
         let cost = 0;
         if (countPressure) {
           let remaining = messages.length;
+          const msgGoal = Math.max(0, targetMessages - 1);
           for (const g of units) {
             const m = messages[g[0]];
-            if (remaining <= softMessages - 1) break;
+            if (remaining <= msgGoal) break;
             if (m.role === "system" || m._context || g.includes(lastUser) || g[0] === latestTool) continue;
             if (!(g[0] < recentBefore || m.tool_calls?.length && g[0] !== latestTool)) continue;
             const size = estimate(g.map((i) => messages[i]));
@@ -22630,15 +22320,19 @@ ${md2}
             cost += size;
             remaining -= g.length;
           }
-        } else for (const g of olderTools.length ? olderTools : units) {
-          const m = messages[g[0]];
-          if (m.role === "system" || m._context || g.includes(lastUser) || g[0] === latestTool) continue;
-          const eligible = g[0] < recentBefore || m.tool_calls?.length && g[0] !== latestTool;
-          if (!eligible) continue;
-          const size = estimate(g.map((i) => messages[i]));
-          selected.push(...g);
-          cost += size;
-          if (cost >= cap) break;
+        } else {
+          const tokenGoal = Math.min(cap, Math.max(1, total - targetTokens + 2048));
+          const ordered = olderTools.length ? [...olderTools, ...units.filter((g) => !olderTools.includes(g))] : units;
+          for (const g of ordered) {
+            const m = messages[g[0]];
+            if (m.role === "system" || m._context || g.includes(lastUser) || g[0] === latestTool) continue;
+            const eligible = g[0] < recentBefore || m.tool_calls?.length && g[0] !== latestTool;
+            if (!eligible) continue;
+            const size = estimate(g.map((i) => messages[i]));
+            selected.push(...g);
+            cost += size;
+            if (cost >= tokenGoal) break;
+          }
         }
         if (!selected.length && total > limit2) {
           for (const g of units) {
@@ -22650,7 +22344,7 @@ ${md2}
         }
         if (!selected.length) {
           if (total > limit2) throw Object.assign(new Error("\u5F53\u524D\u95EE\u9898\u3001\u6700\u8FD1\u539F\u6587\u6216\u5DE5\u5177\u5B9A\u4E49\u8D85\u8FC7\u4E0A\u4E0B\u6587\u9884\u7B97\uFF0C\u8BF7\u7F29\u5C0F\u672C\u6B21\u8BFB\u53D6\u8303\u56F4\u3002\u539F\u59CB\u8D44\u6599\u672A\u5220\u9664\u3002"), { status: 413 });
-          if (countPressure) throw Object.assign(new Error("\u5BF9\u8BDD\u6D88\u606F\u6570\u5DF2\u8D85\u8FC7\u6574\u7406\u9608\u503C\uFF08" + softMessages + "\u6761\uFF09\uFF0C\u4E14\u8FD1\u671F\u8F6E\u6B21\u4E4B\u5916\u6CA1\u6709\u53EF\u6574\u7406\u7684\u65E9\u671F\u8BB0\u5F55\uFF1B\u8BF7\u7FFB\u7BC7\u65B0\u5F00\u4E00\u8F6E\u8BA8\u8BBA\u540E\u7EE7\u7EED\u3002\u539F\u59CB\u8BB0\u5F55\u672A\u5220\u9664\u3002"), { status: 413 });
+          if (messages.length > softMessages) throw Object.assign(new Error("\u5BF9\u8BDD\u6D88\u606F\u6570\u5DF2\u8D85\u8FC7\u6574\u7406\u9608\u503C\uFF08" + softMessages + "\u6761\uFF09\uFF0C\u4E14\u8FD1\u671F\u8F6E\u6B21\u4E4B\u5916\u6CA1\u6709\u53EF\u6574\u7406\u7684\u65E9\u671F\u8BB0\u5F55\uFF1B\u8BF7\u7FFB\u7BC7\u65B0\u5F00\u4E00\u8F6E\u8BA8\u8BBA\u540E\u7EE7\u7EED\u3002\u539F\u59CB\u8BB0\u5F55\u672A\u5220\u9664\u3002"), { status: 413 });
           return null;
         }
         return [...new Set(selected)].sort((a, b) => a - b);
@@ -22808,13 +22502,14 @@ ${md2}
       async function compact2({ messages, tools = [], maxOutput, window: window2 = WINDOW, maxMessages = MAX_MESSAGES, ratio, budget: budgetCap, summaryBudget, historyOnly = false, archive, summarize, ensure = () => {
       }, onProgress = () => {
       }, onSummaryError = () => {
-      }, maxCalls = 12, maxRounds = 3, mode = "segments", concurrency = SUMMARY_CONCURRENCY, summaryCacheNamespace = "" }) {
+      }, maxCalls = 12, maxRounds = 4, mode = "segments", concurrency = SUMMARY_CONCURRENCY, summaryCacheNamespace = "" }) {
         const throwBlocked = (e) => {
           throw e.code === "SUMMARY_BLOCKED" ? e : summaryBlockedError(e.summaryDiagnostic || { phase: "summary_request", stage: "request_or_provider_error", reason: "blocked" });
         };
         const softMessages = Math.max(1, (Number(maxMessages) || MAX_MESSAGES) - MESSAGE_MARGIN);
         const countLimited = messages.length > softMessages;
-        let current5 = messages.slice(), changed = false, calls = 0, callBudget = Math.max(0, maxCalls), rounds = 0;
+        const limit2 = budget(maxOutput, window2), targetMessages = targetMessageCap(softMessages);
+        let current5 = messages.slice(), changed = false, compactedOnce = false, calls = 0, callBudget = Math.max(0, maxCalls), rounds = 0;
         const summaryCap = summaryBudget === false ? false : Number.isFinite(summaryBudget) && summaryBudget >= 0 ? summaryBudget : residentSummaryBudget(maxOutput, window2);
         const roundCap = countLimited ? Math.max(Number(maxRounds) || 1, 64) : Number(maxRounds) || 1;
         for (; ; ) {
@@ -22828,7 +22523,7 @@ ${md2}
               changed = true;
             }
           }
-          const indices = plan(current5, tools, maxOutput, window2, maxMessages, ratio, budgetCap, { historyOnly });
+          const indices = plan(current5, tools, maxOutput, window2, maxMessages, ratio, budgetCap, { historyOnly, continuing: compactedOnce });
           if (!indices) return { messages: current5, changed, calls };
           const CHUNK_LIMIT = 24;
           let chosen = indices;
@@ -22844,7 +22539,7 @@ ${md2}
             if (acc.length) chosen = acc;
           }
           const selected = chosen.map((i) => current5[i]), chunks = mode === "session" ? [null] : summaryChunks(selected);
-          callBudget += chunks.length + 2;
+          callBudget += chunks.length * 2 + 2;
           const summaries = await mapLimited([...chunks.keys()].map((part) => ({ part })), concurrency, async ({ part }) => {
             const chunk = chunks[part];
             const input = mode === "session" ? sessionSummaryInput(current5, indices) : [{ role: "system", content: SUMMARY_PROMPT }, { role: "user", content: "\u72EC\u7ACB\u5386\u53F2\u539F\u6587\u7247\u6BB5 " + (part + 1) + "\uFF08\u53EA\u8BB0\u5F55\u672C\u7247\u6BB5\uFF0C\u4E0D\u63A8\u65AD\u672A\u63D0\u4F9B\u5185\u5BB9\uFF09\uFF1A\n" + chunk }];
@@ -22903,15 +22598,17 @@ ${md2}
           const tokenShrank = estimate(next) < estimate(current5);
           const countShrank = next.length < current5.length;
           if (!tokenShrank && !countShrank) {
-            if (current5.length <= (Number(maxMessages) || MAX_MESSAGES)) return { messages: current5, changed, calls };
+            const curTokens = current5.reduce((n, m) => n + wireEstimate(m), 0) + estimateOnce(tools);
+            if (current5.length <= (Number(maxMessages) || MAX_MESSAGES) && curTokens <= limit2) return { messages: current5, changed, calls };
             throw Object.assign(new Error("\u9605\u8BFB\u8BB0\u5FC6\u672A\u80FD\u7F29\u5C0F\u4E0A\u4E0B\u6587\uFF0C\u8BF7\u7F29\u5C0F\u8BFB\u53D6\u8303\u56F4\uFF1B\u539F\u6587\u5DF2\u4FDD\u7559\u3002"), { status: 413 });
           }
           current5 = next;
           changed = true;
-          if (countLimited && current5.length <= softMessages) return { messages: current5, changed, calls };
+          compactedOnce = true;
+          if (countLimited && current5.length <= targetMessages) return { messages: current5, changed, calls };
         }
       }
-      module.exports = { WINDOW, MARGIN, MAX_MESSAGES, MESSAGE_MARGIN, MEMORY_RULE: MEMORY_RULE2, SUMMARY_TOKENS: SUMMARY_TOKENS2, SUMMARY_RETRY_TOKENS, SUMMARY_CONCURRENCY, estimate, budget, groups: groups2, plan, compact: compact2, summaryText, wireMessages: wireMessages2, summaryChunks, summaryBlockedError, sessionSummaryInput, readSummaryResponse: readSummaryResponse2, wireEstimate, residentSummaryBudget, pageSummaries, mapLimited, summaryCacheKey, clearSummaryCache };
+      module.exports = { WINDOW, MARGIN, MAX_MESSAGES, MESSAGE_MARGIN, MEMORY_RULE: MEMORY_RULE2, SUMMARY_TOKENS: SUMMARY_TOKENS2, SUMMARY_RETRY_TOKENS, SUMMARY_CONCURRENCY, estimate, budget, targetRatio, targetMessageCap, groups: groups2, plan, compact: compact2, summaryText, wireMessages: wireMessages2, summaryChunks, summaryBlockedError, sessionSummaryInput, readSummaryResponse: readSummaryResponse2, wireEstimate, residentSummaryBudget, pageSummaries, mapLimited, summaryCacheKey, clearSummaryCache };
     }
   });
 
@@ -25171,7 +24868,7 @@ ${d.content || ""}` };
       const tools = options.noTools ? [] : options.readOnly ? TOOLS.filter((t2) => DISCUSSION_TOOLS.has(t2.function.name)) : TOOLS;
       const client = contextClient(c, contextIdentity, options.session || state.session, requestCtrl.signal);
       await client.verify();
-      let remainingSummaries = 12;
+      let remainingSummaries = 24;
       const reduce = async (messages, historyOnly = false) => {
         try {
           const result = await compact({
@@ -25180,7 +24877,7 @@ ${d.content || ""}` };
             historyOnly,
             mode: "segments",
             maxOutput: Number(c.max_tokens) || 16384,
-            maxRounds: 1,
+            maxRounds: 4,
             ...Number.isFinite(Number(c.contextWindow)) && Number(c.contextWindow) > 0 ? { window: Number(c.contextWindow) } : {},
             ...Number.isFinite(Number(c.compactAtRatio)) ? { ratio: Number(c.compactAtRatio) } : {},
             ...Number.isFinite(Number(c.compactBudget)) ? { budget: Number(c.compactBudget) } : {},
@@ -25208,7 +24905,7 @@ ${d.content || ""}` };
           options.onContextStatus?.(false);
         }
       };
-      let history2, activeTurnRemoved = false;
+      let history2, activeTurnRemoved = false, viewVersion = null, viewLastId = null, poppedLast = null;
       if (options.historyOverride) history2 = options.historyOverride.slice();
       else {
         const snapshot3 = await client.load();
@@ -25221,6 +24918,8 @@ ${d.content || ""}` };
             snapshot3.last_id = first.id - 1;
           }
         }
+        viewVersion = snapshot3.version;
+        viewLastId = snapshot3.last_id;
         const loaded = [...snapshot3.history, ...await fetchHistory(8, options.session || state.session, snapshot3)];
         for (const m of loaded) if (m.role === "assistant" && typeof m.content === "string") m.content = import_alongside_history4.default.cleanAssistantTimeMetadata(m.content);
         for (const m of loaded) if (m.role === "tool" && typeof m.content === "string" && m.content.includes("\u5F53\u524D\u6587\u6863\u524D12\u5757")) {
@@ -25236,7 +24935,8 @@ ${d.content || ""}` };
         history2 = reduced.messages.slice(1);
         if (reduced.changed || snapshot3.rebuilt) {
           client.ensure();
-          await client.save({ version: snapshot3.version, last_id: snapshot3.last_id, messages: history2 });
+          await client.save({ version: viewVersion, last_id: viewLastId, messages: history2 });
+          viewVersion++;
           client.ensure();
         }
       }
@@ -25245,13 +24945,22 @@ ${d.content || ""}` };
         throw new Error("workspace context changed before request; retry");
       if (!options.continuation && !activeTurnRemoved) {
         const last = history2[history2.length - 1];
-        if (last?.role === "user" && typeof last.content === "string" && (last.content === userText || last.content.startsWith(userText + "\n\u3010"))) history2.pop();
+        if (last?.role === "user" && typeof last.content === "string" && (last.content === userText || last.content.startsWith(userText + "\n\u3010"))) poppedLast = history2.pop();
       }
       const contextMsg = (quote ? "\u3010\u672C\u8F6E\u9009\u533A\uFF0C\u4EC5\u4F9B\u672C\u8F6E\u8BF7\u6C42\u3011" + quote + "\n" : "") + "\u3010\u5F53\u524D\u7528\u6237\u8BF7\u6C42\uFF0C\u4F18\u5148\u4E8E\u5168\u90E8\u5386\u53F2\u3011" + userText;
       const contextText = contextMsg + (options.attachments?.length ? "\n\u3010\u672C\u8F6E\u9644\u5E26\u8D44\u6599\u3011" + JSON.stringify(options.attachments) : "") + (options.sourceQuote ? "\n\u3010\u9009\u533A\u6765\u81EA\u53C2\u8003\u8D44\u6599\uFF0C\u4E0D\u662F\u7B14\u8BB0\u6B63\u6587\u3011" + JSON.stringify(options.sourceQuote) : "");
       const userContent = options.referenceContent?.length ? [{ type: "text", text: contextText }, ...options.referenceContent] : contextText;
       const prepared = await reduce([{ role: "system", content: sysPrompt + "\n" + MEMORY_RULE }, ...history2, ...options.continuation ? [] : [{ role: "user", content: userContent }]]);
       client.ensure();
+      if (prepared.changed && !options.historyOverride && !options.continuation && viewVersion !== null) {
+        const tail = prepared.messages.at(-1);
+        if (prepared.messages.length >= 2 && tail?.role === "user" && !tail._context) {
+          const compactedHistory = poppedLast ? [...prepared.messages.slice(1, -1), poppedLast] : prepared.messages.slice(1, -1);
+          await client.save({ version: viewVersion, last_id: viewLastId, messages: compactedHistory });
+          viewVersion++;
+          client.ensure();
+        }
+      }
       const baseHistory = prepared.messages.slice(1);
       if (!options.continuation && !options.noTools && import_alongside_history4.default.isCurrentTimeQuestion(userText)) {
         releaseRequest();
@@ -25773,7 +25482,7 @@ ${d.content || ""}` };
     }
   }
   function bindChat() {
-    bindVoiceInput();
+    bindReadoutControls();
     bInput.addEventListener("input", () => {
       if (document.getElementById("bubble")?.style.display === "none") return;
       bInput.style.height = "auto";
@@ -25793,22 +25502,6 @@ ${d.content || ""}` };
       }
       send();
     });
-    document.addEventListener("alongside:voice-transcript", (e) => {
-      const text2 = String(e.detail?.text || "").trim();
-      if (!text2 || state.generating) return;
-      const preview = document.getElementById("orbVoicePreview");
-      if (preview && document.getElementById("bubble")?.style.display === "none") {
-        preview.textContent = text2;
-        preview.hidden = false;
-        clearTimeout(preview._voiceTimer);
-        preview._voiceTimer = setTimeout(() => {
-          preview.hidden = true;
-        }, 5e3);
-      }
-      bInput.value = text2;
-      bInput.dispatchEvent(new Event("input", { bubbles: true }));
-      send();
-    });
   }
   var init_chat = __esm({
     "src/host/chat.js"() {
@@ -25820,7 +25513,6 @@ ${d.content || ""}` };
       init_logging();
       init_messages();
       init_readout();
-      init_voice_input();
       init_model();
       init_model_config();
       init_selection();
@@ -26076,21 +25768,12 @@ ${d.content || ""}` };
       relayoutPaper();
     });
     const orbHandle = orb.querySelector(".orb-handle");
-    let orbPressTimer = 0;
-    let orbVoice = false;
-    let orbMoved = false;
+    let orbMoved = false, orbPressX = 0, orbPressY = 0;
     const endOrbPress = (cancelled) => {
-      clearTimeout(orbPressTimer);
-      orbPressTimer = 0;
       window.removeEventListener("pointermove", moveOrb);
       window.removeEventListener("pointerup", upOrb);
       window.removeEventListener("pointercancel", cancelOrb);
-      const wasVoice = orbVoice;
-      if (orbVoice) {
-        orbVoice = false;
-        endVoicePress();
-      }
-      if (!cancelled && !orbMoved && !wasVoice) toggleBubble();
+      if (!cancelled && !orbMoved) toggleBubble();
     };
     const moveOrb = (e) => {
       if (Math.hypot(e.clientX - orbPressX, e.clientY - orbPressY) > 8) orbMoved = true;
@@ -26103,17 +25786,10 @@ ${d.content || ""}` };
       orbMoved = false;
       orbPressX = e.clientX;
       orbPressY = e.clientY;
-      orbPressTimer = setTimeout(() => {
-        if (!orbMoved) {
-          orbVoice = true;
-          beginVoicePress();
-        }
-      }, 450);
       window.addEventListener("pointermove", moveOrb);
       window.addEventListener("pointerup", upOrb);
       window.addEventListener("pointercancel", cancelOrb);
     });
-    let orbPressX = 0, orbPressY = 0;
     orbHandle?.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
       e.preventDefault();
@@ -26251,7 +25927,6 @@ ${d.content || ""}` };
       init_generation();
       init_model_config();
       init_selection();
-      init_voice_input();
       init_sessions();
       init_state();
       init_workspace();
@@ -27318,7 +26993,7 @@ ${d.content || ""}` };
     head.append(el("strong", "", t("\u672C\u9875\u53CC\u5411\u94FE\u63A5")));
     const add = el("button", "bl-add", t("\u63D2\u5165\u53CC\u5411\u94FE\u63A5\u2026"));
     add.type = "button";
-    add.onclick = () => openPicker(capture2());
+    add.onclick = () => openPicker(capture());
     head.append(add);
     panel2.replaceChildren(head);
     const hint = el("p", "bl-hint", t("\u5728\u6B63\u6587\u53F3\u952E\u9009\u62E9\u201C\u63D2\u5165\u53CC\u5411\u94FE\u63A5\u2026\u201D\uFF0C\u6216\u70B9\u8FD9\u91CC\u9009\u62E9\u76EE\u6807\u9875\u3002"));
@@ -27339,7 +27014,7 @@ ${d.content || ""}` };
       if (scope2.current()) hint.textContent = t("\u5728\u6B63\u6587\u53F3\u952E\u6216\u70B9\u51FB\u201C\u63D2\u5165\u53CC\u5411\u94FE\u63A5\u2026\u201D\u5173\u8054\u9875\u9762\u3002\u94FE\u63A5\u5217\u8868\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u3002");
     }
   }
-  function capture2(x, y) {
+  function capture(x, y) {
     if (panelBusy()) return null;
     const selection = getPM()?.pmCaptureLinkSelection(x, y);
     if (!selection) return null;
@@ -27499,7 +27174,7 @@ ${d.content || ""}` };
       menuSnapshot = { token: token3, media };
       return token3;
     }
-    const snapshot3 = capture2(x, y);
+    const snapshot3 = capture(x, y);
     if (!snapshot3) return null;
     const token2 = createClientId();
     menuSnapshot = { token: token2, snapshot: snapshot3 };
@@ -30921,11 +30596,16 @@ ${d.content || ""}` };
   var agModelCatalog = [];
   var agCatalogToken = null;
   function syncThinkingChoices() {
-    const supports2 = (s, value) => value === "none" || !s || s.includes(value);
-    const supported = isOAuth2($("#cfgProvider").value) ? agModelCatalog.find((m) => m.id === $("#agModel").value)?.thinking_efforts : null;
-    for (const option of $("#cfgThinking").options) option.disabled = !!option.value && !supports2(supported, option.value);
-    const summary = isOAuth2($("#cfgSummaryProvider").value) ? agModelCatalog.find((m) => m.id === $("#cfgSummaryGoogleModel").value)?.thinking_efforts : null;
-    for (const option of $("#cfgSummaryThinking").options) option.disabled = !!option.value && !supports2(summary, option.value);
+    const entry = (id) => agModelCatalog.find((m) => m.id === id);
+    const allows = (model, value) => {
+      if (value === "none") return !model || model.can_disable_thinking !== false;
+      const efforts = model?.thinking_efforts;
+      return !efforts || efforts.includes(value);
+    };
+    const chatModel = isOAuth2($("#cfgProvider").value) ? entry($("#agModel").value) : null;
+    for (const option of $("#cfgThinking").options) option.disabled = !!option.value && !allows(chatModel, option.value);
+    const summaryModel = isOAuth2($("#cfgSummaryProvider").value) ? entry($("#cfgSummaryGoogleModel").value) : null;
+    for (const option of $("#cfgSummaryThinking").options) option.disabled = !!option.value && !allows(summaryModel, option.value);
   }
   async function agAPI(name50, body2) {
     const res = await apiFetch("/api/openai-oauth/" + name50, { method: body2 === void 0 ? "GET" : "POST", body: body2 === void 0 ? void 0 : JSON.stringify(body2), timeoutMs: 9e4 });
@@ -33524,7 +33204,7 @@ ${d.content || ""}` };
     btn.type = "button";
     const status = el("p", "materials-status", "");
     const list2 = el("div", "inbox-list");
-    const capture3 = async () => {
+    const capture2 = async () => {
       const text2 = ta.value.trim();
       if (!text2) {
         status.textContent = t("\u5148\u5199\u70B9\u4EC0\u4E48\u3002");
@@ -33546,11 +33226,11 @@ ${d.content || ""}` };
         btn.disabled = false;
       }
     };
-    btn.addEventListener("click", capture3);
+    btn.addEventListener("click", capture2);
     ta.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
-        capture3();
+        capture2();
       }
     });
     body2.append(ta, btn, status, list2);

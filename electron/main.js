@@ -200,14 +200,6 @@ async function boot(){
     }catch(e){ /* 对话框不可用时按 Electron 默认行为 */ }
   });
 
-  /* 按住说话需要麦克风：仅放行纯音频采集（voice-input.js 的 getUserMedia 只带 audio；
-     H8 防御纵深：video/屏幕等其余面保持默认拒绝）。Electron 44 的媒体类型在
-     第 4 参 details.mediaTypes（'audio'|'video' 数组），缺失按拒绝处理。 */
-  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback, details) => {
-    callback(permission === 'media' && Array.isArray(details && details.mediaTypes)
-      && details.mediaTypes.length === 1 && details.mediaTypes[0] === 'audio');
-  });
-
   setupTray();
   await createWindow();
 }

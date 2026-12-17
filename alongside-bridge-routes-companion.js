@@ -43,7 +43,7 @@ const oauthRoutes=[
   ['POST','login',({USER})=>antigravity.start(USER)],
   ['POST','complete',async({USER,req})=>antigravity.finish(USER,JSON.parse(await readBody(req,16384)).callback)],
   ['POST','logout',({USER})=>antigravity.logout(USER)],
-  ['GET','models',async({USER,u})=>{const models=await antigravity.models(USER,{force:u.searchParams.get('refresh')==='1'});return {models:models.map(m=>({id:m.id,name:m.name,thinking_efforts:thinkingEfforts(models,m)}))};}],
+  ['GET','models',async({USER,u})=>{const models=await antigravity.models(USER,{force:u.searchParams.get('refresh')==='1'});return {models:models.map(m=>({id:m.id,name:m.name,thinking_efforts:thinkingEfforts(models,m),can_disable_thinking:m.can_disable_thinking!==false}))};}],
 ];
 for(const [method,name,handler] of oauthRoutes)for(const prefix of ['/api/openai-oauth/','/api/antigravity/'])route(method,prefix+name,async ctx=>{
   ctx.res.setHeader('Cache-Control','no-store');

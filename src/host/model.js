@@ -67,10 +67,10 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   const tools=options.noTools?[]:options.readOnly?TOOLS.filter(t=>DISCUSSION_TOOLS.has(t.function.name)):TOOLS;
   const client=contextClient(c,contextIdentity,options.session||state.session,requestCtrl.signal);
   await client.verify();
-  let remainingSummaries=12;
+  let remainingSummaries=24;
   const reduce=async (messages,historyOnly=false)=>{
     try{
-      const result=await compact({messages,tools,historyOnly,mode:'segments',maxOutput:Number(c.max_tokens)||16384,maxRounds:1,...(Number.isFinite(Number(c.contextWindow))&&Number(c.contextWindow)>0?{window:Number(c.contextWindow)}:{}),...(Number.isFinite(Number(c.compactAtRatio))?{ratio:Number(c.compactAtRatio)}:{}),...(Number.isFinite(Number(c.compactBudget))?{budget:Number(c.compactBudget)}:{}),...client,maxCalls:remainingSummaries,
+      const result=await compact({messages,tools,historyOnly,mode:'segments',maxOutput:Number(c.max_tokens)||16384,maxRounds:4,...(Number.isFinite(Number(c.contextWindow))&&Number(c.contextWindow)>0?{window:Number(c.contextWindow)}:{}),...(Number.isFinite(Number(c.compactAtRatio))?{ratio:Number(c.compactAtRatio)}:{}),...(Number.isFinite(Number(c.compactBudget))?{budget:Number(c.compactBudget)}:{}),...client,maxCalls:remainingSummaries,
         summaryCacheNamespace:client.summaryCacheNamespace(),
         summarize:async(input,settings)=>{
           remainingSummaries--;summaryModel=compressionConfig(c).model;
@@ -85,7 +85,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     }
     finally{options.onContextStatus?.(false);}
   };
-  let history,activeTurnRemoved=false;
+  let history,activeTurnRemoved=false,viewVersion=null,viewLastId=null,poppedLast=null;
   if(options.historyOverride)history=options.historyOverride.slice();
   else{
     const snapshot=await client.load();client.ensure();
@@ -100,6 +100,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
         snapshot.last_id=first.id-1;
       }
     }
+    viewVersion=snapshot.version;viewLastId=snapshot.last_id;
     const loaded=[...snapshot.history,...await fetchHistory(8,options.session||state.session,snapshot)];
     for(const m of loaded)if(m.role==='assistant'&&typeof m.content==='string')m.content=historyProjection.cleanAssistantTimeMetadata(m.content);
     // Cached tool errors must not revive block indices from an earlier document epoch.
@@ -109,14 +110,14 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     }
     const reduced=await reduce([{role:'system',content:sysPrompt+'\n'+MEMORY_RULE},...loaded],true);
     history=reduced.messages.slice(1);
-    if(reduced.changed||snapshot.rebuilt){client.ensure();await client.save({version:snapshot.version,last_id:snapshot.last_id,messages:history});client.ensure();}
+    if(reduced.changed||snapshot.rebuilt){client.ensure();await client.save({version:viewVersion,last_id:viewLastId,messages:history});viewVersion++;client.ensure();}
   }
   requestCtrl.signal.throwIfAborted();
   if(!contextIdentity.current())
     throw new Error("workspace context changed before request; retry");
   if(!options.continuation&&!activeTurnRemoved){
     const last = history[history.length - 1];
-    if(last?.role === "user" && typeof last.content==='string' && (last.content === userText || last.content.startsWith(userText+'\n【'))) history.pop();
+    if(last?.role === "user" && typeof last.content==='string' && (last.content === userText || last.content.startsWith(userText+'\n【'))) poppedLast = history.pop();
   }
   const contextMsg = (quote ? "【本轮选区，仅供本轮请求】" + quote + "\n" : "") + "【当前用户请求，优先于全部历史】" + userText;
   const contextText=contextMsg+(options.attachments?.length?'\n【本轮附带资料】'+JSON.stringify(options.attachments):'')+(options.sourceQuote?'\n【选区来自参考资料，不是笔记正文】'+JSON.stringify(options.sourceQuote):'');
@@ -127,6 +128,15 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
      返回给调用方，由初始 handleToolCalls 继承为 toolHistory 起点。 */
   const prepared=await reduce([{role:'system',content:sysPrompt+'\n'+MEMORY_RULE},...history,...(options.continuation?[]:[{role:'user',content:userContent}])]);
   client.ensure();
+  if(prepared.changed&&!options.historyOverride&&!options.continuation&&viewVersion!==null){
+    const tail=prepared.messages.at(-1);
+    if(prepared.messages.length>=2&&tail?.role==='user'&&!tail._context){
+      const compactedHistory=poppedLast?[...prepared.messages.slice(1,-1),poppedLast]:prepared.messages.slice(1,-1);
+      await client.save({version:viewVersion,last_id:viewLastId,messages:compactedHistory});
+      viewVersion++;
+      client.ensure();
+    }
+  }
   const baseHistory=prepared.messages.slice(1);
   // Exact-time requests deterministically enter the ordinary audited tool loop.
   // No provider-specific tool_choice support or guessed model arithmetic needed.

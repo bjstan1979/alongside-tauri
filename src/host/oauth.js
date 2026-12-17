@@ -12,13 +12,19 @@ const isOAuth=provider=>provider==='openai-oauth'||provider==='antigravity';
 let agEpoch=0, agPoll=null, agAccount=null, agModelCatalog=[], agCatalogToken=null;
 
 function syncThinkingChoices(){
-  /* 'none' = 明确关闭思考，与具体模型的思考等级无关（压缩模型专用），
-     不能因为模型的 thinking_efforts 不含它就被禁用。 */
-  const supports=(s,value)=>value==='none'||!s||s.includes(value);
-  const supported=isOAuth($("#cfgProvider").value)?agModelCatalog.find(m=>m.id===$("#agModel").value)?.thinking_efforts:null;
-  for(const option of $("#cfgThinking").options)option.disabled=!!option.value&&!supports(supported,option.value);
-  const summary=isOAuth($('#cfgSummaryProvider').value)?agModelCatalog.find(m=>m.id===$('#cfgSummaryGoogleModel').value)?.thinking_efforts:null;
-  for(const option of $('#cfgSummaryThinking').options)option.disabled=!!option.value&&!supports(summary,option.value);
+  /* 'none'（关闭思考）取决于模型本身：目录里 can_disable_thinking=false 的模型
+     （thinkingLevelMap.off 为 null，如 gpt-6.1-sol）不能关，选中会明确报错，
+     所以这里直接禁用，别让人选了才失败。 */
+  const entry=id=>agModelCatalog.find(m=>m.id===id);
+  const allows=(model,value)=>{
+    if(value==='none')return !model||model.can_disable_thinking!==false;
+    const efforts=model?.thinking_efforts;
+    return !efforts||efforts.includes(value);
+  };
+  const chatModel=isOAuth($("#cfgProvider").value)?entry($("#agModel").value):null;
+  for(const option of $("#cfgThinking").options)option.disabled=!!option.value&&!allows(chatModel,option.value);
+  const summaryModel=isOAuth($('#cfgSummaryProvider').value)?entry($('#cfgSummaryGoogleModel').value):null;
+  for(const option of $('#cfgSummaryThinking').options)option.disabled=!!option.value&&!allows(summaryModel,option.value);
 }
 
 async function agAPI(name, body){

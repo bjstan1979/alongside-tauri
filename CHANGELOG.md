@@ -3,6 +3,32 @@
 格式参考 Keep a Changelog；版本号语义化。条目按用户可感知的变化组织，
 工程细节见对应 git 提交与 docs/。
 
+## [1.6.9] — 2026-11-07
+
+### 修复
+
+- **ChatGPT OAuth 模型的「关闭思考」从未生效**：1.6.7 加的 `reasoning_effort:'none'
+  在 OAuth 路径上会直接抛「无效的思考等级」，随后又读错字段（`effortMap.off`
+  而目录里是独立的 `off`），所以选了也没用。现在按目录的 `thinkingLevelMap.off` 判定：
+  - `gpt-6-luna`、`gpt-6-sol`、`gpt-6.1-terra`、`gpt-5.5`、`gpt-5.6-luna` 等
+    （`off: "none"`）**支持**关闭，发 `reasoning:{effort:'none'}`
+  - `gpt-6.1-sol`、`gpt-5.5-pro`、`gpt-5-pro`、`o1/o3` 系列（`off: null`）
+    **不支持**，现在明确报「当前模型不支持关闭思考」，不再静默忽略
+  - 非推理模型（`gpt-4o` 等）本来就不思考：当作既成事实，不报错也不发字段
+- 目录与 `/api/openai-oauth/models` 新增 `can_disable_thinking`，设置界面据此**禁用**
+  不支持该选项的模型，避免选了才失败。
+- 回答具体问题：**`gpt-6-luna` 支持关闭思考**（`off: "none"`）；不支持的是
+  `gpt-6.1-sol` / `gpt-5.5-pro` 这类 `off: null` 的型号。
+
+### 验证边界
+
+- 单测覆盖：支持关闭的型号发出 `effort:'none'`、不支持的型号明确报错、
+  非推理型号不报错也不发字段、`can_disable_thinking` 与目录一致。
+- `node --test test/unit/*.test.js` 599 项全通过；`browser/chat:compression-picker`、
+  `browser/data` 通过；eslint 0 error。界面实测：`gpt-5.5` 可关闭、
+  `gpt-5.5-pro` 该选项被禁用。
+- 未验证：真实 ChatGPT 账号对 `effort:'none'` 的实际行为（需你的账号）。
+
 ## [1.6.8] — 2026-11-07
 
 ### 修复

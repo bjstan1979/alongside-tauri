@@ -91,7 +91,7 @@ export const EN = {
   "已回复": "Replied",
   "进行中": "In progress",
   "对话页": "Page",
-  // ---- 语音输入与播报（voice-input.js / readout.js / settings） ----
+  // ---- 语音播报（readout.js / settings） ----
   "按住说话": "Hold to talk",
   "按住说话（Ctrl+M）": "Hold to talk (Ctrl+M)",
   "正在朗读": "Reading aloud",
@@ -472,7 +472,7 @@ export const EN = {
   "打印 / 存为 PDF": "Print / save as PDF",
   "打开 Reddit 登录": "Open Reddit login",
   "打开对话": "Open conversation",
-  "点击打开对话，按住说话": "Click to open; hold to talk",
+  "点击打开对话": "Click to open chat",
   "拖动位置": "Drag to move",
   "拖动收起的对话框": "Drag collapsed conversation",
   "执行方式": "Execution mode",

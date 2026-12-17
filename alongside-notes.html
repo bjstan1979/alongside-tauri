@@ -187,13 +187,12 @@
   </section>
   <button type="button" id="workspaceDivider" class="workspace-divider" aria-label="调整正文和对话宽度" data-i18n-aria="调整正文和对话宽度" title="拖动调整正文和对话宽度" data-i18n-title="拖动调整正文和对话宽度"></button>
 
-<!-- 悬浮气泡：收起时可拖动 handler 移位，按住主体说话，点击展开 -->
-<div class="orb" id="orb" title="点击打开对话，按住说话" data-i18n-title="点击打开对话，按住说话" role="button" tabindex="0" aria-label="点击打开对话，按住说话" data-i18n-aria="点击打开对话，按住说话">
+<!-- 悬浮气泡：收起时可拖动 handler 移位，点击展开 -->
+<div class="orb" id="orb" title="点击打开对话" data-i18n-title="点击打开对话" role="button" tabindex="0" aria-label="点击打开对话" data-i18n-aria="点击打开对话">
   <svg class="conversation-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7l-5 3v-3a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z"/><path d="M8 9h8M8 13h5"/></svg>
   <span class="new-dot"></span>
   <span class="orb-tip" data-i18n="打开对话">打开对话</span>
   <span class="orb-handle" title="拖动位置" data-i18n-title="拖动位置" aria-label="拖动收起的对话框" data-i18n-aria="拖动收起的对话框"></span>
-  <span class="orb-voice-preview" id="orbVoicePreview" role="status" aria-live="polite" hidden></span>
 </div>
 
 <div class="bubble" id="bubble">
@@ -222,7 +221,6 @@
   <div id="readoutBar" role="status" hidden><i class="ph ph-speaker-high" aria-hidden="true"></i><span id="readoutText" data-i18n="正在朗读">正在朗读</span><button class="icon-btn" id="readoutPause" title="暂停朗读" data-i18n-title="暂停朗读" aria-label="暂停朗读" data-i18n-aria="暂停朗读"><i class="ph ph-pause" aria-hidden="true"></i></button><button class="icon-btn" id="readoutStop" title="停止朗读" data-i18n-title="停止朗读" aria-label="停止朗读" data-i18n-aria="停止朗读"><i class="ph ph-stop" aria-hidden="true"></i></button></div>
   <div class="b-inputrow">
     <button class="icon-btn attach-btn" id="attachBtn" title="添加图片、MD、EPUB 或 PDF；发送时相关内容会交给模型" data-i18n-title="添加图片、MD、EPUB 或 PDF；发送时相关内容会交给模型" aria-label="添加参考资料" data-i18n-aria="添加参考资料"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m8 13 7-7a3 3 0 0 1 4 4l-9 9a5 5 0 0 1-7-7L13 2m-7 13 8-8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <button class="icon-btn b-mic" id="bMic" title="按住说话（Ctrl+M）" data-i18n-title="按住说话（Ctrl+M）" aria-label="按住说话" data-i18n-aria="按住说话"><i class="ph ph-microphone" aria-hidden="true"></i></button>
     <textarea id="bInput" rows="1" aria-label="给助手留言" data-i18n-aria="给助手留言" placeholder="说一句，或者继续写你的" data-i18n-placeholder="说一句，或者继续写你的"></textarea>
     <button class="b-send" id="bSend" title="发送" data-i18n-title="发送" aria-label="发送" data-i18n-aria="发送"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i></button>
   </div>
