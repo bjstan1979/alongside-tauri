@@ -1873,7 +1873,7 @@ ul.note-list.mm ul {
 .sel-btn:hover {
   border-color: var(--accent-line);
 }
-#pmHost:has(.bn-select) {
+#pmHost:has(.bn-select, .bn-toolbar-select) {
   position: relative;
   z-index: 41;
 }

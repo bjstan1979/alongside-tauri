@@ -632,9 +632,20 @@ const api = {
     const plain = c => blockSourceText(c);
     const parts = [];
     let buf = [];
+    /* BlockNote 0.58+ 的 blocksToMarkdownLossy 会把 [[标题]] 转义成 \[\[标题\]\]；
+       仅在非围栏代码块中还原成对转义，保留手写转义（\\\[\[）与代码块原样。 */
+    const unescapeWikiLinks = md => {
+      let fenced = null;
+      return String(md || "").split("\n").map(line => {
+        const f = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+        if (f) { if (!fenced) fenced = f[1]; else if (f[1][0] === fenced[0] && f[1].length >= fenced.length) fenced = null; return line; }
+        if (fenced) return line;
+        return line.replace(/(?<!\\)\\\[\\\[([^\]\n]+?)\\\]\\\]/g, (_, inner) => "[[" + inner.replace(/\\\|/g, "|") + "]]");
+      }).join("\n");
+    };
     const flush = () => {
       if(!buf.length) return;
-      try{ parts.push(fn.call(editor, buf).trim()); }
+      try{ parts.push(unescapeWikiLinks(fn.call(editor, buf).trim())); }
       catch(e){
         // Never report a complete export after silently dropping a batch.
         parts.push(buf.map(plain).filter(Boolean).join("\n\n"));

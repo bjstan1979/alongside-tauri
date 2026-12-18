@@ -68,6 +68,7 @@ span[data-background-color="purple"] { background-color: color-mix(in srgb, #aa9
 .bn-suggestion-menu,
 .bn-formatting-toolbar,
 .bn-formatting-toolbar .bn-select,
+.bn-toolbar-select,
 .bn-drag-handle-menu,
 .bn-color-picker-dropdown {
   /* !important：运行时注入的 mantine 样式在级联中位于 <link> 之后，同特异性会压过本规则 */

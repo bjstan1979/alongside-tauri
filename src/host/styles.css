@@ -664,7 +664,7 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
 .sel-btn:hover{ border-color: var(--accent-line); }
 /* pmHost 的位移 transform 形成层叠上下文；块类型菜单打开时抬高整个编辑器，
    否则宿主的选区讨论按钮会盖住菜单选项，即使菜单本身 z-index 更高。 */
-#pmHost:has(.bn-select){position:relative;z-index:41;}
+#pmHost:has(.bn-select, .bn-toolbar-select){position:relative;z-index:41;}
 @keyframes popIn{ from{ opacity:0; transform: translateY(4px) scale(.96);} to{ opacity:1; } }
 
 .toast{

@@ -159,7 +159,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
   console.log('PASS: nested children and formatted lists persist through save and reload');
   for(const [name,type]of [['Bullet List','bulletListItem'],['Numbered List','numberedListItem']]){
    await select(1);await page.locator('.bn-formatting-toolbar button').first().click();
-   await page.locator('.bn-select').getByRole('menuitem',{name,exact:true}).click();
+   await page.locator('.bn-select, .bn-toolbar-select').getByRole('menuitem',{name,exact:true}).click();
    assert.equal((await doc())[1].type,type);
    assert.deepEqual((await doc())[1].content,original[1].content);
   }
@@ -176,8 +176,8 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
    await page.screenshot({path:path.join(tmp,'formatting-'+theme+'.png')});
    // The block-type dropdown has its own surface; the opaque bar cannot cover it.
    await bar.locator('button').first().click();
-   const typeMenu=page.locator('.bn-select');await typeMenu.waitFor({state:'visible'});
-   await page.waitForFunction(()=>{let e=document.querySelector('.bn-select');if(!e)return false;for(;e;e=e.parentElement)if(Number(getComputedStyle(e).opacity)<.99)return false;return true;});
+   const typeMenu=page.locator('.bn-select, .bn-toolbar-select');await typeMenu.waitFor({state:'visible'});
+   await page.waitForFunction(()=>{let e=document.querySelector('.bn-select, .bn-toolbar-select');if(!e)return false;for(;e;e=e.parentElement)if(Number(getComputedStyle(e).opacity)<.99)return false;return true;});
    const menuSurface=await typeMenu.evaluate(e=>({background:getComputedStyle(e).backgroundColor,color:getComputedStyle(e).color,classes:e.className,items:[...e.querySelectorAll('[role="menuitem"]')].map(i=>({text:i.textContent,color:getComputedStyle(i).color}))}));
    console.log('Block-type menu '+theme+': '+JSON.stringify(menuSurface));
    await page.screenshot({path:path.join(tmp,'block-type-'+theme+'.png')});
