@@ -28223,8 +28223,10 @@ ${d.content || ""}` };
     bar.querySelector(".pb-apply").addEventListener("click", () => applyProposal().catch((e) => showToast(e.message)));
     bar.querySelector(".pb-undo").addEventListener("click", () => undoProposal().catch((e) => showToast(e.message)));
     window.addEventListener("keydown", (e) => {
-      if (!activeProposal || state.generating || activeProposal.reviewing) return;
+      if (e.defaultPrevented || !activeProposal || state.generating || activeProposal.reviewing) return;
       if (document.querySelector("dialog[open]")) return;
+      const t2 = e.target;
+      if (t2 && (t2.tagName === "INPUT" || t2.tagName === "TEXTAREA" || t2.tagName === "SELECT" || t2.isContentEditable)) return;
       if (e.key === "Enter" && (e.metaKey || e.ctrlKey || e.shiftKey)) {
         e.preventDefault();
         applyProposal().catch((err) => showToast(err.message));

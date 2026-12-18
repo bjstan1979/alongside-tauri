@@ -72,9 +72,11 @@ function ensureProposalBar(){
 
   /* 键盘快捷流（快捷采纳/撤销）：有待审提案时，支持按 Shift+Enter 快速应用、Esc 撤回提案 */
   window.addEventListener("keydown", e => {
-    if(!activeProposal || state.generating || activeProposal.reviewing) return;
-    // 如果焦点在非正文的模态对话框内则避让
+    if(e.defaultPrevented || !activeProposal || state.generating || activeProposal.reviewing) return;
+    // 如果焦点在模态对话框或输入框/编辑区内则避让，避免与其他浮层/输入快捷键冲突
     if(document.querySelector('dialog[open]')) return;
+    const t = e.target;
+    if(t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
     if(e.key === "Enter" && (e.metaKey || e.ctrlKey || e.shiftKey)){
       e.preventDefault();
       applyProposal().catch(err => showToast(err.message));
