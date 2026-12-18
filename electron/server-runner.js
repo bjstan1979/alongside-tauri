@@ -62,7 +62,7 @@ async function startServer({ serverDir, dataDir, host = '127.0.0.1', port = 8789
     const deadline = Date.now() + readyTimeoutMs;
     while(Date.now() < deadline){
       if(spawnError)throw new Error('内置服务无法启动：'+spawnError.message);
-      if(child.exitCode !== null) throw new Error('桥接服务提前退出（code ' + child.exitCode + '）：\n' + stderrTail);
+      if(child.exitCode !== null || child.signalCode !== null) throw new Error('桥接服务提前退出（' + (child.exitCode !== null ? 'code ' + child.exitCode : 'signal ' + child.signalCode) + '）：\n' + stderrTail);
       const ok = await fetch(base + '/alongside-notes.html').then(r => r.status === 200).catch(() => false);
       if(ok){
         const tokenPath = path.join(dataDir, '.alongside-token');
@@ -76,10 +76,10 @@ async function startServer({ serverDir, dataDir, host = '127.0.0.1', port = 8789
 
   let stopping=false;
   const stop=()=>{
-    if(stopping||child.exitCode!==null)return;
+    if(stopping||child.exitCode!==null||child.signalCode!==null)return;
     stopping=true;
     try{child.kill('SIGTERM');}catch(e){}
-    const force=setTimeout(()=>{if(child.exitCode===null)try{child.kill('SIGKILL');}catch(e){}},5000);
+    const force=setTimeout(()=>{if(child.exitCode===null&&child.signalCode===null)try{child.kill('SIGKILL');}catch(e){}},5000);
     force.unref();
     child.once('exit',()=>clearTimeout(force));
   };

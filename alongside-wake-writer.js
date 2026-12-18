@@ -1,6 +1,6 @@
 'use strict';
 function createWakeWriter({ db, pages }) {
-  return async function writeWake(t, r, text, at) {
+  return async function writeWake(t, r, text, at, audio = []) {
     const wakeStatus = () => db.prepare('SELECT /* tenant:system */ status FROM task_runs WHERE id=?').get(r.id)?.status;
     const stopIfCancelled = () => {
       if (wakeStatus() !== 'running') throw Object.assign(new Error('任务已停止，本轮唤醒页不写入。'), { status: 409 });
@@ -18,7 +18,9 @@ function createWakeWriter({ db, pages }) {
     db.exec('BEGIN');
     try {
       stopIfCancelled();
-      const out = pages.appendWake({ ...n, session: t.origin_session }, r, text, p?.name, at, []);
+      const validAudio = Array.isArray(audio) ? audio.filter(x => x && typeof x.url === 'string' && /^\/images\/audio-[a-z0-9-]+\.[a-z0-9]+$/i.test(x.url) && typeof x.caption === 'string' && x.caption.length <= 300) : [];
+      if ((typeof text !== 'string' || !text.trim()) && !validAudio.length) { db.exec('COMMIT'); return null; }
+      const out = pages.appendWake({ ...n, session: t.origin_session }, r, text, p?.name, at, validAudio);
       db.exec('COMMIT');
       return out;
     } catch (e) {

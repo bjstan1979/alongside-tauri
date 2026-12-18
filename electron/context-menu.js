@@ -68,6 +68,7 @@ function installContextMenu(win){
         return !!(el && el.closest && el.closest('#referenceReader'));
       })()`);
     }catch{}
+    if(win.isDestroyed() || contents.isDestroyed() || current!==request || contents.getURL()!==url)return;
     const selectAllItem = readerSelectAll
       ? { label:'全选', click:()=>{
           if(contents.isDestroyed() || contents.getURL()!==url)return;

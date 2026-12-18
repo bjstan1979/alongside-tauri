@@ -224,7 +224,7 @@ function installContext({db,route,json,readBody,isBusy=()=>false}){
         :db.prepare('SELECT * FROM context_turn_controls WHERE user=? AND note_uid=? AND session=? AND turn_id=?').get(USER,scopeUid,b.session,b.turn_id);
       if((old?.version||0)!==b.expected_version)bad('本轮状态已在其他窗口变化，请刷新后重试。',409);
       const version=(old?.version||0)+1;
-      db.prepare('INSERT INTO context_turn_controls VALUES(?,?,?,?,?,0,?,?) ON CONFLICT(user,note_uid,session,turn_id) DO UPDATE SET withdrawn=excluded.withdrawn,version=excluded.version,updated_at=excluded.updated_at').run(USER,scopeUid,b.session,b.turn_id,+b.withdrawn,version,Date.now());
+      db.prepare('INSERT INTO context_turn_controls VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(user,note_uid,session,turn_id) DO UPDATE SET withdrawn=excluded.withdrawn,blocked=MAX(blocked,excluded.blocked),version=excluded.version,updated_at=excluded.updated_at').run(USER,scopeUid,b.session,b.turn_id,+b.withdrawn,old?.blocked?1:0,version,Date.now());
       if(b.withdrawn)db.prepare('INSERT OR IGNORE INTO context_excluded_turns VALUES(?,?,?,?,?)').run(USER,scopeUid,b.session,b.turn_id,Date.now());
       else if(!old?.blocked&&shelfUid)db.prepare(`DELETE FROM context_excluded_turns WHERE user=? AND session=? AND turn_id=? AND (${scopedFilter('context_excluded_turns',shelfUid)})`).run(USER,b.session,b.turn_id,shelfUid,shelfUid);
       else if(!old?.blocked)db.prepare('DELETE FROM context_excluded_turns WHERE user=? AND note_uid=? AND session=? AND turn_id=?').run(USER,scopeUid,b.session,b.turn_id);

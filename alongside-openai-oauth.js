@@ -540,7 +540,9 @@ function createOpenAIOAuth({root,fetchImpl=globalThis.fetch,now=Date.now,listen=
     epochs.set(user,epoch(user)+1);pending.delete(user);refreshing.delete(user);saveAccount(user,null);return status(user);
   }
   async function models(user,{force:_force=false,signal}={}){
-    const a=await access(user);current(user,epoch(user));signal?.throwIfAborted();
+    signal?.throwIfAborted();
+    const e=epoch(user);
+    const a=await access(user);current(user,e);signal?.throwIfAborted();
     if(!a.access)throw new ProviderError('ChatGPT 登录已失效，请重新授权。',409);
     return catalog();
   }

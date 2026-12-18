@@ -154,3 +154,33 @@ test('Windows NAS 挂载目录校验不区分盘符大小写', () => {
     err => !/必须在挂载盘符内/.test(err.message),
   );
 });
+
+test("备份在途期间切换 NAS 配置后，旧 worker 不得污染新配置的 NAS 成功状态", async () => {
+  const { EventEmitter } = require("node:events");
+  const { DatabaseSync } = require("node:sqlite");
+  const { installProtection } = require("../../alongside-protection.js");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-prot-r3-"));
+  const db = new DatabaseSync(":memory:");
+  const routes = new Map(), workers = [];
+  const prot = installProtection({
+    db, route: (m, p, h) => routes.set(m + " " + p, h),
+    readBody: async req => req.body || "",
+    json: (res, status, data) => { res.status = status; res.data = data; },
+    root: dir, now: () => 1700000000000, intervalMs: 600000, startupMs: 600000, env: {},
+    forkWorker: () => { const w = Object.assign(new EventEmitter(), { sent: [], kill() {} }); w.send = m => w.sent.push(m); workers.push(w); return w; },
+  });
+  try {
+    await routes.get("POST /api/backups/config")({ USER: "owner", req: { body: JSON.stringify({ enabled: true, nasDir: "/mnt/nas-old/bak", nasMount: "/mnt/nas-old", nasSource: "//nas/old" }) }, res: {} });
+    await routes.get("POST /api/backups/run")({ USER: "owner", req: {}, res: {} });
+    await routes.get("POST /api/backups/config")({ USER: "owner", req: { body: JSON.stringify({ enabled: true, nasDir: "/mnt/nas-new/bak", nasMount: "/mnt/nas-new", nasSource: "//nas/new" }) }, res: {} });
+    workers[0].emit("message", { kind: "local", record: { name: "old" }, records: [] });
+    workers[0].emit("message", { kind: "nas", record: { name: "old" } });
+    workers[0].emit("exit", 0);
+    const res = {};
+    await routes.get("GET /api/backups")({ USER: "owner", req: {}, res });
+    assert.equal(res.data.nas, undefined);
+    assert.equal(res.data.nasCheckedAt, undefined);
+  } finally {
+    prot.close(); db.close(); fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

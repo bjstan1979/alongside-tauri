@@ -246,3 +246,15 @@ test("ensureBookshelfSessions 在覆写 notes.session 前先迁移旧书架次�
   const rows = db.prepare("SELECT session, count(*) AS n FROM messages WHERE user=? GROUP BY session").all(USER);
   assert.deepEqual(rows.map(r => ({ session: r.session, n: r.n })), [{ session: "s-primary", n: 3 }]);
 });
+
+test("listShelfSessions 按最新消息 id 降序排列历史会话", () => {
+  const db = freshDb();
+  const shelfUid = bk.createBookshelfUid();
+  db.prepare("INSERT INTO bookshelves(user,bookshelf_uid,title,icon,session,created_at,updated_at,version) VALUES(?,?,?,'books','s-cur','1','1',1)").run(USER, shelfUid, "Shelf");
+  for (const s of ["s-old", "s-mid", "s-new"]) {
+    db.prepare("INSERT INTO context_scope_bindings(user,session,bookshelf_uid) VALUES(?,?,?)").run(USER, s, shelfUid);
+  }
+  db.prepare("INSERT INTO messages(user,session,role,text) VALUES(?,'s-old','user','old'),(?,'s-mid','user','mid'),(?,'s-new','user','newest')").run(USER, USER, USER);
+  const res = bk.listShelfSessions(db, USER, shelfUid);
+  assert.deepEqual(res.sessions.map(s => s.session), ["s-cur", "s-new", "s-mid", "s-old"]);
+});

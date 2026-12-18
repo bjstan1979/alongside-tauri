@@ -522,6 +522,11 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
      work or transaction survives an await; one gate covers indexing and rebuilds. */
   const hasMessageTable=name=>probe.hasTable(name);
   const columnsOf=name=>probe.columnsOf(name);
+  if(hasMessageTable('notes')&&['user','note_uid'].every(c=>columnsOf('notes').has(c)))
+    db.exec(`CREATE TRIGGER IF NOT EXISTS notes_embed_delete AFTER DELETE ON notes BEGIN
+      DELETE FROM note_embed_chunks WHERE user=OLD.user AND note_uid=OLD.note_uid;
+      DELETE FROM note_embed_meta WHERE user=OLD.user AND note_uid=OLD.note_uid;
+    END;`);
   if(hasMessageTable('note_pages')&&['user','note_uid','page_id'].every(c=>columnsOf('note_pages').has(c)))
     db.exec(`CREATE TRIGGER IF NOT EXISTS note_pages_embed_delete AFTER DELETE ON note_pages BEGIN
       DELETE FROM note_embed_chunks WHERE user=OLD.user AND note_uid=OLD.note_uid AND page_id=OLD.page_id;

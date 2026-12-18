@@ -82,3 +82,33 @@ test('resolveConfig：env 优先、key_file 解析 KEY=VALUE、无密钥关闭',
   assert.equal(off.model, 'Qwen/Qwen3-Embedding-0.6B', '默认模型');
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test("删除笔记后自动清理首页向量与 note_embed_meta，不留孤儿索引", async () => {
+  const { DatabaseSync } = require("node:sqlite");
+  const { ensureSchema } = require("../../alongside-db-schema.js");
+  const { installEmbed } = require("../../alongside-embed.js");
+  const db = new DatabaseSync(":memory:");
+  ensureSchema(db);
+  const routes = new Map();
+  const embed = installEmbed({
+    db, route: (m, p, fn) => routes.set(m + " " + p, fn),
+    readBody: async () => "{}", json: (_res, status, body) => ({ status, body }),
+    root: os.tmpdir(), interval: 0,
+    env: { ALONGSIDE_EMBED_API_KEY: "sk-test-12345678901234567890", ALONGSIDE_EMBED_BASE: "http://127.0.0.1/v1", ALONGSIDE_EMBED_MODEL: "m" },
+    fetchImpl: async (_u, opts) => {
+      const n = JSON.parse(opts.body).input.length;
+      return { ok: true, json: async () => ({ data: Array.from({ length: n }, () => ({ embedding: [1, 0, 0] })) }) };
+    },
+  });
+  try {
+    db.prepare("INSERT INTO notes(user,note_uid,bookshelf_uid,session,title,content_md,words,version) VALUES('u','n-20261218-000000-00000001','bs-1','s-1','T','hello world',2,1)").run();
+    await embed.reindex("u", "n-20261218-000000-00000001");
+    assert.equal(db.prepare("SELECT count(*) n FROM note_embed_chunks").get().n, 1);
+    db.prepare("DELETE FROM notes WHERE user='u' AND note_uid='n-20261218-000000-00000001'").run();
+    assert.equal(db.prepare("SELECT count(*) n FROM note_embed_chunks").get().n, 0);
+    assert.equal(db.prepare("SELECT count(*) n FROM note_embed_meta").get().n, 0);
+  } finally {
+    embed.close();
+    db.close();
+  }
+});

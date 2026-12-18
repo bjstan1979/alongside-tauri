@@ -32,11 +32,12 @@ function installProtection({db,route,readBody,json,root,workerFile,now=Date.now,
     /* NAS 重试按 24h 节奏（nasFailedAt 起）；nasError 不再作为立即重试信号——
        否则 NAS 未配置/被拉黑时 nasError 永不清零，tick 每 5 分钟重做全量本地备份 */
     const nasDue=!blockedNAS&&nasConfigured&&(manual||!status.nasCheckedAt||now()-status.nasCheckedAt>=86400000||(status.nasError&&now()-(status.nasFailedAt||0)>=86400000));
+    const runConfig=configuration;
     const worker=child=forkWorker(workerFile||path.join(root,'alongside-backup-data.js'),[],{stdio:['ignore','ignore','ignore','ipc']});
     const deadline=timeout=setTimeout(()=>{
       if(child!==worker)return;
       if(localDone){
-        status.nasError='NAS 备份超时，本机副本仍然可用';status.nasFailedAt=now();save();
+        if(runConfig===configuration){status.nasError='NAS 备份超时，本机副本仍然可用';status.nasFailedAt=now();save();}
         // A stalled network filesystem can delay even SIGKILL. Keep at most one
         // such NAS worker, while permitting future local backups to proceed.
         blockedNAS=Object.assign(worker,{blockedAt:now()});child=null;
@@ -46,8 +47,8 @@ function installProtection({db,route,readBody,json,root,workerFile,now=Date.now,
     worker.on('message',msg=>{
       if(child!==worker)return;
       if(msg.kind==='local'){localDone=true;status.local=msg.record;status.records=msg.records;status.checkedAt=now();status.error='';status.failures=0;}
-      if(msg.kind==='nas'){status.nas=msg.record;status.nasCheckedAt=now();status.nasError='';}
-      if(msg.kind==='nasError'){status.nasError=msg.error;status.nasFailedAt=now();}
+      if(msg.kind==='nas'&&runConfig===configuration){status.nas=msg.record;status.nasCheckedAt=now();status.nasError='';}
+      if(msg.kind==='nasError'&&runConfig===configuration){status.nasError=msg.error;status.nasFailedAt=now();}
       if(msg.kind==='error')fail(msg.error);
       save();
     });

@@ -246,8 +246,10 @@ function listShelfSessions(db,user,bookshelfUid){
       FROM messages WHERE user=? AND session=? AND role IN ('user','assistant') AND text<>'' AND tool_calls_json IS NULL`
     ).get(user,session):{message_count:0,last_message_id:null,preview_role:null,preview:null,last_activity:null};
     return {session,current:session===shelf.session,message_count:stats.message_count||0,
-      preview_role:stats.preview_role||null,preview:stats.preview||null,last_activity:stats.last_activity||null};
-  }).sort((a,b)=>(b.current-a.current)||((b.last_message_id||0)-(a.last_message_id||0))).slice(0,100);
+      preview_role:stats.preview_role||null,preview:stats.preview||null,last_activity:stats.last_activity||null,
+      _last_message_id:stats.last_message_id||0};
+  }).sort((a,b)=>(b.current-a.current)||(b._last_message_id-a._last_message_id)).slice(0,100)
+    .map(({_last_message_id,...rest})=>rest);
   return {bookshelf:shelf,sessions};
 }
 

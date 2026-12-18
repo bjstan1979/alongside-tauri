@@ -20728,6 +20728,7 @@
         } else gotoReaderHit(e.shiftKey ? -1 : 1);
       } else if (e.key === "Escape") {
         e.preventDefault();
+        e.stopPropagation();
         clearReaderSearch();
         readerSearchQuery = "";
         readerSearchPreserve = null;
@@ -20996,10 +20997,14 @@
               const text2 = typeof b.text === "string" ? b.text : "";
               const re2 = /〔图片：[^〕]*〕/g;
               let last = 0, m2;
+              const used = /* @__PURE__ */ new Set();
               while (m2 = re2.exec(text2)) {
                 if (m2.index > last) wrap.append(el(result ? "div" : "span", "reader-img-text" + (result ? " chat-markdown" : ""), text2.slice(last, m2.index)));
-                const img = blockImgs.find((im) => text2.slice(m2.index, m2.index + m2[0].length) === im.placeholder) || blockImgs[0];
-                wrap.append(pic(img));
+                const img = blockImgs.find((im) => !used.has(im) && im.placeholder && m2[0] === im.placeholder) || blockImgs.find((im) => !used.has(im));
+                if (img) {
+                  used.add(img);
+                  wrap.append(pic(img));
+                } else wrap.append(el(result ? "div" : "span", "reader-img-text" + (result ? " chat-markdown" : ""), m2[0]));
                 last = m2.index + m2[0].length;
               }
               if (last < text2.length) wrap.append(el(result ? "div" : "span", "reader-img-text" + (result ? " chat-markdown" : ""), text2.slice(last)));
@@ -21241,13 +21246,17 @@
       $("#readerLightboxImg").src = "";
     });
     document.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || e.defaultPrevented) return;
       if (!lightbox.hidden) {
+        e.preventDefault();
         lightbox.hidden = true;
         $("#readerLightboxImg").src = "";
         return;
       }
-      if (!pane.hidden) closeReaderAndSaveProgress();
+      if (!pane.hidden && reader) {
+        e.preventDefault();
+        closeReaderAndSaveProgress();
+      }
     });
     const lazyImgs = new IntersectionObserver((entries2) => {
       for (const en of entries2) {
@@ -21298,9 +21307,6 @@
       e.stopPropagation();
       openReference(id, Number(p.get("chapter") || 0), Number(p.get("block") || 0), p.has("image") ? Number(p.get("image")) : void 0).catch((e2) => showToast(e2.message));
     }, true);
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && reader) closeReaderAndSaveProgress();
-    });
     window.addEventListener("hashchange", openHashReference);
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden") persistProgress(reader).catch(() => {
