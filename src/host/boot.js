@@ -126,7 +126,7 @@ async function restoreWorkspaceForSession(){
       }else if(canReconcileMarkdown && localDirty && !serverDirty){
         state.syncedMd = baseMd;
         state.syncedVersion = note.version || 1;
-        persistCurrentWorkspace(workspaceHTML());
+        persistCurrentWorkspace(workspaceHTML(), localMd, envelope?.document);
         setSavePhase('local');
         updateWatch();
         saveAll();
@@ -136,7 +136,7 @@ async function restoreWorkspaceForSession(){
         const remoteTitle = note.note_title || note.title;
         dlogErr("restore", "库内笔记与本地草稿不一致，等待用户选择：库=" + remoteTitle + " 本地=" + (state.bookTitle || NOTE_NAME));
         // 对话流此时可能还没恢复历史——挂起，boot 在 restoreHistory 完成后统一询问
-        state._conflictPending = { noteTitle: remoteTitle, updatedAt: note.updated_at || "?", dbHtml, dbDocument, scope:workspaceScope.capture() };
+        state._conflictPending = { noteTitle: remoteTitle, updatedAt: note.updated_at || "?", dbHtml, dbMd, dbVersion: note.version || 1, dbDocument, scope:workspaceScope.capture() };
         state.workspaceConflict = true;
         setSavePhase('conflict', t('本地草稿与数据库不同，请在对话中选择要保留的版本。'));
         setTimeout(() => {
@@ -149,7 +149,7 @@ async function restoreWorkspaceForSession(){
     await setEditorHTML(dbHtml || mdToNoteHTMLSafe(note.content_md || ""), "恢复会话工作区", dbDocument);
     state.syncedMd = dbMd;
     state.syncedVersion = note.version || 1;
-    persistCurrentWorkspace(workspaceHTML());
+    persistCurrentWorkspace(workspaceHTML(), dbMd, dbDocument);
     setSavePhase('synced');
     updateWatch();
     return { ok:true, note };
@@ -212,7 +212,8 @@ function showWorkspaceConflict(){
         if(!valid()) return;
         if(!await setEditorHTML(c.dbHtml, '冲突切换到数据库版本', c.dbDocument)){ showToast(t('读取失败，本地草稿未同步，请重新打开笔记核对。')); return; }
         resolved = true; state.workspaceConflict = false;
-        persistCurrentWorkspace(); setSavePhase('synced'); updateWatch();
+        state.syncedMd = c.dbMd; state.syncedVersion = c.dbVersion;
+        persistCurrentWorkspace(workspaceHTML(), c.dbMd, c.dbDocument); setSavePhase('synced'); updateWatch();
         addAIMsg({body:'已切换到数据库版本。'});
       }},
     ],meta:{kind:'conflict_prompt'},skipLog:true,

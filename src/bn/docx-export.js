@@ -122,12 +122,28 @@ async function imageBlockToDocx(block, ctx){
   const file = await ctx.resolveFile(block.props.url);
   const bitmap = await createImageBitmap(file);
   const natural = { width: bitmap.width, height: bitmap.height };
-  bitmap.close();
-  const bytes = await file.arrayBuffer();
+  let bytes, imgType;
+  try{
+    bytes = await file.arrayBuffer();
+    imgType = docxImageType(file.type, bytes);
+    if(imgType === "webp"){
+      /* docx@9.6.1 不会为 webp 写 [Content_Types].xml 的 Default 声明，Word 会报文件损坏；
+         统一经 canvas 转成 PNG 再嵌入。 */
+      const canvas = document.createElement("canvas");
+      canvas.width = natural.width;
+      canvas.height = natural.height;
+      canvas.getContext("2d").drawImage(bitmap, 0, 0);
+      const pngBlob = await new Promise((ok, fail) => canvas.toBlob(b => b ? ok(b) : fail(new Error("WebP 转 PNG 失败")), "image/png"));
+      bytes = await pngBlob.arrayBuffer();
+      imgType = "png";
+    }
+  }finally{
+    bitmap.close();
+  }
   const { ImageRun, Paragraph, TextRun } = await import("docx");
   const out = [new Paragraph({ children: [new ImageRun({
     data: bytes,
-    type: docxImageType(file.type, bytes),
+    type: imgType,
     altText: block.props.caption ? { description: block.props.caption, name: block.props.caption, title: block.props.caption } : undefined,
     transformation: fitImageBox(natural.width, natural.height, block.props.previewWidth),
   })] })];

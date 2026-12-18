@@ -2030,7 +2030,7 @@
       scheduled = true;
       queueMicrotask(flush);
     };
-    const state3 = new Proxy(initial, {
+    const state4 = new Proxy(initial, {
       set(target, key, value) {
         if (Object.hasOwn(target, key) && Object.is(target[key], value)) return true;
         target[key] = value;
@@ -2045,7 +2045,7 @@
       }
     });
     const store2 = {
-      state: state3,
+      state: state4,
       subscribe(listener, { keys = null, immediate = false } = {}) {
         if (typeof listener !== "function") throw new TypeError("subscribe \u9700\u8981\u51FD\u6570");
         const wanted = keys ? new Set(Array.isArray(keys) ? keys : [keys]) : null;
@@ -2055,16 +2055,16 @@
           listener(next, hits2);
         };
         listeners.add(wrapped);
-        if (immediate) listener(state3, []);
+        if (immediate) listener(state4, []);
         return () => listeners.delete(wrapped);
       },
       update(patch) {
         if (!patch || typeof patch !== "object" || Array.isArray(patch)) throw new TypeError("update \u9700\u8981\u5BF9\u8C61");
-        for (const [key, value] of Object.entries(patch)) state3[key] = value;
-        return state3;
+        for (const [key, value] of Object.entries(patch)) state4[key] = value;
+        return state4;
       },
       snapshot() {
-        return { ...state3 };
+        return { ...state4 };
       },
       listenerCount() {
         return listeners.size;
@@ -2110,7 +2110,7 @@
     else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
     return "n-" + stamp + "-" + [...bytes].map((x) => x.toString(16).padStart(2, "0")).join("");
   }
-  var CURRENT_NOTE_KEY, initialEnvelope, store, state, subscribeState, updateState, snapshotState, workspaceScope;
+  var CURRENT_NOTE_KEY, initialEnvelope, store, state2, subscribeState, updateState, snapshotState, workspaceScope;
   var init_state = __esm({
     "src/host/state.js"() {
       init_store();
@@ -2171,11 +2171,11 @@
         workspaceGeneration: 0,
         switchingWorkspace: false
       });
-      state = store.state;
+      state2 = store.state;
       subscribeState = store.subscribe;
       updateState = store.update;
       snapshotState = store.snapshot;
-      workspaceScope = AlongsideCore.createWorkspaceScope(() => state);
+      workspaceScope = AlongsideCore.createWorkspaceScope(() => state2);
       if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
         get CURRENT_NOTE_KEY() {
           return CURRENT_NOTE_KEY;
@@ -2187,7 +2187,7 @@
           return createNoteUid;
         },
         get state() {
-          return state;
+          return state2;
         }
       });
     }
@@ -2425,10 +2425,10 @@
     return found;
   }
   function currentScope() {
-    return JSON.stringify([String(state.noteUid), String(state.session)]);
+    return JSON.stringify([String(state2.noteUid), String(state2.session)]);
   }
   function preferenceKey(turn) {
-    return JSON.stringify([String(state.noteUid), String(state.session), turn.dataset.groupKey]);
+    return JSON.stringify([String(state2.noteUid), String(state2.session), turn.dataset.groupKey]);
   }
   function remember(turn) {
     const key = preferenceKey(turn);
@@ -2684,8 +2684,8 @@
       const detail = turn.querySelector(".chat-turn-meta");
       const pageNode = content.querySelector("[data-chat-page]");
       const page2 = pageNode?.dataset.chatPage || loaded.find((r) => r.meta.page_id)?.meta.page_id;
-      const pageNumber = pageNode?.dataset.chatPageNumber || loaded.find((r) => r.meta.page_number)?.meta.page_number || (page2 ? state.pageList.findIndex((p) => p.page_id === page2) + 1 : 0);
-      const pageLabel2 = page2 && state.pageList.length > 1 ? Number(pageNumber) > 0 ? t("\u5BF9\u8BDD\u9875") + " " + pageNumber : t("\u5BF9\u8BDD\u9875") + " " + page2 : "";
+      const pageNumber = pageNode?.dataset.chatPageNumber || loaded.find((r) => r.meta.page_number)?.meta.page_number || (page2 ? state2.pageList.findIndex((p) => p.page_id === page2) + 1 : 0);
+      const pageLabel2 = page2 && state2.pageList.length > 1 ? Number(pageNumber) > 0 ? t("\u5BF9\u8BDD\u9875") + " " + pageNumber : t("\u5BF9\u8BDD\u9875") + " " + page2 : "";
       const result = resultLabel(turn, loaded);
       const exception = [t("\u64CD\u4F5C\u5931\u8D25"), t("\u5DF2\u505C\u6B62"), t("\u8FDB\u884C\u4E2D")].includes(result) ? result : "";
       setText(detail, [pageLabel2, exception].filter(Boolean).join(" \xB7 "));
@@ -3109,7 +3109,7 @@
         if (typeof data.name !== "string" || typeof data.persona !== "string" || !Number.isSafeInteger(data.version) || data.version < 0)
           throw new Error("\u672C\u5730\u966A\u4F34\u8BBE\u7F6E\u683C\u5F0F\u65E0\u6548\uFF0C\u8BF7\u68C0\u67E5\u6D4F\u89C8\u5668\u5B58\u50A8");
       } else {
-        const r = await apiFetch("/api/companion-profile?note_uid=" + encodeURIComponent(state.noteUid || ""), { quietAuth: true });
+        const r = await apiFetch("/api/companion-profile?note_uid=" + encodeURIComponent(state2.noteUid || ""), { quietAuth: true });
         if (r.status === 404) data = { name: "", persona: "", version: 0, legacy_allowed: true };
         else {
           if (!r.ok) throw new Error("\u966A\u4F34\u8BBE\u7F6E\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5");
@@ -3140,7 +3140,7 @@
         data = { name: name50.trim(), persona: persona.trim(), version: expected_version + 1, legacy_allowed: true };
         localStorage.setItem(fileKey(), JSON.stringify(data));
       } else {
-        const r = await apiFetch("/api/companion-profile", { method: "POST", body: JSON.stringify({ name: name50, persona, expected_version, note_uid: state.noteUid || "" }) });
+        const r = await apiFetch("/api/companion-profile", { method: "POST", body: JSON.stringify({ name: name50, persona, expected_version, note_uid: state2.noteUid || "" }) });
         data = await r.json();
         if (!r.ok) {
           if (r.status === 409 && who === token()) ready = false;
@@ -3178,8 +3178,8 @@
       serial = 0;
       pending = null;
       writing = false;
-      token = () => (bridgeAvailable() ? bridgeToken() : "file:") + "@" + (state.bookshelfUid || state.noteUid || "draft");
-      fileKey = () => "alongside.companion.file." + (state.noteUid || "draft");
+      token = () => (bridgeAvailable() ? bridgeToken() : "file:") + "@" + (state2.bookshelfUid || state2.noteUid || "draft");
+      fileKey = () => "alongside.companion.file." + (state2.noteUid || "draft");
       current = () => owner2 === token();
       companionName = () => current() ? profile.name : "";
       companionLabel = () => companionName() || t("\u52A9\u624B");
@@ -3821,10 +3821,10 @@
   });
 
   // src/host/workspace-persistence.js
-  function createWorkspacePersistence({ state: state3, createNoteUid: createNoteUid2, adapter = editor_adapter_exports }) {
+  function createWorkspacePersistence({ state: state4, createNoteUid: createNoteUid2, adapter = editor_adapter_exports }) {
     return {
       envelope(html, md2, document2) {
-        if (!state3.noteUid) state3.noteUid = createNoteUid2();
+        if (!state4.noteUid) state4.noteUid = createNoteUid2();
         let mdCur = md2;
         if (mdCur == null) {
           try {
@@ -3835,18 +3835,18 @@
         }
         return {
           schema: 3,
-          noteUid: state3.noteUid,
-          id: state3.noteId,
-          session: state3.session,
-          pageId: state3.pageId,
-          pages: state3.pageList,
-          bookTitle: state3.bookTitle,
-          bookshelfUid: state3.bookshelfUid,
-          noteIcon: state3.noteIcon,
-          bookshelfTitle: state3.bookshelfTitle,
-          version: state3.noteVersion,
-          baseMd: typeof state3.syncedMd === "string" ? state3.syncedMd : null,
-          baseVersion: state3.syncedVersion ?? null,
+          noteUid: state4.noteUid,
+          id: state4.noteId,
+          session: state4.session,
+          pageId: state4.pageId,
+          pages: state4.pageList,
+          bookTitle: state4.bookTitle,
+          bookshelfUid: state4.bookshelfUid,
+          noteIcon: state4.noteIcon,
+          bookshelfTitle: state4.bookshelfTitle,
+          version: state4.noteVersion,
+          baseMd: typeof state4.syncedMd === "string" ? state4.syncedMd : null,
+          baseVersion: state4.syncedVersion ?? null,
           html,
           md: mdCur,
           document: document2,
@@ -3862,12 +3862,12 @@
   });
 
   // src/host/workspace-controller.js
-  function createWorkspaceController({ state: state3, setDocumentSeed, setHTMLSeed, writeRevision: writeRevision2, adapter = editor_adapter_exports }) {
+  function createWorkspaceController({ state: state4, setDocumentSeed, setHTMLSeed, writeRevision: writeRevision2, adapter = editor_adapter_exports }) {
     return {
       async replaceDocument(html, reason, document2) {
         setDocumentSeed(document2);
         const doRev = async (ok) => {
-          if (ok && state3.booted && !state3.switchingWorkspace)
+          if (ok && state4.booted && !state4.switchingWorkspace)
             await writeRevision2({ origin: "system", summary: reason || "\u6587\u6863\u5168\u91CF\u66FF\u6362" });
           return ok;
         };
@@ -3901,11 +3901,11 @@
             console.error("[PM] history \u91CD\u7F6E\u5931\u8D25:", e.message);
           }
           setHTMLSeed(html);
-          state3.workspaceRevision++;
+          state4.workspaceRevision++;
           return await doRev(true);
         }
         setHTMLSeed(html);
-        state3.workspaceRevision++;
+        state4.workspaceRevision++;
         return await doRev(true);
       }
     };
@@ -3925,7 +3925,7 @@
     return { note_uid: uid, version: 0, ...Object.fromEntries([...Object.keys(AGREEMENT_FIELDS), ...Object.keys(LEGACY_FIELDS)].map((k) => [k, ""])) };
   }
   function renderAgreementPreview() {
-    const a = state.agreement?.note_uid === state.noteUid ? state.agreement : null;
+    const a = state2.agreement?.note_uid === state2.noteUid ? state2.agreement : null;
     const preview = $("#agreementPreview");
     preview.textContent = a?.unavailable ? t("\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\uFF0C\u70B9\u51FB\u91CD\u8BD5") : a?.companion_role || a?.writing_now || a?.writing_intent || t("\u6B64\u523B\u60F3\u5199\u70B9\u4EC0\u4E48\u2026");
     preview.title = preview.textContent;
@@ -3936,9 +3936,9 @@
     let agreement = emptyAgreement(uid);
     try {
       if (uid) {
-        const noteIdAtRequest = state.noteId;
+        const noteIdAtRequest = state2.noteId;
         const res = await apiFetch(NOTE_AGREEMENT_URL + "?note_uid=" + encodeURIComponent(uid), { timeoutMs: 5e3 });
-        if (res.status === 404 && state.noteUid === uid && noteIdAtRequest === null) {
+        if (res.status === 404 && state2.noteUid === uid && noteIdAtRequest === null) {
         } else {
           if (!res.ok) throw new Error("HTTP " + res.status);
           const d = await res.json();
@@ -3949,8 +3949,8 @@
     } catch (e) {
       agreement = { ...emptyAgreement(uid), unavailable: true, error: e.message };
     }
-    if (scope2.current() && state.noteUid === uid && seq === agreementRead) {
-      state.agreement = agreement;
+    if (scope2.current() && state2.noteUid === uid && seq === agreementRead) {
+      state2.agreement = agreement;
       renderAgreementPreview();
     }
     return agreement;
@@ -3969,23 +3969,23 @@
       throw e;
     }
     if (!d.agreement || d.agreement.note_uid !== uid) throw new Error("\u4FDD\u5B58\u54CD\u5E94\u8EAB\u4EFD\u4E0D\u5339\u914D");
-    if (scope2.current() && state.noteUid === uid) {
+    if (scope2.current() && state2.noteUid === uid) {
       workspaceScope.invalidate("agreement");
       ++agreementRead;
-      state.agreement = d.agreement;
+      state2.agreement = d.agreement;
       renderAgreementPreview();
     }
     return d.agreement;
   }
-  function agreementPrompt(agreement = state.agreement) {
-    if (!agreement || agreement.note_uid !== state.noteUid) return writingIntentPrompt();
+  function agreementPrompt(agreement = state2.agreement) {
+    if (!agreement || agreement.note_uid !== state2.noteUid) return writingIntentPrompt();
     if (agreement.unavailable) return writingIntentPrompt() + "\n\n\u3010\u8FD9\u7BC7\u7684\u7EA6\u5B9A\u6682\u65F6\u4E0D\u53EF\u8BFB\u53D6\u3011\u4E0D\u8981\u628A\u5386\u53F2\u91CC\u7684\u65E7\u7EA6\u5B9A\u5F53\u6210\u6700\u65B0\u4E8B\u5B9E\uFF0C\u4E5F\u4E0D\u8981\u58F0\u79F0\u5DF2\u8BFB\u5230\u6216\u5DF2\u66F4\u65B0\u7EA6\u5B9A\u3002";
     const legacy = Object.fromEntries(Object.keys(LEGACY_FIELDS).filter((k) => agreement[k]).map((k) => [k, agreement[k]]));
     return "\n\n" + writingIntentPrompt(agreement) + "\n\u7EA6\u5B9A\u7248\u672C expected_version=" + agreement.version + (Object.keys(legacy).length ? "\n\u3010\u6B64\u524D\u7684\u7EA6\u5B9A\uFF0C\u4EC5\u4F9B\u63A5\u7EED\u53C2\u8003\uFF1B\u4E0E\u5F53\u524D\u610F\u56FE\u51B2\u7A81\u65F6\u4EE5\u5F53\u524D\u610F\u56FE\u4E3A\u51C6\u3011" + JSON.stringify(legacy) : "") + "\n\u8BB0\u5F55\u65B0\u7EA6\u5B9A\u7528 update_note_agreement\uFF0C\u672A\u7ECF\u7528\u6237\u786E\u8BA4\u7684\u60F3\u6CD5\u4E0D\u5199\u5165\u3002";
   }
   async function openAgreement() {
     const dialog2 = $("#agreementDialog"), form = $("#agreementForm");
-    const request7 = ++agreementFormRequest, uid = state.noteUid;
+    const request7 = ++agreementFormRequest, uid = state2.noteUid;
     const scope2 = workspaceScope.capture({ document: false });
     agreementFormState = null;
     $("#agreementLegacy").hidden = true;
@@ -4057,7 +4057,7 @@
       for (const key of FORM_KEYS) e.target.elements[key].disabled = true;
       $("#agreementStatus").textContent = t("\u6B63\u5728\u4FDD\u5B58\u2026");
       try {
-        if (state.noteId === null) {
+        if (state2.noteId === null) {
           const result = await toolSaveNote(null, true);
           if (!/^(已保存|已更新)/.test(result)) throw new Error(result);
         }
@@ -4174,11 +4174,11 @@
     const bar = document.getElementById("readoutBar");
     if (!bar) return;
     const label2 = bar.querySelector("#readoutText"), btn = document.getElementById("readoutPause");
-    if (label2) label2.textContent = state2.paused ? t("\u5DF2\u6682\u505C\u6717\u8BFB") : t("\u6B63\u5728\u6717\u8BFB");
+    if (label2) label2.textContent = state3.paused ? t("\u5DF2\u6682\u505C\u6717\u8BFB") : t("\u6B63\u5728\u6717\u8BFB");
     if (btn) {
-      btn.title = state2.paused ? t("\u7EE7\u7EED\u6717\u8BFB") : t("\u6682\u505C\u6717\u8BFB");
+      btn.title = state3.paused ? t("\u7EE7\u7EED\u6717\u8BFB") : t("\u6682\u505C\u6717\u8BFB");
       btn.setAttribute("aria-label", btn.title);
-      btn.innerHTML = `<i class="ph ${state2.paused ? "ph-play" : "ph-pause"}" aria-hidden="true"></i>`;
+      btn.innerHTML = `<i class="ph ${state3.paused ? "ph-play" : "ph-pause"}" aria-hidden="true"></i>`;
     }
   }
   function bindReadoutControls() {
@@ -4189,67 +4189,67 @@
     rStop?.addEventListener("click", () => readoutAbort());
   }
   function readoutIsPaused() {
-    return state2.paused;
+    return state3.paused;
   }
   function readoutPause() {
-    state2.paused = true;
+    state3.paused = true;
     try {
-      state2.ctx?.suspend();
+      state3.ctx?.suspend();
     } catch {
     }
     syncBar();
   }
   function readoutResume() {
-    if (!state2.paused) return;
-    state2.paused = false;
+    if (!state3.paused) return;
+    state3.paused = false;
     try {
-      state2.ctx?.resume();
+      state3.ctx?.resume();
     } catch {
     }
-    const waiters = state2.pauseWaiters.splice(0);
+    const waiters = state3.pauseWaiters.splice(0);
     for (const w of waiters) w();
     syncBar();
     pump();
   }
   function waitUnpaused() {
-    if (!state2.paused) return Promise.resolve();
-    return new Promise((r) => state2.pauseWaiters.push(r));
+    if (!state3.paused) return Promise.resolve();
+    return new Promise((r) => state3.pauseWaiters.push(r));
   }
   function speakable(md2) {
     return md2.replace(/```[\s\S]*?(?:```|$)/g, (t2) => " " + (t2.match(/^``` *(\S+)/)?.[1] || "") + " ").replace(/`([^`]*)`/g, "$1").replace(/!\[[^\]]*\]\([^)]*\)/g, " ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|\*|_|~~)/g, "").replace(/^\s{0,3}#{1,6}\s+/gm, "").replace(/^\s*>\s?/gm, "").replace(/\|/g, " ").replace(/\n{2,}/g, "\n").replace(/[ \t]{2,}/g, " ").trim();
   }
   function takeSentence() {
-    const m = state2.buf.match(/^[^。！？!?…；;\n]*[。！？!?…；;\n]/);
+    const m = state3.buf.match(/^[^。！？!?…；;\n]*[。！？!?…；;\n]/);
     if (m && m[0].length <= LONG_CLAUSE_CHARS) {
-      state2.buf = state2.buf.slice(m[0].length);
+      state3.buf = state3.buf.slice(m[0].length);
       return m[0];
     }
-    if (state2.buf.length >= LONG_CLAUSE_CHARS) {
+    if (state3.buf.length >= LONG_CLAUSE_CHARS) {
       const cut = Math.max(
-        state2.buf.lastIndexOf("\uFF0C", LONG_CLAUSE_CHARS),
-        state2.buf.lastIndexOf(",", LONG_CLAUSE_CHARS),
-        state2.buf.lastIndexOf("\u3001", LONG_CLAUSE_CHARS)
+        state3.buf.lastIndexOf("\uFF0C", LONG_CLAUSE_CHARS),
+        state3.buf.lastIndexOf(",", LONG_CLAUSE_CHARS),
+        state3.buf.lastIndexOf("\u3001", LONG_CLAUSE_CHARS)
       );
       const at = (cut > 10 ? cut : LONG_CLAUSE_CHARS) + 1;
-      const head = state2.buf.slice(0, at);
-      state2.buf = state2.buf.slice(at);
+      const head = state3.buf.slice(0, at);
+      state3.buf = state3.buf.slice(at);
       return head;
     }
     return null;
   }
   function readoutFeed(fullText) {
     const text2 = String(fullText || "");
-    if (text2.length < state2.spokenIdx) {
-      state2.spokenIdx = 0;
-      state2.buf = "";
+    if (text2.length < state3.spokenIdx) {
+      state3.spokenIdx = 0;
+      state3.buf = "";
     }
-    const fresh = text2.slice(state2.spokenIdx);
-    state2.spokenIdx = text2.length;
+    const fresh = text2.slice(state3.spokenIdx);
+    state3.spokenIdx = text2.length;
     if (!readoutEnabled()) {
-      state2.buf = "";
+      state3.buf = "";
       return;
     }
-    state2.buf += fresh;
+    state3.buf += fresh;
     for (; ; ) {
       const s = takeSentence();
       if (!s) break;
@@ -4257,27 +4257,27 @@
     }
   }
   function readoutReply(text2) {
-    state2.spokenIdx = 0;
-    state2.buf = "";
+    state3.spokenIdx = 0;
+    state3.buf = "";
     readoutFeed(text2);
     readoutEnd();
   }
   function readoutEnd() {
     if (!readoutEnabled()) return;
-    const tail = state2.buf;
-    state2.buf = "";
+    const tail = state3.buf;
+    state3.buf = "";
     if (tail.trim()) enqueue(tail);
   }
   function enqueue(text2) {
     const clean = speakable(text2);
     if (!clean || !/[\p{L}\p{N}]/u.test(clean)) return;
-    state2.queue.push(clean);
-    while (state2.queue.length > 1 && state2.queue.join("").length > MAX_PENDING_CHARS) state2.queue.shift();
+    state3.queue.push(clean);
+    while (state3.queue.length > 1 && state3.queue.join("").length > MAX_PENDING_CHARS) state3.queue.shift();
     pump();
   }
   async function synth(text2, gen) {
     const ctrl = new AbortController();
-    state2.inflight = ctrl;
+    state3.inflight = ctrl;
     try {
       const res = await apiFetch("/api/voice/tts", {
         method: "POST",
@@ -4285,7 +4285,7 @@
         timeoutMs: 45e3,
         signal: ctrl.signal
       });
-      if (gen !== state2.aborted) throw new Error("aborted");
+      if (gen !== state3.aborted) throw new Error("aborted");
       if (!res.ok) {
         let msg = "";
         try {
@@ -4298,39 +4298,39 @@
       const bytes = Uint8Array.from(atob(data.b64), (c) => c.charCodeAt(0));
       return { bytes, mime: data.mime || "audio/mpeg", boundaries: data.boundaries || [] };
     } finally {
-      if (state2.inflight === ctrl) state2.inflight = null;
+      if (state3.inflight === ctrl) state3.inflight = null;
     }
   }
   function prefetchKey(text2) {
-    return `${state2.aborted}|${text2}`;
+    return `${state3.aborted}|${text2}`;
   }
   function peekNextText() {
-    return state2.queue[0] || null;
+    return state3.queue[0] || null;
   }
   function startPrefetch() {
-    if (state2.paused) return;
+    if (state3.paused) return;
     const next = peekNextText();
     if (!next || next.length > PREFETCH_MAX_CHARS) return;
     const key = prefetchKey(next);
-    if (state2.prefetch && state2.prefetch.key === key) return;
-    state2.prefetch = { key, promise: synth(next, state2.aborted).then(
+    if (state3.prefetch && state3.prefetch.key === key) return;
+    state3.prefetch = { key, promise: synth(next, state3.aborted).then(
       (r) => ({ ok: true, r }),
       (e) => ({ ok: false, error: e })
     ) };
   }
   async function awaitPrefetch(text2) {
-    const p = state2.prefetch;
-    state2.prefetch = null;
+    const p = state3.prefetch;
+    state3.prefetch = null;
     if (!p || p.key !== prefetchKey(text2)) return null;
     const out = await p.promise;
     if (!out.ok) throw out.error;
     return out.r;
   }
   function ensureCtx() {
-    if (!state2.ctx) state2.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    if (state2.ctx.state === "suspended" && !state2.paused) state2.ctx.resume().catch(() => {
+    if (!state3.ctx) state3.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (state3.ctx.state === "suspended" && !state3.paused) state3.ctx.resume().catch(() => {
     });
-    return state2.ctx;
+    return state3.ctx;
   }
   function playBuffer(bytes, gen) {
     return new Promise((resolve, reject) => {
@@ -4338,7 +4338,7 @@
       ctx.decodeAudioData(
         bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
         (buf) => {
-          if (gen !== state2.aborted) return resolve();
+          if (gen !== state3.aborted) return resolve();
           const src = ctx.createBufferSource();
           src.buffer = buf;
           src.connect(ctx.destination);
@@ -4347,14 +4347,14 @@
             if (done) return;
             done = true;
             clearTimeout(wd);
-            if (state2.source === src) state2.source = null;
+            if (state3.source === src) state3.source = null;
             ok ? resolve() : reject(new Error("\u64AD\u653E\u505C\u6EDE"));
           };
           src.onended = () => finish(true);
-          state2.source = src;
+          state3.source = src;
           let wd = null;
           const fullWatchdog = () => setTimeout(() => {
-            if (ctx.state === "suspended" && state2.paused) {
+            if (ctx.state === "suspended" && state3.paused) {
               wd = arm();
               return;
             }
@@ -4372,7 +4372,7 @@
             wd = fullWatchdog();
           }, 1e3);
           wd = fullWatchdog();
-          if (!state2.paused) ctx.resume().catch(() => {
+          if (!state3.paused) ctx.resume().catch(() => {
           });
           src.start();
         },
@@ -4381,58 +4381,58 @@
     });
   }
   async function pump() {
-    if (state2.pumping) return;
-    state2.pumping = true;
+    if (state3.pumping) return;
+    state3.pumping = true;
     setSpeaking(true);
     try {
       for (; ; ) {
         await waitUnpaused();
-        if (state2.paused) continue;
-        const text2 = state2.queue.shift();
+        if (state3.paused) continue;
+        const text2 = state3.queue.shift();
         if (text2 === void 0) break;
-        const gen = state2.aborted;
+        const gen = state3.aborted;
         try {
           const r = await awaitPrefetch(text2) || await synth(text2, gen);
           startPrefetch();
           await playBuffer(r.bytes, gen);
         } catch (e) {
-          if (gen !== state2.aborted) break;
-          if (gen === state2.aborted && state2.warnedGen !== state2.aborted) {
-            state2.warnedGen = state2.aborted;
+          if (gen !== state3.aborted) break;
+          if (gen === state3.aborted && state3.warnedGen !== state3.aborted) {
+            state3.warnedGen = state3.aborted;
             showToast(t("\u8BED\u97F3\u64AD\u62A5\u5931\u8D25\uFF1A") + (e?.message || ""));
           }
         }
       }
     } finally {
-      state2.pumping = false;
-      if (!state2.queue.length) setSpeaking(false);
+      state3.pumping = false;
+      if (!state3.queue.length) setSpeaking(false);
       else pump();
     }
   }
   function readoutAbort() {
-    state2.aborted++;
-    state2.queue = [];
-    state2.buf = "";
-    state2.spokenIdx = 0;
-    state2.paused = false;
-    const waiters = state2.pauseWaiters.splice(0);
+    state3.aborted++;
+    state3.queue = [];
+    state3.buf = "";
+    state3.spokenIdx = 0;
+    state3.paused = false;
+    const waiters = state3.pauseWaiters.splice(0);
     for (const w of waiters) w();
     try {
-      state2.source?.stop();
+      state3.source?.stop();
     } catch {
     }
-    state2.source = null;
+    state3.source = null;
     try {
-      state2.inflight?.abort();
+      state3.inflight?.abort();
     } catch {
     }
     try {
-      state2.ctx?.resume();
+      state3.ctx?.resume();
     } catch {
     }
     setSpeaking(false);
   }
-  var MAX_PENDING_CHARS, LONG_CLAUSE_CHARS, state2, PREFETCH_MAX_CHARS;
+  var MAX_PENDING_CHARS, LONG_CLAUSE_CHARS, state3, PREFETCH_MAX_CHARS;
   var init_readout = __esm({
     "src/host/readout.js"() {
       init_bridge();
@@ -4441,7 +4441,7 @@
       init_preferences();
       MAX_PENDING_CHARS = 1200;
       LONG_CLAUSE_CHARS = 90;
-      state2 = {
+      state3 = {
         queue: [],
         // 待播文本
         spokenIdx: 0,
@@ -4470,7 +4470,7 @@
       PREFETCH_MAX_CHARS = 300;
       if (typeof window.__ALONGSIDE_TEST_HOOK__ === "function") window.__ALONGSIDE_TEST_HOOK__({
         get readoutState() {
-          return state2;
+          return state3;
         },
         readoutFeed,
         readoutEnd,
@@ -6290,14 +6290,14 @@
     for (; end >= start; end--) if (!isAsciiTrimmable(str.charCodeAt(end))) break;
     return str.slice(start, end + 1);
   }
-  function parseLinkLabel(state3, start, disableNested) {
+  function parseLinkLabel(state4, start, disableNested) {
     let level, found, marker, prevPos;
-    const max = state3.posMax;
-    const oldPos = state3.pos;
-    state3.pos = start + 1;
+    const max = state4.posMax;
+    const oldPos = state4.pos;
+    state4.pos = start + 1;
     level = 1;
-    while (state3.pos < max) {
-      marker = state3.src.charCodeAt(state3.pos);
+    while (state4.pos < max) {
+      marker = state4.src.charCodeAt(state4.pos);
       if (marker === 93) {
         level--;
         if (level === 0) {
@@ -6305,19 +6305,19 @@
           break;
         }
       }
-      prevPos = state3.pos;
-      state3.md.inline.skipToken(state3);
+      prevPos = state4.pos;
+      state4.md.inline.skipToken(state4);
       if (marker === 91) {
-        if (prevPos === state3.pos - 1) level++;
+        if (prevPos === state4.pos - 1) level++;
         else if (disableNested) {
-          state3.pos = oldPos;
+          state4.pos = oldPos;
           return -1;
         }
       }
     }
     let labelEnd = -1;
-    if (found) labelEnd = state3.pos;
-    state3.pos = oldPos;
+    if (found) labelEnd = state4.pos;
+    state4.pos = oldPos;
     return labelEnd;
   }
   function parseLinkDestination(str, start, max) {
@@ -6381,7 +6381,7 @@
   function parseLinkTitle(str, start, max, prev_state) {
     let code3;
     let pos = start;
-    const state3 = {
+    const state4 = {
       ok: false,
       can_continue: false,
       pos: 0,
@@ -6389,31 +6389,31 @@
       marker: 0
     };
     if (prev_state) {
-      state3.str = prev_state.str;
-      state3.marker = prev_state.marker;
+      state4.str = prev_state.str;
+      state4.marker = prev_state.marker;
     } else {
-      if (pos >= max) return state3;
+      if (pos >= max) return state4;
       let marker = str.charCodeAt(pos);
-      if (marker !== 34 && marker !== 39 && marker !== 40) return state3;
+      if (marker !== 34 && marker !== 39 && marker !== 40) return state4;
       start++;
       pos++;
       if (marker === 40) marker = 41;
-      state3.marker = marker;
+      state4.marker = marker;
     }
     while (pos < max) {
       code3 = str.charCodeAt(pos);
-      if (code3 === state3.marker) {
-        state3.pos = pos + 1;
-        state3.str += unescapeAll(str.slice(start, pos));
-        state3.ok = true;
-        return state3;
-      } else if (code3 === 40 && state3.marker === 41) return state3;
+      if (code3 === state4.marker) {
+        state4.pos = pos + 1;
+        state4.str += unescapeAll(str.slice(start, pos));
+        state4.ok = true;
+        return state4;
+      } else if (code3 === 40 && state4.marker === 41) return state4;
       else if (code3 === 92 && pos + 1 < max) pos++;
       pos++;
     }
-    state3.can_continue = true;
-    state3.str += unescapeAll(str.slice(start, pos));
-    return state3;
+    state4.can_continue = true;
+    state4.str += unescapeAll(str.slice(start, pos));
+    return state4;
   }
   function _typeof(o) {
     "@babel/helpers - typeof";
@@ -6445,24 +6445,24 @@
       writable: true
     }) : e[r] = t2, e;
   }
-  function normalize(state3) {
+  function normalize(state4) {
     let str;
-    str = state3.src.replace(UNNORMALIZED_NEWLINE_RE, "\n");
+    str = state4.src.replace(UNNORMALIZED_NEWLINE_RE, "\n");
     str = str.replace(NULL_RE, "\uFFFD");
-    state3.src = str;
+    state4.src = str;
   }
-  function block(state3) {
+  function block(state4) {
     let token2;
-    if (state3.inlineMode) {
-      token2 = new state3.Token("inline", "", 0);
-      token2.content = state3.src;
+    if (state4.inlineMode) {
+      token2 = new state4.Token("inline", "", 0);
+      token2.content = state4.src;
       token2.map = [0, 1];
       token2.children = [];
-      state3.tokens.push(token2);
-    } else state3.md.block.parse(state3.src, state3.md, state3.env, state3.tokens);
+      state4.tokens.push(token2);
+    } else state4.md.block.parse(state4.src, state4.md, state4.env, state4.tokens);
   }
-  function strip_references(state3) {
-    const tokens = state3.tokens;
+  function strip_references(state4) {
+    const tokens = state4.tokens;
     let last = 0;
     for (let curr = 0; curr < tokens.length; curr++) {
       if (tokens[curr].type === "reference_definition") continue;
@@ -6471,11 +6471,11 @@
     }
     if (tokens.length !== last) tokens.length = last;
   }
-  function inline(state3) {
-    const tokens = state3.tokens;
+  function inline(state4) {
+    const tokens = state4.tokens;
     for (let i = 0, l = tokens.length; i < l; i++) {
       const tok = tokens[i];
-      if (tok.type === "inline") state3.md.inline.parse(tok.content, state3.md, state3.env, tok.children);
+      if (tok.type === "inline") state4.md.inline.parse(tok.content, state4.md, state4.env, tok.children);
     }
   }
   function isLinkOpen$1(str) {
@@ -6484,11 +6484,11 @@
   function isLinkClose$1(str) {
     return /^<\/a\s*>/i.test(str);
   }
-  function linkify$1(state3) {
-    const blockTokens2 = state3.tokens;
-    if (!state3.md.options.linkify) return;
+  function linkify$1(state4) {
+    const blockTokens2 = state4.tokens;
+    if (!state4.md.options.linkify) return;
     for (let j = 0, l = blockTokens2.length; j < l; j++) {
-      if (blockTokens2[j].type !== "inline" || !state3.md.linkify.test(blockTokens2[j].content)) continue;
+      if (blockTokens2[j].type !== "inline" || !state4.md.linkify.test(blockTokens2[j].content)) continue;
       const tokens = blockTokens2[j].children;
       const replacements = [];
       let htmlLinkLevel = 0;
@@ -6504,39 +6504,39 @@
           if (isLinkClose$1(currentToken.content)) htmlLinkLevel++;
         }
         if (htmlLinkLevel > 0) continue;
-        if (currentToken.type === "text" && state3.md.linkify.test(currentToken.content)) {
+        if (currentToken.type === "text" && state4.md.linkify.test(currentToken.content)) {
           const text2 = currentToken.content;
-          let links = state3.md.linkify.match(text2);
+          let links = state4.md.linkify.match(text2);
           const nodes = [];
           let level = currentToken.level;
           let lastPos = 0;
           if (links.length > 0 && links[0].index === 0 && i > 0 && tokens[i - 1].type === "text_special") links = links.slice(1);
           for (let ln = 0; ln < links.length; ln++) {
             const url = links[ln].url;
-            const fullUrl = state3.md.normalizeLink(url);
-            if (!state3.md.validateLink(fullUrl)) continue;
+            const fullUrl = state4.md.normalizeLink(url);
+            if (!state4.md.validateLink(fullUrl)) continue;
             let urlText = links[ln].text;
-            if (!links[ln].schema) urlText = state3.md.normalizeLinkText(`http://${urlText}`).replace(/^http:\/\//, "");
-            else if (links[ln].schema === "mailto:" && !/^mailto:/i.test(urlText)) urlText = state3.md.normalizeLinkText(`mailto:${urlText}`).replace(/^mailto:/, "");
-            else urlText = state3.md.normalizeLinkText(urlText);
+            if (!links[ln].schema) urlText = state4.md.normalizeLinkText(`http://${urlText}`).replace(/^http:\/\//, "");
+            else if (links[ln].schema === "mailto:" && !/^mailto:/i.test(urlText)) urlText = state4.md.normalizeLinkText(`mailto:${urlText}`).replace(/^mailto:/, "");
+            else urlText = state4.md.normalizeLinkText(urlText);
             const pos = links[ln].index;
             if (pos > lastPos) {
-              const token2 = new state3.Token("text", "", 0);
+              const token2 = new state4.Token("text", "", 0);
               token2.content = text2.slice(lastPos, pos);
               token2.level = level;
               nodes.push(token2);
             }
-            const token_o = new state3.Token("link_open", "a", 1);
+            const token_o = new state4.Token("link_open", "a", 1);
             token_o.attrs = [["href", fullUrl]];
             token_o.level = level++;
             token_o.markup = "linkify";
             token_o.info = "auto";
             nodes.push(token_o);
-            const token_t = new state3.Token("text", "", 0);
+            const token_t = new state4.Token("text", "", 0);
             token_t.content = urlText;
             token_t.level = level;
             nodes.push(token_t);
-            const token_c = new state3.Token("link_close", "a", -1);
+            const token_c = new state4.Token("link_close", "a", -1);
             token_c.level = --level;
             token_c.markup = "linkify";
             token_c.info = "auto";
@@ -6544,7 +6544,7 @@
             lastPos = links[ln].lastIndex;
           }
           if (lastPos < text2.length) {
-            const token2 = new state3.Token("text", "", 0);
+            const token2 = new state4.Token("text", "", 0);
             token2.content = text2.slice(lastPos);
             token2.level = level;
             nodes.push(token2);
@@ -6596,13 +6596,13 @@
       if (token2.type === "link_close" && token2.info === "auto") inside_autolink++;
     }
   }
-  function replace(state3) {
+  function replace(state4) {
     let blkIdx;
-    if (!state3.md.options.typographer) return;
-    for (blkIdx = state3.tokens.length - 1; blkIdx >= 0; blkIdx--) {
-      if (state3.tokens[blkIdx].type !== "inline") continue;
-      if (SCOPED_ABBR_TEST_RE.test(state3.tokens[blkIdx].content)) replace_scoped(state3.tokens[blkIdx].children);
-      if (RARE_RE.test(state3.tokens[blkIdx].content)) replace_rare(state3.tokens[blkIdx].children);
+    if (!state4.md.options.typographer) return;
+    for (blkIdx = state4.tokens.length - 1; blkIdx >= 0; blkIdx--) {
+      if (state4.tokens[blkIdx].type !== "inline") continue;
+      if (SCOPED_ABBR_TEST_RE.test(state4.tokens[blkIdx].content)) replace_scoped(state4.tokens[blkIdx].children);
+      if (RARE_RE.test(state4.tokens[blkIdx].content)) replace_rare(state4.tokens[blkIdx].children);
     }
   }
   function truncateStack(stack, heads, length) {
@@ -6630,7 +6630,7 @@
     }
     return result + str.slice(lastPos);
   }
-  function process_inlines(tokens, state3) {
+  function process_inlines(tokens, state4) {
     let j;
     const stack = [];
     const heads = {
@@ -6701,11 +6701,11 @@
             let openQuote;
             let closeQuote;
             if (isSingle) {
-              openQuote = state3.md.options.quotes[2];
-              closeQuote = state3.md.options.quotes[3];
+              openQuote = state4.md.options.quotes[2];
+              closeQuote = state4.md.options.quotes[3];
             } else {
-              openQuote = state3.md.options.quotes[0];
-              closeQuote = state3.md.options.quotes[1];
+              openQuote = state4.md.options.quotes[0];
+              closeQuote = state4.md.options.quotes[1];
             }
             addReplacement(replacements, i, t2.index, closeQuote);
             addReplacement(replacements, item.tokenIdx, item.contentPos, openQuote);
@@ -6732,11 +6732,11 @@
       tokens[idx].content = applyReplacements(tokens[idx].content, replacements[tokenIdx]);
     });
   }
-  function smartquotes(state3) {
-    if (!state3.md.options.typographer) return;
-    for (let blkIdx = state3.tokens.length - 1; blkIdx >= 0; blkIdx--) {
-      if (state3.tokens[blkIdx].type !== "inline" || !QUOTE_TEST_RE.test(state3.tokens[blkIdx].content)) continue;
-      process_inlines(state3.tokens[blkIdx].children, state3);
+  function smartquotes(state4) {
+    if (!state4.md.options.typographer) return;
+    for (let blkIdx = state4.tokens.length - 1; blkIdx >= 0; blkIdx--) {
+      if (state4.tokens[blkIdx].type !== "inline" || !QUOTE_TEST_RE.test(state4.tokens[blkIdx].content)) continue;
+      process_inlines(state4.tokens[blkIdx].children, state4);
     }
   }
   function join_alt(tokens) {
@@ -6750,9 +6750,9 @@
     }
     if (curr !== last) tokens.length = last;
   }
-  function text_join(state3) {
+  function text_join(state4) {
     let curr, last;
-    const blockTokens2 = state3.tokens;
+    const blockTokens2 = state4.tokens;
     const l = blockTokens2.length;
     for (let j = 0; j < l; j++) {
       if (blockTokens2[j].type !== "inline") continue;
@@ -6770,10 +6770,10 @@
       if (curr !== last) tokens.length = last;
     }
   }
-  function getLine(state3, line) {
-    const pos = state3.bMarks[line] + state3.tShift[line];
-    const max = state3.eMarks[line];
-    return state3.src.slice(pos, max);
+  function getLine(state4, line) {
+    const pos = state4.bMarks[line] + state4.tShift[line];
+    const max = state4.eMarks[line];
+    return state4.src.slice(pos, max);
   }
   function escapedSplit(str) {
     const result = [];
@@ -6799,25 +6799,25 @@
     result.push(current5 + str.substring(lastPos));
     return result;
   }
-  function table(state3, startLine, endLine, silent) {
+  function table(state4, startLine, endLine, silent) {
     if (startLine + 2 > endLine) return false;
     let nextLine = startLine + 1;
-    if (state3.sCount[nextLine] < state3.blkIndent) return false;
-    if (state3.sCount[nextLine] - state3.blkIndent >= 4) return false;
-    let pos = state3.bMarks[nextLine] + state3.tShift[nextLine];
-    if (pos >= state3.eMarks[nextLine]) return false;
-    const firstCh = state3.src.charCodeAt(pos++);
+    if (state4.sCount[nextLine] < state4.blkIndent) return false;
+    if (state4.sCount[nextLine] - state4.blkIndent >= 4) return false;
+    let pos = state4.bMarks[nextLine] + state4.tShift[nextLine];
+    if (pos >= state4.eMarks[nextLine]) return false;
+    const firstCh = state4.src.charCodeAt(pos++);
     if (firstCh !== 124 && firstCh !== 45 && firstCh !== 58) return false;
-    if (pos >= state3.eMarks[nextLine]) return false;
-    const secondCh = state3.src.charCodeAt(pos++);
+    if (pos >= state4.eMarks[nextLine]) return false;
+    const secondCh = state4.src.charCodeAt(pos++);
     if (secondCh !== 124 && secondCh !== 45 && secondCh !== 58 && !isSpace(secondCh)) return false;
     if (firstCh === 45 && isSpace(secondCh)) return false;
-    while (pos < state3.eMarks[nextLine]) {
-      const ch = state3.src.charCodeAt(pos);
+    while (pos < state4.eMarks[nextLine]) {
+      const ch = state4.src.charCodeAt(pos);
       if (ch !== 124 && ch !== 45 && ch !== 58 && !isSpace(ch)) return false;
       pos++;
     }
-    let lineText = getLine(state3, startLine + 1);
+    let lineText = getLine(state4, startLine + 1);
     let columns = lineText.split("|");
     const aligns = [];
     for (let i = 0; i < columns.length; i++) {
@@ -6829,114 +6829,114 @@
       else if (t2.charCodeAt(0) === 58) aligns.push("left");
       else aligns.push("");
     }
-    lineText = getLine(state3, startLine).trim();
+    lineText = getLine(state4, startLine).trim();
     if (lineText.indexOf("|") === -1) return false;
-    if (state3.sCount[startLine] - state3.blkIndent >= 4) return false;
+    if (state4.sCount[startLine] - state4.blkIndent >= 4) return false;
     columns = escapedSplit(lineText);
     if (columns.length && columns[0] === "") columns.shift();
     if (columns.length && columns[columns.length - 1] === "") columns.pop();
     const columnCount = columns.length;
     if (columnCount === 0 || columnCount !== aligns.length) return false;
     if (silent) return true;
-    const oldParentType = state3.parentType;
-    state3.parentType = "table";
-    const terminatorRules = state3.md.block.ruler.getRules("blockquote");
-    const token_to = state3.push("table_open", "table", 1);
+    const oldParentType = state4.parentType;
+    state4.parentType = "table";
+    const terminatorRules = state4.md.block.ruler.getRules("blockquote");
+    const token_to = state4.push("table_open", "table", 1);
     const tableLines = [startLine, 0];
     token_to.map = tableLines;
-    const token_tho = state3.push("thead_open", "thead", 1);
+    const token_tho = state4.push("thead_open", "thead", 1);
     token_tho.map = [startLine, startLine + 1];
-    const token_htro = state3.push("tr_open", "tr", 1);
+    const token_htro = state4.push("tr_open", "tr", 1);
     token_htro.map = [startLine, startLine + 1];
     for (let i = 0; i < columns.length; i++) {
-      const token_ho = state3.push("th_open", "th", 1);
+      const token_ho = state4.push("th_open", "th", 1);
       if (aligns[i]) token_ho.attrs = [["style", `text-align:${aligns[i]}`]];
-      const token_il = state3.push("inline", "", 0);
+      const token_il = state4.push("inline", "", 0);
       token_il.content = columns[i].trim();
       token_il.children = [];
-      state3.push("th_close", "th", -1);
+      state4.push("th_close", "th", -1);
     }
-    state3.push("tr_close", "tr", -1);
-    state3.push("thead_close", "thead", -1);
+    state4.push("tr_close", "tr", -1);
+    state4.push("thead_close", "thead", -1);
     let tbodyLines;
     let autocompletedCells = 0;
     for (nextLine = startLine + 2; nextLine < endLine; nextLine++) {
-      if (state3.sCount[nextLine] < state3.blkIndent) break;
+      if (state4.sCount[nextLine] < state4.blkIndent) break;
       let terminate = false;
-      for (let i = 0, l = terminatorRules.length; i < l; i++) if (terminatorRules[i](state3, nextLine, endLine, true)) {
+      for (let i = 0, l = terminatorRules.length; i < l; i++) if (terminatorRules[i](state4, nextLine, endLine, true)) {
         terminate = true;
         break;
       }
       if (terminate) break;
-      lineText = getLine(state3, nextLine).trim();
+      lineText = getLine(state4, nextLine).trim();
       if (!lineText) break;
-      if (state3.sCount[nextLine] - state3.blkIndent >= 4) break;
+      if (state4.sCount[nextLine] - state4.blkIndent >= 4) break;
       columns = escapedSplit(lineText);
       if (columns.length && columns[0] === "") columns.shift();
       if (columns.length && columns[columns.length - 1] === "") columns.pop();
       autocompletedCells += columnCount - columns.length;
       if (autocompletedCells > MAX_AUTOCOMPLETED_CELLS) break;
       if (nextLine === startLine + 2) {
-        const token_tbo = state3.push("tbody_open", "tbody", 1);
+        const token_tbo = state4.push("tbody_open", "tbody", 1);
         token_tbo.map = tbodyLines = [startLine + 2, 0];
       }
-      const token_tro = state3.push("tr_open", "tr", 1);
+      const token_tro = state4.push("tr_open", "tr", 1);
       token_tro.map = [nextLine, nextLine + 1];
       for (let i = 0; i < columnCount; i++) {
-        const token_tdo = state3.push("td_open", "td", 1);
+        const token_tdo = state4.push("td_open", "td", 1);
         if (aligns[i]) token_tdo.attrs = [["style", `text-align:${aligns[i]}`]];
-        const token_il = state3.push("inline", "", 0);
+        const token_il = state4.push("inline", "", 0);
         token_il.content = columns[i] ? columns[i].trim() : "";
         token_il.children = [];
-        state3.push("td_close", "td", -1);
+        state4.push("td_close", "td", -1);
       }
-      state3.push("tr_close", "tr", -1);
+      state4.push("tr_close", "tr", -1);
     }
     if (tbodyLines) {
-      state3.push("tbody_close", "tbody", -1);
+      state4.push("tbody_close", "tbody", -1);
       tbodyLines[1] = nextLine;
     }
-    state3.push("table_close", "table", -1);
+    state4.push("table_close", "table", -1);
     tableLines[1] = nextLine;
-    state3.parentType = oldParentType;
-    state3.line = nextLine;
+    state4.parentType = oldParentType;
+    state4.line = nextLine;
     return true;
   }
-  function code(state3, startLine, endLine) {
-    if (state3.sCount[startLine] - state3.blkIndent < 4) return false;
+  function code(state4, startLine, endLine) {
+    if (state4.sCount[startLine] - state4.blkIndent < 4) return false;
     let nextLine = startLine + 1;
     let last = nextLine;
     while (nextLine < endLine) {
-      if (state3.isEmpty(nextLine)) {
+      if (state4.isEmpty(nextLine)) {
         nextLine++;
         continue;
       }
-      if (state3.sCount[nextLine] - state3.blkIndent >= 4) {
+      if (state4.sCount[nextLine] - state4.blkIndent >= 4) {
         nextLine++;
         last = nextLine;
         continue;
       }
       break;
     }
-    state3.line = last;
-    const token2 = state3.push("code_block", "code", 0);
-    token2.content = state3.getLines(startLine, last, 4 + state3.blkIndent, false) + "\n";
-    token2.map = [startLine, state3.line];
+    state4.line = last;
+    const token2 = state4.push("code_block", "code", 0);
+    token2.content = state4.getLines(startLine, last, 4 + state4.blkIndent, false) + "\n";
+    token2.map = [startLine, state4.line];
     return true;
   }
-  function fence(state3, startLine, endLine, silent) {
-    let pos = state3.bMarks[startLine] + state3.tShift[startLine];
-    let max = state3.eMarks[startLine];
-    if (state3.sCount[startLine] - state3.blkIndent >= 4) return false;
+  function fence(state4, startLine, endLine, silent) {
+    let pos = state4.bMarks[startLine] + state4.tShift[startLine];
+    let max = state4.eMarks[startLine];
+    if (state4.sCount[startLine] - state4.blkIndent >= 4) return false;
     if (pos + 3 > max) return false;
-    const marker = state3.src.charCodeAt(pos);
+    const marker = state4.src.charCodeAt(pos);
     if (marker !== 126 && marker !== 96) return false;
     let mem = pos;
-    pos = state3.skipChars(pos, marker);
+    pos = state4.skipChars(pos, marker);
     let len = pos - mem;
     if (len < 3) return false;
-    const markup = state3.src.slice(mem, pos);
-    const params2 = state3.src.slice(pos, max);
+    const markup = state4.src.slice(mem, pos);
+    const params2 = state4.src.slice(pos, max);
     if (marker === 96) {
       if (params2.indexOf(String.fromCharCode(marker)) >= 0) return false;
     }
@@ -6946,168 +6946,168 @@
     for (; ; ) {
       nextLine++;
       if (nextLine >= endLine) break;
-      pos = mem = state3.bMarks[nextLine] + state3.tShift[nextLine];
-      max = state3.eMarks[nextLine];
-      if (pos < max && state3.sCount[nextLine] < state3.blkIndent) break;
-      if (state3.src.charCodeAt(pos) !== marker) continue;
-      if (state3.sCount[nextLine] - state3.blkIndent >= 4) continue;
-      pos = state3.skipChars(pos, marker);
+      pos = mem = state4.bMarks[nextLine] + state4.tShift[nextLine];
+      max = state4.eMarks[nextLine];
+      if (pos < max && state4.sCount[nextLine] < state4.blkIndent) break;
+      if (state4.src.charCodeAt(pos) !== marker) continue;
+      if (state4.sCount[nextLine] - state4.blkIndent >= 4) continue;
+      pos = state4.skipChars(pos, marker);
       if (pos - mem < len) continue;
-      pos = state3.skipSpaces(pos);
+      pos = state4.skipSpaces(pos);
       if (pos < max) continue;
       haveEndMarker = true;
       break;
     }
-    len = state3.sCount[startLine];
-    state3.line = nextLine + (haveEndMarker ? 1 : 0);
-    const token2 = state3.push("fence", "code", 0);
+    len = state4.sCount[startLine];
+    state4.line = nextLine + (haveEndMarker ? 1 : 0);
+    const token2 = state4.push("fence", "code", 0);
     token2.info = params2;
-    token2.content = state3.getLines(startLine + 1, nextLine, len, true);
+    token2.content = state4.getLines(startLine + 1, nextLine, len, true);
     token2.markup = markup;
-    token2.map = [startLine, state3.line];
+    token2.map = [startLine, state4.line];
     return true;
   }
-  function blockquote(state3, startLine, endLine, silent) {
-    let pos = state3.bMarks[startLine] + state3.tShift[startLine];
-    let max = state3.eMarks[startLine];
-    const oldLineMax = state3.lineMax;
-    if (state3.sCount[startLine] - state3.blkIndent >= 4) return false;
-    if (state3.src.charCodeAt(pos) !== 62) return false;
+  function blockquote(state4, startLine, endLine, silent) {
+    let pos = state4.bMarks[startLine] + state4.tShift[startLine];
+    let max = state4.eMarks[startLine];
+    const oldLineMax = state4.lineMax;
+    if (state4.sCount[startLine] - state4.blkIndent >= 4) return false;
+    if (state4.src.charCodeAt(pos) !== 62) return false;
     if (silent) return true;
     const oldBMarks = [];
     const oldBSCount = [];
     const oldSCount = [];
     const oldTShift = [];
-    const terminatorRules = state3.md.block.ruler.getRules("blockquote");
-    const oldParentType = state3.parentType;
-    state3.parentType = "blockquote";
+    const terminatorRules = state4.md.block.ruler.getRules("blockquote");
+    const oldParentType = state4.parentType;
+    state4.parentType = "blockquote";
     let lastLineEmpty = false;
     let nextLine;
     for (nextLine = startLine; nextLine < endLine; nextLine++) {
-      const isOutdented = state3.sCount[nextLine] < state3.blkIndent;
-      pos = state3.bMarks[nextLine] + state3.tShift[nextLine];
-      max = state3.eMarks[nextLine];
+      const isOutdented = state4.sCount[nextLine] < state4.blkIndent;
+      pos = state4.bMarks[nextLine] + state4.tShift[nextLine];
+      max = state4.eMarks[nextLine];
       if (pos >= max) break;
-      if (state3.src.charCodeAt(pos++) === 62 && !isOutdented) {
-        let initial = state3.sCount[nextLine] + 1;
+      if (state4.src.charCodeAt(pos++) === 62 && !isOutdented) {
+        let initial = state4.sCount[nextLine] + 1;
         let spaceAfterMarker;
         let adjustTab;
-        if (state3.src.charCodeAt(pos) === 32) {
+        if (state4.src.charCodeAt(pos) === 32) {
           pos++;
           initial++;
           adjustTab = false;
           spaceAfterMarker = true;
-        } else if (state3.src.charCodeAt(pos) === 9) {
+        } else if (state4.src.charCodeAt(pos) === 9) {
           spaceAfterMarker = true;
-          if ((state3.bsCount[nextLine] + initial) % 4 === 3) {
+          if ((state4.bsCount[nextLine] + initial) % 4 === 3) {
             pos++;
             initial++;
             adjustTab = false;
           } else adjustTab = true;
         } else spaceAfterMarker = false;
         let offset = initial;
-        oldBMarks.push(state3.bMarks[nextLine]);
-        state3.bMarks[nextLine] = pos;
+        oldBMarks.push(state4.bMarks[nextLine]);
+        state4.bMarks[nextLine] = pos;
         while (pos < max) {
-          const ch = state3.src.charCodeAt(pos);
-          if (isSpace(ch)) if (ch === 9) offset += 4 - (offset + state3.bsCount[nextLine] + (adjustTab ? 1 : 0)) % 4;
+          const ch = state4.src.charCodeAt(pos);
+          if (isSpace(ch)) if (ch === 9) offset += 4 - (offset + state4.bsCount[nextLine] + (adjustTab ? 1 : 0)) % 4;
           else offset++;
           else break;
           pos++;
         }
         lastLineEmpty = pos >= max;
-        oldBSCount.push(state3.bsCount[nextLine]);
-        state3.bsCount[nextLine] = state3.sCount[nextLine] + 1 + (spaceAfterMarker ? 1 : 0);
-        oldSCount.push(state3.sCount[nextLine]);
-        state3.sCount[nextLine] = offset - initial;
-        oldTShift.push(state3.tShift[nextLine]);
-        state3.tShift[nextLine] = pos - state3.bMarks[nextLine];
+        oldBSCount.push(state4.bsCount[nextLine]);
+        state4.bsCount[nextLine] = state4.sCount[nextLine] + 1 + (spaceAfterMarker ? 1 : 0);
+        oldSCount.push(state4.sCount[nextLine]);
+        state4.sCount[nextLine] = offset - initial;
+        oldTShift.push(state4.tShift[nextLine]);
+        state4.tShift[nextLine] = pos - state4.bMarks[nextLine];
         continue;
       }
       if (lastLineEmpty) break;
       let terminate = false;
-      for (let i = 0, l = terminatorRules.length; i < l; i++) if (terminatorRules[i](state3, nextLine, endLine, true)) {
+      for (let i = 0, l = terminatorRules.length; i < l; i++) if (terminatorRules[i](state4, nextLine, endLine, true)) {
         terminate = true;
         break;
       }
       if (terminate) {
-        state3.lineMax = nextLine;
-        if (state3.blkIndent !== 0) {
-          oldBMarks.push(state3.bMarks[nextLine]);
-          oldBSCount.push(state3.bsCount[nextLine]);
-          oldTShift.push(state3.tShift[nextLine]);
-          oldSCount.push(state3.sCount[nextLine]);
-          state3.sCount[nextLine] -= state3.blkIndent;
+        state4.lineMax = nextLine;
+        if (state4.blkIndent !== 0) {
+          oldBMarks.push(state4.bMarks[nextLine]);
+          oldBSCount.push(state4.bsCount[nextLine]);
+          oldTShift.push(state4.tShift[nextLine]);
+          oldSCount.push(state4.sCount[nextLine]);
+          state4.sCount[nextLine] -= state4.blkIndent;
         }
         break;
       }
-      oldBMarks.push(state3.bMarks[nextLine]);
-      oldBSCount.push(state3.bsCount[nextLine]);
-      oldTShift.push(state3.tShift[nextLine]);
-      oldSCount.push(state3.sCount[nextLine]);
-      state3.sCount[nextLine] = -1;
+      oldBMarks.push(state4.bMarks[nextLine]);
+      oldBSCount.push(state4.bsCount[nextLine]);
+      oldTShift.push(state4.tShift[nextLine]);
+      oldSCount.push(state4.sCount[nextLine]);
+      state4.sCount[nextLine] = -1;
     }
-    const oldIndent = state3.blkIndent;
-    state3.blkIndent = 0;
-    const token_o = state3.push("blockquote_open", "blockquote", 1);
+    const oldIndent = state4.blkIndent;
+    state4.blkIndent = 0;
+    const token_o = state4.push("blockquote_open", "blockquote", 1);
     token_o.markup = ">";
     const lines = [startLine, 0];
     token_o.map = lines;
-    state3.md.block.tokenize(state3, startLine, nextLine);
-    const token_c = state3.push("blockquote_close", "blockquote", -1);
+    state4.md.block.tokenize(state4, startLine, nextLine);
+    const token_c = state4.push("blockquote_close", "blockquote", -1);
     token_c.markup = ">";
-    state3.lineMax = oldLineMax;
-    state3.parentType = oldParentType;
-    lines[1] = state3.line;
+    state4.lineMax = oldLineMax;
+    state4.parentType = oldParentType;
+    lines[1] = state4.line;
     for (let i = 0; i < oldTShift.length; i++) {
-      state3.bMarks[i + startLine] = oldBMarks[i];
-      state3.tShift[i + startLine] = oldTShift[i];
-      state3.sCount[i + startLine] = oldSCount[i];
-      state3.bsCount[i + startLine] = oldBSCount[i];
+      state4.bMarks[i + startLine] = oldBMarks[i];
+      state4.tShift[i + startLine] = oldTShift[i];
+      state4.sCount[i + startLine] = oldSCount[i];
+      state4.bsCount[i + startLine] = oldBSCount[i];
     }
-    state3.blkIndent = oldIndent;
+    state4.blkIndent = oldIndent;
     return true;
   }
-  function hr(state3, startLine, endLine, silent) {
-    const max = state3.eMarks[startLine];
-    if (state3.sCount[startLine] - state3.blkIndent >= 4) return false;
-    let pos = state3.bMarks[startLine] + state3.tShift[startLine];
-    const marker = state3.src.charCodeAt(pos++);
+  function hr(state4, startLine, endLine, silent) {
+    const max = state4.eMarks[startLine];
+    if (state4.sCount[startLine] - state4.blkIndent >= 4) return false;
+    let pos = state4.bMarks[startLine] + state4.tShift[startLine];
+    const marker = state4.src.charCodeAt(pos++);
     if (marker !== 42 && marker !== 45 && marker !== 95) return false;
     let cnt = 1;
     while (pos < max) {
-      const ch = state3.src.charCodeAt(pos++);
+      const ch = state4.src.charCodeAt(pos++);
       if (ch !== marker && !isSpace(ch)) return false;
       if (ch === marker) cnt++;
     }
     if (cnt < 3) return false;
     if (silent) return true;
-    state3.line = startLine + 1;
-    const token2 = state3.push("hr", "hr", 0);
-    token2.map = [startLine, state3.line];
+    state4.line = startLine + 1;
+    const token2 = state4.push("hr", "hr", 0);
+    token2.map = [startLine, state4.line];
     token2.markup = Array(cnt + 1).join(String.fromCharCode(marker));
     return true;
   }
-  function skipBulletListMarker(state3, startLine) {
-    const max = state3.eMarks[startLine];
-    let pos = state3.bMarks[startLine] + state3.tShift[startLine];
-    const marker = state3.src.charCodeAt(pos++);
+  function skipBulletListMarker(state4, startLine) {
+    const max = state4.eMarks[startLine];
+    let pos = state4.bMarks[startLine] + state4.tShift[startLine];
+    const marker = state4.src.charCodeAt(pos++);
     if (marker !== 42 && marker !== 45 && marker !== 43) return -1;
     if (pos < max) {
-      if (!isSpace(state3.src.charCodeAt(pos))) return -1;
+      if (!isSpace(state4.src.charCodeAt(pos))) return -1;
     }
     return pos;
   }
-  function skipOrderedListMarker(state3, startLine) {
-    const start = state3.bMarks[startLine] + state3.tShift[startLine];
-    const max = state3.eMarks[startLine];
+  function skipOrderedListMarker(state4, startLine) {
+    const start = state4.bMarks[startLine] + state4.tShift[startLine];
+    const max = state4.eMarks[startLine];
     let pos = start;
     if (pos + 1 >= max) return -1;
-    let ch = state3.src.charCodeAt(pos++);
+    let ch = state4.src.charCodeAt(pos++);
     if (ch < 48 || ch > 57) return -1;
     for (; ; ) {
       if (pos >= max) return -1;
-      ch = state3.src.charCodeAt(pos++);
+      ch = state4.src.charCodeAt(pos++);
       if (ch >= 48 && ch <= 57) {
         if (pos - start >= 10) return -1;
         continue;
@@ -7116,64 +7116,64 @@
       return -1;
     }
     if (pos < max) {
-      ch = state3.src.charCodeAt(pos);
+      ch = state4.src.charCodeAt(pos);
       if (!isSpace(ch)) return -1;
     }
     return pos;
   }
-  function markTightParagraphs(state3, idx) {
-    const level = state3.level + 2;
-    for (let i = idx + 2, l = state3.tokens.length - 2; i < l; i++) if (state3.tokens[i].level === level && state3.tokens[i].type === "paragraph_open") {
-      state3.tokens[i + 2].hidden = true;
-      state3.tokens[i].hidden = true;
+  function markTightParagraphs(state4, idx) {
+    const level = state4.level + 2;
+    for (let i = idx + 2, l = state4.tokens.length - 2; i < l; i++) if (state4.tokens[i].level === level && state4.tokens[i].type === "paragraph_open") {
+      state4.tokens[i + 2].hidden = true;
+      state4.tokens[i].hidden = true;
       i += 2;
     }
   }
-  function list(state3, startLine, endLine, silent) {
+  function list(state4, startLine, endLine, silent) {
     let max, pos, start, token2;
     let nextLine = startLine;
     let tight = true;
-    if (state3.sCount[nextLine] - state3.blkIndent >= 4) return false;
-    if (state3.listIndent >= 0 && state3.sCount[nextLine] - state3.listIndent >= 4 && state3.sCount[nextLine] < state3.blkIndent) return false;
+    if (state4.sCount[nextLine] - state4.blkIndent >= 4) return false;
+    if (state4.listIndent >= 0 && state4.sCount[nextLine] - state4.listIndent >= 4 && state4.sCount[nextLine] < state4.blkIndent) return false;
     let isTerminatingParagraph = false;
-    if (silent && state3.parentType === "paragraph") {
-      if (state3.sCount[nextLine] >= state3.blkIndent) isTerminatingParagraph = true;
+    if (silent && state4.parentType === "paragraph") {
+      if (state4.sCount[nextLine] >= state4.blkIndent) isTerminatingParagraph = true;
     }
     let isOrdered;
     let markerValue;
     let posAfterMarker;
-    if ((posAfterMarker = skipOrderedListMarker(state3, nextLine)) >= 0) {
+    if ((posAfterMarker = skipOrderedListMarker(state4, nextLine)) >= 0) {
       isOrdered = true;
-      start = state3.bMarks[nextLine] + state3.tShift[nextLine];
-      markerValue = Number(state3.src.slice(start, posAfterMarker - 1));
+      start = state4.bMarks[nextLine] + state4.tShift[nextLine];
+      markerValue = Number(state4.src.slice(start, posAfterMarker - 1));
       if (isTerminatingParagraph && markerValue !== 1) return false;
-    } else if ((posAfterMarker = skipBulletListMarker(state3, nextLine)) >= 0) isOrdered = false;
+    } else if ((posAfterMarker = skipBulletListMarker(state4, nextLine)) >= 0) isOrdered = false;
     else return false;
     if (isTerminatingParagraph) {
-      if (state3.skipSpaces(posAfterMarker) >= state3.eMarks[nextLine]) return false;
+      if (state4.skipSpaces(posAfterMarker) >= state4.eMarks[nextLine]) return false;
     }
     if (silent) return true;
-    const markerCharCode = state3.src.charCodeAt(posAfterMarker - 1);
-    const listTokIdx = state3.tokens.length;
+    const markerCharCode = state4.src.charCodeAt(posAfterMarker - 1);
+    const listTokIdx = state4.tokens.length;
     if (isOrdered) {
-      token2 = state3.push("ordered_list_open", "ol", 1);
+      token2 = state4.push("ordered_list_open", "ol", 1);
       if (markerValue !== 1) token2.attrs = [["start", markerValue]];
-    } else token2 = state3.push("bullet_list_open", "ul", 1);
+    } else token2 = state4.push("bullet_list_open", "ul", 1);
     const listLines = [nextLine, 0];
     token2.map = listLines;
     token2.markup = String.fromCharCode(markerCharCode);
     let prevEmptyEnd = false;
-    const terminatorRules = state3.md.block.ruler.getRules("list");
-    const oldParentType = state3.parentType;
-    state3.parentType = "list";
+    const terminatorRules = state4.md.block.ruler.getRules("list");
+    const oldParentType = state4.parentType;
+    state4.parentType = "list";
     while (nextLine < endLine) {
       pos = posAfterMarker;
-      max = state3.eMarks[nextLine];
-      const initial = state3.sCount[nextLine] + posAfterMarker - (state3.bMarks[nextLine] + state3.tShift[nextLine]);
+      max = state4.eMarks[nextLine];
+      const initial = state4.sCount[nextLine] + posAfterMarker - (state4.bMarks[nextLine] + state4.tShift[nextLine]);
       let offset = initial;
       while (pos < max) {
-        const ch = state3.src.charCodeAt(pos);
-        if (ch === 9) offset += 4 - (offset + state3.bsCount[nextLine]) % 4;
+        const ch = state4.src.charCodeAt(pos);
+        if (ch === 9) offset += 4 - (offset + state4.bsCount[nextLine]) % 4;
         else if (ch === 32) offset++;
         else break;
         pos++;
@@ -7184,90 +7184,90 @@
       else indentAfterMarker = offset - initial;
       if (indentAfterMarker > 4) indentAfterMarker = 1;
       const indent = initial + indentAfterMarker;
-      token2 = state3.push("list_item_open", "li", 1);
+      token2 = state4.push("list_item_open", "li", 1);
       token2.markup = String.fromCharCode(markerCharCode);
       const itemLines = [nextLine, 0];
       token2.map = itemLines;
-      if (isOrdered) token2.info = state3.src.slice(start, posAfterMarker - 1);
-      const oldTight = state3.tight;
-      const oldTShift = state3.tShift[nextLine];
-      const oldSCount = state3.sCount[nextLine];
-      const oldListIndent = state3.listIndent;
-      state3.listIndent = state3.blkIndent;
-      state3.blkIndent = indent;
-      state3.tight = true;
-      state3.tShift[nextLine] = contentStart - state3.bMarks[nextLine];
-      state3.sCount[nextLine] = offset;
-      if (contentStart >= max && state3.isEmpty(nextLine + 1)) state3.line = Math.min(state3.line + 2, endLine);
-      else state3.md.block.tokenize(state3, nextLine, endLine);
-      if (!state3.tight || prevEmptyEnd) tight = false;
-      prevEmptyEnd = state3.line - nextLine > 1 && state3.isEmpty(state3.line - 1);
-      state3.blkIndent = state3.listIndent;
-      state3.listIndent = oldListIndent;
-      state3.tShift[nextLine] = oldTShift;
-      state3.sCount[nextLine] = oldSCount;
-      state3.tight = oldTight;
-      token2 = state3.push("list_item_close", "li", -1);
+      if (isOrdered) token2.info = state4.src.slice(start, posAfterMarker - 1);
+      const oldTight = state4.tight;
+      const oldTShift = state4.tShift[nextLine];
+      const oldSCount = state4.sCount[nextLine];
+      const oldListIndent = state4.listIndent;
+      state4.listIndent = state4.blkIndent;
+      state4.blkIndent = indent;
+      state4.tight = true;
+      state4.tShift[nextLine] = contentStart - state4.bMarks[nextLine];
+      state4.sCount[nextLine] = offset;
+      if (contentStart >= max && state4.isEmpty(nextLine + 1)) state4.line = Math.min(state4.line + 2, endLine);
+      else state4.md.block.tokenize(state4, nextLine, endLine);
+      if (!state4.tight || prevEmptyEnd) tight = false;
+      prevEmptyEnd = state4.line - nextLine > 1 && state4.isEmpty(state4.line - 1);
+      state4.blkIndent = state4.listIndent;
+      state4.listIndent = oldListIndent;
+      state4.tShift[nextLine] = oldTShift;
+      state4.sCount[nextLine] = oldSCount;
+      state4.tight = oldTight;
+      token2 = state4.push("list_item_close", "li", -1);
       token2.markup = String.fromCharCode(markerCharCode);
-      nextLine = state3.line;
+      nextLine = state4.line;
       itemLines[1] = nextLine;
       if (nextLine >= endLine) break;
-      if (state3.sCount[nextLine] < state3.blkIndent) break;
-      if (state3.sCount[nextLine] - state3.blkIndent >= 4) break;
+      if (state4.sCount[nextLine] < state4.blkIndent) break;
+      if (state4.sCount[nextLine] - state4.blkIndent >= 4) break;
       let terminate = false;
-      for (let i = 0, l = terminatorRules.length; i < l; i++) if (terminatorRules[i](state3, nextLine, endLine, true)) {
+      for (let i = 0, l = terminatorRules.length; i < l; i++) if (terminatorRules[i](state4, nextLine, endLine, true)) {
         terminate = true;
         break;
       }
       if (terminate) break;
       if (isOrdered) {
-        posAfterMarker = skipOrderedListMarker(state3, nextLine);
+        posAfterMarker = skipOrderedListMarker(state4, nextLine);
         if (posAfterMarker < 0) break;
-        start = state3.bMarks[nextLine] + state3.tShift[nextLine];
+        start = state4.bMarks[nextLine] + state4.tShift[nextLine];
       } else {
-        posAfterMarker = skipBulletListMarker(state3, nextLine);
+        posAfterMarker = skipBulletListMarker(state4, nextLine);
         if (posAfterMarker < 0) break;
       }
-      if (markerCharCode !== state3.src.charCodeAt(posAfterMarker - 1)) break;
+      if (markerCharCode !== state4.src.charCodeAt(posAfterMarker - 1)) break;
     }
-    if (isOrdered) token2 = state3.push("ordered_list_close", "ol", -1);
-    else token2 = state3.push("bullet_list_close", "ul", -1);
+    if (isOrdered) token2 = state4.push("ordered_list_close", "ol", -1);
+    else token2 = state4.push("bullet_list_close", "ul", -1);
     token2.markup = String.fromCharCode(markerCharCode);
     listLines[1] = nextLine;
-    state3.line = nextLine;
-    state3.parentType = oldParentType;
-    if (tight) markTightParagraphs(state3, listTokIdx);
+    state4.line = nextLine;
+    state4.parentType = oldParentType;
+    if (tight) markTightParagraphs(state4, listTokIdx);
     return true;
   }
-  function reference(state3, startLine, _endLine, silent) {
-    let pos = state3.bMarks[startLine] + state3.tShift[startLine];
-    let max = state3.eMarks[startLine];
+  function reference(state4, startLine, _endLine, silent) {
+    let pos = state4.bMarks[startLine] + state4.tShift[startLine];
+    let max = state4.eMarks[startLine];
     let nextLine = startLine + 1;
-    if (state3.sCount[startLine] - state3.blkIndent >= 4) return false;
-    if (state3.src.charCodeAt(pos) !== 91) return false;
+    if (state4.sCount[startLine] - state4.blkIndent >= 4) return false;
+    if (state4.src.charCodeAt(pos) !== 91) return false;
     function getNextLine(nextLine2) {
-      const endLine = state3.lineMax;
-      if (nextLine2 >= endLine || state3.isEmpty(nextLine2)) return null;
+      const endLine = state4.lineMax;
+      if (nextLine2 >= endLine || state4.isEmpty(nextLine2)) return null;
       let isContinuation = false;
-      if (state3.sCount[nextLine2] - state3.blkIndent > 3) isContinuation = true;
-      if (state3.sCount[nextLine2] < 0) isContinuation = true;
+      if (state4.sCount[nextLine2] - state4.blkIndent > 3) isContinuation = true;
+      if (state4.sCount[nextLine2] < 0) isContinuation = true;
       if (!isContinuation) {
-        const terminatorRules = state3.md.block.ruler.getRules("reference");
-        const oldParentType = state3.parentType;
-        state3.parentType = "reference";
+        const terminatorRules = state4.md.block.ruler.getRules("reference");
+        const oldParentType = state4.parentType;
+        state4.parentType = "reference";
         let terminate = false;
-        for (let i = 0, l = terminatorRules.length; i < l; i++) if (terminatorRules[i](state3, nextLine2, endLine, true)) {
+        for (let i = 0, l = terminatorRules.length; i < l; i++) if (terminatorRules[i](state4, nextLine2, endLine, true)) {
           terminate = true;
           break;
         }
-        state3.parentType = oldParentType;
+        state4.parentType = oldParentType;
         if (terminate) return null;
       }
-      const pos2 = state3.bMarks[nextLine2] + state3.tShift[nextLine2];
-      const max2 = state3.eMarks[nextLine2];
-      return state3.src.slice(pos2, max2 + 1);
+      const pos2 = state4.bMarks[nextLine2] + state4.tShift[nextLine2];
+      const max2 = state4.eMarks[nextLine2];
+      return state4.src.slice(pos2, max2 + 1);
     }
-    let str = state3.src.slice(pos, max + 1);
+    let str = state4.src.slice(pos, max + 1);
     max = str.length;
     let labelEnd = -1;
     for (pos = 1; pos < max; pos++) {
@@ -7308,10 +7308,10 @@
       } else if (isSpace(ch)) {
       } else break;
     }
-    const destRes = state3.md.helpers.parseLinkDestination(str, pos, max);
+    const destRes = state4.md.helpers.parseLinkDestination(str, pos, max);
     if (!destRes.ok) return false;
-    const href = state3.md.normalizeLink(destRes.str);
-    if (!state3.md.validateLink(href)) return false;
+    const href = state4.md.normalizeLink(destRes.str);
+    if (!state4.md.validateLink(href)) return false;
     pos = destRes.pos;
     const destEndPos = pos;
     const destEndLineNo = nextLine;
@@ -7328,7 +7328,7 @@
       } else if (isSpace(ch)) {
       } else break;
     }
-    let titleRes = state3.md.helpers.parseLinkTitle(str, pos, max);
+    let titleRes = state4.md.helpers.parseLinkTitle(str, pos, max);
     while (titleRes.can_continue) {
       const lineContent = getNextLine(nextLine);
       if (lineContent === null) break;
@@ -7336,7 +7336,7 @@
       pos = max;
       max = str.length;
       nextLine++;
-      titleRes = state3.md.helpers.parseLinkTitle(str, pos, max, titleRes);
+      titleRes = state4.md.helpers.parseLinkTitle(str, pos, max, titleRes);
     }
     let title;
     if (pos < max && start !== pos && titleRes.ok) {
@@ -7366,27 +7366,27 @@
     const label2 = normalizeReference(str.slice(1, labelEnd));
     if (!label2) return false;
     if (silent) return true;
-    if (typeof state3.env.references === "undefined") state3.env.references = {};
-    if (typeof state3.env.references[label2] === "undefined") state3.env.references[label2] = {
+    if (typeof state4.env.references === "undefined") state4.env.references = {};
+    if (typeof state4.env.references[label2] === "undefined") state4.env.references[label2] = {
       title,
       href
     };
-    const token2 = state3.push("reference_definition", "", 0);
+    const token2 = state4.push("reference_definition", "", 0);
     token2.map = [startLine, nextLine];
     token2.hidden = true;
     const meta = /* @__PURE__ */ Object.create(null);
     meta.label = label2;
     token2.meta = meta;
-    state3.line = nextLine;
+    state4.line = nextLine;
     return true;
   }
-  function html_block(state3, startLine, endLine, silent) {
-    let pos = state3.bMarks[startLine] + state3.tShift[startLine];
-    let max = state3.eMarks[startLine];
-    if (state3.sCount[startLine] - state3.blkIndent >= 4) return false;
-    if (!state3.md.options.html) return false;
-    if (state3.src.charCodeAt(pos) !== 60) return false;
-    let lineText = state3.src.slice(pos, max);
+  function html_block(state4, startLine, endLine, silent) {
+    let pos = state4.bMarks[startLine] + state4.tShift[startLine];
+    let max = state4.eMarks[startLine];
+    if (state4.sCount[startLine] - state4.blkIndent >= 4) return false;
+    if (!state4.md.options.html) return false;
+    if (state4.src.charCodeAt(pos) !== 60) return false;
+    let lineText = state4.src.slice(pos, max);
     let i = 0;
     for (; i < HTML_SEQUENCES.length; i++) if (HTML_SEQUENCES[i][0].test(lineText)) break;
     if (i === HTML_SEQUENCES.length) return false;
@@ -7394,70 +7394,70 @@
     let nextLine = startLine + 1;
     const endsOnBlankLine = HTML_SEQUENCES[i][1].test("");
     if (!HTML_SEQUENCES[i][1].test(lineText)) for (; nextLine < endLine; nextLine++) {
-      if (state3.sCount[nextLine] < state3.blkIndent) {
-        if (endsOnBlankLine || !state3.isEmpty(nextLine)) break;
+      if (state4.sCount[nextLine] < state4.blkIndent) {
+        if (endsOnBlankLine || !state4.isEmpty(nextLine)) break;
       }
-      pos = state3.bMarks[nextLine] + state3.tShift[nextLine];
-      max = state3.eMarks[nextLine];
-      lineText = state3.src.slice(pos, max);
+      pos = state4.bMarks[nextLine] + state4.tShift[nextLine];
+      max = state4.eMarks[nextLine];
+      lineText = state4.src.slice(pos, max);
       if (HTML_SEQUENCES[i][1].test(lineText)) {
         if (lineText.length !== 0) nextLine++;
         break;
       }
     }
-    state3.line = nextLine;
-    const token2 = state3.push("html_block", "", 0);
+    state4.line = nextLine;
+    const token2 = state4.push("html_block", "", 0);
     token2.map = [startLine, nextLine];
-    token2.content = state3.getLines(startLine, nextLine, state3.blkIndent, true);
+    token2.content = state4.getLines(startLine, nextLine, state4.blkIndent, true);
     return true;
   }
-  function heading(state3, startLine, endLine, silent) {
-    let pos = state3.bMarks[startLine] + state3.tShift[startLine];
-    let max = state3.eMarks[startLine];
-    if (state3.sCount[startLine] - state3.blkIndent >= 4) return false;
-    let ch = state3.src.charCodeAt(pos);
+  function heading(state4, startLine, endLine, silent) {
+    let pos = state4.bMarks[startLine] + state4.tShift[startLine];
+    let max = state4.eMarks[startLine];
+    if (state4.sCount[startLine] - state4.blkIndent >= 4) return false;
+    let ch = state4.src.charCodeAt(pos);
     if (ch !== 35 || pos >= max) return false;
     let level = 1;
-    ch = state3.src.charCodeAt(++pos);
+    ch = state4.src.charCodeAt(++pos);
     while (ch === 35 && pos < max && level <= 6) {
       level++;
-      ch = state3.src.charCodeAt(++pos);
+      ch = state4.src.charCodeAt(++pos);
     }
     if (level > 6 || pos < max && !isSpace(ch)) return false;
     if (silent) return true;
-    max = state3.skipSpacesBack(max, pos);
-    const tmp = state3.skipCharsBack(max, 35, pos);
-    if (tmp > pos && isSpace(state3.src.charCodeAt(tmp - 1))) max = tmp;
-    state3.line = startLine + 1;
-    const token_o = state3.push("heading_open", `h${level}`, 1);
+    max = state4.skipSpacesBack(max, pos);
+    const tmp = state4.skipCharsBack(max, 35, pos);
+    if (tmp > pos && isSpace(state4.src.charCodeAt(tmp - 1))) max = tmp;
+    state4.line = startLine + 1;
+    const token_o = state4.push("heading_open", `h${level}`, 1);
     token_o.markup = "########".slice(0, level);
-    token_o.map = [startLine, state3.line];
-    const token_i = state3.push("inline", "", 0);
-    token_i.content = asciiTrim(state3.src.slice(pos, max));
-    token_i.map = [startLine, state3.line];
+    token_o.map = [startLine, state4.line];
+    const token_i = state4.push("inline", "", 0);
+    token_i.content = asciiTrim(state4.src.slice(pos, max));
+    token_i.map = [startLine, state4.line];
     token_i.children = [];
-    const token_c = state3.push("heading_close", `h${level}`, -1);
+    const token_c = state4.push("heading_close", `h${level}`, -1);
     token_c.markup = "########".slice(0, level);
     return true;
   }
-  function lheading(state3, startLine, endLine) {
-    const terminatorRules = state3.md.block.ruler.getRules("paragraph");
-    if (state3.sCount[startLine] - state3.blkIndent >= 4) return false;
-    const oldParentType = state3.parentType;
-    state3.parentType = "paragraph";
+  function lheading(state4, startLine, endLine) {
+    const terminatorRules = state4.md.block.ruler.getRules("paragraph");
+    if (state4.sCount[startLine] - state4.blkIndent >= 4) return false;
+    const oldParentType = state4.parentType;
+    state4.parentType = "paragraph";
     let level = 0;
     let marker;
     let nextLine = startLine + 1;
-    for (; nextLine < endLine && !state3.isEmpty(nextLine); nextLine++) {
-      if (state3.sCount[nextLine] - state3.blkIndent > 3) continue;
-      if (state3.sCount[nextLine] >= state3.blkIndent) {
-        let pos = state3.bMarks[nextLine] + state3.tShift[nextLine];
-        const max = state3.eMarks[nextLine];
+    for (; nextLine < endLine && !state4.isEmpty(nextLine); nextLine++) {
+      if (state4.sCount[nextLine] - state4.blkIndent > 3) continue;
+      if (state4.sCount[nextLine] >= state4.blkIndent) {
+        let pos = state4.bMarks[nextLine] + state4.tShift[nextLine];
+        const max = state4.eMarks[nextLine];
         if (pos < max) {
-          marker = state3.src.charCodeAt(pos);
+          marker = state4.src.charCodeAt(pos);
           if (marker === 45 || marker === 61) {
-            pos = state3.skipChars(pos, marker);
-            pos = state3.skipSpaces(pos);
+            pos = state4.skipChars(pos, marker);
+            pos = state4.skipSpaces(pos);
             if (pos >= max) {
               level = marker === 61 ? 1 : 2;
               break;
@@ -7465,57 +7465,57 @@
           }
         }
       }
-      if (state3.sCount[nextLine] < 0) continue;
+      if (state4.sCount[nextLine] < 0) continue;
       let terminate = false;
-      for (let i = 0, l = terminatorRules.length; i < l; i++) if (terminatorRules[i](state3, nextLine, endLine, true)) {
+      for (let i = 0, l = terminatorRules.length; i < l; i++) if (terminatorRules[i](state4, nextLine, endLine, true)) {
         terminate = true;
         break;
       }
       if (terminate) break;
     }
     if (!level) {
-      state3.parentType = oldParentType;
+      state4.parentType = oldParentType;
       return false;
     }
-    const content = asciiTrim(state3.getLines(startLine, nextLine, state3.blkIndent, false));
-    state3.line = nextLine + 1;
-    const token_o = state3.push("heading_open", `h${level}`, 1);
+    const content = asciiTrim(state4.getLines(startLine, nextLine, state4.blkIndent, false));
+    state4.line = nextLine + 1;
+    const token_o = state4.push("heading_open", `h${level}`, 1);
     token_o.markup = String.fromCharCode(marker);
-    token_o.map = [startLine, state3.line];
-    const token_i = state3.push("inline", "", 0);
+    token_o.map = [startLine, state4.line];
+    const token_i = state4.push("inline", "", 0);
     token_i.content = content;
-    token_i.map = [startLine, state3.line - 1];
+    token_i.map = [startLine, state4.line - 1];
     token_i.children = [];
-    const token_c = state3.push("heading_close", `h${level}`, -1);
+    const token_c = state4.push("heading_close", `h${level}`, -1);
     token_c.markup = String.fromCharCode(marker);
-    state3.parentType = oldParentType;
+    state4.parentType = oldParentType;
     return true;
   }
-  function paragraph(state3, startLine, endLine) {
-    const terminatorRules = state3.md.block.ruler.getRules("paragraph");
-    const oldParentType = state3.parentType;
+  function paragraph(state4, startLine, endLine) {
+    const terminatorRules = state4.md.block.ruler.getRules("paragraph");
+    const oldParentType = state4.parentType;
     let nextLine = startLine + 1;
-    state3.parentType = "paragraph";
-    for (; nextLine < endLine && !state3.isEmpty(nextLine); nextLine++) {
-      if (state3.sCount[nextLine] - state3.blkIndent > 3) continue;
-      if (state3.sCount[nextLine] < 0) continue;
+    state4.parentType = "paragraph";
+    for (; nextLine < endLine && !state4.isEmpty(nextLine); nextLine++) {
+      if (state4.sCount[nextLine] - state4.blkIndent > 3) continue;
+      if (state4.sCount[nextLine] < 0) continue;
       let terminate = false;
-      for (let i = 0, l = terminatorRules.length; i < l; i++) if (terminatorRules[i](state3, nextLine, endLine, true)) {
+      for (let i = 0, l = terminatorRules.length; i < l; i++) if (terminatorRules[i](state4, nextLine, endLine, true)) {
         terminate = true;
         break;
       }
       if (terminate) break;
     }
-    const content = asciiTrim(state3.getLines(startLine, nextLine, state3.blkIndent, false));
-    state3.line = nextLine;
-    const token_o = state3.push("paragraph_open", "p", 1);
-    token_o.map = [startLine, state3.line];
-    const token_i = state3.push("inline", "", 0);
+    const content = asciiTrim(state4.getLines(startLine, nextLine, state4.blkIndent, false));
+    state4.line = nextLine;
+    const token_o = state4.push("paragraph_open", "p", 1);
+    token_o.map = [startLine, state4.line];
+    const token_i = state4.push("inline", "", 0);
     token_i.content = content;
-    token_i.map = [startLine, state3.line];
+    token_i.map = [startLine, state4.line];
     token_i.children = [];
-    state3.push("paragraph_close", "p", -1);
-    state3.parentType = oldParentType;
+    state4.push("paragraph_close", "p", -1);
+    state4.parentType = oldParentType;
     return true;
   }
   function isTerminatorChar(ch) {
@@ -7548,12 +7548,12 @@
         return false;
     }
   }
-  function text(state3, silent) {
-    let pos = state3.pos;
-    while (pos < state3.posMax && !isTerminatorChar(state3.src.charCodeAt(pos))) pos++;
-    if (pos === state3.pos) return false;
-    if (!silent) state3.pending += state3.src.slice(state3.pos, pos);
-    state3.pos = pos;
+  function text(state4, silent) {
+    let pos = state4.pos;
+    while (pos < state4.posMax && !isTerminatorChar(state4.src.charCodeAt(pos))) pos++;
+    if (pos === state4.pos) return false;
+    if (!silent) state4.pending += state4.src.slice(state4.pos, pos);
+    state4.pos = pos;
     return true;
   }
   function isAsciiAlpha(code3) {
@@ -7562,109 +7562,109 @@
   function isSchemeChar(code3) {
     return code3 >= 65 && code3 <= 90 || code3 >= 97 && code3 <= 122 || code3 >= 48 && code3 <= 57 || code3 === 43 || code3 === 45 || code3 === 46;
   }
-  function linkify(state3, silent) {
-    if (!state3.md.options.linkify) return false;
-    if (state3.linkLevel > 0) return false;
-    const pos = state3.pos;
-    const max = state3.posMax;
+  function linkify(state4, silent) {
+    if (!state4.md.options.linkify) return false;
+    if (state4.linkLevel > 0) return false;
+    const pos = state4.pos;
+    const max = state4.posMax;
     if (pos + 3 > max) return false;
-    if (state3.src.charCodeAt(pos) !== 58) return false;
-    if (state3.src.charCodeAt(pos + 1) !== 47) return false;
-    if (state3.src.charCodeAt(pos + 2) !== 47) return false;
-    const protoMin = pos - Math.min(10, state3.pending.length, pos);
+    if (state4.src.charCodeAt(pos) !== 58) return false;
+    if (state4.src.charCodeAt(pos + 1) !== 47) return false;
+    if (state4.src.charCodeAt(pos + 2) !== 47) return false;
+    const protoMin = pos - Math.min(10, state4.pending.length, pos);
     let protoStart = pos;
-    while (protoStart > protoMin && isSchemeChar(state3.src.charCodeAt(protoStart - 1))) protoStart--;
-    if (protoStart === pos || !isAsciiAlpha(state3.src.charCodeAt(protoStart))) return false;
+    while (protoStart > protoMin && isSchemeChar(state4.src.charCodeAt(protoStart - 1))) protoStart--;
+    if (protoStart === pos || !isAsciiAlpha(state4.src.charCodeAt(protoStart))) return false;
     const protoLength = pos - protoStart;
-    const link2 = state3.md.linkify.matchAtStart(state3.src.slice(protoStart));
+    const link2 = state4.md.linkify.matchAtStart(state4.src.slice(protoStart));
     if (!link2) return false;
     let url = link2.url;
     if (url.length <= protoLength) return false;
     let urlEnd = url.length;
     while (urlEnd > 0 && url.charCodeAt(urlEnd - 1) === 42) urlEnd--;
     if (urlEnd !== url.length) url = url.slice(0, urlEnd);
-    const fullUrl = state3.md.normalizeLink(url);
-    if (!state3.md.validateLink(fullUrl)) return false;
+    const fullUrl = state4.md.normalizeLink(url);
+    if (!state4.md.validateLink(fullUrl)) return false;
     if (!silent) {
-      state3.pending = state3.pending.slice(0, -protoLength);
-      const token_o = state3.push("link_open", "a", 1);
+      state4.pending = state4.pending.slice(0, -protoLength);
+      const token_o = state4.push("link_open", "a", 1);
       token_o.attrs = [["href", fullUrl]];
       token_o.markup = "linkify";
       token_o.info = "auto";
-      const token_t = state3.push("text", "", 0);
-      token_t.content = state3.md.normalizeLinkText(url);
-      const token_c = state3.push("link_close", "a", -1);
+      const token_t = state4.push("text", "", 0);
+      token_t.content = state4.md.normalizeLinkText(url);
+      const token_c = state4.push("link_close", "a", -1);
       token_c.markup = "linkify";
       token_c.info = "auto";
     }
-    state3.pos += url.length - protoLength;
+    state4.pos += url.length - protoLength;
     return true;
   }
-  function newline(state3, silent) {
-    let pos = state3.pos;
-    if (state3.src.charCodeAt(pos) !== 10) return false;
-    const pmax = state3.pending.length - 1;
-    const max = state3.posMax;
-    if (!silent) if (pmax >= 0 && state3.pending.charCodeAt(pmax) === 32) if (pmax >= 1 && state3.pending.charCodeAt(pmax - 1) === 32) {
+  function newline(state4, silent) {
+    let pos = state4.pos;
+    if (state4.src.charCodeAt(pos) !== 10) return false;
+    const pmax = state4.pending.length - 1;
+    const max = state4.posMax;
+    if (!silent) if (pmax >= 0 && state4.pending.charCodeAt(pmax) === 32) if (pmax >= 1 && state4.pending.charCodeAt(pmax - 1) === 32) {
       let ws = pmax - 1;
-      while (ws >= 1 && state3.pending.charCodeAt(ws - 1) === 32) ws--;
-      state3.pending = state3.pending.slice(0, ws);
-      state3.push("hardbreak", "br", 0);
+      while (ws >= 1 && state4.pending.charCodeAt(ws - 1) === 32) ws--;
+      state4.pending = state4.pending.slice(0, ws);
+      state4.push("hardbreak", "br", 0);
     } else {
-      state3.pending = state3.pending.slice(0, -1);
-      state3.push("softbreak", "br", 0);
+      state4.pending = state4.pending.slice(0, -1);
+      state4.push("softbreak", "br", 0);
     }
-    else state3.push("softbreak", "br", 0);
+    else state4.push("softbreak", "br", 0);
     pos++;
-    while (pos < max && isSpace(state3.src.charCodeAt(pos))) pos++;
-    state3.pos = pos;
+    while (pos < max && isSpace(state4.src.charCodeAt(pos))) pos++;
+    state4.pos = pos;
     return true;
   }
-  function escape(state3, silent) {
-    let pos = state3.pos;
-    const max = state3.posMax;
-    if (state3.src.charCodeAt(pos) !== 92) return false;
+  function escape(state4, silent) {
+    let pos = state4.pos;
+    const max = state4.posMax;
+    if (state4.src.charCodeAt(pos) !== 92) return false;
     pos++;
     if (pos >= max) return false;
-    let ch1 = state3.src.charCodeAt(pos);
+    let ch1 = state4.src.charCodeAt(pos);
     if (ch1 === 10) {
-      if (!silent) state3.push("hardbreak", "br", 0);
+      if (!silent) state4.push("hardbreak", "br", 0);
       pos++;
       while (pos < max) {
-        ch1 = state3.src.charCodeAt(pos);
+        ch1 = state4.src.charCodeAt(pos);
         if (!isSpace(ch1)) break;
         pos++;
       }
-      state3.pos = pos;
+      state4.pos = pos;
       return true;
     }
     if (ch1 === 32) {
       if (!silent) {
-        const token2 = state3.push("text_special", "", 0);
+        const token2 = state4.push("text_special", "", 0);
         token2.content = "\\";
         token2.markup = "\\";
         token2.info = "escape";
       }
-      state3.pos = pos;
+      state4.pos = pos;
       return true;
     }
-    let escapedStr = state3.src[pos];
+    let escapedStr = state4.src[pos];
     if (ch1 >= 55296 && ch1 <= 56319 && pos + 1 < max) {
-      const ch2 = state3.src.charCodeAt(pos + 1);
+      const ch2 = state4.src.charCodeAt(pos + 1);
       if (ch2 >= 56320 && ch2 <= 57343) {
-        escapedStr += state3.src[pos + 1];
+        escapedStr += state4.src[pos + 1];
         pos++;
       }
     }
     const origStr = "\\" + escapedStr;
     if (!silent) {
-      const token2 = state3.push("text_special", "", 0);
+      const token2 = state4.push("text_special", "", 0);
       if (ch1 < 256 && ESCAPED[ch1] !== 0) token2.content = escapedStr;
       else token2.content = origStr;
       token2.markup = origStr;
       token2.info = "escape";
     }
-    state3.pos = pos + 1;
+    state4.pos = pos + 1;
     return true;
   }
   function buildLastRuns(src) {
@@ -7677,74 +7677,74 @@
     }
     return lastRuns;
   }
-  function backtick(state3, silent) {
+  function backtick(state4, silent) {
     var _state$backticks$open;
-    const start = state3.pos;
-    if (state3.src.charCodeAt(start) !== 96) return false;
-    const max = state3.posMax;
+    const start = state4.pos;
+    if (state4.src.charCodeAt(start) !== 96) return false;
+    const max = state4.posMax;
     let pos = start + 1;
-    while (pos < max && state3.src.charCodeAt(pos) === 96) pos++;
-    const marker = state3.src.slice(start, pos);
+    while (pos < max && state4.src.charCodeAt(pos) === 96) pos++;
+    const marker = state4.src.slice(start, pos);
     const openerLength = marker.length;
-    if (!state3.backticksScanned) {
-      state3.backticks = buildLastRuns(state3.src);
-      state3.backticksScanned = true;
+    if (!state4.backticksScanned) {
+      state4.backticks = buildLastRuns(state4.src);
+      state4.backticksScanned = true;
     }
-    if (((_state$backticks$open = state3.backticks[openerLength]) !== null && _state$backticks$open !== void 0 ? _state$backticks$open : -1) >= pos) {
+    if (((_state$backticks$open = state4.backticks[openerLength]) !== null && _state$backticks$open !== void 0 ? _state$backticks$open : -1) >= pos) {
       let matchEnd = pos;
       let matchStart;
-      while ((matchStart = state3.src.indexOf("`", matchEnd)) !== -1 && matchStart < max) {
+      while ((matchStart = state4.src.indexOf("`", matchEnd)) !== -1 && matchStart < max) {
         matchEnd = matchStart + 1;
-        while (state3.src.charCodeAt(matchEnd) === 96) matchEnd++;
+        while (state4.src.charCodeAt(matchEnd) === 96) matchEnd++;
         if (matchEnd > max) break;
         if (matchEnd - matchStart === openerLength) {
           if (!silent) {
-            const token2 = state3.push("code_inline", "code", 0);
+            const token2 = state4.push("code_inline", "code", 0);
             token2.markup = marker;
-            let content = state3.src.slice(pos, matchStart).replace(/\n/g, " ");
+            let content = state4.src.slice(pos, matchStart).replace(/\n/g, " ");
             if (content.startsWith(" ") && content.endsWith(" ") && /[^ ]/.test(content)) content = content.slice(1, -1);
             token2.content = content;
           }
-          state3.pos = matchEnd;
+          state4.pos = matchEnd;
           return true;
         }
       }
     }
-    if (!silent) state3.pending += marker;
-    state3.pos = pos;
+    if (!silent) state4.pending += marker;
+    state4.pos = pos;
     return true;
   }
-  function strikethrough_tokenize(state3, silent) {
-    const start = state3.pos;
-    const marker = state3.src.charCodeAt(start);
+  function strikethrough_tokenize(state4, silent) {
+    const start = state4.pos;
+    const marker = state4.src.charCodeAt(start);
     if (silent) return false;
     if (marker !== 126) return false;
-    const scanned = state3.scanDelims(state3.pos, true);
+    const scanned = state4.scanDelims(state4.pos, true);
     let len = scanned.length;
     const ch = String.fromCharCode(marker);
     if (len < 2) return false;
     let token2;
     if (len % 2) {
-      token2 = state3.push("text", "", 0);
+      token2 = state4.push("text", "", 0);
       token2.content = ch;
       len--;
     }
     for (let i = 0; i < len; i += 2) {
-      token2 = state3.push("text", "", 0);
+      token2 = state4.push("text", "", 0);
       token2.content = ch + ch;
-      state3.delimiters.push({
+      state4.delimiters.push({
         marker,
         length: 0,
-        token: state3.tokens.length - 1,
+        token: state4.tokens.length - 1,
         end: -1,
         open: scanned.can_open,
         close: scanned.can_close
       });
     }
-    state3.pos += scanned.length;
+    state4.pos += scanned.length;
     return true;
   }
-  function postProcess$1(state3, delimiters) {
+  function postProcess$1(state4, delimiters) {
     let token2;
     const loneMarkers = [];
     const max = delimiters.length;
@@ -7753,64 +7753,64 @@
       if (startDelim.marker !== 126) continue;
       if (startDelim.end === -1) continue;
       const endDelim = delimiters[startDelim.end];
-      token2 = state3.tokens[startDelim.token];
+      token2 = state4.tokens[startDelim.token];
       token2.type = "s_open";
       token2.tag = "s";
       token2.nesting = 1;
       token2.markup = "~~";
       token2.content = "";
-      token2 = state3.tokens[endDelim.token];
+      token2 = state4.tokens[endDelim.token];
       token2.type = "s_close";
       token2.tag = "s";
       token2.nesting = -1;
       token2.markup = "~~";
       token2.content = "";
-      if (state3.tokens[endDelim.token - 1].type === "text" && state3.tokens[endDelim.token - 1].content === "~") loneMarkers.push(endDelim.token - 1);
+      if (state4.tokens[endDelim.token - 1].type === "text" && state4.tokens[endDelim.token - 1].content === "~") loneMarkers.push(endDelim.token - 1);
     }
     while (loneMarkers.length) {
       const i = loneMarkers.pop();
       let j = i + 1;
-      while (j < state3.tokens.length && state3.tokens[j].type === "s_close") j++;
+      while (j < state4.tokens.length && state4.tokens[j].type === "s_close") j++;
       j--;
       if (i !== j) {
-        token2 = state3.tokens[j];
-        state3.tokens[j] = state3.tokens[i];
-        state3.tokens[i] = token2;
+        token2 = state4.tokens[j];
+        state4.tokens[j] = state4.tokens[i];
+        state4.tokens[i] = token2;
       }
     }
   }
-  function strikethrough_postProcess(state3) {
-    const tokens_meta = state3.tokens_meta;
-    const max = state3.tokens_meta.length;
-    postProcess$1(state3, state3.delimiters);
+  function strikethrough_postProcess(state4) {
+    const tokens_meta = state4.tokens_meta;
+    const max = state4.tokens_meta.length;
+    postProcess$1(state4, state4.delimiters);
     for (let curr = 0; curr < max; curr++) {
       var _tokens_meta$curr;
       const delimiters = (_tokens_meta$curr = tokens_meta[curr]) === null || _tokens_meta$curr === void 0 ? void 0 : _tokens_meta$curr.delimiters;
-      if (delimiters) postProcess$1(state3, delimiters);
+      if (delimiters) postProcess$1(state4, delimiters);
     }
   }
-  function emphasis_tokenize(state3, silent) {
-    const start = state3.pos;
-    const marker = state3.src.charCodeAt(start);
+  function emphasis_tokenize(state4, silent) {
+    const start = state4.pos;
+    const marker = state4.src.charCodeAt(start);
     if (silent) return false;
     if (marker !== 95 && marker !== 42) return false;
-    const scanned = state3.scanDelims(state3.pos, marker === 42);
+    const scanned = state4.scanDelims(state4.pos, marker === 42);
     for (let i = 0; i < scanned.length; i++) {
-      const token2 = state3.push("text", "", 0);
+      const token2 = state4.push("text", "", 0);
       token2.content = String.fromCharCode(marker);
-      state3.delimiters.push({
+      state4.delimiters.push({
         marker,
         length: scanned.length,
-        token: state3.tokens.length - 1,
+        token: state4.tokens.length - 1,
         end: -1,
         open: scanned.can_open,
         close: scanned.can_close
       });
     }
-    state3.pos += scanned.length;
+    state4.pos += scanned.length;
     return true;
   }
-  function postProcess(state3, delimiters) {
+  function postProcess(state4, delimiters) {
     const max = delimiters.length;
     for (let i = max - 1; i >= 0; i--) {
       const startDelim = delimiters[i];
@@ -7819,102 +7819,102 @@
       const endDelim = delimiters[startDelim.end];
       const isStrong = i > 0 && delimiters[i - 1].end === startDelim.end + 1 && delimiters[i - 1].marker === startDelim.marker && delimiters[i - 1].token === startDelim.token - 1 && delimiters[startDelim.end + 1].token === endDelim.token + 1;
       const ch = String.fromCharCode(startDelim.marker);
-      const token_o = state3.tokens[startDelim.token];
+      const token_o = state4.tokens[startDelim.token];
       token_o.type = isStrong ? "strong_open" : "em_open";
       token_o.tag = isStrong ? "strong" : "em";
       token_o.nesting = 1;
       token_o.markup = isStrong ? ch + ch : ch;
       token_o.content = "";
-      const token_c = state3.tokens[endDelim.token];
+      const token_c = state4.tokens[endDelim.token];
       token_c.type = isStrong ? "strong_close" : "em_close";
       token_c.tag = isStrong ? "strong" : "em";
       token_c.nesting = -1;
       token_c.markup = isStrong ? ch + ch : ch;
       token_c.content = "";
       if (isStrong) {
-        state3.tokens[delimiters[i - 1].token].content = "";
-        state3.tokens[delimiters[startDelim.end + 1].token].content = "";
+        state4.tokens[delimiters[i - 1].token].content = "";
+        state4.tokens[delimiters[startDelim.end + 1].token].content = "";
         i--;
       }
     }
   }
-  function emphasis_post_process(state3) {
-    const tokens_meta = state3.tokens_meta;
-    const max = state3.tokens_meta.length;
-    postProcess(state3, state3.delimiters);
+  function emphasis_post_process(state4) {
+    const tokens_meta = state4.tokens_meta;
+    const max = state4.tokens_meta.length;
+    postProcess(state4, state4.delimiters);
     for (let curr = 0; curr < max; curr++) {
       var _tokens_meta$curr;
       const delimiters = (_tokens_meta$curr = tokens_meta[curr]) === null || _tokens_meta$curr === void 0 ? void 0 : _tokens_meta$curr.delimiters;
-      if (delimiters) postProcess(state3, delimiters);
+      if (delimiters) postProcess(state4, delimiters);
     }
   }
-  function link(state3, silent) {
+  function link(state4, silent) {
     let code3, label2, res, ref;
     let href = "";
     let title = "";
-    let start = state3.pos;
+    let start = state4.pos;
     let parseReference2 = true;
-    if (state3.src.charCodeAt(state3.pos) !== 91) return false;
-    const oldPos = state3.pos;
-    const max = state3.posMax;
-    const labelStart = state3.pos + 1;
-    const labelEnd = state3.md.helpers.parseLinkLabel(state3, state3.pos, true);
+    if (state4.src.charCodeAt(state4.pos) !== 91) return false;
+    const oldPos = state4.pos;
+    const max = state4.posMax;
+    const labelStart = state4.pos + 1;
+    const labelEnd = state4.md.helpers.parseLinkLabel(state4, state4.pos, true);
     if (labelEnd < 0) return false;
     let pos = labelEnd + 1;
-    if (pos < max && state3.src.charCodeAt(pos) === 40) {
+    if (pos < max && state4.src.charCodeAt(pos) === 40) {
       parseReference2 = false;
       pos++;
       for (; pos < max; pos++) {
-        code3 = state3.src.charCodeAt(pos);
+        code3 = state4.src.charCodeAt(pos);
         if (!isSpace(code3) && code3 !== 10) break;
       }
       if (pos >= max) return false;
       start = pos;
-      res = state3.md.helpers.parseLinkDestination(state3.src, pos, state3.posMax);
+      res = state4.md.helpers.parseLinkDestination(state4.src, pos, state4.posMax);
       if (res.ok) {
-        href = state3.md.normalizeLink(res.str);
-        if (state3.md.validateLink(href)) pos = res.pos;
+        href = state4.md.normalizeLink(res.str);
+        if (state4.md.validateLink(href)) pos = res.pos;
         else href = "";
         start = pos;
         for (; pos < max; pos++) {
-          code3 = state3.src.charCodeAt(pos);
+          code3 = state4.src.charCodeAt(pos);
           if (!isSpace(code3) && code3 !== 10) break;
         }
-        res = state3.md.helpers.parseLinkTitle(state3.src, pos, state3.posMax);
+        res = state4.md.helpers.parseLinkTitle(state4.src, pos, state4.posMax);
         if (pos < max && start !== pos && res.ok) {
           title = res.str;
           pos = res.pos;
           for (; pos < max; pos++) {
-            code3 = state3.src.charCodeAt(pos);
+            code3 = state4.src.charCodeAt(pos);
             if (!isSpace(code3) && code3 !== 10) break;
           }
         }
       }
-      if (pos >= max || state3.src.charCodeAt(pos) !== 41) parseReference2 = true;
+      if (pos >= max || state4.src.charCodeAt(pos) !== 41) parseReference2 = true;
       pos++;
     }
     if (parseReference2) {
-      if (typeof state3.env.references === "undefined") return false;
-      if (pos < max && state3.src.charCodeAt(pos) === 91) {
+      if (typeof state4.env.references === "undefined") return false;
+      if (pos < max && state4.src.charCodeAt(pos) === 91) {
         start = pos + 1;
-        pos = state3.md.helpers.parseLinkLabel(state3, pos);
-        if (pos >= 0) label2 = state3.src.slice(start, pos++);
+        pos = state4.md.helpers.parseLinkLabel(state4, pos);
+        if (pos >= 0) label2 = state4.src.slice(start, pos++);
         else pos = labelEnd + 1;
       } else pos = labelEnd + 1;
-      if (!label2) label2 = state3.src.slice(labelStart, labelEnd);
+      if (!label2) label2 = state4.src.slice(labelStart, labelEnd);
       label2 = normalizeReference(label2);
-      ref = state3.env.references[label2];
+      ref = state4.env.references[label2];
       if (!ref) {
-        state3.pos = oldPos;
+        state4.pos = oldPos;
         return false;
       }
       href = ref.href;
       title = ref.title;
     }
     if (!silent) {
-      state3.pos = labelStart;
-      state3.posMax = labelEnd;
-      const token_o = state3.push("link_open", "a", 1);
+      state4.pos = labelStart;
+      state4.posMax = labelEnd;
+      const token_o = state4.push("link_open", "a", 1);
       const attrs = [["href", href]];
       token_o.attrs = attrs;
       if (title) attrs.push(["title", title]);
@@ -7923,82 +7923,82 @@
         meta.label = label2;
         token_o.meta = meta;
       }
-      state3.linkLevel++;
-      state3.md.inline.tokenize(state3);
-      state3.linkLevel--;
-      state3.push("link_close", "a", -1);
+      state4.linkLevel++;
+      state4.md.inline.tokenize(state4);
+      state4.linkLevel--;
+      state4.push("link_close", "a", -1);
     }
-    state3.pos = pos;
-    state3.posMax = max;
+    state4.pos = pos;
+    state4.posMax = max;
     return true;
   }
-  function image(state3, silent) {
+  function image(state4, silent) {
     let code3, content, label2, pos, ref, res, title, start;
     let href = "";
-    const oldPos = state3.pos;
-    const max = state3.posMax;
-    if (state3.src.charCodeAt(state3.pos) !== 33) return false;
-    if (state3.src.charCodeAt(state3.pos + 1) !== 91) return false;
-    const labelStart = state3.pos + 2;
-    const labelEnd = state3.md.helpers.parseLinkLabel(state3, state3.pos + 1, false);
+    const oldPos = state4.pos;
+    const max = state4.posMax;
+    if (state4.src.charCodeAt(state4.pos) !== 33) return false;
+    if (state4.src.charCodeAt(state4.pos + 1) !== 91) return false;
+    const labelStart = state4.pos + 2;
+    const labelEnd = state4.md.helpers.parseLinkLabel(state4, state4.pos + 1, false);
     if (labelEnd < 0) return false;
     pos = labelEnd + 1;
-    if (pos < max && state3.src.charCodeAt(pos) === 40) {
+    if (pos < max && state4.src.charCodeAt(pos) === 40) {
       pos++;
       for (; pos < max; pos++) {
-        code3 = state3.src.charCodeAt(pos);
+        code3 = state4.src.charCodeAt(pos);
         if (!isSpace(code3) && code3 !== 10) break;
       }
       if (pos >= max) return false;
       start = pos;
-      res = state3.md.helpers.parseLinkDestination(state3.src, pos, state3.posMax);
+      res = state4.md.helpers.parseLinkDestination(state4.src, pos, state4.posMax);
       if (res.ok) {
-        href = state3.md.normalizeLink(res.str);
-        if (state3.md.validateLink(href)) pos = res.pos;
+        href = state4.md.normalizeLink(res.str);
+        if (state4.md.validateLink(href)) pos = res.pos;
         else href = "";
       }
       start = pos;
       for (; pos < max; pos++) {
-        code3 = state3.src.charCodeAt(pos);
+        code3 = state4.src.charCodeAt(pos);
         if (!isSpace(code3) && code3 !== 10) break;
       }
-      res = state3.md.helpers.parseLinkTitle(state3.src, pos, state3.posMax);
+      res = state4.md.helpers.parseLinkTitle(state4.src, pos, state4.posMax);
       if (pos < max && start !== pos && res.ok) {
         title = res.str;
         pos = res.pos;
         for (; pos < max; pos++) {
-          code3 = state3.src.charCodeAt(pos);
+          code3 = state4.src.charCodeAt(pos);
           if (!isSpace(code3) && code3 !== 10) break;
         }
       } else title = "";
-      if (pos >= max || state3.src.charCodeAt(pos) !== 41) {
-        state3.pos = oldPos;
+      if (pos >= max || state4.src.charCodeAt(pos) !== 41) {
+        state4.pos = oldPos;
         return false;
       }
       pos++;
     } else {
-      if (typeof state3.env.references === "undefined") return false;
-      if (pos < max && state3.src.charCodeAt(pos) === 91) {
+      if (typeof state4.env.references === "undefined") return false;
+      if (pos < max && state4.src.charCodeAt(pos) === 91) {
         start = pos + 1;
-        pos = state3.md.helpers.parseLinkLabel(state3, pos);
-        if (pos >= 0) label2 = state3.src.slice(start, pos++);
+        pos = state4.md.helpers.parseLinkLabel(state4, pos);
+        if (pos >= 0) label2 = state4.src.slice(start, pos++);
         else pos = labelEnd + 1;
       } else pos = labelEnd + 1;
-      if (!label2) label2 = state3.src.slice(labelStart, labelEnd);
+      if (!label2) label2 = state4.src.slice(labelStart, labelEnd);
       label2 = normalizeReference(label2);
-      ref = state3.env.references[label2];
+      ref = state4.env.references[label2];
       if (!ref) {
-        state3.pos = oldPos;
+        state4.pos = oldPos;
         return false;
       }
       href = ref.href;
       title = ref.title;
     }
     if (!silent) {
-      content = state3.src.slice(labelStart, labelEnd);
+      content = state4.src.slice(labelStart, labelEnd);
       const tokens = [];
-      state3.md.inline.parse(content, state3.md, state3.env, tokens);
-      const token2 = state3.push("image", "img", 0);
+      state4.md.inline.parse(content, state4.md, state4.env, tokens);
+      const token2 = state4.push("image", "img", 0);
       const attrs = [["src", href], ["alt", ""]];
       token2.attrs = attrs;
       token2.children = tokens;
@@ -8010,54 +8010,54 @@
         token2.meta = meta;
       }
     }
-    state3.pos = pos;
-    state3.posMax = max;
+    state4.pos = pos;
+    state4.posMax = max;
     return true;
   }
-  function autolink(state3, silent) {
-    let pos = state3.pos;
-    if (state3.src.charCodeAt(pos) !== 60) return false;
-    const start = state3.pos;
-    const max = state3.posMax;
+  function autolink(state4, silent) {
+    let pos = state4.pos;
+    if (state4.src.charCodeAt(pos) !== 60) return false;
+    const start = state4.pos;
+    const max = state4.posMax;
     for (; ; ) {
       if (++pos >= max) return false;
-      const ch = state3.src.charCodeAt(pos);
+      const ch = state4.src.charCodeAt(pos);
       if (ch === 60) return false;
       if (ch === 62) break;
     }
-    const url = state3.src.slice(start + 1, pos);
+    const url = state4.src.slice(start + 1, pos);
     if (AUTOLINK_RE.test(url)) {
-      const fullUrl = state3.md.normalizeLink(url);
-      if (!state3.md.validateLink(fullUrl)) return false;
+      const fullUrl = state4.md.normalizeLink(url);
+      if (!state4.md.validateLink(fullUrl)) return false;
       if (!silent) {
-        const token_o = state3.push("link_open", "a", 1);
+        const token_o = state4.push("link_open", "a", 1);
         token_o.attrs = [["href", fullUrl]];
         token_o.markup = "autolink";
         token_o.info = "auto";
-        const token_t = state3.push("text", "", 0);
-        token_t.content = state3.md.normalizeLinkText(url);
-        const token_c = state3.push("link_close", "a", -1);
+        const token_t = state4.push("text", "", 0);
+        token_t.content = state4.md.normalizeLinkText(url);
+        const token_c = state4.push("link_close", "a", -1);
         token_c.markup = "autolink";
         token_c.info = "auto";
       }
-      state3.pos += url.length + 2;
+      state4.pos += url.length + 2;
       return true;
     }
     if (EMAIL_RE.test(url)) {
-      const fullUrl = state3.md.normalizeLink(`mailto:${url}`);
-      if (!state3.md.validateLink(fullUrl)) return false;
+      const fullUrl = state4.md.normalizeLink(`mailto:${url}`);
+      if (!state4.md.validateLink(fullUrl)) return false;
       if (!silent) {
-        const token_o = state3.push("link_open", "a", 1);
+        const token_o = state4.push("link_open", "a", 1);
         token_o.attrs = [["href", fullUrl]];
         token_o.markup = "autolink";
         token_o.info = "auto";
-        const token_t = state3.push("text", "", 0);
-        token_t.content = state3.md.normalizeLinkText(url);
-        const token_c = state3.push("link_close", "a", -1);
+        const token_t = state4.push("text", "", 0);
+        token_t.content = state4.md.normalizeLinkText(url);
+        const token_c = state4.push("link_close", "a", -1);
         token_c.markup = "autolink";
         token_c.info = "auto";
       }
-      state3.pos += url.length + 2;
+      state4.pos += url.length + 2;
       return true;
     }
     return false;
@@ -8072,54 +8072,54 @@
     const lc = ch | 32;
     return lc >= 97 && lc <= 122;
   }
-  function html_inline(state3, silent) {
-    if (!state3.md.options.html) return false;
-    const max = state3.posMax;
-    const pos = state3.pos;
-    if (state3.src.charCodeAt(pos) !== 60 || pos + 2 >= max) return false;
-    const ch = state3.src.charCodeAt(pos + 1);
+  function html_inline(state4, silent) {
+    if (!state4.md.options.html) return false;
+    const max = state4.posMax;
+    const pos = state4.pos;
+    if (state4.src.charCodeAt(pos) !== 60 || pos + 2 >= max) return false;
+    const ch = state4.src.charCodeAt(pos + 1);
     if (ch !== 33 && ch !== 63 && ch !== 47 && !isLetter(ch)) return false;
-    const match = state3.src.slice(pos).match(HTML_TAG_RE);
+    const match = state4.src.slice(pos).match(HTML_TAG_RE);
     if (!match) return false;
     if (!silent) {
-      const token2 = state3.push("html_inline", "", 0);
+      const token2 = state4.push("html_inline", "", 0);
       token2.content = match[0];
-      if (isLinkOpen(token2.content)) state3.linkLevel++;
-      if (isLinkClose(token2.content)) state3.linkLevel--;
+      if (isLinkOpen(token2.content)) state4.linkLevel++;
+      if (isLinkClose(token2.content)) state4.linkLevel--;
     }
-    state3.pos += match[0].length;
+    state4.pos += match[0].length;
     return true;
   }
-  function entity(state3, silent) {
-    const pos = state3.pos;
-    const max = state3.posMax;
-    if (state3.src.charCodeAt(pos) !== 38) return false;
+  function entity(state4, silent) {
+    const pos = state4.pos;
+    const max = state4.posMax;
+    if (state4.src.charCodeAt(pos) !== 38) return false;
     if (pos + 1 >= max) return false;
-    if (state3.src.charCodeAt(pos + 1) === 35) {
-      const match = state3.src.slice(pos).match(DIGITAL_RE);
+    if (state4.src.charCodeAt(pos + 1) === 35) {
+      const match = state4.src.slice(pos).match(DIGITAL_RE);
       if (match) {
         if (!silent) {
           const code3 = match[1][0].toLowerCase() === "x" ? parseInt(match[1].slice(1), 16) : parseInt(match[1], 10);
-          const token2 = state3.push("text_special", "", 0);
+          const token2 = state4.push("text_special", "", 0);
           token2.content = isValidEntityCode(code3) ? fromCodePoint(code3) : fromCodePoint(65533);
           token2.markup = match[0];
           token2.info = "entity";
         }
-        state3.pos += match[0].length;
+        state4.pos += match[0].length;
         return true;
       }
     } else {
-      const match = state3.src.slice(pos).match(NAMED_RE);
+      const match = state4.src.slice(pos).match(NAMED_RE);
       if (match) {
         const decoded = decodeHTMLStrict(match[0]);
         if (decoded !== match[0]) {
           if (!silent) {
-            const token2 = state3.push("text_special", "", 0);
+            const token2 = state4.push("text_special", "", 0);
             token2.content = decoded;
             token2.markup = match[0];
             token2.info = "entity";
           }
-          state3.pos += match[0].length;
+          state4.pos += match[0].length;
           return true;
         }
       }
@@ -8177,21 +8177,21 @@
       if (newMinOpenerIdx !== -1) openersBottom[closer.marker][(closer.open ? 3 : 0) + (closer.length || 0) % 3] = newMinOpenerIdx;
     }
   }
-  function link_pairs(state3) {
-    const tokens_meta = state3.tokens_meta;
-    const max = state3.tokens_meta.length;
-    processDelimiters(state3.delimiters);
+  function link_pairs(state4) {
+    const tokens_meta = state4.tokens_meta;
+    const max = state4.tokens_meta.length;
+    processDelimiters(state4.delimiters);
     for (let curr = 0; curr < max; curr++) {
       var _tokens_meta$curr;
       const delimiters = (_tokens_meta$curr = tokens_meta[curr]) === null || _tokens_meta$curr === void 0 ? void 0 : _tokens_meta$curr.delimiters;
       if (delimiters) processDelimiters(delimiters);
     }
   }
-  function fragments_join(state3) {
+  function fragments_join(state4) {
     let curr, last;
     let level = 0;
-    const tokens = state3.tokens;
-    const max = state3.tokens.length;
+    const tokens = state4.tokens;
+    const max = state4.tokens.length;
     for (curr = last = 0; curr < max; curr++) {
       if (tokens[curr].nesting < 0) level--;
       tokens[curr].level = level;
@@ -8826,9 +8826,9 @@
         /**
         * Executes core chain rules.
         */
-        process(state3) {
+        process(state4) {
           const rules = this.ruler.getRules("");
-          for (let i = 0, l = rules.length; i < l; i++) rules[i](state3);
+          for (let i = 0, l = rules.length; i < l; i++) rules[i](state4);
         }
       };
       StateBlock = class {
@@ -9124,37 +9124,37 @@
           _defineProperty(this, "State", StateBlock);
           for (let i = 0; i < _rules$1.length; i++) this.ruler.push(_rules$1[i][0], _rules$1[i][1], { alt: (_rules$1[i][2] || []).slice() });
         }
-        tokenize(state3, startLine, endLine) {
+        tokenize(state4, startLine, endLine) {
           const rules = this.ruler.getRules("");
           const len = rules.length;
-          const maxNesting = state3.md.options.maxNesting;
+          const maxNesting = state4.md.options.maxNesting;
           let line = startLine;
           let hasEmptyLines = false;
           while (line < endLine) {
-            state3.line = line = state3.skipEmptyLines(line);
+            state4.line = line = state4.skipEmptyLines(line);
             if (line >= endLine) break;
-            if (state3.sCount[line] < state3.blkIndent) break;
-            if (state3.level >= maxNesting) {
-              state3.line = endLine;
+            if (state4.sCount[line] < state4.blkIndent) break;
+            if (state4.level >= maxNesting) {
+              state4.line = endLine;
               break;
             }
-            const prevLine = state3.line;
+            const prevLine = state4.line;
             let ok = false;
             for (let i = 0; i < len; i++) {
-              ok = rules[i](state3, line, endLine, false);
+              ok = rules[i](state4, line, endLine, false);
               if (ok) {
-                if (prevLine >= state3.line) throw new Error("block rule didn't increment state.line");
+                if (prevLine >= state4.line) throw new Error("block rule didn't increment state.line");
                 break;
               }
             }
             if (!ok) throw new Error("none of the block rules matched");
-            state3.tight = !hasEmptyLines;
-            if (state3.isEmpty(state3.line - 1)) hasEmptyLines = true;
-            line = state3.line;
-            if (line < endLine && state3.isEmpty(line)) {
+            state4.tight = !hasEmptyLines;
+            if (state4.isEmpty(state4.line - 1)) hasEmptyLines = true;
+            line = state4.line;
+            if (line < endLine && state4.isEmpty(line)) {
               hasEmptyLines = true;
               line++;
-              state3.line = line;
+              state4.line = line;
             }
           }
         }
@@ -9163,8 +9163,8 @@
         */
         parse(src, md2, env, outTokens) {
           if (!src) return;
-          const state3 = new this.State(src, md2, env, outTokens);
-          this.tokenize(state3, state3.line, state3.lineMax);
+          const state4 = new this.State(src, md2, env, outTokens);
+          this.tokenize(state4, state4.line, state4.lineMax);
         }
       };
       StateInline = class {
@@ -9311,62 +9311,62 @@
           for (let i = 0; i < _rules.length; i++) this.ruler.push(_rules[i][0], _rules[i][1]);
           for (let i = 0; i < _rules2.length; i++) this.ruler2.push(_rules2[i][0], _rules2[i][1]);
         }
-        skipToken(state3) {
-          const pos = state3.pos;
+        skipToken(state4) {
+          const pos = state4.pos;
           const rules = this.ruler.getRules("");
           const len = rules.length;
-          const maxNesting = state3.md.options.maxNesting;
-          const cache = state3.cache;
+          const maxNesting = state4.md.options.maxNesting;
+          const cache = state4.cache;
           if (typeof cache[pos] !== "undefined") {
-            state3.pos = cache[pos];
+            state4.pos = cache[pos];
             return;
           }
           let ok = false;
-          if (state3.level < maxNesting) for (let i = 0; i < len; i++) {
-            state3.level++;
-            ok = rules[i](state3, true);
-            state3.level--;
+          if (state4.level < maxNesting) for (let i = 0; i < len; i++) {
+            state4.level++;
+            ok = rules[i](state4, true);
+            state4.level--;
             if (ok) {
-              if (pos >= state3.pos) throw new Error("inline rule didn't increment state.pos");
+              if (pos >= state4.pos) throw new Error("inline rule didn't increment state.pos");
               break;
             }
           }
-          else state3.pos = state3.posMax;
-          if (!ok) state3.pos++;
-          cache[pos] = state3.pos;
+          else state4.pos = state4.posMax;
+          if (!ok) state4.pos++;
+          cache[pos] = state4.pos;
         }
-        tokenize(state3) {
+        tokenize(state4) {
           const rules = this.ruler.getRules("");
           const len = rules.length;
-          const end = state3.posMax;
-          const maxNesting = state3.md.options.maxNesting;
-          while (state3.pos < end) {
-            const prevPos = state3.pos;
+          const end = state4.posMax;
+          const maxNesting = state4.md.options.maxNesting;
+          while (state4.pos < end) {
+            const prevPos = state4.pos;
             let ok = false;
-            if (state3.level < maxNesting) for (let i = 0; i < len; i++) {
-              ok = rules[i](state3, false);
+            if (state4.level < maxNesting) for (let i = 0; i < len; i++) {
+              ok = rules[i](state4, false);
               if (ok) {
-                if (prevPos >= state3.pos) throw new Error("inline rule didn't increment state.pos");
+                if (prevPos >= state4.pos) throw new Error("inline rule didn't increment state.pos");
                 break;
               }
             }
             if (ok) {
-              if (state3.pos >= end) break;
+              if (state4.pos >= end) break;
               continue;
             }
-            state3.pending += state3.src[state3.pos++];
+            state4.pending += state4.src[state4.pos++];
           }
-          if (state3.pending) state3.pushPending();
+          if (state4.pending) state4.pushPending();
         }
         /**
         * Process input string and push inline tokens into `outTokens`
         */
         parse(str, md2, env, outTokens) {
-          const state3 = new this.State(str, md2, env, outTokens);
-          this.tokenize(state3);
+          const state4 = new this.State(str, md2, env, outTokens);
+          this.tokenize(state4);
           const rules = this.ruler2.getRules("");
           const len = rules.length;
-          for (let i = 0; i < len; i++) rules[i](state3);
+          for (let i = 0; i < len; i++) rules[i](state4);
         }
       };
       config = {
@@ -9757,9 +9757,9 @@
         */
         parse(src, env) {
           if (typeof src !== "string") throw new Error("Input data should be a String");
-          const state3 = new this.core.State(src, this, env);
-          this.core.process(state3);
-          return state3.tokens;
+          const state4 = new this.core.State(src, this, env);
+          this.core.process(state4);
+          return state4.tokens;
         }
         /**
         * Render markdown string into html. It does all magic for you :).
@@ -9777,10 +9777,10 @@
         * inline tokens in `children` property. Also updates `env` object.
         */
         parseInline(src, env) {
-          const state3 = new this.core.State(src, this, env);
-          state3.inlineMode = true;
-          this.core.process(state3);
-          return state3.tokens;
+          const state4 = new this.core.State(src, this, env);
+          state4.inlineMode = true;
+          this.core.process(state4);
+          return state4.tokens;
         }
         /**
         * Similar to {@link MarkdownIt.render} but for single paragraph content.
@@ -10101,17 +10101,17 @@
       };
       md.renderer.rules.table_open = () => '<div class="chat-table-scroll" tabindex="0" role="region" aria-label="\u8868\u683C\uFF0C\u53EF\u6A2A\u5411\u6EDA\u52A8"><table>\n';
       md.renderer.rules.table_close = () => "</table></div>\n";
-      md.core.ruler.after("inline", "chat_tasks", (state3) => {
-        for (let i = 2; i < state3.tokens.length; i++) {
-          const token2 = state3.tokens[i], first = token2.children?.[0];
-          if (token2.type !== "inline" || state3.tokens[i - 1].type !== "paragraph_open" || state3.tokens[i - 2].type !== "list_item_open" || first?.type !== "text") continue;
+      md.core.ruler.after("inline", "chat_tasks", (state4) => {
+        for (let i = 2; i < state4.tokens.length; i++) {
+          const token2 = state4.tokens[i], first = token2.children?.[0];
+          if (token2.type !== "inline" || state4.tokens[i - 1].type !== "paragraph_open" || state4.tokens[i - 2].type !== "list_item_open" || first?.type !== "text") continue;
           const match = /^\[([ xX])\]\s+/.exec(first.content);
           if (!match) continue;
           first.content = first.content.slice(match[0].length);
-          const checkbox = new state3.Token("html_inline", "", 0);
+          const checkbox = new state4.Token("html_inline", "", 0);
           checkbox.content = `<input type="checkbox" disabled${match[1] !== " " ? " checked" : ""} aria-label="${match[1] !== " " ? "\u5DF2\u5B8C\u6210" : "\u672A\u5B8C\u6210"}"> `;
           token2.children.unshift(checkbox);
-          state3.tokens[i - 2].attrJoin("class", "chat-task");
+          state4.tokens[i - 2].attrJoin("class", "chat-task");
         }
       });
       CHAT_STOPPED_NOTICE = "\u5DF2\u505C\u6B62";
@@ -10309,8 +10309,8 @@
     const pages = await apiFetch("/api/note-pages?" + new URLSearchParams({ note_uid: scope2.noteUid }));
     if (!pages.ok) return;
     const index = await pages.json();
-    if (scope2.current() && who === bridgeToken() && JSON.stringify(state.pageList) !== JSON.stringify(index.pages)) {
-      state.pageList = index.pages;
+    if (scope2.current() && who === bridgeToken() && JSON.stringify(state2.pageList) !== JSON.stringify(index.pages)) {
+      state2.pageList = index.pages;
       document.dispatchEvent(new Event("alongside:page"));
     }
   }
@@ -10320,13 +10320,13 @@
     if (held?.session === b.session && held.who === who) return;
     if (acquiring && acquiring.session === b.session && acquiring.who === who) return acquiring.promise;
     const promise = (async () => {
-      const result = await lease({ ...b, action: "acquire" }, state.generationAbort?.signal);
+      const result = await lease({ ...b, action: "acquire" }, state2.generationAbort?.signal);
       if (!scope2.current() || who !== bridgeToken()) {
         if (who === bridgeToken()) await lease({ ...b, action: "release" });
         throw new Error("\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u53D1\u9001\u3002");
       }
       held = { ...b, who };
-      if (!result.legacy && state.noteId != null) await syncReplies(scope2, who, false);
+      if (!result.legacy && state2.noteId != null) await syncReplies(scope2, who, false);
     })();
     acquiring = { session: b.session, who, promise };
     try {
@@ -10363,21 +10363,21 @@
       options.model = c.model;
       options.effort ??= c.reasoning_effort || "";
     }
-    const d = await post("/agent", { note_uid: scope2.noteUid, session: scope2.session, action: args.action, options }, state.generationAbort?.signal);
+    const d = await post("/agent", { note_uid: scope2.noteUid, session: scope2.session, action: args.action, options }, state2.generationAbort?.signal);
     document.dispatchEvent(new Event("alongside:tasks-changed"));
     return { ok: true, ...d };
   }
   function bindTaskSession() {
     let inputTimer;
     const heartbeat = async () => {
-      if (!state.booted || !bridgeAvailable() || state.switchingWorkspace) return;
+      if (!state2.booted || !bridgeAvailable() || state2.switchingWorkspace) return;
       try {
-        for (const old of knownLeases.values()) if (old.who === bridgeToken() && old.note_uid !== state.noteUid && !hasPendingMessages(old.session)) await lease({ ...old, action: "release" });
-        await lease({ ...body(), action: "heartbeat", busy: !!busy(), generating: state.generating && !!held });
+        for (const old of knownLeases.values()) if (old.who === bridgeToken() && old.note_uid !== state2.noteUid && !hasPendingMessages(old.session)) await lease({ ...old, action: "release" });
+        await lease({ ...body(), action: "heartbeat", busy: !!busy(), generating: state2.generating && !!held });
       } catch (e) {
-        if (held && state.generating) {
+        if (held && state2.generating) {
           held = null;
-          state.generationAbort?.abort(e);
+          state2.generationAbort?.abort(e);
         }
       }
     };
@@ -10391,13 +10391,13 @@
       setTimeout(heartbeat, 0);
     });
     window.addEventListener("pagehide", () => {
-      if (state.generating) return;
+      if (state2.generating) return;
       for (const old of knownLeases.values()) if (old.who === bridgeToken() && !hasPendingMessages(old.session)) fetch("/api/tasks/foreground", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", "X-Alongside-Token": bridgeToken() }, body: JSON.stringify({ ...old, action: "release" }) }).catch(() => {
       });
     });
     setInterval(heartbeat, 15e3);
     setInterval(async () => {
-      if (polling || !state.booted || state.noteId == null || busy() || document.visibilityState === "hidden") return;
+      if (polling || !state2.booted || state2.noteId == null || busy() || document.visibilityState === "hidden") return;
       const scope2 = workspaceScope.capture({ document: false }), who = bridgeToken();
       polling = true;
       try {
@@ -10437,29 +10437,29 @@
       polling = false;
       leaseChain = Promise.resolve();
       knownLeases = /* @__PURE__ */ new Map();
-      body = () => ({ client_id, note_uid: state.noteUid, session: state.session, page_id: state.pageId });
-      busy = () => state.generating || state.switchingWorkspace || state.turningPage || !!activeProposal || !!bInput.value.trim() || hasPendingMessages(state.session) || Date.now() - lastInput < 15e3;
+      body = () => ({ client_id, note_uid: state2.noteUid, session: state2.session, page_id: state2.pageId });
+      busy = () => state2.generating || state2.switchingWorkspace || state2.turningPage || !!activeProposal || !!bInput.value.trim() || hasPendingMessages(state2.session) || Date.now() - lastInput < 15e3;
     }
   });
 
   // src/host/generation.js
   function syncSendButton() {
-    const stopping = state.generating && state.generationAbort?.signal.aborted;
-    const label2 = stopping ? "\u6B63\u5728\u505C\u6B62\u2026" : state.generating ? "\u505C\u6B62\u751F\u6210" : "\u53D1\u9001";
+    const stopping = state2.generating && state2.generationAbort?.signal.aborted;
+    const label2 = stopping ? "\u6B63\u5728\u505C\u6B62\u2026" : state2.generating ? "\u505C\u6B62\u751F\u6210" : "\u53D1\u9001";
     bSend.title = label2;
     bSend.setAttribute("aria-label", label2);
     bSend.disabled = !!stopping;
-    $("#bActivity").hidden = !state.generating;
-    document.querySelector("#orb").setAttribute("aria-busy", String(state.generating));
-    bSend.innerHTML = state.generating ? '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1.5"/></svg>' : '<i class="ph ph-paper-plane-tilt" aria-hidden="true"></i>';
+    $("#bActivity").hidden = !state2.generating;
+    document.querySelector("#orb").setAttribute("aria-busy", String(state2.generating));
+    bSend.innerHTML = state2.generating ? '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1.5"/></svg>' : '<i class="ph ph-paper-plane-tilt" aria-hidden="true"></i>';
   }
   function beginGenerating() {
-    state.generationSerial = (state.generationSerial || 0) + 1;
-    state.generating = true;
+    state2.generationSerial = (state2.generationSerial || 0) + 1;
+    state2.generating = true;
     document.dispatchEvent(new Event("alongside:generation"));
     readoutAbort();
-    state.generatingWorkspaceEpoch = state.workspaceGeneration;
-    state.generationAbort = new AbortController();
+    state2.generatingWorkspaceEpoch = state2.workspaceGeneration;
+    state2.generationAbort = new AbortController();
     try {
       getPM()?.setWorkspaceLocked?.(true, t("\u966A\u4F34\u8005\u6B63\u5728\u56DE\u5E94\uFF0C\u6B63\u6587\u6682\u65F6\u9501\u5B9A\uFF0C\u56DE\u5E94\u7ED3\u675F\u540E\u81EA\u52A8\u6062\u590D\u7F16\u8F91"));
     } catch (e) {
@@ -10471,20 +10471,20 @@
     return err?.name === "GenerationStopped";
   }
   function stopGenerating() {
-    if (!state.generating) return;
+    if (!state2.generating) return;
     readoutAbort();
     const reason = new Error("\u7528\u6237\u505C\u6B62\u751F\u6210");
     reason.name = "GenerationStopped";
-    state.generationAbort?.abort(reason);
-    state.activeAbort?.abort(reason);
+    state2.generationAbort?.abort(reason);
+    state2.activeAbort?.abort(reason);
     syncSendButton();
   }
   function abortGeneration(message) {
     readoutAbort();
     const reason = new Error(message);
     reason.name = "GenerationStopped";
-    state.generationAbort?.abort(reason);
-    state.activeAbort?.abort(reason);
+    state2.generationAbort?.abort(reason);
+    state2.activeAbort?.abort(reason);
     syncSendButton();
   }
   function generationRead(promise, signal) {
@@ -10506,30 +10506,30 @@
   }
   function finishGenerating() {
     releaseTaskForeground();
-    state.generating = false;
+    state2.generating = false;
     document.dispatchEvent(new Event("alongside:generation"));
     try {
       getPM()?.setWorkspaceLocked?.(false);
     } catch (e) {
       dlogErr("generation", "\u6B63\u6587\u89E3\u9501\u5931\u8D25\uFF1A" + (e?.message || e));
     }
-    if (state.activeAbort) {
+    if (state2.activeAbort) {
       try {
         const r = new Error("\u56DE\u5408\u5DF2\u7ED3\u675F");
         r.name = "GenerationStopped";
-        state.activeAbort.abort(r);
+        state2.activeAbort.abort(r);
       } catch (e) {
       }
     }
-    state.activeAbort = null;
-    state.generationAbort = null;
+    state2.activeAbort = null;
+    state2.generationAbort = null;
     syncSendButton();
-    if (Number.isInteger(state.generatingWorkspaceEpoch) && state.generatingWorkspaceEpoch !== state.workspaceGeneration) {
+    if (Number.isInteger(state2.generatingWorkspaceEpoch) && state2.generatingWorkspaceEpoch !== state2.workspaceGeneration) {
       Promise.resolve().then(() => (init_sessions(), sessions_exports)).then((m) => m.restoreHistory({ replace: true })).catch((e) => {
         dlogErr("generation", "\u5207\u6362\u8865\u507F restoreHistory \u5931\u8D25\uFF08\u7EBF\u7A0B UI \u53EF\u80FD\u505C\u7559\u5728\u65E7\u4F1A\u8BDD\uFF09\uFF1A" + (e?.message || e));
       });
     }
-    state.generatingWorkspaceEpoch = null;
+    state2.generatingWorkspaceEpoch = null;
   }
   var init_generation = __esm({
     "src/host/generation.js"() {
@@ -10562,7 +10562,7 @@
     return snapshot?.owner === owner4() ? snapshot : { content: "", version: 0 };
   }
   async function readCompanionMemory() {
-    const key = owner4(), uid = state.noteUid;
+    const key = owner4(), uid = state2.noteUid;
     if (snapshot?.owner !== key) {
       snapshot = null;
     }
@@ -10576,7 +10576,7 @@
     return snapshot;
   }
   async function saveCompanionMemory(content, expected = currentMemory(), meta = {}) {
-    const key = owner4(), uid = state.noteUid;
+    const key = owner4(), uid = state2.noteUid;
     if (!expected.owner || expected.owner !== key) throw new Error("\u8BF7\u5148\u8BFB\u53D6\u5F53\u524D\u966A\u4F34\u8005\u7684\u8BB0\u5FC6");
     const res = await apiFetch("/api/companion-memory", { method: "POST", body: JSON.stringify({
       note_uid: uid,
@@ -10595,7 +10595,7 @@
     return snapshot;
   }
   async function listCompanionMemoryRevisions(limit2 = 20) {
-    const key = owner4(), uid = state.noteUid;
+    const key = owner4(), uid = state2.noteUid;
     if (!uid) return { revisions: [], current_version: 0 };
     const res = await apiFetch("/api/companion-memory/revisions?note_uid=" + encodeURIComponent(uid) + "&limit=" + limit2);
     const data = await res.json();
@@ -10604,7 +10604,7 @@
     return data;
   }
   async function restoreCompanionMemory(version2, expected = currentMemory()) {
-    const key = owner4(), uid = state.noteUid;
+    const key = owner4(), uid = state2.noteUid;
     if (!expected.owner || expected.owner !== key) throw new Error("\u8BF7\u5148\u8BFB\u53D6\u5F53\u524D\u966A\u4F34\u8005\u7684\u8BB0\u5FC6");
     const res = await apiFetch("/api/companion-memory/restore", { method: "POST", body: JSON.stringify({ note_uid: uid, version: version2, expected_version: expected.version }) });
     const data = await res.json();
@@ -10615,14 +10615,14 @@
   }
   async function semanticRecallCompanion(args = {}) {
     const key = owner4();
-    const res = await apiFetch("/api/companion-history/semantic", { method: "POST", body: JSON.stringify({ note_uid: state.noteUid || "", q: args.query || "", limit: 6 }) });
+    const res = await apiFetch("/api/companion-history/semantic", { method: "POST", body: JSON.stringify({ note_uid: state2.noteUid || "", q: args.query || "", limit: 6 }) });
     const data = await res.json();
     if (key !== owner4()) throw new Error("\u966A\u4F34\u8005\u5DF2\u5207\u6362\uFF0C\u8BF7\u91CD\u65B0\u67E5\u9605\u6765\u8DEF");
     if (!res.ok) throw new Error(data.error || "\u8BED\u4E49\u6765\u8DEF\u8BFB\u53D6\u5931\u8D25");
     return data;
   }
   async function recallCompanion(args = {}) {
-    const key = owner4(), params2 = new URLSearchParams({ note_uid: state.noteUid || "" });
+    const key = owner4(), params2 = new URLSearchParams({ note_uid: state2.noteUid || "" });
     for (const k of ["q", "id", "before", "offset", "limit"]) if (args[k] != null) params2.set(k, String(args[k]));
     if (args.q && !args.id) params2.set("nearby", "1");
     const res = await apiFetch("/api/companion-history?" + params2);
@@ -10637,7 +10637,7 @@
       init_bridge();
       init_state();
       snapshot = null;
-      owner4 = () => bridgeToken() + "@" + state.bookshelfUid;
+      owner4 = () => bridgeToken() + "@" + state2.bookshelfUid;
     }
   });
 
@@ -19719,8 +19719,8 @@
     return new Uint8Array(await res.arrayBuffer());
   }
   function currentScope2() {
-    const scope2 = workspaceScope.capture({ document: false }), bookshelfUid = state.bookshelfUid;
-    return { ...scope2, bookshelfUid, current: () => scope2.current() && state.bookshelfUid === bookshelfUid };
+    const scope2 = workspaceScope.capture({ document: false }), bookshelfUid = state2.bookshelfUid;
+    return { ...scope2, bookshelfUid, current: () => scope2.current() && state2.bookshelfUid === bookshelfUid };
   }
   function source(ref, chapter = 0, block2 = 0, title = "") {
     return { id: ref.id, title: ref.title || ref.name, chapter, block: block2, chapterTitle: title };
@@ -19759,7 +19759,7 @@
     node.appendChild(row);
   }
   function resetReferences() {
-    if (owner5 && owner5 === state.bookshelfUid) {
+    if (owner5 && owner5 === state2.bookshelfUid) {
       renderTray();
       return;
     }
@@ -19771,7 +19771,7 @@
     if ($("#referenceStatus")) $("#referenceStatus").textContent = "";
   }
   async function refreshReferences() {
-    if (!bridgeAvailable() || !state.noteUid || !state.bookshelfUid) {
+    if (!bridgeAvailable() || !state2.noteUid || !state2.bookshelfUid) {
       if (owner5 !== null) {
         owner5 = null;
         materials = [];
@@ -19812,9 +19812,9 @@
       remove.title = t("\u53D6\u6D88\u672C\u6B21\u5F15\u7528\uFF0C\u4E0D\u5220\u9664\u8D44\u6599");
       remove.setAttribute("aria-label", remove.title + "\uFF1A" + r.name);
       remove.addEventListener("click", () => {
-        if (state.generating) return;
+        if (state2.generating) return;
         pendingIds.delete(r.id);
-        if (state.referenceQuote?.id === r.id) $("#bRefX").click();
+        if (state2.referenceQuote?.id === r.id) $("#bRefX").click();
         renderTray();
       });
       card.appendChild(remove);
@@ -19828,27 +19828,27 @@
     return pendingIds.has(id);
   }
   function toggleReferencePending(id) {
-    if (state.generating || uploading) throw new Error("\u8BF7\u7B49\u5F53\u524D\u64CD\u4F5C\u7ED3\u675F\u3002");
+    if (state2.generating || uploading) throw new Error("\u8BF7\u7B49\u5F53\u524D\u64CD\u4F5C\u7ED3\u675F\u3002");
     if (!materials.some((r) => r.id === id)) throw new Error("\u8FD9\u4EFD\u8D44\u6599\u5DF2\u4E0D\u5728\u5F53\u524D\u8D44\u6599\u5E93\u3002");
     if (pendingIds.has(id)) {
       pendingIds.delete(id);
-      if (state.referenceQuote?.id === id) $("#bRefX").click();
+      if (state2.referenceQuote?.id === id) $("#bRefX").click();
     } else pendingIds.add(id);
     renderTray();
   }
   async function deleteReference(id) {
-    if (state.generating || uploading) throw new Error("\u8BF7\u7B49\u5F53\u524D\u64CD\u4F5C\u7ED3\u675F\u3002");
+    if (state2.generating || uploading) throw new Error("\u8BF7\u7B49\u5F53\u524D\u64CD\u4F5C\u7ED3\u675F\u3002");
     if (!materials.some((r) => r.id === id)) throw new Error("\u8FD9\u4EFD\u8D44\u6599\u5DF2\u4E0D\u5728\u5F53\u524D\u8D44\u6599\u5E93\u3002");
     const scope2 = currentScope2();
     await request2("", { method: "DELETE", body: JSON.stringify({ note_uid: scope2.noteUid, id }) });
     if (!scope2.current()) return;
     pendingIds.delete(id);
-    if (state.referenceQuote?.id === id) $("#bRefX").click();
+    if (state2.referenceQuote?.id === id) $("#bRefX").click();
     if (reader?.ref.id === id) closeReader();
     await refreshReferences();
   }
   async function uploadReferences(files) {
-    if (uploading || state.generating || !state.booted || state.switchingWorkspace) {
+    if (uploading || state2.generating || !state2.booted || state2.switchingWorkspace) {
       showToast(t("\u8BF7\u7B49\u5F53\u524D\u64CD\u4F5C\u7ED3\u675F\uFF0C\u518D\u6DFB\u52A0\u8D44\u6599\u3002"));
       return;
     }
@@ -19885,12 +19885,12 @@
     }
   }
   function hasPendingReferences() {
-    return owner5 === state.bookshelfUid && pendingIds.size > 0;
+    return owner5 === state2.bookshelfUid && pendingIds.size > 0;
   }
   async function prepareReferenceSend(signal) {
     if (uploading) throw new Error("\u8D44\u6599\u8FD8\u5728\u6574\u7406\uFF0C\u8BF7\u7A0D\u540E\u53D1\u9001\u3002");
-    if (!bridgeAvailable() || !state.bookshelfUid) return { attachments: [], content: [], sources: [] };
-    if (owner5 !== state.bookshelfUid) await refreshReferences();
+    if (!bridgeAvailable() || !state2.bookshelfUid) return { attachments: [], content: [], sources: [] };
+    if (owner5 !== state2.bookshelfUid) await refreshReferences();
     const scope2 = currentScope2(), selected = materials.filter((r) => pendingIds.has(r.id));
     if (selected.filter((r) => r.kind === "image").length > 3) throw new Error("\u6BCF\u6B21\u6700\u591A\u53D1\u9001 3 \u5F20\u56FE\u7247\uFF0C\u5176\u4F59\u53EF\u4EE5\u968F\u540E\u901A\u8FC7\u8BFB\u53D6\u5DE5\u5177\u8BA8\u8BBA\u3002");
     const content = [];
@@ -19910,8 +19910,8 @@
     return { attachments: selected.map((r) => ({ id: r.id, title: r.title, kind: r.kind })), content, sources: selected.filter((r) => r.kind === "image").map((r) => source(r)) };
   }
   async function referenceContext(signal) {
-    if (!bridgeAvailable() || !state.noteUid || !state.bookshelfUid) return "";
-    const data = await request2("?" + params({ note_uid: state.noteUid }), { signal });
+    if (!bridgeAvailable() || !state2.noteUid || !state2.bookshelfUid) return "";
+    const data = await request2("?" + params({ note_uid: state2.noteUid }), { signal });
     const shared = data.references.filter((r) => r.shared);
     if (!shared.length) return "";
     const epubHelp = shared.some((r) => r.kind === "epub") ? "\n\u3010EPUB \u5171\u8BFB\u3011read_reference \u9ED8\u8BA4\u8BFB\u53D6\u672C\u7AE0\u6587\u5B57\u548C\u63D2\u56FE\u76EE\u5F55\uFF1B\u8981\u770B\u56FE\uFF0C\u6307\u5B9A chapter \u548C image_index\uFF08\u5747\u4ECE0\u8D77\uFF09\uFF0C\u4E00\u6B21\u4E00\u5F20\u3002\u76EE\u5F55\u4E0D\u662F\u5DF2\u8BFB\u56FE\u50CF\uFF0C\u4E0D\u6839\u636E\u6807\u9898/alt\u731C\u56FE\u3002\u6837\u5F0F\u4E0E\u63D2\u56FE\u4FDD\u7559\u5728\u539F\u4E66\u9605\u8BFB\u5668\uFF0C\u4E0D\u4F1A\u6574\u7AE0\u81EA\u52A8\u622A\u56FE\u53D1\u7ED9\u4F60\u3002\n" : "";
@@ -19927,7 +19927,7 @@
   async function readReferenceTool(args = {}) {
     const referenceId = args.id ?? args.reference_id ?? args.ref_id ?? args.referenceId;
     if (typeof referenceId === "string" && referenceId !== args.id) args = { ...args, id: referenceId };
-    const scope2 = currentScope2(), signal = state.generationAbort?.signal;
+    const scope2 = currentScope2(), signal = state2.generationAbort?.signal;
     if (args.page !== void 0 && (!Number.isInteger(args.page) || args.page < 1)) throw new Error("PDF \u9875\u7801\u987B\u4E3A\u4ECE 1 \u5F00\u59CB\u7684\u6574\u6570\u3002");
     if (args.visual !== void 0 && typeof args.visual !== "boolean") throw new Error("visual \u987B\u4E3A\u5E03\u5C14\u503C\u3002");
     if (args.image_index !== void 0 && (!Number.isInteger(args.image_index) || args.image_index < 0)) throw new Error("\u63D2\u56FE\u5E8F\u53F7\u987B\u4E3A\u4ECE 0 \u5F00\u59CB\u7684\u6574\u6570\u3002");
@@ -20014,7 +20014,7 @@
   }
   async function searchReferencesTool(args) {
     const scope2 = currentScope2();
-    const data = await request2("/search?" + params({ note_uid: scope2.noteUid, query: args.query }), { signal: state.generationAbort?.signal });
+    const data = await request2("/search?" + params({ note_uid: scope2.noteUid, query: args.query }), { signal: state2.generationAbort?.signal });
     if (!scope2.current()) throw new Error("\u5DE5\u4F5C\u533A\u5DF2\u5207\u6362\u3002");
     const how = data.semantic ? "\uFF08\u8BED\u4E49\u53EC\u56DE\uFF1A\u7528\u8BCD\u4E0E\u539F\u6587\u4E0D\u5B8C\u5168\u4E00\u81F4\uFF0C\u5F15\u7528\u524D\u5EFA\u8BAE read_reference \u6838\u5BF9\u539F\u53E5\uFF09" : "";
     const matches = (data.matches || []).map((m) => ({ ...m, reference_id: m.id }));
@@ -20850,7 +20850,7 @@
       const res = await apiFetch("/api/notes/search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ q: query2, note_uid: state.noteUid })
+        body: JSON.stringify({ q: query2, note_uid: state2.noteUid })
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) return { ok: false, text: "\u641C\u7D22\u5931\u8D25\uFF1AHTTP " + res.status + (data.error ? "\uFF08" + data.error + "\uFF09" : "") };
@@ -20885,13 +20885,13 @@
     return String(t2 || "").replace(/[《》「」"'']/g, "").trim();
   }
   async function loadNoteResult(noteUid, pageId, { agent = false, skipSave = false } = {}) {
-    if (state.turningPage) return { ok: false, text: "\u52A0\u8F7D\u5931\u8D25\uFF1A\u6B63\u5728\u7FFB\u9875\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" };
-    if (state.switchingWorkspace || state.restoringRevision) return { ok: false, text: "\u52A0\u8F7D\u5931\u8D25\uFF1A\u5DE5\u4F5C\u533A\u6B63\u5728\u5207\u6362\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" };
+    if (state2.turningPage) return { ok: false, text: "\u52A0\u8F7D\u5931\u8D25\uFF1A\u6B63\u5728\u7FFB\u9875\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" };
+    if (state2.switchingWorkspace || state2.restoringRevision) return { ok: false, text: "\u52A0\u8F7D\u5931\u8D25\uFF1A\u5DE5\u4F5C\u533A\u6B63\u5728\u5207\u6362\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" };
     const scope2 = workspaceScope.capture({ lane: "workspace-navigation" });
     noteUid = String(noteUid || "").trim();
-    if (noteUid && noteUid === state.noteUid && (!pageId || pageId === state.pageId))
+    if (noteUid && noteUid === state2.noteUid && (!pageId || pageId === state2.pageId))
       return { ok: true, text: "\u300A" + deriveNoteName() + "\u300B\u5DF2\u52A0\u8F7D\u5230\u5F53\u524D\u53EF\u89C1\u5DE5\u4F5C\u533A\uFF08note_uid=" + noteUid + "\uFF09\uFF0C\u4FDD\u7559\u5F53\u524D\u672A\u4FDD\u5B58\u4FEE\u6539\uFF0C\u65E0\u9700\u91CD\u590D\u52A0\u8F7D\u3002" };
-    if (state.generating && !agent) abortGeneration("\u5DE5\u4F5C\u533A\u5DF2\u5207\u6362\uFF0C\u505C\u6B62\u65E7\u4E0A\u4E0B\u6587\u56DE\u590D");
+    if (state2.generating && !agent) abortGeneration("\u5DE5\u4F5C\u533A\u5DF2\u5207\u6362\uFF0C\u505C\u6B62\u65E7\u4E0A\u4E0B\u6587\u56DE\u590D");
     try {
       const res = await apiFetch("/api/notes/get", {
         method: "POST",
@@ -20907,21 +20907,21 @@
       if (!skipSave) {
         await flushPendingUserRevision();
         const draft = workspaceScope.capture({ revision: true });
-        const before = { session: state.session, rev: state.workspaceRevision, gen: state.workspaceGeneration, epoch: state.docEpoch, uid: state.noteUid, page: state.pageId };
+        const before = { session: state2.session, rev: state2.workspaceRevision, gen: state2.workspaceGeneration, epoch: state2.docEpoch, uid: state2.noteUid, page: state2.pageId };
         const saveResult = await toolSaveNote(null, true);
-        const sessionNormalized = before.uid === state.noteUid && before.page === state.pageId && before.rev === state.workspaceRevision && before.gen === state.workspaceGeneration && before.epoch === state.docEpoch && before.session !== state.session;
+        const sessionNormalized = before.uid === state2.noteUid && before.page === state2.pageId && before.rev === state2.workspaceRevision && before.gen === state2.workspaceGeneration && before.epoch === state2.docEpoch && before.session !== state2.session;
         if ((!scope2.current() || !draft.current()) && !sessionNormalized) return { ok: false, text: "\u52A0\u8F7D\u5DF2\u53D6\u6D88\uFF1A\u4FDD\u5B58\u671F\u95F4\u5DE5\u4F5C\u533A\u53D1\u751F\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002" };
         if (/^(保存失败|保存冲突)/.test(saveResult)) return { ok: false, text: saveResult + "\n\u5F53\u524D\u7B14\u8BB0\u4ECD\u4FDD\u7559\u5728\u5DE5\u4F5C\u533A\uFF0C\u672A\u5207\u6362\u3002" };
       }
       const displayTitle = note.note_title || note.title;
       const html = note.content_md ? mdToNoteHTMLSafe(note.content_md) : note.content_html || '<p class="note-title"></p><p></p>';
-      const previousSession = state.session;
+      const previousSession = state2.session;
       if (!await commitWorkspace({ ...note, version: note.version || 1, reason: "\u52A0\u8F7D\u7B14\u8BB0\u300A" + displayTitle + "\u300B" }, html))
         return { ok: false, text: "\u52A0\u8F7D\u5931\u8D25\uFF1A\u76EE\u6807\u7B14\u8BB0\u65E0\u6CD5\u89E3\u6790\uFF0C\u5F53\u524D\u5DE5\u4F5C\u533A\u548C\u8EAB\u4EFD\u5747\u672A\u5207\u6362\u3002" };
-      if (state.generating) state.generatingWorkspaceEpoch = state.workspaceGeneration;
+      if (state2.generating) state2.generatingWorkspaceEpoch = state2.workspaceGeneration;
       syncSessionPointer();
       resetReferences();
-      if (state.session !== previousSession) {
+      if (state2.session !== previousSession) {
         clearBubbleThread("<b>\u300A" + esc(displayTitle) + "\u300B\u5DF2\u6253\u5F00\u3002</b><br>\u8FD9\u662F\u8FD9\u7BC7\u7B14\u8BB0\u7684\u4E0A\u4E0B\u6587\u3002");
         await restoreHistory();
       }
@@ -20939,10 +20939,10 @@
     return (await loadNoteResult(noteUid, pageId, options)).text;
   }
   async function newNoteResult(title, options = {}) {
-    if (state.turningPage) return { ok: false, text: "\u65B0\u5EFA\u5931\u8D25\uFF1A\u6B63\u5728\u7FFB\u9875\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" };
-    if (state.switchingWorkspace || state.restoringRevision) return { ok: false, text: "\u65B0\u5EFA\u5931\u8D25\uFF1A\u5DE5\u4F5C\u533A\u6B63\u5728\u5207\u6362\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" };
+    if (state2.turningPage) return { ok: false, text: "\u65B0\u5EFA\u5931\u8D25\uFF1A\u6B63\u5728\u7FFB\u9875\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" };
+    if (state2.switchingWorkspace || state2.restoringRevision) return { ok: false, text: "\u65B0\u5EFA\u5931\u8D25\uFF1A\u5DE5\u4F5C\u533A\u6B63\u5728\u5207\u6362\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" };
     let scope2 = workspaceScope.capture({ lane: "workspace-navigation", revision: true });
-    if (state.generating && !options.agent) abortGeneration("\u5DE5\u4F5C\u533A\u5DF2\u5207\u6362\uFF0C\u505C\u6B62\u65E7\u4E0A\u4E0B\u6587\u56DE\u590D");
+    if (state2.generating && !options.agent) abortGeneration("\u5DE5\u4F5C\u533A\u5DF2\u5207\u6362\uFF0C\u505C\u6B62\u65E7\u4E0A\u4E0B\u6587\u56DE\u590D");
     const isNewShelf = !!options.new_role;
     const shelfTitle = isNewShelf ? cleanTitle(title) || "\u672A\u547D\u540D\u4E66\u67B6" : "";
     title = isNewShelf ? cleanTitle(options.note_title) || "\u672A\u547D\u540D\u7B14\u8BB0" : cleanTitle(title) || "\u672A\u547D\u540D\u7B14\u8BB0";
@@ -20951,10 +20951,10 @@
       if (!curTitle || !curTitle.trim()) setDraftName(t("\u672A\u547D\u540D\u8349\u7A3F") + " " + (/* @__PURE__ */ new Date()).toLocaleString(locale(), { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }));
     }
     clearTimeout(dbSaveTimer);
-    const bookshelfUid = typeof options.bookshelf_uid === "string" && options.bookshelf_uid ? options.bookshelf_uid : state.bookshelfUid;
+    const bookshelfUid = typeof options.bookshelf_uid === "string" && options.bookshelf_uid ? options.bookshelf_uid : state2.bookshelfUid;
     let activeShelfUid = bookshelfUid || "";
     const noteIcon = options.icon || "notebook";
-    const isUnsavedEmptyDraft = state.noteId == null && (() => {
+    const isUnsavedEmptyDraft = state2.noteId == null && (() => {
       const view2 = getView?.();
       if (!view2) return !String(noteToMarkdown() || "").replace(/^#\s*.*$/m, "").trim();
       const doc = view2.state.doc;
@@ -20975,18 +20975,18 @@
       return !hasBody;
     })();
     if (!isUnsavedEmptyDraft) {
-      const wasUnsavedDraft = state.noteId == null;
+      const wasUnsavedDraft = state2.noteId == null;
       const saveResult = await toolSaveNote(null, true);
       if (!scope2.current()) {
-        const onlySessionNormalized = wasUnsavedDraft && state.noteUid === scope2.noteUid && state.pageId === scope2.pageId && state.docEpoch === scope2.docEpoch && state.workspaceGeneration === scope2.workspaceGeneration && state.workspaceRevision === scope2.workspaceRevision;
+        const onlySessionNormalized = wasUnsavedDraft && state2.noteUid === scope2.noteUid && state2.pageId === scope2.pageId && state2.docEpoch === scope2.docEpoch && state2.workspaceGeneration === scope2.workspaceGeneration && state2.workspaceRevision === scope2.workspaceRevision;
         if (onlySessionNormalized) scope2 = workspaceScope.capture({ lane: "workspace-navigation", revision: true });
         else return { ok: false, text: "\u65B0\u5EFA\u5DF2\u53D6\u6D88\uFF1A\u4FDD\u5B58\u671F\u95F4\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002" };
       }
       if (/^(保存失败|保存冲突)/.test(saveResult)) return { ok: false, text: saveResult + "\n\u5F53\u524D\u8349\u7A3F\u6CA1\u6709\u88AB\u8986\u76D6\uFF1B\u8BF7\u5904\u7406\u4FDD\u5B58\u95EE\u9898\u540E\u91CD\u8BD5\u65B0\u5EFA\u3002" };
     }
-    if (!activeShelfUid && state.bookshelfUid) activeShelfUid = state.bookshelfUid;
+    if (!activeShelfUid && state2.bookshelfUid) activeShelfUid = state2.bookshelfUid;
     const plannedUid = createNoteUid();
-    let newSession = state.session;
+    let newSession = state2.session;
     if (options.new_role) {
       try {
         const r = await apiFetch("/api/session", {
@@ -21016,37 +21016,37 @@
     }
     const pageTitle = typeof options.page_title === "string" && options.page_title.trim() ? options.page_title.trim() : "\u7B2C 1 \u9875";
     const newHtml = '<p class="note-title">' + esc(pageTitle) + "</p><p></p>";
-    const previousSession = state.session;
+    const previousSession = state2.session;
     if (!await commitWorkspace({ session: newSession, note_uid: plannedUid, bookshelf_uid: activeShelfUid || void 0, icon: noteIcon, id: null, version: null, note_title: title, title: pageTitle, reason: "\u65B0\u5EFA\u7B14\u8BB0\u300A" + title + "\u300B" }, newHtml)) {
       return { ok: false, text: "\u65B0\u5EFA\u5931\u8D25\uFF1A\u7F16\u8F91\u5668\u65E0\u6CD5\u5EFA\u7ACB\u65B0\u5DE5\u4F5C\u533A\uFF0C\u539F\u7B14\u8BB0\u548C\u8EAB\u4EFD\u5747\u4FDD\u6301\u4E0D\u53D8\u3002" };
     }
-    if (state.generating) state.generatingWorkspaceEpoch = state.workspaceGeneration;
+    if (state2.generating) state2.generatingWorkspaceEpoch = state2.workspaceGeneration;
     resetReferences();
     if (newSession !== previousSession) clearBubbleThread("<b>\u65B0\u7684\u966A\u4F34\u8005\u548C\u4E3B\u9898\u7B14\u8BB0\uFF0C\u4ECE\u8FD9\u91CC\u5F00\u59CB\u3002</b><br>\u5173\u4E8E\u300A" + esc(title) + "\u300B\u60F3\u804A\u4EC0\u4E48\uFF0C\u76F4\u63A5\u8BF4\u3002");
     updateWatch();
-    state.bookshelfUid = activeShelfUid;
+    state2.bookshelfUid = activeShelfUid;
     loadIdentity().catch(() => {
     });
     invalidateCompanionMemory();
     clearTimeout(dbSaveTimer);
     const initialSave = await toolSaveNote(null, true);
     if (/^(保存失败|保存冲突)/.test(initialSave))
-      return { ok: false, text: "\u65B0\u5EFA\u5931\u8D25\uFF1A\u65B0\u5DE5\u4F5C\u533A\u5DF2\u5B89\u5168\u4FDD\u5B58\u5728\u672C\u5730\uFF08note_uid=" + state.noteUid + "\uFF09\uFF0C\u4F46\u6570\u636E\u5E93\u521B\u5EFA\u5931\u8D25\uFF1A" + initialSave };
-    if (state.session !== previousSession) {
+      return { ok: false, text: "\u65B0\u5EFA\u5931\u8D25\uFF1A\u65B0\u5DE5\u4F5C\u533A\u5DF2\u5B89\u5168\u4FDD\u5B58\u5728\u672C\u5730\uFF08note_uid=" + state2.noteUid + "\uFF09\uFF0C\u4F46\u6570\u636E\u5E93\u521B\u5EFA\u5931\u8D25\uFF1A" + initialSave };
+    if (state2.session !== previousSession) {
       clearBubbleThread("<b>\u5DF2\u5207\u6362\u5230\u8FD9\u4E2A\u4E66\u67B6\u7684\u966A\u4F34\u4E0A\u4E0B\u6587\u3002</b><br>\u5173\u4E8E\u300A" + esc(title) + "\u300B\u60F3\u804A\u4EC0\u4E48\uFF0C\u76F4\u63A5\u8BF4\u3002");
       await restoreHistory();
     }
     try {
-      if (state.noteUid === plannedUid) await loadIdentity({ refresh: true }).catch(() => {
+      if (state2.noteUid === plannedUid) await loadIdentity({ refresh: true }).catch(() => {
       });
       await refreshRevisionSeq();
       await writeRevision({ origin: "system", summary: "\u65B0\u5EFA\u7B14\u8BB0\u300A" + title + "\u300B", noteUid: plannedUid });
     } catch (e) {
-      return { ok: true, text: "\u65B0\u7B14\u8BB0\u300A" + title + "\u300B\u5DF2\u521B\u5EFA\u5E76\u52A0\u8F7D\uFF08note_uid=" + state.noteUid + "\uFF09\uFF0C\u4F46\u6536\u5C3E\u540C\u6B65\u5931\u8D25\uFF1A" + (e.message || e) + "\u3002\u8BF7\u76F4\u63A5\u91CD\u8BD5\u4FDD\u5B58\uFF0C\u4E0D\u8981\u518D\u6B21\u65B0\u5EFA\u3002" };
+      return { ok: true, text: "\u65B0\u7B14\u8BB0\u300A" + title + "\u300B\u5DF2\u521B\u5EFA\u5E76\u52A0\u8F7D\uFF08note_uid=" + state2.noteUid + "\uFF09\uFF0C\u4F46\u6536\u5C3E\u540C\u6B65\u5931\u8D25\uFF1A" + (e.message || e) + "\u3002\u8BF7\u76F4\u63A5\u91CD\u8BD5\u4FDD\u5B58\uFF0C\u4E0D\u8981\u518D\u6B21\u65B0\u5EFA\u3002" };
     }
     document.dispatchEvent(new Event("alongside:bookshelf-changed"));
     getPM().pmMoveCursorToEnd();
-    return { ok: true, text: (isNewShelf ? "\u65B0\u4E66\u67B6\u300C" + shelfTitle + "\u300D\u5DF2\u521B\u5EFA\uFF0C\u9996\u7BC7\u7B14\u8BB0\u300A" + title + "\u300B" : "\u65B0\u7B14\u8BB0\u300A" + title + "\u300B\u5DF2\u521B\u5EFA") + "\uFF08note_uid=" + state.noteUid + "\uFF09\uFF0C\u5F53\u524D\u53EF\u89C1\u5DE5\u4F5C\u533A\u4E0E\u540E\u7EED\u4E0A\u4E0B\u6587\u5DF2\u540C\u6B65\u5207\u6362\u3002" };
+    return { ok: true, text: (isNewShelf ? "\u65B0\u4E66\u67B6\u300C" + shelfTitle + "\u300D\u5DF2\u521B\u5EFA\uFF0C\u9996\u7BC7\u7B14\u8BB0\u300A" + title + "\u300B" : "\u65B0\u7B14\u8BB0\u300A" + title + "\u300B\u5DF2\u521B\u5EFA") + "\uFF08note_uid=" + state2.noteUid + "\uFF09\uFF0C\u5F53\u524D\u53EF\u89C1\u5DE5\u4F5C\u533A\u4E0E\u540E\u7EED\u4E0A\u4E0B\u6587\u5DF2\u540C\u6B65\u5207\u6362\u3002" };
   }
   async function toolNewNote(title, options) {
     return (await newNoteResult(title, options)).text;
@@ -21054,9 +21054,9 @@
   async function resetWorkspaceAfterDelete(fallbackShelfUid = "") {
     clearTimeout(dbSaveTimer);
     const ok = await commitWorkspace({
-      session: state.session,
+      session: state2.session,
       note_uid: createNoteUid(),
-      bookshelf_uid: fallbackShelfUid || state.bookshelfUid || void 0,
+      bookshelf_uid: fallbackShelfUid || state2.bookshelfUid || void 0,
       icon: "notebook",
       id: null,
       version: null,
@@ -21138,30 +21138,30 @@
     return data;
   }
   function renderPageNav() {
-    const count = state.pageList.length;
+    const count = state2.pageList.length;
     const pending7 = new Set(pendingProposalPages());
     const del = $("#pageDeleteBtn");
-    if (del) del.disabled = state.turningPage || state.pageId === "page-1";
+    if (del) del.disabled = state2.turningPage || state2.pageId === "page-1";
     const jump = $("#pageJumpSelect");
     if (jump) {
-      jump.disabled = state.turningPage || count <= 1;
-      const sig = state.pageList.map((p) => p.page_id + ":" + (p.title || "") + ":" + pending7.has(p.page_id)).join("|");
+      jump.disabled = state2.turningPage || count <= 1;
+      const sig = state2.pageList.map((p) => p.page_id + ":" + (p.title || "") + ":" + pending7.has(p.page_id)).join("|");
       if (jump.dataset.sig !== sig) {
-        jump.replaceChildren(...state.pageList.map((p, idx) => new Option(idx + 1 + " \xB7 " + (p.title || t("\u672A\u547D\u540D")) + (pending7.has(p.page_id) ? " \xB7 \u5F85\u5BA1\u9605" : ""), p.page_id)));
+        jump.replaceChildren(...state2.pageList.map((p, idx) => new Option(idx + 1 + " \xB7 " + (p.title || t("\u672A\u547D\u540D")) + (pending7.has(p.page_id) ? " \xB7 \u5F85\u5BA1\u9605" : ""), p.page_id)));
         jump.dataset.sig = sig;
       }
-      if (state.pageId) jump.value = state.pageId;
+      if (state2.pageId) jump.value = state2.pageId;
     }
   }
   async function turnNotePage(action2, pageId, { agent = false } = {}) {
     if (action2 !== "create" && action2 !== "open") throw new Error("\u672A\u77E5\u7FFB\u9875\u64CD\u4F5C");
     if (action2 === "open" && (typeof pageId !== "string" || !pageId || pageId.length > 100)) throw new Error("\u8BF7\u63D0\u4F9Bread_page\u76EE\u5F55\u4E2D\u7684\u6709\u6548page_id");
-    if (!state.booted || !getBN() || !getView()) throw new Error("\u7F16\u8F91\u5668\u5C1A\u672A\u5C31\u7EEA\uFF0C\u8BF7\u7A0D\u540E\u518D\u7FFB\u9875\u3002");
-    if (state.turningPage || state.switchingWorkspace || state.restoringRevision) throw new Error("\u6B63\u5728\u5207\u6362\uFF0C\u8BF7\u7A0D\u540E\u518D\u7FFB\u9875\u3002");
+    if (!state2.booted || !getBN() || !getView()) throw new Error("\u7F16\u8F91\u5668\u5C1A\u672A\u5C31\u7EEA\uFF0C\u8BF7\u7A0D\u540E\u518D\u7FFB\u9875\u3002");
+    if (state2.turningPage || state2.switchingWorkspace || state2.restoringRevision) throw new Error("\u6B63\u5728\u5207\u6362\uFF0C\u8BF7\u7A0D\u540E\u518D\u7FFB\u9875\u3002");
     if (activeProposal && !agent) throw new Error("\u8BF7\u5148\u5E94\u7528\u6216\u64A4\u9500\u5F53\u524D\u4FEE\u6539\uFF0C\u518D\u7FFB\u9875\u6216\u65B0\u5EFA\u9875\u3002");
     const pendingPark = !!activeProposal && agent;
-    if (state.generating && !agent) throw new Error("\u8BF7\u7B49\u56DE\u590D\u7ED3\u675F\uFF0C\u6216\u505C\u6B62\u751F\u6210\u540E\u518D\u7FFB\u9875\u3002");
-    if (action2 === "open" && pageId === state.pageId) return { ok: true, page_id: state.pageId, pages: state.pageList, session: state.session, summary: "\u5DF2\u5728\u76EE\u6807\u9875\uFF0C\u4FDD\u7559\u5F53\u524D\u672A\u4FDD\u5B58\u5185\u5BB9\uFF1B\u8BF7read_workspace\u540E\u7F16\u8F91\u3002" };
+    if (state2.generating && !agent) throw new Error("\u8BF7\u7B49\u56DE\u590D\u7ED3\u675F\uFF0C\u6216\u505C\u6B62\u751F\u6210\u540E\u518D\u7FFB\u9875\u3002");
+    if (action2 === "open" && pageId === state2.pageId) return { ok: true, page_id: state2.pageId, pages: state2.pageList, session: state2.session, summary: "\u5DF2\u5728\u76EE\u6807\u9875\uFF0C\u4FDD\u7559\u5F53\u524D\u672A\u4FDD\u5B58\u5185\u5BB9\uFF1B\u8BF7read_workspace\u540E\u7F16\u8F91\u3002" };
     if (!bridgeAvailable()) throw new Error("\u5206\u9875\u9700\u8981\u8FDE\u63A5\u6865\u63A5\u670D\u52A1\uFF1B\u5F53\u524D\u9875\u4ECD\u53EF\u7EE7\u7EED\u5199\u3002");
     const scope2 = workspaceScope.capture({ revision: true });
     beginPageTransition();
@@ -21175,16 +21175,16 @@
       const saved = await toolSaveNote(null, true);
       if (!/^已(保存|更新|暂存)/.test(saved)) throw new Error(saved);
       if (pendingPark) await parkCurrentProposal();
-      const sameSurface = state.noteUid === scope2.noteUid && state.pageId === scope2.pageId && state.docEpoch === scope2.docEpoch && state.workspaceGeneration === scope2.workspaceGeneration && state.workspaceRevision === scope2.workspaceRevision;
-      const adoptedFirstNote = !scope2.noteUid && !!state.noteUid && state.pageId === scope2.pageId && state.docEpoch === scope2.docEpoch && state.workspaceGeneration === scope2.workspaceGeneration && state.workspaceRevision === scope2.workspaceRevision;
+      const sameSurface = state2.noteUid === scope2.noteUid && state2.pageId === scope2.pageId && state2.docEpoch === scope2.docEpoch && state2.workspaceGeneration === scope2.workspaceGeneration && state2.workspaceRevision === scope2.workspaceRevision;
+      const adoptedFirstNote = !scope2.noteUid && !!state2.noteUid && state2.pageId === scope2.pageId && state2.docEpoch === scope2.docEpoch && state2.workspaceGeneration === scope2.workspaceGeneration && state2.workspaceRevision === scope2.workspaceRevision;
       if (!scope2.current() && !sameSurface && !adoptedFirstNote) throw new Error("\u4FDD\u5B58\u671F\u95F4\u6B63\u6587\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u7FFB\u9875\u3002");
       lockPageTransition();
       $("#pmHost").inert = true;
-      const { note } = await request3(null, { note_uid: state.noteUid, expected_version: state.noteVersion, action: action2, page_id: pageId });
-      const stillSameSurface = state.noteUid === scope2.noteUid && state.pageId === scope2.pageId && state.docEpoch === scope2.docEpoch && state.workspaceGeneration === scope2.workspaceGeneration && state.workspaceRevision === scope2.workspaceRevision;
+      const { note } = await request3(null, { note_uid: state2.noteUid, expected_version: state2.noteVersion, action: action2, page_id: pageId });
+      const stillSameSurface = state2.noteUid === scope2.noteUid && state2.pageId === scope2.pageId && state2.docEpoch === scope2.docEpoch && state2.workspaceGeneration === scope2.workspaceGeneration && state2.workspaceRevision === scope2.workspaceRevision;
       if (!scope2.current() && !stillSameSurface && !adoptedFirstNote) throw new Error("\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u7FFB\u9875\u7ED3\u679C\u672A\u8F7D\u5165\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\u3002");
       if (!await commitWorkspace({ ...note, skipRevision: true }, note.content_html || mdToNoteHTMLSafe(note.content_md))) throw new Error("\u8BE5\u9875\u5DF2\u4FDD\u7559\u5728\u6570\u636E\u5E93\uFF0C\u7F16\u8F91\u5668\u672A\u80FD\u8F7D\u5165\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u3002");
-      if (action2 === "create") await writeRevision({ origin: agent ? "agent" : "user", summary: "\u65B0\u5F00\u7B2C " + note.position + " \u9875", tool_name: agent ? "new_page" : void 0, turn_id: agent ? state.activeTurn : void 0 });
+      if (action2 === "create") await writeRevision({ origin: agent ? "agent" : "user", summary: "\u65B0\u5F00\u7B2C " + note.position + " \u9875", tool_name: agent ? "new_page" : void 0, turn_id: agent ? state2.activeTurn : void 0 });
       {
         const paper = $("#pmHost");
         paper?.getAnimations?.().forEach((a) => {
@@ -21203,7 +21203,7 @@
       getPM()?.pmMoveCursorToEnd?.();
       $(".page")?.scrollTo?.({ top: 0, behavior: "instant" });
       window.scrollTo(0, 0);
-      return { ok: true, page_id: state.pageId, page: note.position, pages: note.pages, session: state.session, summary: "\u5DF2\u6253\u5F00\u7B2C " + note.position + " \u9875\uFF1B\u539F\u7B14\u8BB0\u548C\u5BF9\u8BDD\u4F1A\u8BDD\u4FDD\u6301\u4E0D\u53D8\uFF0C\u8BF7\u91CD\u65B0 read_workspace \u540E\u7F16\u8F91\u3002" };
+      return { ok: true, page_id: state2.pageId, page: note.position, pages: note.pages, session: state2.session, summary: "\u5DF2\u6253\u5F00\u7B2C " + note.position + " \u9875\uFF1B\u539F\u7B14\u8BB0\u548C\u5BF9\u8BDD\u4F1A\u8BDD\u4FDD\u6301\u4E0D\u53D8\uFF0C\u8BF7\u91CD\u65B0 read_workspace \u540E\u7F16\u8F91\u3002" };
     } finally {
       endPageTransition();
       $("#pmHost").inert = false;
@@ -21211,7 +21211,7 @@
     }
   }
   async function readNotePage(args = {}) {
-    const scope2 = workspaceScope.capture(), data = await request3({ note_uid: state.noteUid, ...args.page_id ? { page_id: args.page_id } : {}, ...args.query ? { q: String(args.query).slice(0, 200) } : {} });
+    const scope2 = workspaceScope.capture(), data = await request3({ note_uid: state2.noteUid, ...args.page_id ? { page_id: args.page_id } : {}, ...args.query ? { q: String(args.query).slice(0, 200) } : {} });
     if (!scope2.current()) throw new Error("\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BFB\u3002");
     if (data.foreign_page) {
       const f = data.foreign_page, p = f.page || {};
@@ -21228,39 +21228,39 @@
       };
     }
     if (data.note) {
-      const text2 = args.page_id === state.pageId ? noteToMarkdown() : data.note.content_md;
+      const text2 = args.page_id === state2.pageId ? noteToMarkdown() : data.note.content_md;
       const offset = args.offset ?? 0;
       if (!Number.isInteger(offset) || offset < 0) throw new Error("offset\u987B\u4E3A\u975E\u8D1F\u6574\u6570");
       return { ok: true, pages: data.pages, page_id: args.page_id, content_md: text2.slice(offset, offset + 24e3), next: offset + 24e3 < text2.length ? offset + 24e3 : null, notice: "\u53EA\u8BFB\u65E7\u9875\uFF0C\u4E0D\u6539\u53D8\u7528\u6237\u5F53\u524D\u9875\uFF1B\u8FD9\u91CC\u7684\u5386\u53F2\u5757ID\u4E0D\u53EF\u7528\u4E8E\u5F53\u524D\u9875\u7F16\u8F91\u3002" };
     }
     if (args.query) {
       const query2 = String(args.query).slice(0, 200), text2 = noteToMarkdown(), i = text2.indexOf(query2);
-      data.matches = (data.matches || []).filter((p) => p.page_id !== state.pageId);
-      if (i >= 0) data.matches.unshift({ ...state.pageList.find((p) => p.page_id === state.pageId), snippet: text2.slice(Math.max(0, i - 100), i + 500) });
+      data.matches = (data.matches || []).filter((p) => p.page_id !== state2.pageId);
+      if (i >= 0) data.matches.unshift({ ...state2.pageList.find((p) => p.page_id === state2.pageId), snippet: text2.slice(Math.max(0, i - 100), i + 500) });
       data.matches = data.matches.slice(0, 20);
     }
-    return { ok: true, current_page_id: state.pageId, ...data };
+    return { ok: true, current_page_id: state2.pageId, ...data };
   }
   async function reorderNotePages(args = {}) {
     structGuard();
     const order = Array.isArray(args?.order) ? args.order.map((id) => String(id)) : null;
     if (!order || !order.every((id) => id && id.length <= 100)) throw new Error("order \u987B\u4E3A read_page \u76EE\u5F55\u4E2D\u9644\u52A0\u9875 page_id \u7684\u5B57\u7B26\u4E32\u6570\u7EC4");
-    const extras = state.pageList.length - 1;
+    const extras = state2.pageList.length - 1;
     if (order.length !== extras) throw new Error("order \u5FC5\u987B\u6070\u597D\u5305\u542B\u5168\u90E8 " + extras + " \u4E2A\u9644\u52A0\u9875\uFF08\u7B2C 1 \u9875\u6052\u4E3A\u9996\u9875\uFF0C\u4E0D\u53C2\u4E0E\u6392\u5E8F\uFF09");
     if (order.includes("page-1")) throw new Error("order \u4E0D\u80FD\u5305\u542B\u7B2C 1 \u9875\uFF08\u9996\u9875\u6052\u5728\u9996\u4F4D\uFF0C\u4E0D\u53C2\u4E0E\u6392\u5E8F\uFF09");
     if (new Set(order).size !== order.length) throw new Error("order \u4E0D\u80FD\u5305\u542B\u91CD\u590D\u9875\uFF1B\u6BCF\u4E2A\u9644\u52A0\u9875\u53EA\u80FD\u51FA\u73B0\u4E00\u6B21");
-    const known = new Set(state.pageList.filter((p) => p.page_id !== "page-1").map((p) => p.page_id));
+    const known = new Set(state2.pageList.filter((p) => p.page_id !== "page-1").map((p) => p.page_id));
     const unknown = order.filter((id) => !known.has(id));
     if (unknown.length) throw new Error("order \u542B\u4E0D\u5C5E\u4E8E\u672C\u7B14\u8BB0\u9644\u52A0\u9875\u7684 ID\uFF1A" + unknown.join("\u3001") + "\uFF1B\u8BF7\u5148 read_page \u83B7\u53D6\u5F53\u524D\u76EE\u5F55");
     const scope2 = workspaceScope.capture({ revision: true });
     await structSave(scope2);
-    const confirmed = await requestBarConfirm("\u5E76\u80A9\u8BF7\u6C42\u91CD\u6392\u672C\u7B14\u8BB0\u9644\u52A0\u9875\u2014\u2014\u5E94\u7528\u540E\u624D\u6539\u53D8\u9875\u5E8F", { signal: state.generationAbort?.signal });
+    const confirmed = await requestBarConfirm("\u5E76\u80A9\u8BF7\u6C42\u91CD\u6392\u672C\u7B14\u8BB0\u9644\u52A0\u9875\u2014\u2014\u5E94\u7528\u540E\u624D\u6539\u53D8\u9875\u5E8F", { signal: state2.generationAbort?.signal });
     if (!confirmed) return { ok: false, cancelled: true, summary: "\u7528\u6237\u672A\u786E\u8BA4\u91CD\u6392\uFF0C\u9875\u5E8F\u539F\u6837\u4FDD\u7559\u3002\u4E0D\u8981\u91CD\u590D\u8BF7\u6C42\uFF0C\u9664\u975E\u7528\u6237\u518D\u6B21\u660E\u786E\u8981\u6C42\u3002" };
     if (!scope2.current()) throw new Error("\u786E\u8BA4\u671F\u95F4\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u9875\u5E8F\u672A\u8C03\u6574\u3002");
-    const { note } = await request3(null, { note_uid: state.noteUid, expected_version: state.noteVersion, order, ...state.activeTurn ? { turn_id: state.activeTurn } : {} }, "reorder");
+    const { note } = await request3(null, { note_uid: state2.noteUid, expected_version: state2.noteVersion, order, ...state2.activeTurn ? { turn_id: state2.activeTurn } : {} }, "reorder");
     if (!scope2.current()) throw new Error("\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u9875\u5E8F\u7ED3\u679C\u672A\u8F7D\u5165\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\u3002");
-    state.noteVersion = note.version;
-    state.pageList = note.pages;
+    state2.noteVersion = note.version;
+    state2.pageList = note.pages;
     renderPageNav();
     document.dispatchEvent(new Event("alongside:page"));
     await refreshRevisionSeq();
@@ -21271,19 +21271,19 @@
     const pageId = String(args?.page_id || "");
     if (!pageId || pageId.length > 100) throw new Error("\u8BF7\u63D0\u4F9B read_page \u76EE\u5F55\u4E2D\u7684\u6709\u6548 page_id");
     if (pageId === "page-1") throw new Error("\u7B2C 1 \u9875\u662F\u7B14\u8BB0\u7684\u9996\u9875\u4E0E\u672C\u4F53\uFF0C\u4E0D\u80FD\u5220\u9664\u3002");
-    if (state.pageList.length <= 1) throw new Error("\u7B14\u8BB0\u53EA\u6709\u4E00\u9875\uFF0C\u65E0\u9700\u5220\u9664\u3002");
+    if (state2.pageList.length <= 1) throw new Error("\u7B14\u8BB0\u53EA\u6709\u4E00\u9875\uFF0C\u65E0\u9700\u5220\u9664\u3002");
     const origin = args.origin === "user" ? "user" : "agent";
     const approvalScope = workspaceScope.capture({ revision: true });
     if (origin === "agent") {
-      const target = state.pageList.find((p) => p.page_id === pageId);
+      const target = state2.pageList.find((p) => p.page_id === pageId);
       const label2 = target ? "\u7B2C " + target.position + " \u9875\u300C" + target.title + "\u300D" : "\u9875 " + pageId;
-      const ok = await requestBarConfirm("\u5E76\u80A9\u8BF7\u6C42\u5220\u9664" + label2 + "\u2014\u2014\u5E94\u7528\u540E\u9875\u9762\u624D\u4F1A\u79FB\u9664\uFF1B\u8BE5\u9875\u5185\u5BB9\u4FDD\u7559\u5728\u6765\u8DEF\u8D26\u672C\uFF0C\u53EF\u968F\u65F6\u6062\u590D", { signal: state.generationAbort?.signal });
+      const ok = await requestBarConfirm("\u5E76\u80A9\u8BF7\u6C42\u5220\u9664" + label2 + "\u2014\u2014\u5E94\u7528\u540E\u9875\u9762\u624D\u4F1A\u79FB\u9664\uFF1B\u8BE5\u9875\u5185\u5BB9\u4FDD\u7559\u5728\u6765\u8DEF\u8D26\u672C\uFF0C\u53EF\u968F\u65F6\u6062\u590D", { signal: state2.generationAbort?.signal });
       if (!ok) return { ok: false, cancelled: true, summary: "\u7528\u6237\u672A\u5E94\u7528\u8FD9\u6B21\u5220\u9664\uFF08\u70B9\u4E86\u64A4\u9500\u6216\u672A\u5728\u65F6\u9650\u5185\u786E\u8BA4\uFF09\uFF0C\u9875\u9762\u539F\u6837\u4FDD\u7559\u3002\u9664\u975E\u7528\u6237\u518D\u6B21\u660E\u786E\u8981\u6C42\uFF0C\u5426\u5219\u4E0D\u8981\u91CD\u590D\u8BF7\u6C42\u5220\u9664\u540C\u4E00\u9875\u3002" };
-      if (!approvalScope.current() || state.turningPage || state.switchingWorkspace || state.restoringRevision || activeProposal)
+      if (!approvalScope.current() || state2.turningPage || state2.switchingWorkspace || state2.restoringRevision || activeProposal)
         throw new Error("\u5BA1\u6838\u671F\u95F4\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u9875\u9762\u540E\u518D\u64CD\u4F5C\u3002");
     }
     const scope2 = workspaceScope.capture({ revision: true });
-    const wasCurrent = pageId === state.pageId;
+    const wasCurrent = pageId === state2.pageId;
     beginPageTransition();
     renderPageNav();
     clearTimeout(dbSaveTimer);
@@ -21292,20 +21292,20 @@
       lockPageTransition();
       $("#pmHost").inert = true;
       renderPageNav();
-      const { note, removed } = await request3(null, { note_uid: state.noteUid, expected_version: state.noteVersion, page_id: pageId, origin, ...state.activeTurn && origin === "agent" ? { turn_id: state.activeTurn } : {} }, "delete");
+      const { note, removed } = await request3(null, { note_uid: state2.noteUid, expected_version: state2.noteVersion, page_id: pageId, origin, ...state2.activeTurn && origin === "agent" ? { turn_id: state2.activeTurn } : {} }, "delete");
       if (!scope2.current()) throw new Error("\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u5220\u9664\u7ED3\u679C\u672A\u8F7D\u5165\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\u3002");
       if (wasCurrent && !await commitWorkspace({ ...note, skipRevision: true }, note.content_html || mdToNoteHTMLSafe(note.content_md)))
         throw new Error("\u8BE5\u9875\u5DF2\u5220\u9664\uFF0C\u4F46\u7F16\u8F91\u5668\u672A\u80FD\u8F7D\u5165\u76EE\u6807\u9875\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\u5F53\u524D\u9875\u3002");
       if (!wasCurrent) {
-        state.noteVersion = note.version;
-        state.pageList = note.pages;
+        state2.noteVersion = note.version;
+        state2.pageList = note.pages;
         renderPageNav();
         document.dispatchEvent(new Event("alongside:page"));
       }
       await refreshRevisionSeq();
       return {
         ok: true,
-        page_id: state.pageId,
+        page_id: state2.pageId,
         page: note.position,
         pages: note.pages,
         summary: "\u5DF2\u5220\u9664\u7B2C " + removed.position + " \u9875\u300C" + removed.title + "\u300D\uFF08\u5185\u5BB9\u4FDD\u7559\u5728\u6765\u8DEF\u8D26\u672C\uFF0C\u53EF\u8FFD\u6EAF\uFF09\uFF1B\u5F53\u524D\u5728\u7B2C " + note.position + " \u9875\uFF0C\u8BF7 read_workspace \u83B7\u53D6\u6700\u65B0\u6B63\u6587\u4E0E\u76EE\u5F55\u3002"
@@ -21324,31 +21324,31 @@
     if (!ids.length || ids.length > 50 || !ids.every((id) => id && id.length <= 100)) throw new Error("page_ids \u987B\u4E3A1\u523050\u4E2A read_page \u76EE\u5F55\u4E2D\u7684\u9875ID");
     if (new Set(ids).size !== ids.length) throw new Error("\u5F85\u8F6C\u79FB\u9875\u4E0D\u80FD\u91CD\u590D");
     if (ids.includes("page-1")) throw new Error("\u7B2C 1 \u9875\u662F\u6E90\u7B14\u8BB0\u9996\u9875\uFF0C\u4E0D\u80FD\u8F6C\u79FB\uFF1B\u8BF7\u9009\u62E9\u7B2C 2 \u9875\u8D77\u7684\u9644\u52A0\u9875");
-    const known = state.pageList.filter((p) => ids.includes(p.page_id));
+    const known = state2.pageList.filter((p) => ids.includes(p.page_id));
     if (known.length !== ids.length) throw new Error("\u6709\u9875\u9762\u4E0D\u5728\u5F53\u524D\u7B14\u8BB0\u76EE\u5F55\u4E2D\uFF0C\u8BF7\u91CD\u65B0 read_page \u540E\u518D\u8F6C\u79FB");
-    if (targetNoteUid && targetNoteUid === state.noteUid) throw new Error("\u76EE\u6807\u7B14\u8BB0\u4E0D\u80FD\u662F\u6E90\u7B14\u8BB0\u672C\u8EAB");
+    if (targetNoteUid && targetNoteUid === state2.noteUid) throw new Error("\u76EE\u6807\u7B14\u8BB0\u4E0D\u80FD\u662F\u6E90\u7B14\u8BB0\u672C\u8EAB");
     if (!targetNoteUid && !targetTitle) throw new Error("\u65B0\u5EFA\u63A5\u6536\u7B14\u8BB0\u9700\u8981 target_title");
     let targetNote = null, targetExpectedVersion = null, targetLabel = "";
     if (targetNoteUid) {
       const r = await apiFetch("/api/notes/get", { method: "POST", body: JSON.stringify({ note_uid: targetNoteUid }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.note) throw new Error(d.error || "\u76EE\u6807\u7B14\u8BB0\u4E0D\u5B58\u5728\uFF0C\u8BF7\u7528 read_bookshelf \u91CD\u65B0\u786E\u8BA4\u3002");
-      if (d.note.bookshelf_uid !== state.bookshelfUid) throw new Error("\u76EE\u6807\u7B14\u8BB0\u4E0D\u5728\u5F53\u524D\u4E66\u67B6\uFF0C\u4E0D\u80FD\u63A5\u6536\u8FD9\u4E9B\u9875\u9762\u3002");
+      if (d.note.bookshelf_uid !== state2.bookshelfUid) throw new Error("\u76EE\u6807\u7B14\u8BB0\u4E0D\u5728\u5F53\u524D\u4E66\u67B6\uFF0C\u4E0D\u80FD\u63A5\u6536\u8FD9\u4E9B\u9875\u9762\u3002");
       targetNote = d.note;
       targetExpectedVersion = d.note.version;
       targetLabel = "\u5DF2\u6709\u7B14\u8BB0\u300A" + d.note.title + "\u300B";
     } else targetLabel = "\u65B0\u7B14\u8BB0\u300A" + targetTitle + "\u300B";
     const approvalScope = workspaceScope.capture({ revision: true });
     const labels = ids.map((id) => {
-      const page2 = state.pageList.find((x) => x.page_id === id);
+      const page2 = state2.pageList.find((x) => x.page_id === id);
       return "\u7B2C " + page2.position + " \u9875\u300C" + (page2.title || "\u672A\u547D\u540D") + "\u300D";
     }).join("\u3001");
-    const ok = await requestBarConfirm("\u5E76\u80A9\u8BF7\u6C42\u628A" + labels + "\u8F6C\u79FB\u5230\u540C\u4E66\u67B6" + targetLabel + "\u2014\u2014\u5E94\u7528\u540E\u6E90\u7B14\u8BB0\u79FB\u9664\u8FD9\u4E9B\u9875\uFF0C\u6B63\u6587\u5B8C\u6574\u79FB\u5165\u76EE\u6807\u7B14\u8BB0", { signal: state.generationAbort?.signal });
+    const ok = await requestBarConfirm("\u5E76\u80A9\u8BF7\u6C42\u628A" + labels + "\u8F6C\u79FB\u5230\u540C\u4E66\u67B6" + targetLabel + "\u2014\u2014\u5E94\u7528\u540E\u6E90\u7B14\u8BB0\u79FB\u9664\u8FD9\u4E9B\u9875\uFF0C\u6B63\u6587\u5B8C\u6574\u79FB\u5165\u76EE\u6807\u7B14\u8BB0", { signal: state2.generationAbort?.signal });
     if (!ok) return { ok: false, cancelled: true, summary: "\u7528\u6237\u672A\u5E94\u7528\u8FD9\u6B21\u8F6C\u79FB\uFF08\u70B9\u4E86\u64A4\u9500\u6216\u672A\u5728\u65F6\u9650\u5185\u786E\u8BA4\uFF09\uFF0C\u6E90\u7B14\u8BB0\u548C\u76EE\u6807\u7B14\u8BB0\u5747\u539F\u6837\u4FDD\u7559\u3002\u9664\u975E\u7528\u6237\u518D\u6B21\u660E\u786E\u8981\u6C42\uFF0C\u5426\u5219\u4E0D\u8981\u91CD\u590D\u8BF7\u6C42\u8F6C\u79FB\u540C\u4E00\u6279\u9875\u9762\u3002" };
-    if (!approvalScope.current() || state.turningPage || state.switchingWorkspace || state.restoringRevision || activeProposal)
+    if (!approvalScope.current() || state2.turningPage || state2.switchingWorkspace || state2.restoringRevision || activeProposal)
       throw new Error("\u5BA1\u6838\u671F\u95F4\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u9875\u9762\u540E\u518D\u64CD\u4F5C\u3002");
     const scope2 = workspaceScope.capture({ revision: true });
-    const wasCurrent = ids.includes(state.pageId);
+    const wasCurrent = ids.includes(state2.pageId);
     beginPageTransition();
     renderPageNav();
     clearTimeout(dbSaveTimer);
@@ -21358,19 +21358,19 @@
       $("#pmHost").inert = true;
       renderPageNav();
       const { note, target, moved: moved2 } = await request3(null, {
-        note_uid: state.noteUid,
-        expected_version: state.noteVersion,
+        note_uid: state2.noteUid,
+        expected_version: state2.noteVersion,
         page_ids: ids,
         ...targetNoteUid ? { target_note_uid: targetNoteUid, target_expected_version: targetExpectedVersion } : { target_title: targetTitle },
-        ...state.activeTurn ? { turn_id: state.activeTurn } : {},
-        ...state.activeRequest ? { request_id: state.activeRequest } : {}
+        ...state2.activeTurn ? { turn_id: state2.activeTurn } : {},
+        ...state2.activeRequest ? { request_id: state2.activeRequest } : {}
       }, "move-to-note");
       if (!scope2.current()) throw new Error("\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8F6C\u79FB\u7ED3\u679C\u672A\u8F7D\u5165\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\u3002");
       if (wasCurrent && !await commitWorkspace({ ...note, skipRevision: true }, note.content_html || mdToNoteHTMLSafe(note.content_md)))
         throw new Error("\u8FD9\u4E9B\u9875\u5DF2\u8F6C\u79FB\uFF0C\u4F46\u7F16\u8F91\u5668\u672A\u80FD\u8F7D\u5165\u6E90\u7B14\u8BB0\u5269\u4F59\u9875\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\u3002");
       if (!wasCurrent) {
-        state.noteVersion = note.version;
-        state.pageList = note.pages;
+        state2.noteVersion = note.version;
+        state2.pageList = note.pages;
         renderPageNav();
         document.dispatchEvent(new Event("alongside:page"));
       }
@@ -21379,7 +21379,7 @@
       const targetPages = target.pages.map((p) => "\u7B2C " + p.position + " \u9875\u300C" + p.title + "\u300D").join("\u3001");
       return {
         ok: true,
-        source_note_uid: state.noteUid,
+        source_note_uid: state2.noteUid,
         target_note_uid: target.note_uid,
         source_pages: note.pages,
         target_pages: target.pages,
@@ -21393,33 +21393,33 @@
     }
   }
   async function wholeNoteMarkdown() {
-    if (state.pageList.length <= 1) return noteToMarkdown();
+    if (state2.pageList.length <= 1) return noteToMarkdown();
     const scope2 = workspaceScope.capture({ revision: true }), saved = await toolSaveNote(null, true);
     if (!/^已(保存|更新)/.test(saved)) throw new Error(saved);
-    const data = await request3({ note_uid: state.noteUid, full: 1 });
+    const data = await request3({ note_uid: state2.noteUid, full: 1 });
     if (!scope2.current()) throw new Error("\u5BFC\u51FA\u671F\u95F4\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002");
     return data.markdown;
   }
   async function noteMarkdownPages() {
     const scope2 = workspaceScope.capture({ revision: true }), who = bridgeToken();
-    if (state.noteId == null && state.pageList.length <= 1) return { title: state.bookTitle || "\u672A\u547D\u540D\u7B14\u8BB0", documents: [{ title: currentPageTitle(), content_md: noteToMarkdown() }] };
+    if (state2.noteId == null && state2.pageList.length <= 1) return { title: state2.bookTitle || "\u672A\u547D\u540D\u7B14\u8BB0", documents: [{ title: currentPageTitle(), content_md: noteToMarkdown() }] };
     const saved = await toolSaveNote(null, true);
     if (!/^已(保存|更新)/.test(saved)) throw new Error(saved);
     if (!scope2.current() || who !== bridgeToken()) throw new Error("\u5BFC\u51FA\u671F\u95F4\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002");
     const data = await request3({ note_uid: scope2.noteUid, full: "pages" });
     if (!scope2.current() || who !== bridgeToken()) throw new Error("\u5BFC\u51FA\u671F\u95F4\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002");
     if (!Array.isArray(data.documents) || !data.documents.length) throw new Error("\u670D\u52A1\u7248\u672C\u5C1A\u672A\u652F\u6301\u9010\u9875\u5BFC\u51FA\uFF0C\u8BF7\u66F4\u65B0\u670D\u52A1\u540E\u91CD\u8BD5\u3002");
-    if (data.version !== state.noteVersion) throw new Error("\u5BFC\u51FA\u671F\u95F4\u6570\u636E\u5E93\u7248\u672C\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002");
+    if (data.version !== state2.noteVersion) throw new Error("\u5BFC\u51FA\u671F\u95F4\u6570\u636E\u5E93\u7248\u672C\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002");
     return data;
   }
   function bindNotePages() {
     $("#pageDeleteBtn").onclick = async () => {
-      const pageId = state.pageId;
+      const pageId = state2.pageId;
       if (pageId === "page-1") {
         showToast(t("\u7B2C 1 \u9875\u662F\u9996\u9875\u4E0E\u672C\u4F53\uFF0C\u4E0D\u80FD\u5220\u9664\u3002"));
         return;
       }
-      const target = state.pageList.find((p) => p.page_id === pageId);
+      const target = state2.pageList.find((p) => p.page_id === pageId);
       const label2 = target ? "\u7B2C " + target.position + " \u9875\u300C" + target.title + "\u300D" : t("\u5F53\u524D\u9875");
       try {
         if (!await askConfirm("\u5220\u9664" + label2 + "\uFF1F\u9875\u9762\u5C06\u4ECE\u7B14\u8BB0\u79FB\u9664\uFF1B\u8BE5\u9875\u5185\u5BB9\u4FDD\u7559\u5728\u6765\u8DEF\u8D26\u672C\uFF0C\u53EF\u5728\u6765\u8DEF\u91CC\u6062\u590D\u3002", t("\u5220\u9664"))) return;
@@ -21431,7 +21431,7 @@
     };
     $("#pageJumpSelect").onchange = (e) => {
       const id = e.target.value;
-      if (id && id !== state.pageId) turnNotePage("open", id).catch((err) => showToast(err.message));
+      if (id && id !== state2.pageId) turnNotePage("open", id).catch((err) => showToast(err.message));
     };
     document.addEventListener("alongside:page", renderPageNav);
     document.addEventListener("alongside:proposals", renderPageNav);
@@ -21453,8 +21453,8 @@
       init_workspace();
       init_i18n();
       structGuard = () => {
-        if (!state.booted || !getBN() || !getView()) throw new Error("\u7F16\u8F91\u5668\u5C1A\u672A\u5C31\u7EEA\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002");
-        if (state.turningPage || state.switchingWorkspace || state.restoringRevision) throw new Error("\u6B63\u5728\u5207\u6362\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002");
+        if (!state2.booted || !getBN() || !getView()) throw new Error("\u7F16\u8F91\u5668\u5C1A\u672A\u5C31\u7EEA\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002");
+        if (state2.turningPage || state2.switchingWorkspace || state2.restoringRevision) throw new Error("\u6B63\u5728\u5207\u6362\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002");
         if (activeProposal) throw new Error("\u8BF7\u5148\u5E94\u7528\u6216\u64A4\u9500\u5F53\u524D\u4FEE\u6539\uFF0C\u518D\u8C03\u6574\u7B14\u8BB0\u7ED3\u6784\u3002");
         if (!bridgeAvailable()) throw new Error("\u8BE5\u64CD\u4F5C\u9700\u8981\u8FDE\u63A5\u6865\u63A5\u670D\u52A1\u3002");
       };
@@ -21529,12 +21529,12 @@
   // src/host/panel.js
   function panelBusy() {
     return !can("panel_busy", {
-      generating: state.generating,
-      toolExecuting: state.toolExecuting,
-      systemReplacing: state.systemReplacing,
-      turningPage: state.turningPage,
-      switchingWorkspace: state.switchingWorkspace,
-      restoringRevision: state.restoringRevision,
+      generating: state2.generating,
+      toolExecuting: state2.toolExecuting,
+      systemReplacing: state2.systemReplacing,
+      turningPage: state2.turningPage,
+      switchingWorkspace: state2.switchingWorkspace,
+      restoringRevision: state2.restoringRevision,
       activeProposal: !!activeProposal,
       editGuardActive: !!window.__alongsideEditGuard?.active
     }).ok;
@@ -22136,13 +22136,13 @@ ${md2}
     }
     return "\u3010\u7B14\u8BB0\u6B63\u6587\u5F53\u524D\u5168\u6587\uFF08\u552F\u4E00\u6743\u5A01\u5FEB\u7167\uFF0C\u4E0E\u7528\u6237\u5C4F\u5E55\u5B8C\u5168\u4E00\u81F4\uFF1B\u5757 id \u53EA\u5728\u672C\u5FEB\u7167\u91CC\uFF0C\u5386\u53F2\u5BF9\u8BDD/\u5386\u53F2\u5DE5\u5177\u7ED3\u679C\u91CC\u7684\u65E7 id \u4E00\u5F8B\u4F5C\u5E9F\uFF09\u3011block \u6807\u7B7E\u662F\u5B9A\u4F4D\u5143\u6570\u636E\uFF0C\u4E0D\u662F\u6B63\u6587" + truncNote + "\n" + blocks.join("\n\n");
   }
-  function buildSystemPrompt(agreement = state.agreement) {
+  function buildSystemPrompt(agreement = state2.agreement) {
     const PM = getPM();
     const pageTitle = PM.getTitleText(getView()) || "";
-    const title = state.bookTitle || pageTitle || "\uFF08\u672A\u547D\u540D\uFF09";
+    const title = state2.bookTitle || pageTitle || "\uFF08\u672A\u547D\u540D\uFF09";
     const savedMemory = currentMemory();
     const memory = "\n\n\u3010\u5F53\u524D\u966A\u4F34\u8005\u7684\u957F\u671F\u8BB0\u5FC6\uFF1B\u540C\u4E00\u4E66\u67B6\u7684\u7B14\u8BB0\u548C\u9875\u9762\u5171\u7528\uFF0C\u4E0D\u662F\u5F53\u524D\u8BF7\u6C42\u3011\n\u66F4\u65B0\u65F6 expected_version=" + savedMemory.version + "\uFF1B\u5F53\u524D\u7528\u91CF " + (savedMemory.current_length ?? savedMemory.content.length) + "/16000 \u5B57\uFF0C\u63A5\u8FD1\u4E0A\u9650\u5148\u7CBE\u7B80\u518D\u5199\u5165\n" + (savedMemory.content.trim() || "\uFF08\u5C1A\u672A\u6574\u7406\u957F\u671F\u8BB0\u5FC6\uFF0C\u53EF\u6309\u9700\u56DE\u770B\u6765\u8DEF\u3002\uFF09");
-    if (!state.noteUid) state.noteUid = createNoteUid();
+    if (!state2.noteUid) state2.noteUid = createNoteUid();
     const anchors = PM.pmGetAnchors ? PM.pmGetAnchors() : { a: null, b: null };
     const anchorDetail = PM.pmGetAnchorsDetail ? PM.pmGetAnchorsDetail() : null;
     const anchorLine = (w) => {
@@ -22150,9 +22150,9 @@ ${md2}
       return anchors[w] || "\u672A\u8BBE";
     };
     const pageCatalogLine = () => {
-      const list2 = state.pageList || [];
+      const list2 = state2.pageList || [];
       if (!list2.length) return "\uFF08\u65E0\uFF09";
-      const cur = list2.findIndex((p) => p.page_id === state.pageId);
+      const cur = list2.findIndex((p) => p.page_id === state2.pageId);
       if (cur < 0) return list2.length + " \u9875\uFF0C\u5F53\u524D\u9875\u4E0D\u5728\u76EE\u5F55";
       const from = Math.max(0, cur - 5), to = Math.min(list2.length, cur + 6);
       const parts = [];
@@ -22168,20 +22168,20 @@ ${md2}
       if (to < list2.length) parts.push("\u2026\u540E\u6709" + (list2.length - to) + "\u9875\u2026");
       return parts.join("\uFF1B");
     };
-    const N3 = state.revisionSeq;
-    const M = state.agentReadSeq;
+    const N3 = state2.revisionSeq;
+    const M = state2.agentReadSeq;
     const words = (PM.docToMarkdown(getView()) || "").replace(/\s/g, "").length;
     let freshness;
     if (N3 == null) freshness = "\u8D26\u672C\u672A\u77E5\uFF08\u6865\u63A5\u4E0D\u53EF\u8FBE\u65F6\u6B63\u6587\u4EE5 read_workspace \u5B9E\u8BFB\u4E3A\u51C6\uFF09";
     else if (M == null) freshness = "\u672C\u4F1A\u8BDD\u5C1A\u672A\u8BFB\u53D6\u8FC7\uFF0C\u52A8\u6587\u6863\u524D\u5FC5\u987B\u5148 read_workspace";
     else if (N3 > M) freshness = "\u81EA\u4F60\u4E0A\u6B21\u8BFB\u53D6\u540E\u6709 " + (N3 - M) + " \u6B21\u4FEE\u6539\u2014\u2014\u672C\u8F6E\u8981\u6309\u5757 id \u5B9A\u4F4D\u3001\u6539\u5199\u65E2\u6709\u6BB5\u843D\u6216\u5F15\u7528\u5177\u4F53\u539F\u6587\u65F6\u5FC5\u987B\u5148 read_workspace\uFF1B\u7EAF\u6587\u672B\u8FFD\u52A0\uFF08append\uFF09\u53EF\u76F4\u63A5\u8FDB\u884C\uFF0C\u4F46\u4E0D\u5F97\u5F15\u7528\u65E7\u5757 id";
     else freshness = "\u65E0\u672A\u8BFB\u4FEE\u6539";
-    return import_alongside_core2.default.COMPANION_FOUNDATION + "\n\n" + import_alongside_history2.default.currentTimePrompt() + "\n\n" + agreementPrompt(agreement) + "\n\n\u3010\u64CD\u4F5C\u8FB9\u754C\uFF0C\u4E0D\u88AB\u7EA6\u5B9A\u6216\u8BED\u6C14\u8986\u76D6\u3011\u7528\u6237\u672C\u8F6E\u8BF7\u6C42\u51E1\u662F\u8981\u6C42\u6539\u53D8\u7B14\u8BB0\u5185\u5BB9\uFF08\u52A0/\u5220/\u6539/\u6574\u7406\uFF0C\u65E0\u8BBA\u5927\u5C0F\u4E0E\u8BED\u6C14\uFF09\uFF0C\u5FC5\u987B\u5B9E\u9645\u8C03\u7528\u5DE5\u5177\u5B8C\u6210\uFF08\u9700\u8981\u6309\u5757 id \u5B9A\u4F4D\u3001\u6539\u5199\u65E2\u6709\u6BB5\u843D\u6216\u5F15\u7528\u539F\u6587\u65F6\u5148 read_workspace \u518D edit_workspace\uFF1B\u7EAF\u6587\u672B\u8FFD\u52A0\u53EF\u76F4\u63A5 edit_workspace\uFF09\uFF0C\u7EDD\u4E0D\u5141\u8BB8\u53EA\u7528\u5BF9\u8BDD\u56DE\u5E94\uFF1B\u51E1\u56DE\u7B54\u6D89\u53CA\u7B14\u8BB0\u5185\u5BB9\u6216\u5176\u4FEE\u6539\u5386\u53F2\uFF0C\u5FC5\u987B\u5148 read_workspace / note_history \u53D6\u8BC1\u3002\n\u7528\u6237\u8981\u6C42\u8BB0\u4E0B\u3001\u4FEE\u6539\u6216\u6E05\u9664\u2018\u8FD9\u7BC7\u7684\u7EA6\u5B9A\u2019\u65F6\uFF0C\u5FC5\u987B\u5B9E\u9645\u8C03\u7528 update_note_agreement \u6210\u529F\u540E\u624D\u80FD\u8BF4\u2018\u8BB0\u597D\u4E86\u2019\u3002read_workspace \u53EA\u8BFB\u6B63\u6587\uFF0C\u4E0D\u4FDD\u5B58\u7EA6\u5B9A\uFF1B\u4E0D\u6539\u6B63\u6587\u4E0D\u7B49\u4E8E\u4E0D\u4FDD\u5B58\u7EA6\u5B9A\u3002\u7EA6\u5B9A\u5F53\u524D\u503C\u53CA expected_version \u5DF2\u5728\u672C\u7CFB\u7EDF\u63D0\u793A\u4E2D\uFF0C\u65E0\u9700\u5148\u8BFB\u6B63\u6587\uFF1B\u4E2A\u4EBA\u957F\u671F\u8BB0\u5FC6\u4E0E\u672C\u7BC7\u7EA6\u5B9A\u4E0D\u5F97\u6DF7\u7528\u3002\u5386\u53F2\u56DE\u5408\u7684\u53EA\u8BFB\u9650\u5236\u4EC5\u9650\u5F53\u8F6E\uFF0C\u4E0D\u80FD\u8986\u76D6\u5F53\u524D\u7528\u6237\u660E\u786E\u7684\u8BB0\u5F55\u8981\u6C42\u3002\n\n" + personaText() + "\n\n" + OPS_PROMPT.join("\n") + "\n" + DENSITY_PROMPT.join("\n") + memory + "\n\n\u3010\u5F53\u524D\u53EF\u89C1\u5DE5\u4F5C\u533A\u552F\u4E00\u8EAB\u4EFD\uFF1B\u540E\u7EED\u6240\u6709\u64CD\u4F5C\u53EA\u8BA4\u6B64 note_uid\u3011\u7528\u6237\u63D0\u5230\u7684\u7B14\u8BB0\u82E5\u4E0E\u6B64\u4E0D\u540C\uFF0C\u5FC5\u987B\u5148 load_note \u5207\u6362\u5DE5\u4F5C\u533A\u518D read_workspace\uFF0C\u7EDD\u4E0D\u628A\u53E6\u4E00\u7BC7\u7B14\u8BB0\u7684\u5185\u5BB9\u5199\u8FDB\u5F53\u524D\u9875\nnote_uid: " + state.noteUid + "\nbookshelf_uid: " + (state.bookshelfUid || "\u5C1A\u672A\u5F52\u6863") + "\nsession: " + state.session + "\nworkspace_revision: " + state.workspaceRevision + "\n\u5F53\u524D\u9875 page_id: " + state.pageId + "\uFF1B\u9875\u5E8F " + (state.pageList.findIndex((p) => p.page_id === state.pageId) + 1) + " / " + state.pageList.length + "\u3002\u8FD9\u662F\u540C\u4E00\u672C\u7B14\u8BB0\uFF0C\u7FFB\u9875\u4E0D\u6362session\u3002read_workspace/edit_workspace\u53EA\u9488\u5BF9\u773C\u524D\u8FD9\u4E00\u9875\uFF0C\u4E0D\u4EE3\u8868\u5168\u672C\u3002read_page\u6309\u9700\u67E5\u9605\u3001\u641C\u7D22\u65E7\u9875\u6216\u83B7\u53D6\u76EE\u5F55\uFF0C\u4E0D\u6539\u53D8\u7528\u6237\u9875\u9762\u3002\u9700\u8981\u7F16\u8F91\u65E7\u9875\u65F6\u53EF\u81EA\u884Copen_page\u5230\u76EE\u5F55\u4E2D\u7684page_id\uFF1B\u5F53\u524D\u5199\u4F5C\u4EFB\u52A1\u9700\u8981\u65B0\u9875\u65F6\u53EF\u81EA\u884Cnew_page\uFF0C\u4E0D\u8981\u7528new_note\u3002\u7528\u6237\u6307\u5B9A\u9875\u53F7\u5199\u5165\u65F6\u5FC5\u987B\u5148\u5BF9\u7167\u4E0B\u65B9\u9875\u76EE\u5F55\uFF1A\u8BE5\u9875\u5DF2\u5B58\u5728\uFF08\u5C24\u5176\u7A7A\u9875\uFF09\u5C31open_page\u5230\u8BE5\u9875\u5199\uFF0C\u4E0D\u8981\u65B0\u5EFA\u3002\u4E24\u79CD\u64CD\u4F5C\u90FD\u4F1A\u540C\u6B65\u6253\u5F00\u76EE\u6807\u9875\uFF0C\u968F\u540E\u5FC5\u987B\u91CD\u65B0read_workspace\uFF0C\u518Dedit_workspace\uFF0C\u7EDD\u4E0D\u6CBF\u7528\u53E6\u4E00\u9875\u5757ID\u3002\u65E0\u9700\u7528\u6237\u9010\u6B21\u6307\u6325\u7FFB\u9875\u6216\u65B0\u5EFA\uFF0C\u4F46\u987B\u56F4\u7ED5\u7528\u6237\u610F\u56FE\u4E0E\u7EA6\u5B9A\uFF0C\u4E0D\u56E0\u7BC7\u5E45\u957F\u81EA\u52A8\u5207\u5272\u3001\u642C\u79FB\u6216\u5220\u51CF\u65E7\u9875\u3002\u5404\u9875\u5F85\u5BA1\u7A3F\u72EC\u7ACB\u4FDD\u7559\uFF0C\u4E0D\u963B\u585E\u7EE7\u7EED\u7FFB\u9875\u6216\u4FEE\u6539\u5176\u4F59\u76EE\u6807\u9875\uFF1B\u56DE\u5230\u5F85\u5BA1\u9875\u7EE7\u7EED\u7F16\u8F91\u65F6\u5728\u8BE5\u9875\u5F85\u5BA1\u7A3F\u4E0A\u5408\u5E76\u4FEE\u6539\uFF0C\u4E0D\u81EA\u52A8\u5E94\u7528\u65E7\u63D0\u6848\u3002\u5B8C\u6210\u6240\u6709\u76EE\u6807\u9875\u540E\u518D\u7ED3\u675F\u54CD\u5E94\uFF0C\u7531\u7528\u6237\u9010\u9875\u5BA1\u6838\u3002\u5220\u9664\u6216\u8F6C\u79FB\u9875\u9762\u7B49\u7ED3\u6784\u6027\u64CD\u4F5C\u4ECD\u9700\u5355\u72EC\u660E\u786E\u786E\u8BA4\u3002\n\u3010\u9875\u76EE\u5F55\uFF08\u540C\u672C\u7B14\u8BB0\uFF0C\u5F53\u524D\u9875\xB15\u9875\uFF0C\u7A7A\u9875\u6807\u6CE8(\u7A7A)\uFF09\u3011" + pageCatalogLine() + "\n\n\u3010\u7B14\u8BB0\u6807\u9898\uFF1A\u6539\u6807\u9898\u7528 set_title \u5DE5\u5177\uFF0C\u4E0D\u8981\u5728\u6B63\u6587\u91CC\u627E\u3011\n" + title + "\n\n\u3010\u5DE5\u4F5C\u533A\u5FAE\u72B6\u6001\uFF08\u6B63\u6587\u5168\u6587\u4E0D\u5728\u672C\u63D0\u793A\u91CC\uFF0C\u9700\u8981\u65F6\u8C03\u7528 read_workspace\uFF09\u3011\n\u4FEE\u8BA2 #" + (N3 == null ? "?" : N3) + "\uFF1B" + freshness + unreadBlocksLine() + "\n\u951A\u70B91: " + anchorLine("a") + "\n\u951A\u70B92: " + anchorLine("b") + "\n\u6B63\u6587\u7EA6 " + words + " \u5B57\uFF1B\u4FEE\u6539\u5386\u53F2\u53EF\u7528 note_history \u67E5\u8BE2\u3002";
+    return import_alongside_core2.default.COMPANION_FOUNDATION + "\n\n" + import_alongside_history2.default.currentTimePrompt() + "\n\n" + agreementPrompt(agreement) + "\n\n\u3010\u64CD\u4F5C\u8FB9\u754C\uFF0C\u4E0D\u88AB\u7EA6\u5B9A\u6216\u8BED\u6C14\u8986\u76D6\u3011\u7528\u6237\u672C\u8F6E\u8BF7\u6C42\u51E1\u662F\u8981\u6C42\u6539\u53D8\u7B14\u8BB0\u5185\u5BB9\uFF08\u52A0/\u5220/\u6539/\u6574\u7406\uFF0C\u65E0\u8BBA\u5927\u5C0F\u4E0E\u8BED\u6C14\uFF09\uFF0C\u5FC5\u987B\u5B9E\u9645\u8C03\u7528\u5DE5\u5177\u5B8C\u6210\uFF08\u9700\u8981\u6309\u5757 id \u5B9A\u4F4D\u3001\u6539\u5199\u65E2\u6709\u6BB5\u843D\u6216\u5F15\u7528\u539F\u6587\u65F6\u5148 read_workspace \u518D edit_workspace\uFF1B\u7EAF\u6587\u672B\u8FFD\u52A0\u53EF\u76F4\u63A5 edit_workspace\uFF09\uFF0C\u7EDD\u4E0D\u5141\u8BB8\u53EA\u7528\u5BF9\u8BDD\u56DE\u5E94\uFF1B\u51E1\u56DE\u7B54\u6D89\u53CA\u7B14\u8BB0\u5185\u5BB9\u6216\u5176\u4FEE\u6539\u5386\u53F2\uFF0C\u5FC5\u987B\u5148 read_workspace / note_history \u53D6\u8BC1\u3002\n\u7528\u6237\u8981\u6C42\u8BB0\u4E0B\u3001\u4FEE\u6539\u6216\u6E05\u9664\u2018\u8FD9\u7BC7\u7684\u7EA6\u5B9A\u2019\u65F6\uFF0C\u5FC5\u987B\u5B9E\u9645\u8C03\u7528 update_note_agreement \u6210\u529F\u540E\u624D\u80FD\u8BF4\u2018\u8BB0\u597D\u4E86\u2019\u3002read_workspace \u53EA\u8BFB\u6B63\u6587\uFF0C\u4E0D\u4FDD\u5B58\u7EA6\u5B9A\uFF1B\u4E0D\u6539\u6B63\u6587\u4E0D\u7B49\u4E8E\u4E0D\u4FDD\u5B58\u7EA6\u5B9A\u3002\u7EA6\u5B9A\u5F53\u524D\u503C\u53CA expected_version \u5DF2\u5728\u672C\u7CFB\u7EDF\u63D0\u793A\u4E2D\uFF0C\u65E0\u9700\u5148\u8BFB\u6B63\u6587\uFF1B\u4E2A\u4EBA\u957F\u671F\u8BB0\u5FC6\u4E0E\u672C\u7BC7\u7EA6\u5B9A\u4E0D\u5F97\u6DF7\u7528\u3002\u5386\u53F2\u56DE\u5408\u7684\u53EA\u8BFB\u9650\u5236\u4EC5\u9650\u5F53\u8F6E\uFF0C\u4E0D\u80FD\u8986\u76D6\u5F53\u524D\u7528\u6237\u660E\u786E\u7684\u8BB0\u5F55\u8981\u6C42\u3002\n\n" + personaText() + "\n\n" + OPS_PROMPT.join("\n") + "\n" + DENSITY_PROMPT.join("\n") + memory + "\n\n\u3010\u5F53\u524D\u53EF\u89C1\u5DE5\u4F5C\u533A\u552F\u4E00\u8EAB\u4EFD\uFF1B\u540E\u7EED\u6240\u6709\u64CD\u4F5C\u53EA\u8BA4\u6B64 note_uid\u3011\u7528\u6237\u63D0\u5230\u7684\u7B14\u8BB0\u82E5\u4E0E\u6B64\u4E0D\u540C\uFF0C\u5FC5\u987B\u5148 load_note \u5207\u6362\u5DE5\u4F5C\u533A\u518D read_workspace\uFF0C\u7EDD\u4E0D\u628A\u53E6\u4E00\u7BC7\u7B14\u8BB0\u7684\u5185\u5BB9\u5199\u8FDB\u5F53\u524D\u9875\nnote_uid: " + state2.noteUid + "\nbookshelf_uid: " + (state2.bookshelfUid || "\u5C1A\u672A\u5F52\u6863") + "\nsession: " + state2.session + "\nworkspace_revision: " + state2.workspaceRevision + "\n\u5F53\u524D\u9875 page_id: " + state2.pageId + "\uFF1B\u9875\u5E8F " + (state2.pageList.findIndex((p) => p.page_id === state2.pageId) + 1) + " / " + state2.pageList.length + "\u3002\u8FD9\u662F\u540C\u4E00\u672C\u7B14\u8BB0\uFF0C\u7FFB\u9875\u4E0D\u6362session\u3002read_workspace/edit_workspace\u53EA\u9488\u5BF9\u773C\u524D\u8FD9\u4E00\u9875\uFF0C\u4E0D\u4EE3\u8868\u5168\u672C\u3002read_page\u6309\u9700\u67E5\u9605\u3001\u641C\u7D22\u65E7\u9875\u6216\u83B7\u53D6\u76EE\u5F55\uFF0C\u4E0D\u6539\u53D8\u7528\u6237\u9875\u9762\u3002\u9700\u8981\u7F16\u8F91\u65E7\u9875\u65F6\u53EF\u81EA\u884Copen_page\u5230\u76EE\u5F55\u4E2D\u7684page_id\uFF1B\u5F53\u524D\u5199\u4F5C\u4EFB\u52A1\u9700\u8981\u65B0\u9875\u65F6\u53EF\u81EA\u884Cnew_page\uFF0C\u4E0D\u8981\u7528new_note\u3002\u7528\u6237\u6307\u5B9A\u9875\u53F7\u5199\u5165\u65F6\u5FC5\u987B\u5148\u5BF9\u7167\u4E0B\u65B9\u9875\u76EE\u5F55\uFF1A\u8BE5\u9875\u5DF2\u5B58\u5728\uFF08\u5C24\u5176\u7A7A\u9875\uFF09\u5C31open_page\u5230\u8BE5\u9875\u5199\uFF0C\u4E0D\u8981\u65B0\u5EFA\u3002\u4E24\u79CD\u64CD\u4F5C\u90FD\u4F1A\u540C\u6B65\u6253\u5F00\u76EE\u6807\u9875\uFF0C\u968F\u540E\u5FC5\u987B\u91CD\u65B0read_workspace\uFF0C\u518Dedit_workspace\uFF0C\u7EDD\u4E0D\u6CBF\u7528\u53E6\u4E00\u9875\u5757ID\u3002\u65E0\u9700\u7528\u6237\u9010\u6B21\u6307\u6325\u7FFB\u9875\u6216\u65B0\u5EFA\uFF0C\u4F46\u987B\u56F4\u7ED5\u7528\u6237\u610F\u56FE\u4E0E\u7EA6\u5B9A\uFF0C\u4E0D\u56E0\u7BC7\u5E45\u957F\u81EA\u52A8\u5207\u5272\u3001\u642C\u79FB\u6216\u5220\u51CF\u65E7\u9875\u3002\u5404\u9875\u5F85\u5BA1\u7A3F\u72EC\u7ACB\u4FDD\u7559\uFF0C\u4E0D\u963B\u585E\u7EE7\u7EED\u7FFB\u9875\u6216\u4FEE\u6539\u5176\u4F59\u76EE\u6807\u9875\uFF1B\u56DE\u5230\u5F85\u5BA1\u9875\u7EE7\u7EED\u7F16\u8F91\u65F6\u5728\u8BE5\u9875\u5F85\u5BA1\u7A3F\u4E0A\u5408\u5E76\u4FEE\u6539\uFF0C\u4E0D\u81EA\u52A8\u5E94\u7528\u65E7\u63D0\u6848\u3002\u5B8C\u6210\u6240\u6709\u76EE\u6807\u9875\u540E\u518D\u7ED3\u675F\u54CD\u5E94\uFF0C\u7531\u7528\u6237\u9010\u9875\u5BA1\u6838\u3002\u5220\u9664\u6216\u8F6C\u79FB\u9875\u9762\u7B49\u7ED3\u6784\u6027\u64CD\u4F5C\u4ECD\u9700\u5355\u72EC\u660E\u786E\u786E\u8BA4\u3002\n\u3010\u9875\u76EE\u5F55\uFF08\u540C\u672C\u7B14\u8BB0\uFF0C\u5F53\u524D\u9875\xB15\u9875\uFF0C\u7A7A\u9875\u6807\u6CE8(\u7A7A)\uFF09\u3011" + pageCatalogLine() + "\n\n\u3010\u7B14\u8BB0\u6807\u9898\uFF1A\u6539\u6807\u9898\u7528 set_title \u5DE5\u5177\uFF0C\u4E0D\u8981\u5728\u6B63\u6587\u91CC\u627E\u3011\n" + title + "\n\n\u3010\u5DE5\u4F5C\u533A\u5FAE\u72B6\u6001\uFF08\u6B63\u6587\u5168\u6587\u4E0D\u5728\u672C\u63D0\u793A\u91CC\uFF0C\u9700\u8981\u65F6\u8C03\u7528 read_workspace\uFF09\u3011\n\u4FEE\u8BA2 #" + (N3 == null ? "?" : N3) + "\uFF1B" + freshness + unreadBlocksLine() + "\n\u951A\u70B91: " + anchorLine("a") + "\n\u951A\u70B92: " + anchorLine("b") + "\n\u6B63\u6587\u7EA6 " + words + " \u5B57\uFF1B\u4FEE\u6539\u5386\u53F2\u53EF\u7528 note_history \u67E5\u8BE2\u3002";
   }
   function unreadBlocksLine() {
-    const M = state.agentReadSeq;
+    const M = state2.agentReadSeq;
     if (M == null) return "";
-    const evts = (state.unreadBlockEvents || []).filter((e) => e.seq > M);
+    const evts = (state2.unreadBlockEvents || []).filter((e) => e.seq > M);
     if (!evts.length) return "";
     const seen = /* @__PURE__ */ new Set();
     const parts = [];
@@ -22887,10 +22887,10 @@ ${md2}
       const current5 = await contextJSON("/epoch?" + new URLSearchParams(scope2), { signal });
       ensure();
       if (epoch === void 0) {
-        const previous = state.conversationEpoch;
-        if (previous && previous.serial === state.generationSerial && previous.session === session && previous.noteUid === identity4.noteUid && previous.epoch !== current5.epoch) throw new Error("\u5BF9\u8BDD\u5DF2\u64A4\u56DE\u6216\u6062\u590D\uFF0C\u8BF7\u91CD\u65B0\u53D1\u9001\u3002");
+        const previous = state2.conversationEpoch;
+        if (previous && previous.serial === state2.generationSerial && previous.session === session && previous.noteUid === identity4.noteUid && previous.epoch !== current5.epoch) throw new Error("\u5BF9\u8BDD\u5DF2\u64A4\u56DE\u6216\u6062\u590D\uFF0C\u8BF7\u91CD\u65B0\u53D1\u9001\u3002");
         epoch = current5.epoch;
-        state.conversationEpoch = { serial: state.generationSerial, session, noteUid: identity4.noteUid, epoch };
+        state2.conversationEpoch = { serial: state2.generationSerial, session, noteUid: identity4.noteUid, epoch };
       }
       if (current5.epoch !== epoch) throw new Error("\u5BF9\u8BDD\u5DF2\u64A4\u56DE\u6216\u6062\u590D\uFF0C\u8BF7\u91CD\u65B0\u53D1\u9001\u3002");
     }
@@ -22961,8 +22961,8 @@ ${md2}
     await flushExclusions(scope2);
   }
   async function readContextTool(args) {
-    const identity4 = workspaceScope.capture(), signal = state.generationAbort?.signal;
-    const result = await contextJSON("/read?" + new URLSearchParams({ note_uid: identity4.noteUid, session: state.session, id: args.id, offset: args.offset ?? 0 }), { signal });
+    const identity4 = workspaceScope.capture(), signal = state2.generationAbort?.signal;
+    const result = await contextJSON("/read?" + new URLSearchParams({ note_uid: identity4.noteUid, session: state2.session, id: args.id, offset: args.offset ?? 0 }), { signal });
     if (!identity4.current()) throw new Error("\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\u3002");
     const { readable, text: text2, ...rest } = result;
     if (args.view === "readable") return { ok: true, ...rest, readable };
@@ -23227,7 +23227,7 @@ ${md2}
   }
   async function continueShelfSession(row) {
     if (row.current) return;
-    if (state.generating || state.switchingWorkspace || state.turningPage) {
+    if (state2.generating || state2.switchingWorkspace || state2.turningPage) {
       showToast(t("\u6B63\u5728\u5904\u7406\u5F53\u524D\u7B14\u8BB0\uFF0C\u7A0D\u540E\u518D\u5207\u6362\u4F1A\u8BDD"));
       return;
     }
@@ -23236,10 +23236,10 @@ ${md2}
     const r = await apiFetch("/api/bookshelves/session", { method: "POST", body: JSON.stringify({ bookshelf_uid: shelf.bookshelf_uid, session: row.session, expected_version: shelf.version }) });
     const d = await r.json();
     if (!r.ok) throw Error(d.error || "HTTP " + r.status);
-    if (state.bookshelfUid === shelf.bookshelf_uid) {
+    if (state2.bookshelfUid === shelf.bookshelf_uid) {
       setSession(d.bookshelf.session);
-      const current5 = d.notes?.find((note) => note.note_uid === state.noteUid);
-      if (current5) state.noteVersion = current5.version;
+      const current5 = d.notes?.find((note) => note.note_uid === state2.noteUid);
+      if (current5) state2.noteVersion = current5.version;
       persistCurrentWorkspace();
       await syncSessionPointer();
       clearBubbleThread("<b>\u5DF2\u7EE7\u7EED\u8FD9\u4E2A\u4E66\u67B6\u7684\u4F1A\u8BDD\u3002</b>");
@@ -23295,7 +23295,7 @@ ${md2}
       return;
     }
     grid.replaceChildren(...shelves.map((shelf) => {
-      const isCurrent = shelf.bookshelf_uid === state.bookshelfUid;
+      const isCurrent = shelf.bookshelf_uid === state2.bookshelfUid;
       const item = el("article", "shelf-card" + (isCurrent ? " current" : ""));
       item.role = "listitem";
       item.dataset.uid = shelf.bookshelf_uid;
@@ -23378,7 +23378,7 @@ ${md2}
     clearNoteDeleteArm();
     const grid = $("#bookshelfGrid");
     grid.replaceChildren(...visible2.map((note) => {
-      const item = el("article", "book-card" + (note.note_uid === state.noteUid ? " current" : ""));
+      const item = el("article", "book-card" + (note.note_uid === state2.noteUid ? " current" : ""));
       item.role = "listitem";
       item.dataset.uid = note.note_uid;
       const open = el("button", "book-open-control");
@@ -23389,15 +23389,15 @@ ${md2}
       icon.append(el("i", "ph ph-" + note.icon));
       const text2 = el("span", "book-text");
       const title = el("strong", "book-title", note.title || t("\u672A\u547D\u540D\u7B14\u8BB0"));
-      if (note.note_uid === state.noteUid) title.append(el("em", "book-current", t("\u5F53\u524D")));
+      if (note.note_uid === state2.noteUid) title.append(el("em", "book-current", t("\u5F53\u524D")));
       text2.append(title, el("small", "book-meta", (note.updated_at || "") + " \xB7 " + note.page_count + " " + t("\u9875") + " \xB7 " + note.total_words + " " + t("\u5B57")));
       open.append(icon, text2);
       open.addEventListener("click", async () => {
-        if (note.note_uid === state.noteUid) {
+        if (note.note_uid === state2.noteUid) {
           setBookshelfVisible(false);
           return;
         }
-        if (state.generating || state.switchingWorkspace || state.turningPage) {
+        if (state2.generating || state2.switchingWorkspace || state2.turningPage) {
           showToast(t("\u6B63\u5728\u5904\u7406\u5F53\u524D\u7B14\u8BB0\uFF0C\u7A0D\u540E\u518D\u5207\u6362"));
           return;
         }
@@ -23427,7 +23427,7 @@ ${md2}
           const d = await r.json();
           if (!r.ok) throw Error(d.error || "HTTP " + r.status);
           note.icon = d.note.icon;
-          if (note.note_uid === state.noteUid) state.noteIcon = note.icon;
+          if (note.note_uid === state2.noteUid) state2.noteIcon = note.icon;
           renderShelf();
         } catch (e) {
           choice.value = note.icon;
@@ -23448,7 +23448,7 @@ ${md2}
       target.addEventListener("change", async () => {
         const destination = target.value;
         if (!destination) return;
-        if (state.generating || state.switchingWorkspace || state.turningPage) {
+        if (state2.generating || state2.switchingWorkspace || state2.turningPage) {
           showToast(t("\u6B63\u5728\u5904\u7406\u5F53\u524D\u7B14\u8BB0\uFF0C\u7A0D\u540E\u518D\u79FB\u52A8"));
           target.value = "";
           return;
@@ -23461,11 +23461,11 @@ ${md2}
             const r = await apiFetch("/api/bookshelves/move-note", { method: "POST", body: JSON.stringify({ note_uid: note.note_uid, target_bookshelf_uid: destination }) });
             const d = await r.json();
             if (!r.ok) throw Error(d.error || "HTTP " + r.status);
-            if (note.note_uid === state.noteUid) {
-              state.bookshelfUid = d.note.bookshelf_uid;
-              state.bookshelfTitle = targetShelf.title || d.note.bookshelf_uid;
+            if (note.note_uid === state2.noteUid) {
+              state2.bookshelfUid = d.note.bookshelf_uid;
+              state2.bookshelfTitle = targetShelf.title || d.note.bookshelf_uid;
               if (d.note.session) setSession(d.note.session);
-              if (Number.isInteger(d.note.version)) state.noteVersion = d.note.version;
+              if (Number.isInteger(d.note.version)) state2.noteVersion = d.note.version;
               persistCurrentWorkspace();
               await syncSessionPointer();
               clearBubbleThread("<b>\u300A" + esc(note.title) + "\u300B\u5DF2\u79FB\u52A8\u5230\u300C" + esc(shelfLabel(targetShelf)) + "\u300D\u3002</b><br>\u73B0\u5728\u4F7F\u7528\u8FD9\u4E2A\u4E66\u67B6\u7684 agent \u4E0A\u4E0B\u6587\u3002");
@@ -23488,18 +23488,18 @@ ${md2}
       move.append(target);
       const remove = el("button", "book-note-delete", t("\u5220\u9664"));
       remove.type = "button";
-      const isCurrentNote = note.note_uid === state.noteUid;
+      const isCurrentNote = note.note_uid === state2.noteUid;
       remove.title = isCurrentNote ? t("\u5220\u9664\u5F53\u524D\u6253\u5F00\u7684\u7B14\u8BB0\uFF08\u4E8C\u6B21\u786E\u8BA4\uFF0C\u5220\u9664\u540E\u81EA\u52A8\u5207\u6362\uFF09") : t("\u5220\u9664\u8FD9\u7BC7\u7B14\u8BB0\uFF08\u4E8C\u6B21\u786E\u8BA4\uFF09");
       remove.addEventListener("click", async (ev) => {
         ev.stopPropagation();
-        if (state.generating || state.switchingWorkspace || state.turningPage) {
+        if (state2.generating || state2.switchingWorkspace || state2.turningPage) {
           showToast(t("\u6B63\u5728\u5904\u7406\u5F53\u524D\u7B14\u8BB0\uFF0C\u7A0D\u540E\u518D\u5220\u9664"));
           return;
         }
         if (noteDeleteArm === remove) {
           clearNoteDeleteArm();
           remove.disabled = true;
-          const deletingCurrent = note.note_uid === state.noteUid;
+          const deletingCurrent = note.note_uid === state2.noteUid;
           if (deletingCurrent) clearTimeout(dbSaveTimer);
           try {
             const r = await apiFetch("/api/notes/delete", { method: "POST", body: JSON.stringify({ note_uid: note.note_uid }) });
@@ -23556,8 +23556,8 @@ ${md2}
           const r = await apiFetch("/api/notes/rename", { method: "POST", body: JSON.stringify({ note_uid: note.note_uid, title: nextTitle }) });
           const d = await r.json().catch(() => ({}));
           if (!r.ok) throw Error(d.error || "HTTP " + r.status);
-          if (note.note_uid === state.noteUid) {
-            state.bookTitle = nextTitle;
+          if (note.note_uid === state2.noteUid) {
+            state2.bookTitle = nextTitle;
             const elName = $("#noteName");
             if (elName) elName.textContent = nextTitle;
             persistCurrentWorkspace();
@@ -23599,15 +23599,15 @@ ${md2}
       const r = await apiFetch("/api/bookshelves/delete", { method: "POST", body: JSON.stringify({ bookshelf_uid: shelf.bookshelf_uid, expected_version: shelf.version }) });
       const d = await r.json();
       if (!r.ok) throw Error(d.error || "HTTP " + r.status);
-      if (state.bookshelfUid === shelf.bookshelf_uid) {
-        if (state.noteId == null) clearTimeout(dbSaveTimer);
+      if (state2.bookshelfUid === shelf.bookshelf_uid) {
+        if (state2.noteId == null) clearTimeout(dbSaveTimer);
         const nextShelf = shelves.find((s) => s.bookshelf_uid !== shelf.bookshelf_uid) || null;
-        state.bookshelfUid = nextShelf ? nextShelf.bookshelf_uid : "";
-        state.bookshelfTitle = nextShelf ? nextShelf.title || nextShelf.bookshelf_uid : "";
+        state2.bookshelfUid = nextShelf ? nextShelf.bookshelf_uid : "";
+        state2.bookshelfTitle = nextShelf ? nextShelf.title || nextShelf.bookshelf_uid : "";
         persistCurrentWorkspace();
       }
       if (uid === selectedUid) {
-        selectedUid = state.bookshelfUid && state.bookshelfUid !== shelf.bookshelf_uid ? state.bookshelfUid : shelves.find((s) => s.bookshelf_uid !== shelf.bookshelf_uid)?.bookshelf_uid || "";
+        selectedUid = state2.bookshelfUid && state2.bookshelfUid !== shelf.bookshelf_uid ? state2.bookshelfUid : shelves.find((s) => s.bookshelf_uid !== shelf.bookshelf_uid)?.bookshelf_uid || "";
         if (viewMode === "notes") viewMode = "shelves";
       }
       await refreshBookshelf();
@@ -23625,7 +23625,7 @@ ${md2}
       const d = await r.json();
       if (!r.ok) throw Error(d.error || "HTTP " + r.status);
       shelves = d.bookshelves || [];
-      if (!findShelf(selectedUid)) selectedUid = state.bookshelfUid || shelves[0]?.bookshelf_uid || "";
+      if (!findShelf(selectedUid)) selectedUid = state2.bookshelfUid || shelves[0]?.bookshelf_uid || "";
       renderShelf();
       if (sessionPanelOpen) loadShelfSessions().catch((e) => showToast(e.message || String(e)));
       else clearSessionDeleteArm();
@@ -23684,7 +23684,7 @@ ${md2}
     setBookshelfVisible(false);
   }
   async function readBookshelf() {
-    const uid = state.bookshelfUid || selectedUid;
+    const uid = state2.bookshelfUid || selectedUid;
     if (!uid) throw Error("\u5F53\u524D\u7B14\u8BB0\u5C1A\u672A\u5F52\u5165\u4E66\u67B6");
     await refreshBookshelf();
     const shelf = findShelf(uid);
@@ -23698,7 +23698,7 @@ ${md2}
         setBookshelfVisible(false);
         return;
       }
-      if (state.generating) {
+      if (state2.generating) {
         showToast(t("\u6B63\u5728\u751F\u6210\u56DE\u590D\uFF0C\u7A0D\u540E\u518D\u67E5\u770B\u4E66\u67B6"));
         return;
       }
@@ -23962,7 +23962,7 @@ ${md2}
                 await prepareProposalMutation();
                 const beforeHtml = workspaceHTML(), preTop = getBN().getDocument();
                 const newTitle = await withProposalMutation(() => setTitleText2(getView(), args.title));
-                if (proposalModeOn()) await beginProposal({ beforeHtml, beforeSig: blocksSignature(preTop, true), agentSig: blocksSignature(), summary: "\u4FEE\u6539\u6807\u9898\uFF1A" + newTitle, tool: "set_title", turnId: state.activeTurn, requestId: state.activeRequest });
+                if (proposalModeOn()) await beginProposal({ beforeHtml, beforeSig: blocksSignature(preTop, true), agentSig: blocksSignature(), summary: "\u4FEE\u6539\u6807\u9898\uFF1A" + newTitle, tool: "set_title", turnId: state2.activeTurn, requestId: state2.activeRequest });
                 updateWatch();
                 if (!activeProposal) saveAll();
                 return { ok: true, tool: "set_title", summary: "\u6807\u9898\u5DF2\u6539\u4E3A\u300C" + newTitle + "\u300D\u3002\u5F53\u524D\u6807\u9898\u5C31\u662F\u300C" + newTitle + "\u300D\u3002" };
@@ -24033,8 +24033,8 @@ ${md2}
                   const beforeSig = blocksSignature(preTop, true);
                   await beginProposal({
                     beforeHtml: snapshotBefore,
-                    turnId: state.activeTurn,
-                    requestId: state.activeRequest,
+                    turnId: state2.activeTurn,
+                    requestId: state2.activeRequest,
                     agentSig: blocksSignature(),
                     beforeSig,
                     summary: args.reply || "\u5DF2\u4FEE\u6539",
@@ -24079,10 +24079,10 @@ ${md2}
                   seen.add(p);
                   return true;
                 }).slice(0, 16);
-                const noteTitle = state.bookTitle || getPM()?.getTitleText?.(getView()) || "\uFF08\u672A\u547D\u540D\uFF09";
-                const pageIdx = state.pageList.findIndex((p) => p.page_id === state.pageId) + 1;
-                const identity4 = "\u672C\u6B21\u5DF2\u4F5C\u7528\u4E8E\u5F53\u524D\u53EF\u89C1\u7B14\u8BB0\u300A" + noteTitle + "\u300B\uFF08note_uid=" + state.noteUid + "\uFF1B\u7B2C " + (pageIdx || "?") + "/" + state.pageList.length + " \u9875 " + state.pageId + "\uFF09";
-                const stale = agentReadIdentity && (agentReadIdentity.noteUid !== state.noteUid || agentReadIdentity.pageId !== state.pageId) ? "\n\u26A0 \u843D\u70B9\u6838\u5BF9\uFF1A\u4F60\u4E0A\u6B21 read_workspace \u8BFB\u53D6\u7684\u662F note_uid=" + agentReadIdentity.noteUid + "\uFF08\u9875 " + agentReadIdentity.pageId + "\uFF09\uFF0C\u4E0E\u672C\u6B21\u5B9E\u9645\u5199\u5165\u7684\u5DE5\u4F5C\u533A\u4E0D\u4E00\u81F4\u3002\u82E5\u4F60\u672C\u610F\u662F\u4FEE\u6539\u90A3\u7BC7\u7B14\u8BB0\uFF0C\u8BF7\u7ACB\u5373\u544A\u77E5\u7528\u6237\u8BEF\u5199\u4F4D\u7F6E\uFF0Cload_note \u5207\u6362\u8FC7\u53BB\u3001read_workspace \u540E\u91CD\u505A\uFF0C\u4E0D\u8981\u8FDE\u7EED\u8FFD\u52A0\u3002" : "";
+                const noteTitle = state2.bookTitle || getPM()?.getTitleText?.(getView()) || "\uFF08\u672A\u547D\u540D\uFF09";
+                const pageIdx = state2.pageList.findIndex((p) => p.page_id === state2.pageId) + 1;
+                const identity4 = "\u672C\u6B21\u5DF2\u4F5C\u7528\u4E8E\u5F53\u524D\u53EF\u89C1\u7B14\u8BB0\u300A" + noteTitle + "\u300B\uFF08note_uid=" + state2.noteUid + "\uFF1B\u7B2C " + (pageIdx || "?") + "/" + state2.pageList.length + " \u9875 " + state2.pageId + "\uFF09";
+                const stale = agentReadIdentity && (agentReadIdentity.noteUid !== state2.noteUid || agentReadIdentity.pageId !== state2.pageId) ? "\n\u26A0 \u843D\u70B9\u6838\u5BF9\uFF1A\u4F60\u4E0A\u6B21 read_workspace \u8BFB\u53D6\u7684\u662F note_uid=" + agentReadIdentity.noteUid + "\uFF08\u9875 " + agentReadIdentity.pageId + "\uFF09\uFF0C\u4E0E\u672C\u6B21\u5B9E\u9645\u5199\u5165\u7684\u5DE5\u4F5C\u533A\u4E0D\u4E00\u81F4\u3002\u82E5\u4F60\u672C\u610F\u662F\u4FEE\u6539\u90A3\u7BC7\u7B14\u8BB0\uFF0C\u8BF7\u7ACB\u5373\u544A\u77E5\u7528\u6237\u8BEF\u5199\u4F4D\u7F6E\uFF0Cload_note \u5207\u6362\u8FC7\u53BB\u3001read_workspace \u540E\u91CD\u505A\uFF0C\u4E0D\u8981\u8FDE\u7EED\u8FFD\u52A0\u3002" : "";
                 const staged = activeProposal ? "\n\uFF08\u5BA1\u9605\u6A21\u5F0F\uFF1A\u672C\u9875\u4FEE\u6539\u5DF2\u72EC\u7ACB\u6682\u5B58\uFF0C\u5C1A\u672A\u5E94\u7528\u3002\u65E0\u9700 save_note\u3001\u4E0D\u7B49\u5F85\u7528\u6237\u5BA1\u6838\uFF1B\u82E5\u4EFB\u52A1\u8FD8\u6709\u5176\u4ED6\u9875\uFF0C\u7EE7\u7EED open_page/read_workspace/edit_workspace\uFF0C\u76F4\u5230\u5168\u90E8\u76EE\u6807\u9875\u5B8C\u6210\u518D\u6C47\u62A5\u5F85\u5BA1\u9875\u3002\u7528\u6237\u53EF\u5728\u6574\u8F6E\u7ED3\u675F\u540E\u9010\u9875\u5E94\u7528\u6216\u64A4\u9500\u3002\uFF09" : "";
                 const afterHeader = activeProposal ? "\n\u63D0\u6848\u9884\u89C8\u4E2D\u7684\u76F8\u5173\u5757\uFF08\u5DF2\u72EC\u7ACB\u6682\u5B58\uFF0C\u4F46\u5C1A\u672A\u5199\u5165\u6B63\u5F0F\u6B63\u6587\uFF1B\u7528\u6237\u660E\u786E\u70B9\u300C\u5E94\u7528\u300D\u540E\uFF0C\u8FD9\u4E9B id \u624D\u6210\u4E3A\u6B63\u5F0F\u6B63\u6587\u5757\uFF1B\u70B9\u300C\u64A4\u9500\u300D\u6216\u5220\u9664\u9875\u9762\u5219\u5B83\u4EEC\u4ECE\u672A\u5B58\u5728\uFF09\uFF1A\n" : "\n\u64CD\u4F5C\u540E\u7B14\u8BB0\u4E2D\u76F8\u5173\u5757\u7684\u5B9E\u9645\u5185\u5BB9\uFF08\u8FD9\u5C31\u662F\u7B14\u8BB0\u5F53\u524D\u552F\u4E00\u5185\u5BB9\uFF0C\u4E0E\u7528\u6237\u5C4F\u5E55\u4E00\u81F4\uFF1B\u5386\u53F2\u6D88\u606F\u91CC\u4F60\u63D0\u4EA4\u8FC7\u7684\u64CD\u4F5C\u53C2\u6570\u4E0D\u662F\u7B14\u8BB0\u91CC\u7684\u53E6\u4E00\u4EFD\uFF09\uFF1A\n";
                 const summary = (args.reply || "\u5DE5\u4F5C\u533A\u5DF2\u66F4\u65B0") + "\n" + identity4 + stale + staged + (afterParts.length ? afterHeader + afterParts.join("\n") : "");
@@ -24175,8 +24175,8 @@ ${md2}
           },
           async run() {
             const snap = workspaceSnapshotText();
-            saveAgentReadSeq(state.revisionSeq ?? 0);
-            agentReadIdentity = { noteUid: state.noteUid, pageId: state.pageId };
+            saveAgentReadSeq(state2.revisionSeq ?? 0);
+            agentReadIdentity = { noteUid: state2.noteUid, pageId: state2.pageId };
             return { ok: true, tool: "read_workspace", summary: "\u5DF2\u8BFB\u53D6\u5DE5\u4F5C\u533A\u5FEB\u7167", result: snap };
           }
         },
@@ -24196,7 +24196,7 @@ ${md2}
             }
           },
           async run(args) {
-            const uid = args.note_uid || state.noteUid;
+            const uid = args.note_uid || state2.noteUid;
             if (!uid) return { ok: false, tool: "note_history", error: "\u6CA1\u6709\u53EF\u67E5\u7684\u7B14\u8BB0\uFF08\u5F53\u524D\u65E0\u7B14\u8BB0\u4E14\u672A\u4F20 note_uid\uFF09" };
             const blocksSummary = (bjText) => {
               if (!bjText) return "";
@@ -24345,7 +24345,7 @@ ${md2}
             }
           },
           async run(args) {
-            const res = await apiFetch("/api/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(args), signal: state.generationAbort?.signal, timeoutMs: 1e5 });
+            const res = await apiFetch("/api/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(args), signal: state2.generationAbort?.signal, timeoutMs: 1e5 });
             const data = await res.json();
             if (!res.ok || data.error) return { ok: false, tool: "web_search", code: data.code, error: data.error || "HTTP " + res.status, retryable: false };
             return { ok: true, tool: "web_search", query: args.query, result: data.result || trimSearchResults(data.raw) };
@@ -24361,7 +24361,7 @@ ${md2}
             }
           },
           async run(args) {
-            const res = await apiFetch("/api/extract", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(args), signal: state.generationAbort?.signal, timeoutMs: 1e5 });
+            const res = await apiFetch("/api/extract", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(args), signal: state2.generationAbort?.signal, timeoutMs: 1e5 });
             const data = await res.json();
             if (!res.ok || data.error) return { ok: false, tool: "web_extract", url: args.url, code: data.code, error: data.error || "HTTP " + res.status, retryable: false };
             return { ok: true, tool: "web_extract", url: args.url, content: data.result || trimExtractedPage(data.raw) };
@@ -24378,16 +24378,16 @@ ${md2}
             }, required: ["expected_version"], additionalProperties: false }
           },
           async run(args) {
-            const uid = state.noteUid;
+            const uid = state2.noteUid;
             if (!uid || !Number.isInteger(args?.expected_version)) return { ok: false, tool: "update_note_agreement", error: "\u9700\u8981\u5F53\u524D\u7B14\u8BB0\u548C\u5DF2\u8BFB\u53D6\u7684\u7EA6\u5B9A\u7248\u672C\u3002" };
-            if (state.agreement?.note_uid !== uid || state.agreement.unavailable) return { ok: false, tool: "update_note_agreement", error: "\u5C1A\u672A\u6210\u529F\u8BFB\u53D6\u672C\u7BC7\u7EA6\u5B9A\uFF0C\u4E0D\u6267\u884C\u5199\u5165\u3002" };
+            if (state2.agreement?.note_uid !== uid || state2.agreement.unavailable) return { ok: false, tool: "update_note_agreement", error: "\u5C1A\u672A\u6210\u529F\u8BFB\u53D6\u672C\u7BC7\u7EA6\u5B9A\uFF0C\u4E0D\u6267\u884C\u5199\u5165\u3002" };
             const changes = Object.fromEntries(Object.keys(AGREEMENT_FIELDS).filter((k) => Object.hasOwn(args, k)).map((k) => [k, args[k]]));
             if (!Object.keys(changes).length) return { ok: false, tool: "update_note_agreement", error: "\u6CA1\u6709\u8981\u66F4\u65B0\u7684\u7EA6\u5B9A\u5B57\u6BB5\u3002" };
-            if (state.noteId == null) {
+            if (state2.noteId == null) {
               const result = await toolSaveNoteResult(null, true);
               if (!result.ok) return { ok: false, tool: "update_note_agreement", error: result.summary };
             }
-            if (state.noteUid !== uid) return { ok: false, tool: "update_note_agreement", error: "\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u6CA1\u6709\u8BB0\u5F55\u7EA6\u5B9A\u3002" };
+            if (state2.noteUid !== uid) return { ok: false, tool: "update_note_agreement", error: "\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u6CA1\u6709\u8BB0\u5F55\u7EA6\u5B9A\u3002" };
             try {
               const agreement = await saveNoteAgreement(uid, changes, args.expected_version);
               return { ok: true, tool: "update_note_agreement", summary: "\u8FD9\u7BC7\u7684\u7EA6\u5B9A\u5DF2\u4FDD\u5B58\uFF0C\u53EF\u5728\u6C14\u6CE1\u91CC\u7684\u300C\u8FD9\u7BC7\u7684\u7EA6\u5B9A\u300D\u67E5\u770B\u6216\u4FEE\u6539\u3002", agreement };
@@ -24419,12 +24419,12 @@ ${md2}
         recall_related: {
           schema: { description: '\u8DE8\u7B14\u8BB0\u56DE\u8BBF\u65E7\u60F3\u6CD5\uFF1A\u628A\u5176\u4ED6\u7B14\u8BB0\u91CC\u4E0E\u5F53\u524D\u5199\u4F5C/\u8BA8\u8BBA\u610F\u601D\u76F8\u8FD1\u7684\u65E7\u6BB5\u843D\u627E\u56DE\u6765\uFF0C\u5E26\u6765\u6E90\u4E0E\u76F8\u5173\u5EA6\u3002\u7528\u6237\u95EE"\u6211\u4EE5\u524D\u662F\u4E0D\u662F\u5199\u8FC7""\u8FD9\u548C\u4E4B\u524D\u90A3\u7BC7\u6709\u4EC0\u4E48\u5173\u7CFB"\uFF0C\u6216\u4F60\u5728\u5F53\u524D\u7B14\u8BB0\u91CC\u770B\u5230\u53EF\u4EE5\u63A5\u7EED\u65E7\u60F3\u6CD5\u7684\u65F6\u673A\u65F6\u8C03\u7528\u3002\u7ED3\u679C\u662F\u4F60\u6216\u7528\u6237\u5F53\u65F6\u5199\u7684\u65E7\u6750\u6599\uFF0C\u4E0D\u662F\u5F53\u524D\u4E8B\u5B9E\uFF1B\u5F15\u7528\u524D\u5148 read_note \u6838\u5BF9\u539F\u6587\uFF0C\u5206\u6E05\u662F\u7528\u6237\u5199\u7684\u8FD8\u662F\u4F60\u5F53\u65F6\u8BF4\u7684\u3002', parameters: { type: "object", properties: { topic: { type: "string", description: "\u60F3\u56DE\u8BBF\u7684\u4E3B\u9898\u6216\u65B9\u5411\uFF1B\u7559\u7A7A=\u6309\u5F53\u524D\u7B14\u8BB0\u5168\u6587\u56DE\u8BBF" } }, required: [] } },
           async run(args) {
-            if (!state.noteUid) return { ok: false, tool: "recall_related", error: "\u5F53\u524D\u6CA1\u6709\u6253\u5F00\u7684\u7B14\u8BB0" };
+            if (!state2.noteUid) return { ok: false, tool: "recall_related", error: "\u5F53\u524D\u6CA1\u6709\u6253\u5F00\u7684\u7B14\u8BB0" };
             try {
               const res = await apiFetch("/api/recall-related", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ note_uid: state.noteUid, q: String(args?.topic || "").slice(0, 400) })
+                body: JSON.stringify({ note_uid: state2.noteUid, q: String(args?.topic || "").slice(0, 400) })
               });
               const data = await res.json().catch(() => ({}));
               if (!res.ok) return { ok: false, tool: "recall_related", error: data.error || "HTTP " + res.status };
@@ -24480,8 +24480,8 @@ ${md2}
                 origin: "agent",
                 tool_name: "update_memory",
                 summary: args.summary,
-                turn_id: state.activeTurn,
-                request_id: state.activeRequest
+                turn_id: state2.activeTurn,
+                request_id: state2.activeRequest
               });
               return { ok: true, tool: "update_memory", summary: args.summary || "\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u957F\u671F\u8BB0\u5FC6\u5DF2\u66F4\u65B0" };
             } catch (e) {
@@ -24507,7 +24507,7 @@ ${d.content || ""}` };
           },
           async run(args) {
             if (getView()) {
-              const scope2 = workspaceScope.capture(), signal = state.generationAbort?.signal;
+              const scope2 = workspaceScope.capture(), signal = state2.generationAbort?.signal;
               const prompt = args.prompt || "\u63D2\u753B";
               const anchorPos = args.anchor_text === "\u951A\u70B91" || args.anchor_text === "\u951A\u70B9 1" ? 1 : args.anchor_text === "\u951A\u70B92" || args.anchor_text === "\u951A\u70B9 2" ? 2 : null;
               const calc = getPM().pmCalcImageAnchor(anchorPos, args.anchor_text ? args.anchor_text.slice(0, 24) : null);
@@ -24550,8 +24550,8 @@ ${d.content || ""}` };
                 if (proposalModeOn()) {
                   await beginProposal({
                     beforeHtml: snapshotBefore,
-                    turnId: state.activeTurn,
-                    requestId: state.activeRequest,
+                    turnId: state2.activeTurn,
+                    requestId: state2.activeRequest,
                     agentSig: blocksSignature(),
                     beforeSig: blocksSignature(preTop, true),
                     summary: "\u63D2\u5165\u56FE\u7247",
@@ -24598,13 +24598,13 @@ ${d.content || ""}` };
     return text2.slice(0, maxChars) + "\n\n\uFF08\u9875\u9762\u6B63\u6587\u8FC7\u957F\uFF0C\u540E\u7EED\u5185\u5BB9\u5DF2\u622A\u65AD\uFF09";
   }
   async function withToolMutation(fn) {
-    state.toolMutationDepth = (state.toolMutationDepth || 0) + 1;
-    state.toolExecuting = true;
+    state2.toolMutationDepth = (state2.toolMutationDepth || 0) + 1;
+    state2.toolExecuting = true;
     try {
       return await fn();
     } finally {
-      state.toolMutationDepth = Math.max(0, (state.toolMutationDepth || 1) - 1);
-      state.toolExecuting = state.toolMutationDepth > 0;
+      state2.toolMutationDepth = Math.max(0, (state2.toolMutationDepth || 1) - 1);
+      state2.toolExecuting = state2.toolMutationDepth > 0;
     }
   }
   function latestReferenceId(history2 = []) {
@@ -24642,8 +24642,8 @@ ${d.content || ""}` };
           origin: "agent",
           tool_name: name50,
           summary: String(result.summary || name50).split("\n")[0].slice(0, 120),
-          turn_id: state.activeTurn,
-          request_id: state.activeRequest
+          turn_id: state2.activeTurn,
+          request_id: state2.activeRequest
         });
       }
       return result;
@@ -24652,12 +24652,12 @@ ${d.content || ""}` };
     }
   }
   function offerToolContinuation(ctx, body2, resume) {
-    const scope2 = workspaceScope.capture({ revision: true }), who = bridgeToken(), serial3 = state.generationSerial, wasUnsavedDraft = state.noteId == null;
-    const scopeOk = () => scope2.current() || wasUnsavedDraft && state.noteUid === scope2.noteUid && state.pageId === scope2.pageId && state.docEpoch === scope2.docEpoch && state.workspaceGeneration === scope2.workspaceGeneration && state.workspaceRevision === scope2.workspaceRevision;
+    const scope2 = workspaceScope.capture({ revision: true }), who = bridgeToken(), serial3 = state2.generationSerial, wasUnsavedDraft = state2.noteId == null;
+    const scopeOk = () => scope2.current() || wasUnsavedDraft && state2.noteUid === scope2.noteUid && state2.pageId === scope2.pageId && state2.docEpoch === scope2.docEpoch && state2.workspaceGeneration === scope2.workspaceGeneration && state2.workspaceRevision === scope2.workspaceRevision;
     let used = false;
     addAIMsg({ body: body2 + "\n\u5DF2\u5B8C\u6210\u7684\u64CD\u4F5C\u4FDD\u7559\u3002\u5F53\u524D\u9875\u9762\u53EF\u70B9\u51FB\u201C\u7EE7\u7EED\u5B8C\u6210\u201D\uFF0C\u4ECE\u6682\u505C\u5904\u63A5\u7740\u5904\u7406\u3002\u5237\u65B0\u540E\u4E5F\u53EF\u5728\u539F\u5BF9\u8BDD\u91CC\u544A\u8BC9\u6211\u7EE7\u7EED\u3002", meta: { kind: "tool_pause", ok: false }, actions: [{ label: "\u7EE7\u7EED\u5B8C\u6210", onClick: async (button4) => {
-      if (used || state.generating) return;
-      if (!scopeOk() || who !== bridgeToken() || serial3 !== state.generationSerial) {
+      if (used || state2.generating) return;
+      if (!scopeOk() || who !== bridgeToken() || serial3 !== state2.generationSerial) {
         button4.disabled = true;
         showToast("\u7B14\u8BB0\u6216\u5BF9\u8BDD\u5DF2\u53D8\u5316\uFF0C\u8BF7\u5728\u5F53\u524D\u5BF9\u8BDD\u4E2D\u7EE7\u7EED\uFF0C\u907F\u514D\u6267\u884C\u65E7\u6307\u4EE4\u3002");
         return;
@@ -24668,29 +24668,29 @@ ${d.content || ""}` };
       let toolUI;
       try {
         await acquireTaskForeground();
-        state.generationAbort.signal.throwIfAborted();
+        state2.generationAbort.signal.throwIfAborted();
         if (!scopeOk() || who !== bridgeToken()) throw new Error("\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u672A\u7EE7\u7EED\u6267\u884C\u65E7\u6307\u4EE4\u3002");
-        state.activeTurn = ctx.turn_id;
-        state.activeRequest = ctx.request_id;
+        state2.activeTurn = ctx.turn_id;
+        state2.activeRequest = ctx.request_id;
         toolUI = addToolActivityUI();
-        await resume({ ...ctx, session: state.session, signal: state.generationAbort.signal, toolUI, budget: { rounds: 0, tools: 0, startedAt: Date.now() } });
+        await resume({ ...ctx, session: state2.session, signal: state2.generationAbort.signal, toolUI, budget: { rounds: 0, tools: 0, startedAt: Date.now() } });
       } catch (err) {
         if (isGenerationStopped(err)) showGenerationStopped();
         else addAIMsg({ body: "\u7EE7\u7EED\u5904\u7406\u672A\u5B8C\u6210\uFF1A" + friendlyError(err), meta: { kind: "tool_result", ok: false } });
       } finally {
         toolUI?.finish();
         finishGenerating();
-        state.activeTurn = null;
-        state.activeRequest = null;
+        state2.activeTurn = null;
+        state2.activeRequest = null;
       }
     } }] });
   }
   async function handleToolCalls(toolCalls, context2 = null) {
     const ctx = context2 || {
-      session: state.session,
-      noteUid: state.noteUid,
-      turn_id: state.activeTurn,
-      request_id: state.activeRequest,
+      session: state2.session,
+      noteUid: state2.noteUid,
+      turn_id: state2.activeTurn,
+      request_id: state2.activeRequest,
       userText: "\uFF08\u7EE7\u7EED\u5B8C\u6210\u5F53\u524D\u5DE5\u5177\u4EFB\u52A1\uFF09",
       quote: null,
       toolHistory: []
@@ -24729,7 +24729,7 @@ ${d.content || ""}` };
         await settleToolCallsStatus(ctx, "aborted");
         throw e;
       }
-      if (ctx.noteUid && state.noteUid !== ctx.noteUid) companionChanged = true;
+      if (ctx.noteUid && state2.noteUid !== ctx.noteUid) companionChanged = true;
       let parsedArgs = null;
       try {
         const raw = JSON.parse(tc.function?.arguments || "{}");
@@ -24788,7 +24788,7 @@ ${d.content || ""}` };
       });
       for (const { tc, result, imageContent } of results) toolHistory.push({ role: "tool", tool_call_id: tc.id, content: imageContent ? [{ type: "text", text: JSON.stringify(result) }, imageContent] : JSON.stringify(result) });
     }
-    const nextCtx = { ...ctx, session: state.session, noteUid: state.noteUid, toolHistory, toolUI: ctx.toolUI, ...companionChanged ? { sources: [], reasoning: null } : {} };
+    const nextCtx = { ...ctx, session: state2.session, noteUid: state2.noteUid, toolHistory, toolUI: ctx.toolUI, ...companionChanged ? { sources: [], reasoning: null } : {} };
     return continueToolCalls(nextCtx, normalized);
   }
   async function settleToolCallsStatus(ctx, status, row) {
@@ -24811,7 +24811,7 @@ ${d.content || ""}` };
     try {
       followup = await callRealAPI("", null, null, {
         continuation: true,
-        session: state.session,
+        session: state2.session,
         historyOverride: ctx.toolHistory,
         readOnly: !!ctx.readOnly,
         signal: ctx.signal
@@ -24905,7 +24905,7 @@ ${d.content || ""}` };
       meta: { kind: "response_after_tool", sources: ctx.sources || [], reasoning: followup.reasoning },
       skipLog: true
     });
-    finalMessage._sourcePromise = logExchange("assistant", { session: state.session, turn_id: ctx.turn_id, request_id: ctx.request_id, text: body2, meta: { kind: "response_after_tool", sources: ctx.sources || [], reasoning: followup.reasoning }, status: "complete" });
+    finalMessage._sourcePromise = logExchange("assistant", { session: state2.session, turn_id: ctx.turn_id, request_id: ctx.request_id, text: body2, meta: { kind: "response_after_tool", sources: ctx.sources || [], reasoning: followup.reasoning }, status: "complete" });
     await finalMessage._sourcePromise;
     await settleToolCallsStatus(ctx, "complete");
   }
@@ -24952,7 +24952,7 @@ ${d.content || ""}` };
   });
 
   // src/host/model.js
-  async function fetchHistory(turns = 8, session = state.session, supplied = null) {
+  async function fetchHistory(turns = 8, session = state2.session, supplied = null) {
     try {
       let data = supplied;
       if (!data) {
@@ -24960,32 +24960,32 @@ ${d.content || ""}` };
         if (!res.ok) return [];
         data = await res.json();
       }
-      return import_alongside_history4.default.projectHistory(data.messages || [], state.docEpoch || 0);
+      return import_alongside_history4.default.projectHistory(data.messages || [], state2.docEpoch || 0);
     } catch (e) {
       if (supplied) throw e;
       return [];
     }
   }
   async function callRealAPI(userText, quote, onDelta, options = {}) {
-    if (!state.noteUid) state.noteUid = createNoteUid();
-    const blockedScope = { note_uid: state.noteUid, session: options.session || state.session }, blockedTurn = state.activeTurn;
-    const signal = options.signal || state.generationAbort?.signal;
+    if (!state2.noteUid) state2.noteUid = createNoteUid();
+    const blockedScope = { note_uid: state2.noteUid, session: options.session || state2.session }, blockedTurn = state2.activeTurn;
+    const signal = options.signal || state2.generationAbort?.signal;
     signal?.throwIfAborted();
     const requestCtrl = new AbortController();
     const cancel = () => requestCtrl.abort(signal.reason);
     signal?.addEventListener("abort", cancel, { once: true });
-    state.activeAbort = requestCtrl;
+    state2.activeAbort = requestCtrl;
     const releaseRequest = () => {
       signal?.removeEventListener("abort", cancel);
-      if (state.activeAbort === requestCtrl) state.activeAbort = null;
+      if (state2.activeAbort === requestCtrl) state2.activeAbort = null;
     };
     let chatModel = "", summaryModel = "", summaryCompleted = false, chatStarted = false;
     try {
       await acquireTaskForeground();
-      await flushMessages(options.session || state.session);
+      await flushMessages(options.session || state2.session);
       const c = cfg();
       chatModel = c.model;
-      if (!state.noteUid) state.noteUid = createNoteUid();
+      if (!state2.noteUid) state2.noteUid = createNoteUid();
       const contextIdentity = workspaceScope.capture({ revision: true });
       await generationRead(loadIdentity(), requestCtrl.signal);
       await generationRead(readCompanionMemory(), requestCtrl.signal);
@@ -24998,7 +24998,7 @@ ${d.content || ""}` };
       const freshPrompt = () => (options.readOnly ? "\u3010\u672C\u8F6E\u53EA\u8BFB\u966A\u4F34\u3011\u7528\u6237\u9080\u8BF7\u4F60\u4E00\u8D77\u60F3\uFF0C\u4E0D\u6388\u6743\u4FEE\u6539\u3002\u53EA\u8BFB\u5DE5\u5177\u53EF\u67E5\u8BC1\uFF1B\u4E0D\u5F97\u66F4\u6539\u6B63\u6587\u3001\u6807\u9898\u3001\u7B14\u8BB0\u3001\u7EA6\u5B9A\u6216\u957F\u671F\u8BB0\u5FC6\u3002\u5148\u63A5\u4F4F\u4ED6\u7684\u610F\u601D\uFF0C\u4E0D\u64C5\u81EA\u4EE3\u5199\u3002\n\n" : "") + buildSystemPrompt(agreement) + materials3;
       const sysPrompt = freshPrompt();
       const tools = options.noTools ? [] : options.readOnly ? TOOLS.filter((t2) => DISCUSSION_TOOLS.has(t2.function.name)) : TOOLS;
-      const client = contextClient(c, contextIdentity, options.session || state.session, requestCtrl.signal);
+      const client = contextClient(c, contextIdentity, options.session || state2.session, requestCtrl.signal);
       await client.verify();
       let remainingSummaries = 24;
       const reduce = async (messages, historyOnly = false) => {
@@ -25052,7 +25052,7 @@ ${d.content || ""}` };
         }
         viewVersion = snapshot2.version;
         viewLastId = snapshot2.last_id;
-        const loaded = [...snapshot2.history, ...await fetchHistory(8, options.session || state.session, snapshot2)];
+        const loaded = [...snapshot2.history, ...await fetchHistory(8, options.session || state2.session, snapshot2)];
         for (const m of loaded) if (m.role === "assistant" && typeof m.content === "string") m.content = import_alongside_history4.default.cleanAssistantTimeMetadata(m.content);
         for (const m of loaded) if (m.role === "tool" && typeof m.content === "string" && m.content.includes("\u5F53\u524D\u6587\u6863\u524D12\u5757")) {
           try {
@@ -25099,7 +25099,7 @@ ${d.content || ""}` };
         const source2 = options.resume.source;
         const toolCalls2 = [call2("read_workspace", {})];
         if (source2) {
-          if (source2.uid !== state.noteUid || source2.blockId && source2.pageId !== state.pageId) throw new Error("\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u63A5\u7740\u60F3\u3002");
+          if (source2.uid !== state2.noteUid || source2.blockId && source2.pageId !== state2.pageId) throw new Error("\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u63A5\u7740\u60F3\u3002");
           const earlier = options.resume.earlier;
           if (earlier && earlier.uid === source2.uid && earlier.pageId === source2.pageId && earlier.blockId === source2.blockId)
             toolCalls2.push(call2("note_history", { action: "detail", id: earlier.id, note_uid: source2.uid, block_id: source2.blockId }));
@@ -25129,7 +25129,7 @@ ${d.content || ""}` };
           model: effectiveModel,
           ...modelThinkingParams(c),
           // OpenAI 兼容的 user 字段：桥端把它作为 Responses prompt_cache_key（见 alongside-openai-oauth.js）。
-          user: "alongside:" + (options.session || state.session),
+          user: "alongside:" + (options.session || state2.session),
           messages: modelMessages(c, wireMessages(prepared.messages)),
           ...options.noTools ? {} : { tools: options.readOnly ? TOOLS.filter((t2) => DISCUSSION_TOOLS.has(t2.function.name)) : TOOLS, tool_choice: "auto" },
           /* 推理模型会把大量 token 花在思考上；4000 时常在 <think> 内部就 finish=length，
@@ -25436,8 +25436,8 @@ ${d.content || ""}` };
   // src/host/chat.js
   async function aiRespond(userText, quote, options = {}) {
     dlogReq("aiRespond", "\u8FDB\u5165 | text=" + JSON.stringify(firstChars(userText, 60)) + " | quote=" + (quote ? "\u6709" : "\u65E0"));
-    if (!state.generating) beginGenerating();
-    const signal = options.signal || state.generationAbort?.signal;
+    if (!state2.generating) beginGenerating();
+    const signal = options.signal || state2.generationAbort?.signal;
     signal?.throwIfAborted();
     const typing = showTyping();
     let reply;
@@ -25451,7 +25451,7 @@ ${d.content || ""}` };
       m.append(status);
       let dots = 0, elapsed = 0, firstContent = false, partial = "", organizing = false, contextStatus = null;
       const statusTick = setInterval(() => {
-        if (firstContent || !state.generating) {
+        if (firstContent || !state2.generating) {
           clearInterval(statusTick);
           return;
         }
@@ -25511,10 +25511,10 @@ ${d.content || ""}` };
           const toolUI = addToolActivityUI();
           try {
             await handleToolCalls(reply.toolCalls, {
-              session: state.session,
-              noteUid: state.noteUid,
-              turn_id: state.activeTurn,
-              request_id: state.activeRequest,
+              session: state2.session,
+              noteUid: state2.noteUid,
+              turn_id: state2.activeTurn,
+              request_id: state2.activeRequest,
               userText,
               quote,
               readOnly: !!options.readOnly,
@@ -25566,24 +25566,24 @@ ${d.content || ""}` };
     if (reply.body) addAIMsg({ body: reply.body, meta: { kind: "response" } });
   }
   async function send(options = {}) {
-    const gate = can("send", { contextActionBusy: state.contextActionBusy, turningPage: state.turningPage });
+    const gate = can("send", { contextActionBusy: state2.contextActionBusy, turningPage: state2.turningPage });
     if (!gate.ok) {
       showToast(t(gate.toastKey));
       return;
     }
     const draft = bInput.value;
     const text2 = options.resume?.text || draft.trim() || (hasPendingReferences() ? "\u4E00\u8D77\u770B\u770B\u8FD9\u4E9B\u8D44\u6599\u3002" : "");
-    if (!text2 || state.generating) return;
+    if (!text2 || state2.generating) return;
     beginGenerating();
     resumeChatFollow();
     let references;
-    const sourceQuote = state.referenceQuote;
-    const q = state.selection;
+    const sourceQuote = state2.referenceQuote;
+    const q = state2.selection;
     try {
       await acquireTaskForeground();
-      await flushMessages(state.session);
-      state.generationAbort?.signal.throwIfAborted();
-      references = options.resume ? { attachments: [], sources: [], content: [] } : await prepareReferenceSend(state.generationAbort?.signal);
+      await flushMessages(state2.session);
+      state2.generationAbort?.signal.throwIfAborted();
+      references = options.resume ? { attachments: [], sources: [], content: [] } : await prepareReferenceSend(state2.generationAbort?.signal);
     } catch (err) {
       if (isGenerationStopped(err)) showGenerationStopped();
       else showToast(err.message);
@@ -25595,7 +25595,7 @@ ${d.content || ""}` };
       bInput.style.height = "auto";
     }
     fitPlaceholderHeight();
-    if (state.selection === q) hideRef(true);
+    if (state2.selection === q) hideRef(true);
     beginExchange(newId("turn"), newId("req"));
     const sources = mergeSources(references.sources, sourceQuote ? [sourceQuote] : []);
     const meta = { kind: "request", ...options.resume?.earlier ? { earlierSource: options.resume.earlier } : {}, ...options.resume?.source ? { resumeSource: options.resume.source } : {}, readOnly: !!options.readOnly, attachments: references.attachments, sources };
@@ -25612,8 +25612,8 @@ ${d.content || ""}` };
     }
   }
   function noModelNotice(full) {
-    if (full && !state.noModelTold) {
-      state.noModelTold = true;
+    if (full && !state2.noModelTold) {
+      state2.noModelTold = true;
       addAIMsg({
         body: "\u5148\u8BF4\u4E2A\u5B9E\u8BDD\uFF1A\u6211\u8FD8\u6CA1\u6709\u63A5\u5165\u771F\u5B9E\u6A21\u578B\uFF0C\u73B0\u5728\u6CA1\u6CD5\u771F\u6B63\u7406\u89E3\u4E0E\u56DE\u5E94\u4F60\u7684\u8BF7\u6C42\u3002\u70B9\u53F3\u4E0A\u89D2 \u2699\uFF0C\u586B\u4E0A\u63A5\u53E3\u5730\u5740\u3001API Key \u548C\u6A21\u578B\uFF0C\u6211\u5C31\u9192\u4E86\u2014\u2014\u804A\u5929\u3001\u6574\u7406\u7B14\u8BB0\u3001\u751F\u56FE\u90FD\u53EF\u4EE5\u3002",
         meta: { kind: "proactive_comment" },
@@ -25644,7 +25644,7 @@ ${d.content || ""}` };
       e.stopPropagation();
     });
     bSend.addEventListener("click", () => {
-      if (state.generating) {
+      if (state2.generating) {
         stopGenerating();
         return;
       }
@@ -25787,13 +25787,13 @@ ${d.content || ""}` };
     if (!open) {
       if (temporaryPlacement()) {
         bubble.style.left = materialPlacement.left;
-        if (!state.collapsed) orb.style.left = materialPlacement.orbLeft;
+        if (!state2.collapsed) orb.style.left = materialPlacement.orbLeft;
       }
       materialPlacement = null;
       return;
     }
     if (innerWidth <= 900) {
-      if (!state.collapsed) toggleBubble(false, persist);
+      if (!state2.collapsed) toggleBubble(false, persist);
       return;
     }
     const panel = $("#materialsPanel").getBoundingClientRect(), rect = bubble.getBoundingClientRect();
@@ -25815,7 +25815,7 @@ ${d.content || ""}` };
         y: px(bubble.style.top),
         w: px(bubble.style.width),
         h: px(bubble.style.height),
-        collapsed: state.collapsed
+        collapsed: state2.collapsed
       });
     } catch (e) {
     }
@@ -25831,7 +25831,7 @@ ${d.content || ""}` };
     };
   }
   function keepBubbleInViewport() {
-    if (state.collapsed || bubble.style.display === "none") return;
+    if (state2.collapsed || bubble.style.display === "none") return;
     const p = clamp(bubble.offsetLeft, bubble.offsetTop, bubble.offsetWidth, bubble.offsetHeight);
     bubble.style.left = p.x + "px";
     bubble.style.top = p.y + "px";
@@ -25864,8 +25864,8 @@ ${d.content || ""}` };
     parkOrb();
   }
   function toggleBubble(force, persist = true) {
-    const show = force != null ? force : state.collapsed;
-    state.collapsed = !show;
+    const show = force != null ? force : state2.collapsed;
+    state2.collapsed = !show;
     bubble.style.display = show ? "flex" : "none";
     orb.style.display = show ? "none" : "grid";
     orb.classList.remove("has-new");
@@ -25972,10 +25972,10 @@ ${d.content || ""}` };
     });
     $("#minBtn").addEventListener("click", () => bubble.ownerDocument !== document ? bubble.ownerDocument.defaultView.close() : toggleBubble(false));
     $("#refreshBtn").addEventListener("click", async () => {
-      if (state.generating || state.turningPage || state.switchingWorkspace) return;
+      if (state2.generating || state2.turningPage || state2.switchingWorkspace) return;
       beginGenerating();
-      state.activeTurn = newId("turn");
-      state.activeRequest = newId("req");
+      state2.activeTurn = newId("turn");
+      state2.activeRequest = newId("req");
       try {
         await acquireTaskForeground();
         const scope2 = workspaceScope.capture({ document: false }), who = bridgeToken();
@@ -25985,7 +25985,7 @@ ${d.content || ""}` };
         if (!/^(已保存|已更新)/.test(saved)) throw new Error(saved);
         if (!scope2.current() || who !== bridgeToken()) throw new Error("\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u672A\u5207\u6362\u5F53\u524D\u5BF9\u8BDD\u3002");
         await syncSessionPointer();
-        const body2 = JSON.stringify({ action: "restart", note_uid: scope2.noteUid, session: scope2.session, expected_version: state.noteVersion, next_session: newId("s") });
+        const body2 = JSON.stringify({ action: "restart", note_uid: scope2.noteUid, session: scope2.session, expected_version: state2.noteVersion, next_session: newId("s") });
         let response;
         for (let attempt = 0; attempt < 2; attempt++) {
           try {
@@ -25998,10 +25998,10 @@ ${d.content || ""}` };
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "\u65B0\u4F1A\u8BDD\u521B\u5EFA\u5931\u8D25");
         if (!scope2.current() || who !== bridgeToken()) throw new Error("\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u65B0\u4F1A\u8BDD\u7559\u5728\u539F\u7B14\u8BB0\u3002");
-        state.workspaceGeneration++;
-        state.generatingWorkspaceEpoch = state.workspaceGeneration;
+        state2.workspaceGeneration++;
+        state2.generatingWorkspaceEpoch = state2.workspaceGeneration;
         setSession(result.session);
-        state.noteVersion = result.version;
+        state2.noteVersion = result.version;
         persistCurrentWorkspace();
         clearBubbleThread(t("\u5DF2\u5F00\u542F\u65B0\u4F1A\u8BDD\uFF0C\u6B63\u5728\u91CD\u65B0\u9605\u8BFB\u5F53\u524D\u9875\u3002\u6B64\u524D\u7684\u76F8\u5904\u8BB0\u5F55\u4ECD\u53EF\u5728\u201C\u6765\u8DEF\u201D\u56DE\u770B\u3002"));
         await acquireTaskForeground();
@@ -26018,8 +26018,8 @@ ${d.content || ""}` };
         showToast("\u91CD\u65B0\u9605\u8BFB\u672A\u5B8C\u6210\uFF1A" + e.message);
       } finally {
         finishGenerating();
-        state.activeTurn = null;
-        state.activeRequest = null;
+        state2.activeTurn = null;
+        state2.activeRequest = null;
       }
     });
     resizeH.addEventListener("pointerdown", (e) => {
@@ -26148,8 +26148,8 @@ ${d.content || ""}` };
     selBtn.style.top = Math.max(8, Math.min(top, innerHeight - height - 8)) + "px";
   }
   function dragAutoScrollTick() {
-    const s = state._dragScroll;
-    if (!state.dragSelecting || !s.vy) {
+    const s = state2._dragScroll;
+    if (!state2.dragSelecting || !s.vy) {
       s.raf = 0;
       return;
     }
@@ -26168,8 +26168,8 @@ ${d.content || ""}` };
     s.raf = requestAnimationFrame(dragAutoScrollTick);
   }
   function dragAutoScrollUpdate(e) {
-    const s = state._dragScroll;
-    if (!state.dragSelecting) {
+    const s = state2._dragScroll;
+    if (!state2.dragSelecting) {
       s.vy = 0;
       return;
     }
@@ -26189,7 +26189,7 @@ ${d.content || ""}` };
     if (!dom || dom === dragSelectBound) return;
     dragSelectBound = dom;
     dom.addEventListener("mousedown", () => {
-      state.dragSelecting = true;
+      state2.dragSelecting = true;
     });
   }
   function quoteBlocks() {
@@ -26197,18 +26197,18 @@ ${d.content || ""}` };
   }
   function showRef(text2) {
     if (!text2) return;
-    state.referenceQuote = null;
+    state2.referenceQuote = null;
     const selection = getSelection();
     const range = selection.rangeCount ? selection.getRangeAt(0) : null;
     const matchesSelection = range && inWorkspace(range.commonAncestorContainer) && quoteComparable(selection.toString()) === quoteComparable(text2);
     let ids = matchesSelection ? quoteBlocks().filter((node) => range.intersectsNode(node)).map((node) => node.closest("[data-id]")?.dataset.id).filter(Boolean) : [];
-    if (!ids.length && discussionQuote?.text === text2 && discussionQuote.noteUid === state.noteUid) ids = discussionQuote.ids;
+    if (!ids.length && discussionQuote?.text === text2 && discussionQuote.noteUid === state2.noteUid) ids = discussionQuote.ids;
     if (!ids.length) {
       const matches = quoteBlocks().filter((node) => quoteComparable(node.textContent).includes(quoteComparable(text2)));
       if (matches.length === 1) ids = [matches[0].closest("[data-id]")?.dataset.id].filter(Boolean);
     }
-    discussionQuote = { text: text2, noteUid: state.noteUid, ids: [...new Set(ids)] };
-    state.selection = text2;
+    discussionQuote = { text: text2, noteUid: state2.noteUid, ids: [...new Set(ids)] };
+    state2.selection = text2;
     const refEl = $("#bRef");
     const refLabel = $("#bRefLabel");
     if (refLabel) refLabel.textContent = t("\u5F15\u7528\u6B63\u6587");
@@ -26228,13 +26228,13 @@ ${d.content || ""}` };
       clearTimeout(quoteFlashTimer);
       quoteHighlight.textContent = "";
     }
-    state.selection = null;
-    state.referenceQuote = null;
+    state2.selection = null;
+    state2.referenceQuote = null;
     bInput.placeholder = t("\u6709\u534A\u4E2A\u60F3\u6CD5\uFF0C\u4E5F\u53EF\u4EE5\u8BF4\u7ED9\u6211\u542C");
     fitPlaceholderHeight();
   }
   function discussSelection(unclear) {
-    if (unclear && state.generating) {
+    if (unclear && state2.generating) {
       showToast(t("\u7B49\u8FD9\u6B21\u56DE\u5E94\u7ED3\u675F\uFF0C\u518D\u4E00\u8D77\u804A\u8FD9\u53E5\u3002"));
       return;
     }
@@ -26260,7 +26260,7 @@ ${d.content || ""}` };
     const text2 = getPM().pmSelectionText(view2).trim();
     if (empty || text2.length < 2 || text2.length > 2e3) return null;
     const token2 = createClientId();
-    menuSelection = { token: token2, view: view2, from, to, text: text2, noteUid: state.noteUid, scope: workspaceScope.capture({ revision: true }) };
+    menuSelection = { token: token2, view: view2, from, to, text: text2, noteUid: state2.noteUid, scope: workspaceScope.capture({ revision: true }) };
     return token2;
   }
   function runDesktopSelection(token2, action2) {
@@ -26268,7 +26268,7 @@ ${d.content || ""}` };
     menuSelection = null;
     if (!snapshot2 || snapshot2.token !== token2 || !["chat", "unclear"].includes(action2)) return;
     const view2 = getView();
-    if (view2 !== snapshot2.view || !snapshot2.scope.current() || state.noteUid !== snapshot2.noteUid || view2.state.selection.from !== snapshot2.from || view2.state.selection.to !== snapshot2.to || getPM().pmSelectionText(view2).trim() !== snapshot2.text) {
+    if (view2 !== snapshot2.view || !snapshot2.scope.current() || state2.noteUid !== snapshot2.noteUid || view2.state.selection.from !== snapshot2.from || view2.state.selection.to !== snapshot2.to || getPM().pmSelectionText(view2).trim() !== snapshot2.text) {
       showToast(t("\u9009\u533A\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u3002"));
       return;
     }
@@ -26304,7 +26304,7 @@ ${d.content || ""}` };
             return;
           }
           selRange = text3;
-          selNoteUid = state.noteUid;
+          selNoteUid = state2.noteUid;
           const coords = getView().coordsAtPos(from);
           placeSelectionActions({ ...coords, bottom: getView().coordsAtPos(to).bottom });
           return;
@@ -26319,7 +26319,7 @@ ${d.content || ""}` };
           return;
         }
         const text2 = sel.toString().trim();
-        if (state.dragSelecting) {
+        if (state2.dragSelecting) {
           selBtn.style.display = "none";
           return;
         }
@@ -26328,19 +26328,19 @@ ${d.content || ""}` };
           return;
         }
         selRange = text2;
-        selNoteUid = state.noteUid;
+        selNoteUid = state2.noteUid;
         const rect = range.getBoundingClientRect();
         placeSelectionActions(rect);
       }, 120);
     });
-    state._dragScroll = { raf: 0, vy: 0 };
+    state2._dragScroll = { raf: 0, vy: 0 };
     document.addEventListener("mousemove", dragAutoScrollUpdate);
     document.addEventListener("mouseup", () => {
-      state._dragScroll.vy = 0;
+      state2._dragScroll.vy = 0;
     });
     document.addEventListener("mouseup", () => {
-      if (!state.dragSelecting) return;
-      state.dragSelecting = false;
+      if (!state2.dragSelecting) return;
+      state2.dragSelecting = false;
       clearTimeout(document._selT);
       document._selT = setTimeout(() => {
         const sel = getSelection();
@@ -26350,7 +26350,7 @@ ${d.content || ""}` };
         const text2 = sel.toString().trim();
         if (sel.isCollapsed || text2.length < 2 || text2.length > 2e3) return;
         selRange = text2;
-        selNoteUid = state.noteUid;
+        selNoteUid = state2.noteUid;
         const rect = range.getBoundingClientRect();
         placeSelectionActions(rect);
       }, 60);
@@ -26388,10 +26388,10 @@ ${d.content || ""}` };
         const current5 = getPM().pmSelectionText(getView()).trim();
         if (current5.length >= 2 && current5.length <= 2e3) {
           selRange = current5;
-          selNoteUid = state.noteUid;
+          selNoteUid = state2.noteUid;
         } else return;
       }
-      if (!selRange || selNoteUid !== state.noteUid) return;
+      if (!selRange || selNoteUid !== state2.noteUid) return;
       if (e.target.closest("#selHistoryBtn")) {
         hideActions();
         const view2 = getView(), id = currentParagraphId();
@@ -26416,7 +26416,7 @@ ${d.content || ""}` };
     $("#bRefText").addEventListener("click", () => {
       if (bubble.ownerDocument !== document) window.focus();
       const ref = discussionQuote;
-      if (!ref || ref.noteUid !== state.noteUid) {
+      if (!ref || ref.noteUid !== state2.noteUid) {
         hideRef();
         return;
       }
@@ -26634,7 +26634,7 @@ ${d.content || ""}` };
     panel.addEventListener("close", () => panel.remove());
     const cancel = revisionButton(t("\u53D6\u6D88"), dismiss);
     const confirm = revisionButton(t("\u786E\u8BA4\u6062\u590D"), async () => {
-      if (!current5() || state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || activeProposal) {
+      if (!current5() || state2.generating || state2.toolExecuting || state2.systemReplacing || state2.switchingWorkspace || activeProposal) {
         status.textContent = t("\u8BF7\u5148\u7ED3\u675F\u5F53\u524D\u751F\u6210\u6216\u5904\u7406\u4FEE\u6539\u63D0\u6848\uFF0C\u518D\u6062\u590D\u7248\u672C\u3002");
         return;
       }
@@ -26654,15 +26654,15 @@ ${d.content || ""}` };
         if (!valid()) throw new Error("\u7B14\u8BB0\u6216\u6240\u9009\u7248\u672C\u5DF2\u53D8\u5316\uFF0C\u672C\u6B21\u672A\u6062\u590D\u3002");
         const html = mdToNoteHTMLSafe(r.content_md);
         noteDocument(r);
-        state.restoringRevision = true;
+        state2.restoringRevision = true;
         locked = true;
         detail.closest("dialog").querySelectorAll("button").forEach((b) => b.disabled = true);
         status.textContent = t("\u6B63\u5728\u6062\u590D\u2026");
-        const res = await apiFetch("/api/note-revisions/restore", { method: "POST", body: JSON.stringify({ id: r.id, note_uid: uid, expected_version: state.noteVersion }) });
+        const res = await apiFetch("/api/note-revisions/restore", { method: "POST", body: JSON.stringify({ id: r.id, note_uid: uid, expected_version: state2.noteVersion }) });
         const result = await res.json();
         if (!res.ok) throw new Error(result.error || "\u6062\u590D\u5931\u8D25");
         if (!valid()) throw new Error("\u539F\u7B14\u8BB0\u7684\u7248\u672C\u5DF2\u6062\u590D\uFF0C\u4F46\u5F53\u524D\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u539F\u7B14\u8BB0\u67E5\u770B\u3002");
-        if ((!result.unchanged || state.pageId !== result.note.page_id) && !await commitWorkspace({ ...result.note, skipRevision: true }, html)) throw new Error("\u7248\u672C\u5DF2\u4FDD\u5B58\uFF0C\u7F16\u8F91\u5668\u672A\u80FD\u8F7D\u5165\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u8FD9\u7BC7\u7B14\u8BB0\u3002");
+        if ((!result.unchanged || state2.pageId !== result.note.page_id) && !await commitWorkspace({ ...result.note, skipRevision: true }, html)) throw new Error("\u7248\u672C\u5DF2\u4FDD\u5B58\uFF0C\u7F16\u8F91\u5668\u672A\u80FD\u8F7D\u5165\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u8FD9\u7BC7\u7B14\u8BB0\u3002");
         hideRef();
         dismiss();
         revisionDialog.close();
@@ -26671,7 +26671,7 @@ ${d.content || ""}` };
         if (current5()) status.textContent = (e.message || "\u6062\u590D\u7ED3\u679C\u672A\u786E\u8BA4") + "\u3002\u5982\u8FDE\u63A5\u4E2D\u65AD\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\uFF0C\u52FF\u91CD\u590D\u8986\u76D6\u3002";
       } finally {
         if (locked) {
-          state.restoringRevision = false;
+          state2.restoringRevision = false;
           revisionDialog.querySelectorAll("button").forEach((b) => b.disabled = false);
         }
         busy3 = false;
@@ -26798,10 +26798,10 @@ ${d.content || ""}` };
     }
   }
   async function openRevisionHistory(blockId = null, target = null) {
-    if (state.restoringRevision) return;
+    if (state2.restoringRevision) return;
     historySelection = { blockId, target };
     showHistorySection(false);
-    const request7 = ++revisionRequest, uid = state.noteUid;
+    const request7 = ++revisionRequest, uid = state2.noteUid;
     const scope2 = workspaceScope.capture(), who = bridgeToken();
     const cursorBlockId = currentParagraphId();
     const paragraph2 = blockId ? { uid, pageId: scope2.pageId, blockId } : null;
@@ -26890,7 +26890,7 @@ ${d.content || ""}` };
         }
       }
       async function showRevision(rev, row) {
-        if (state.restoringRevision) return;
+        if (state2.restoringRevision) return;
         if (!current5()) {
           revisionState(detail, t("\u5F53\u524D\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u8BF7\u5173\u95ED\u540E\u91CD\u65B0\u6253\u5F00\u6765\u8DEF\u3002"));
           return;
@@ -26956,7 +26956,7 @@ ${d.content || ""}` };
           const actions = el("div", "revision-record-actions");
           if (!comparison) actions.append(revisionButton(t("\u4ECE\u8FD9\u7248\u63A5\u7740\u60F3"), () => resume(source2)));
           actions.append(revisionButton(comparison ? t("\u6062\u590D\u6574\u9875\u7248\u672C") : t("\u6062\u590D\u6B64\u7248\u672C"), () => confirmRevisionRestore(r, detail, chosen)));
-          if (state.pageList.some((p) => p.page_id === (r.page_id || "page-1"))) {
+          if (state2.pageList.some((p) => p.page_id === (r.page_id || "page-1"))) {
             actions.append(revisionButton("\u56DE\u5230" + pageLabel(r), async () => {
               try {
                 await turnNotePage("open", r.page_id || "page-1");
@@ -27009,7 +27009,7 @@ ${d.content || ""}` };
       loadCompanionHistory();
     });
     revisionDialog.addEventListener("cancel", (e) => {
-      if (state.restoringRevision) e.preventDefault();
+      if (state2.restoringRevision) e.preventDefault();
     });
     document.addEventListener("alongside:locale", () => {
       if (!revisionDialog.open) return;
@@ -27126,7 +27126,7 @@ ${d.content || ""}` };
       init_note_pages();
       init_companion_memory();
       pageLabel = (r) => {
-        const pid = r.page_id || "page-1", p = state.pageList.find((x) => x.page_id === pid);
+        const pid = r.page_id || "page-1", p = state2.pageList.find((x) => x.page_id === pid);
         return p ? "\u7B2C " + p.position + " \u9875" : pid === "page-1" ? t("\u7B2C 1 \u9875") : t("\u5DF2\u5220\u9664\u7684\u9875");
       };
       revisionDialog = $("#revisionDialog");
@@ -27171,7 +27171,7 @@ ${d.content || ""}` };
       return;
     }
     try {
-      if (p.note_uid === state.noteUid) await turnNotePage("open", p.page_id);
+      if (p.note_uid === state2.noteUid) await turnNotePage("open", p.page_id);
       else {
         const msg = await toolLoadNote(p.note_uid, p.page_id);
         if (!msg.startsWith("\u300A")) throw Error(msg);
@@ -27207,9 +27207,9 @@ ${d.content || ""}` };
     panel.replaceChildren(head);
     const hint = el("p", "bl-hint", t("\u5728\u6B63\u6587\u53F3\u952E\u9009\u62E9\u201C\u63D2\u5165\u53CC\u5411\u94FE\u63A5\u2026\u201D\uFF0C\u6216\u70B9\u8FD9\u91CC\u9009\u62E9\u76EE\u6807\u9875\u3002"));
     panel.append(hint);
-    if (!state.noteId) return;
+    if (!state2.noteId) return;
     try {
-      const d = await request4("/api/page-links", { note_uid: state.noteUid, page_id: state.pageId, markdown: noteToMarkdown() });
+      const d = await request4("/api/page-links", { note_uid: state2.noteUid, page_id: state2.pageId, markdown: noteToMarkdown() });
       if (!scope2.current() || who !== bridgeToken() || generation !== refreshBacklinks._generation) return;
       for (const [title, rows] of [[t("\u94FE\u63A5\u5230 \u2192"), d.outgoing], [t("\u2190 \u5F15\u7528\u672C\u9875\u7684\u9875\u9762"), d.incoming]]) {
         if (!rows.length) continue;
@@ -27319,7 +27319,7 @@ ${d.content || ""}` };
       shelfTab.setAttribute("aria-pressed", String(mode === "shelf"));
       all2.setAttribute("aria-pressed", String(mode === "all"));
       try {
-        const data = await request4("/api/page-links/targets?" + new URLSearchParams({ note_uid: state.noteUid, scope: mode, ...mode === "shelf" && state.bookshelfUid ? { bookshelf_uid: state.bookshelfUid } : {}, q: search.value, offset }));
+        const data = await request4("/api/page-links/targets?" + new URLSearchParams({ note_uid: state2.noteUid, scope: mode, ...mode === "shelf" && state2.bookshelfUid ? { bookshelf_uid: state2.bookshelfUid } : {}, q: search.value, offset }));
         if (closed || id !== serial3) return;
         status.textContent = data.targets.length ? t("\u70B9\u51FB\u4E00\u9879\u63D2\u5165\u94FE\u63A5\u3002") : t("\u6CA1\u6709\u5339\u914D\u9875\u9762\u3002\u53EF\u4EE5\u6362\u4E2A\u5173\u952E\u8BCD\uFF0C\u6216\u5207\u6362\u4E66\u67B6\u8303\u56F4\u3002");
         let lastShelf = null;
@@ -27331,7 +27331,7 @@ ${d.content || ""}` };
           }
           const b = el("button", "page-link-result");
           b.type = "button";
-          b.append(el("strong", "", p.title), el("small", "", p.note_title + " \xB7 \u7B2C " + p.position + " \u9875" + (p.note_uid === state.noteUid && p.page_id === state.pageId ? " \xB7 \u5F53\u524D\u9875" : "")));
+          b.append(el("strong", "", p.title), el("small", "", p.note_title + " \xB7 \u7B2C " + p.position + " \u9875" + (p.note_uid === state2.noteUid && p.page_id === state2.pageId ? " \xB7 \u5F53\u524D\u9875" : "")));
           b.onclick = () => choose(p);
           results.append(b);
         }
@@ -27365,7 +27365,7 @@ ${d.content || ""}` };
       clearTimeout(timer2);
       timer2 = setTimeout(() => load(), 160);
     };
-    if (!state.noteId) {
+    if (!state2.noteId) {
       const saved = await toolSaveNote(null, true);
       if (closed) return;
       if (!/^已(保存|更新)/.test(saved)) {
@@ -27758,8 +27758,8 @@ ${d.content || ""}` };
     const t2 = getPM() && getView() ? getPM().getTitleText(getView()) : null;
     NOTE_NAME = (t2 || "").replace(/\s+$/, "") || NOTE_NAME_DEFAULT;
     const elName = $("#noteName");
-    if (elName) elName.textContent = state.bookTitle || NOTE_NAME;
-    return state.bookTitle || NOTE_NAME;
+    if (elName) elName.textContent = state2.bookTitle || NOTE_NAME;
+    return state2.bookTitle || NOTE_NAME;
   }
   function currentPageTitle() {
     return workspaceEditor.currentPageTitle(NOTE_NAME_DEFAULT);
@@ -27793,22 +27793,22 @@ ${d.content || ""}` };
   }
   function flushBeforeUnload() {
     try {
-      if (!can("flush_unload", { hasPmView: !!getView(), systemReplacing: state.systemReplacing, switchingWorkspace: state.switchingWorkspace, activeProposal: !!activeProposal }).ok) return false;
+      if (!can("flush_unload", { hasPmView: !!getView(), systemReplacing: state2.systemReplacing, switchingWorkspace: state2.switchingWorkspace, activeProposal: !!activeProposal }).ok) return false;
       clearTimeout(dbSaveTimer);
       const html = workspaceHTML();
       persistCurrentWorkspace(html);
-      if (!can("flush_unload", { hasPmView: !!getView(), systemReplacing: false, switchingWorkspace: false, activeProposal: false, saveConflictPhase: saveStatus.phase === "conflict", persistenceBlocked: state.persistenceBlocked, restoringRevision: state.restoringRevision, savePending }).ok) return false;
-      if (!state.noteUid) state.noteUid = createNoteUid();
+      if (!can("flush_unload", { hasPmView: !!getView(), systemReplacing: false, switchingWorkspace: false, activeProposal: false, saveConflictPhase: saveStatus.phase === "conflict", persistenceBlocked: state2.persistenceBlocked, restoringRevision: state2.restoringRevision, savePending }).ok) return false;
+      if (!state2.noteUid) state2.noteUid = createNoteUid();
       const payload = JSON.stringify({
-        note_uid: state.noteUid,
-        page_id: state.pageId,
-        id: state.noteId,
-        expected_version: state.noteVersion,
-        session: state.session,
-        bookshelf_uid: state.bookshelfUid,
-        icon: state.noteIcon,
-        note_title: state.bookTitle || void 0,
-        page1_title: state.pageId === "page-1" ? currentPageTitle() : void 0,
+        note_uid: state2.noteUid,
+        page_id: state2.pageId,
+        id: state2.noteId,
+        expected_version: state2.noteVersion,
+        session: state2.session,
+        bookshelf_uid: state2.bookshelfUid,
+        icon: state2.noteIcon,
+        note_title: state2.bookTitle || void 0,
+        page1_title: state2.pageId === "page-1" ? currentPageTitle() : void 0,
         title: currentPageTitle(),
         content_md: noteToMarkdown(),
         content_html: html,
@@ -27836,63 +27836,63 @@ ${d.content || ""}` };
   }
   async function setEditorHTML2(html, reason, document2 = null) {
     document2 = AlongsideCore.document(document2);
-    state.docEpoch = (state.docEpoch || 0) + 1;
-    state.systemReplacing = true;
+    state2.docEpoch = (state2.docEpoch || 0) + 1;
+    state2.systemReplacing = true;
     try {
       return await setEditorHTMLInner(html, reason, document2);
     } finally {
-      state.systemReplacing = false;
+      state2.systemReplacing = false;
     }
   }
   function setEditorHTMLInner(html, reason, document2) {
     return workspaceController.replaceDocument(html, reason, document2);
   }
   async function commitWorkspace(note, html) {
-    if (state.switchingWorkspace) return false;
+    if (state2.switchingWorkspace) return false;
     const document2 = noteDocument(note);
     if (!activeProposal) flushPendingUserRevision();
-    state.switchingWorkspace = true;
+    state2.switchingWorkspace = true;
     let parked;
     try {
       parked = await parkCurrentProposal();
     } catch (e) {
-      state.switchingWorkspace = false;
+      state2.switchingWorkspace = false;
       throw e;
     }
-    state.workspaceGeneration++;
+    state2.workspaceGeneration++;
     try {
       if (!await setEditorHTML2(html, null, document2)) {
         resumeProposal(parked);
         return false;
       }
       setSession(note.session);
-      state.noteUid = note.note_uid;
-      state.noteId = note.id ?? null;
-      state.noteVersion = note.version ?? null;
-      state.syncedMd = note.content_md || "";
-      state.syncedVersion = note.version ?? null;
+      state2.noteUid = note.note_uid;
+      state2.noteId = note.id ?? null;
+      state2.noteVersion = note.version ?? null;
+      state2.syncedMd = note.content_md || "";
+      state2.syncedVersion = note.version ?? null;
       acceptPageIdentity(note);
       deriveNoteName();
       lastSnapshot = null;
-      state.workspaceConflict = false;
-      state.persistenceBlocked = null;
-      state.selection = null;
+      state2.workspaceConflict = false;
+      state2.persistenceBlocked = null;
+      state2.selection = null;
       clearSelectionRange();
       selBtn.style.display = "none";
       hideRef();
       renderAgreementPreview();
-      readNoteAgreement(state.noteUid);
+      readNoteAgreement(state2.noteUid);
       loadAgentReadSeq();
-      if (state.noteId != null) {
+      if (state2.noteId != null) {
         await refreshRevisionSeq();
         if (!note.skipRevision) await writeRevision({ origin: "system", summary: note.reason || "\u5207\u6362\u7B14\u8BB0" });
       } else {
-        state.revisionSeq = 0;
+        state2.revisionSeq = 0;
       }
       try {
         await hydrateCurrentProposal();
       } catch (e) {
-        state.persistenceBlocked = "\u5F85\u5BA1\u9605\u63D0\u6848\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u540E\u4FDD\u5B58\u3002";
+        state2.persistenceBlocked = "\u5F85\u5BA1\u9605\u63D0\u6848\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u540E\u4FDD\u5B58\u3002";
         showToast(e.message);
         throw e;
       }
@@ -27902,7 +27902,7 @@ ${d.content || ""}` };
       updateWatch();
       return true;
     } finally {
-      state.switchingWorkspace = false;
+      state2.switchingWorkspace = false;
     }
   }
   function inWorkspace(node) {
@@ -27925,7 +27925,7 @@ ${d.content || ""}` };
       saveStatus.local = true;
       try {
         localStorage.setItem("alongside.note", envelope.html);
-        localStorage.setItem("alongside.session", state.session);
+        localStorage.setItem("alongside.session", state2.session);
       } catch (e) {
       }
     } catch (e) {
@@ -27969,14 +27969,14 @@ ${d.content || ""}` };
     const envelope = readCurrentNoteEnvelope();
     const saved = envelope?.html ?? localStorage.getItem("alongside.note");
     if (envelope) {
-      state.noteUid = envelope.noteUid || null;
-      state.noteId = envelope.id || null;
-      state.noteVersion = envelope.version || null;
+      state2.noteUid = envelope.noteUid || null;
+      state2.noteId = envelope.id || null;
+      state2.noteVersion = envelope.version || null;
       if (envelope.session) setSession(envelope.session);
     } else if (saved && saved.trim()) {
-      state.noteUid = state.noteUid || createNoteUid();
-      state.noteId = null;
-      state.noteVersion = null;
+      state2.noteUid = state2.noteUid || createNoteUid();
+      state2.noteId = null;
+      state2.noteVersion = null;
     }
     editorSeed = saved && saved.trim() ? saved : SEED;
     editorDocumentSeed = AlongsideCore.document(envelope?.document);
@@ -28037,8 +28037,8 @@ ${d.content || ""}` };
       return { ok: false, summary: message };
     };
     try {
-      const expectedVersion = snapshot2.scope.current() ? state.noteVersion : snapshot2.version;
-      const id = snapshot2.scope.current() ? state.noteId : snapshot2.id;
+      const expectedVersion = snapshot2.scope.current() ? state2.noteVersion : snapshot2.version;
+      const id = snapshot2.scope.current() ? state2.noteId : snapshot2.id;
       const res = await apiFetch("/api/notes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -28066,17 +28066,17 @@ ${d.content || ""}` };
       }
       if (!res.ok) return fail("\u4FDD\u5B58\u5931\u8D25\uFF1AHTTP " + res.status);
       const data = await res.json();
-      const canAdoptCreatedNote = !snapshot2.id && data.updated === false && snapshot2.noteUid === state.noteUid && snapshot2.pageId === state.pageId && snapshot2.scope.docEpoch === state.docEpoch && (state.session === snapshot2.session || state.session === data.session);
+      const canAdoptCreatedNote = !snapshot2.id && data.updated === false && snapshot2.noteUid === state2.noteUid && snapshot2.pageId === state2.pageId && snapshot2.scope.docEpoch === state2.docEpoch && (state2.session === snapshot2.session || state2.session === data.session);
       if (snapshot2.scope.current() || canAdoptCreatedNote) {
         if (!snapshot2.id && data.updated === false && data.session) setSession(data.session);
-        if (!snapshot2.id && data.updated === false && data.bookshelf_uid) state.bookshelfUid = data.bookshelf_uid;
+        if (!snapshot2.id && data.updated === false && data.bookshelf_uid) state2.bookshelfUid = data.bookshelf_uid;
         syncSessionPointer();
-        state.noteId = data.id;
-        state.noteVersion = data.version;
-        state.syncedMd = snapshot2.md;
-        state.syncedVersion = data.version;
+        state2.noteId = data.id;
+        state2.noteVersion = data.version;
+        state2.syncedMd = snapshot2.md;
+        state2.syncedVersion = data.version;
         if (data.pages) {
-          state.pageList = data.pages;
+          state2.pageList = data.pages;
           document.dispatchEvent(new Event("alongside:page"));
         }
         persistCurrentWorkspace();
@@ -28091,13 +28091,13 @@ ${d.content || ""}` };
     }
   }
   function toolSaveNoteResult(_ignoredTitle, silent) {
-    const gate = can("save", { restoringRevision: state.restoringRevision, persistenceBlocked: state.persistenceBlocked, workspaceConflict: state.workspaceConflict });
+    const gate = can("save", { restoringRevision: state2.restoringRevision, persistenceBlocked: state2.persistenceBlocked, workspaceConflict: state2.workspaceConflict });
     if (!gate.ok) return Promise.resolve({ ok: false, summary: gate.message });
     if (activeProposal) return stageCurrentProposal().then((summary) => ({ ok: true, summary })).catch((e) => {
       setSavePhase("error", e.message);
       return { ok: false, summary: "\u6682\u5B58\u5931\u8D25\uFF1A" + e.message };
     });
-    if (!state.noteUid) state.noteUid = createNoteUid();
+    if (!state2.noteUid) state2.noteUid = createNoteUid();
     const saveHtml = workspaceHTML();
     if (/⊞ 图表 \(|◆ Mermaid Diagram/.test(saveHtml)) {
       const msg = "\u4FDD\u5B58\u5931\u8D25\uFF1A\u68C0\u6D4B\u5230\u56FE\u8868\u5757\u5DF2\u88AB\u7834\u574F\u6210\u754C\u9762\u6587\u5B57\uFF0C\u5DF2\u62E6\u622A\u672C\u6B21\u4FDD\u5B58\uFF1B\u8BF7 Ctrl+Z \u64A4\u9500\u6216\u91CD\u65B0\u52A0\u8F7D\u7B14\u8BB0\u6062\u590D\u3002";
@@ -28107,14 +28107,14 @@ ${d.content || ""}` };
       return Promise.resolve({ ok: false, summary: msg });
     }
     const snapshot2 = {
-      noteUid: state.noteUid,
-      pageId: state.pageId,
-      id: state.noteId,
-      version: state.noteVersion,
-      session: state.session,
-      bookshelfUid: state.bookshelfUid,
-      noteIcon: state.noteIcon,
-      noteTitle: state.bookTitle || "",
+      noteUid: state2.noteUid,
+      pageId: state2.pageId,
+      id: state2.noteId,
+      version: state2.noteVersion,
+      session: state2.session,
+      bookshelfUid: state2.bookshelfUid,
+      noteIcon: state2.noteIcon,
+      noteTitle: state2.bookTitle || "",
       title: currentPageTitle(),
       md: noteToMarkdown(),
       html: saveHtml,
@@ -28212,10 +28212,10 @@ ${d.content || ""}` };
       savePending = 0;
       saveStatus = { local: false, phase: "local", error: "" };
       lastSnapshot = null;
-      workspacePersistence = createWorkspacePersistence({ adapter: editor_adapter_exports, state, createNoteUid });
+      workspacePersistence = createWorkspacePersistence({ adapter: editor_adapter_exports, state: state2, createNoteUid });
       workspaceController = createWorkspaceController({
         adapter: editor_adapter_exports,
-        state,
+        state: state2,
         writeRevision: (options) => activeProposal ? Promise.resolve(false) : writeRevision(options),
         setDocumentSeed: (value) => {
           editorDocumentSeed = value;
@@ -28296,10 +28296,10 @@ ${d.content || ""}` };
     if (proposalOwner() !== token2) throw new Error("\u767B\u5F55\u8EAB\u4EFD\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u3002");
   }
   function proposalIdentity() {
-    return { note_uid: state.noteUid, page_id: state.pageId };
+    return { note_uid: state2.noteUid, page_id: state2.pageId };
   }
   function proposalIsCurrent(p) {
-    return p?.note_uid === state.noteUid && p?.page_id === state.pageId;
+    return p?.note_uid === state2.noteUid && p?.page_id === state2.pageId;
   }
   function captureProposalDraft() {
     return JSON.parse(JSON.stringify({ title: currentPageTitle(), content_md: noteToMarkdown(), content_html: workspaceHTML(), content_json: workspaceDocument() }));
@@ -28333,11 +28333,11 @@ ${d.content || ""}` };
     proposalOwner();
     pending5.get(p.note_uid)?.delete(p.page_id);
   }
-  function pendingProposalPages(noteUid = state.noteUid) {
+  function pendingProposalPages(noteUid = state2.noteUid) {
     proposalOwner();
     return [...pending5.get(noteUid)?.keys() || []];
   }
-  async function fetchNoteProposals(noteUid = state.noteUid) {
+  async function fetchNoteProposals(noteUid = state2.noteUid) {
     const token2 = proposalOwner();
     const { proposals } = await proposalRequest({ note_uid: noteUid });
     assertProposalOwner(token2);
@@ -28361,7 +28361,7 @@ ${d.content || ""}` };
       assertProposalOwner(token2);
       Object.assign(p, proposal);
       rememberProposal(p);
-      if (proposalIsCurrent(p) && version2 != null) state.noteVersion = version2;
+      if (proposalIsCurrent(p) && version2 != null) state2.noteVersion = version2;
       document.dispatchEvent(new Event("alongside:proposals"));
       return p;
     };
@@ -28452,7 +28452,7 @@ ${d.content || ""}` };
     bar.querySelector(".pb-apply").addEventListener("click", () => applyProposal().catch((e) => showToast(e.message)));
     bar.querySelector(".pb-undo").addEventListener("click", () => undoProposal().catch((e) => showToast(e.message)));
     window.addEventListener("keydown", (e) => {
-      if (e.defaultPrevented || !activeProposal || state.generating || activeProposal.reviewing) return;
+      if (e.defaultPrevented || !activeProposal || state2.generating || activeProposal.reviewing) return;
       if (document.querySelector("dialog[open]")) return;
       const t2 = e.target;
       if (t2 && (t2.tagName === "INPUT" || t2.tagName === "TEXTAREA" || t2.tagName === "SELECT" || t2.isContentEditable)) return;
@@ -28469,8 +28469,8 @@ ${d.content || ""}` };
   function showProposalBar(p) {
     const bar = ensureProposalBar();
     bar.querySelector(".pb-text").textContent = "\u5F53\u524D\u9875\u5F85\u5BA1\u9605 \xB7 \u672C\u7B14\u8BB0\u5171 " + pendingProposalPages().length + " \u9875\u5F85\u5BA1\u9605\u2014\u2014\u6EE1\u610F\u5C31\u5E94\u7528";
-    bar.querySelector(".pb-apply").disabled = !!state.generating || !!p.reviewing;
-    if (state.generating) {
+    bar.querySelector(".pb-apply").disabled = !!state2.generating || !!p.reviewing;
+    if (state2.generating) {
     }
     bar.classList.add("show");
     p.barEl = bar;
@@ -28508,7 +28508,7 @@ ${d.content || ""}` };
   function enforceProposalGuard(tr) {
     try {
       const p = activeProposal;
-      if (!p || state.toolExecuting || state.systemReplacing) return;
+      if (!p || state2.toolExecuting || state2.systemReplacing) return;
       const allowed = window.__alongsideEditGuard && window.__alongsideEditGuard.allowedIds;
       if (!allowed) return;
       const doc = getBN().getDocument();
@@ -28552,17 +28552,17 @@ ${d.content || ""}` };
       await stageCurrentProposal();
       return activeProposal;
     }
-    const identity4 = proposalIdentity(), generation = state.workspaceGeneration;
+    const identity4 = proposalIdentity(), generation = state2.workspaceGeneration;
     await flushPendingUserRevision();
     await revisionChain;
     const saved = await toolSaveNote(null, true);
     if (!/^已(保存|更新)/.test(saved)) throw new Error(saved);
-    if (!proposalIsCurrent(identity4) || generation !== state.workspaceGeneration) throw new Error("\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u540E\u7F16\u8F91\u3002");
+    if (!proposalIsCurrent(identity4) || generation !== state2.workspaceGeneration) throw new Error("\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u540E\u7F16\u8F91\u3002");
     const note = await fetchOfficialPage(identity4);
     assertProposalOwner(owner8);
-    if (!proposalIsCurrent(identity4) || generation !== state.workspaceGeneration) throw new Error("\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u540E\u7F16\u8F91\u3002");
+    if (!proposalIsCurrent(identity4) || generation !== state2.workspaceGeneration) throw new Error("\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u540E\u7F16\u8F91\u3002");
     const proposals = await fetchNoteProposals(identity4.note_uid);
-    if (!proposalIsCurrent(identity4) || generation !== state.workspaceGeneration) throw new Error("\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u540E\u7F16\u8F91\u3002");
+    if (!proposalIsCurrent(identity4) || generation !== state2.workspaceGeneration) throw new Error("\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u540E\u7F16\u8F91\u3002");
     const existing = proposals.find((p2) => p2.page_id === identity4.page_id);
     if (existing) {
       await hydrateCurrentProposal(proposals);
@@ -28622,7 +28622,7 @@ ${d.content || ""}` };
     if (activeProposal && activeProposal.owner !== proposalOwner()) {
       activeProposal = null;
       hideProposalBar();
-      state.persistenceBlocked = "\u767B\u5F55\u8EAB\u4EFD\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u3002";
+      state2.persistenceBlocked = "\u767B\u5F55\u8EAB\u4EFD\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u3002";
     }
     setEditGuard(activeProposal);
   }
@@ -28669,10 +28669,10 @@ ${d.content || ""}` };
     }
   }
   async function hydrateCurrentProposal(known) {
-    const identity4 = proposalIdentity(), generation = state.workspaceGeneration, owner8 = proposalOwner();
-    const proposals = known || (state.noteId != null ? await fetchNoteProposals(identity4.note_uid) : []);
+    const identity4 = proposalIdentity(), generation = state2.workspaceGeneration, owner8 = proposalOwner();
+    const proposals = known || (state2.noteId != null ? await fetchNoteProposals(identity4.note_uid) : []);
     assertProposalOwner(owner8);
-    if (!proposalIsCurrent(identity4) || generation !== state.workspaceGeneration) return false;
+    if (!proposalIsCurrent(identity4) || generation !== state2.workspaceGeneration) return false;
     const p = proposals.find((p2) => p2.page_id === identity4.page_id);
     if (!p) {
       document.dispatchEvent(new Event("alongside:proposals"));
@@ -28686,8 +28686,8 @@ ${d.content || ""}` };
     setEditGuard(null);
     try {
       if (!await setEditorHTML2(p.draft.content_html, null, p.draft.content_json)) throw new Error("\u5F85\u5BA1\u9605\u8349\u7A3F\u8F7D\u5165\u5931\u8D25");
-      if (!proposalIsCurrent(p) || generation !== state.workspaceGeneration) return false;
-      state.persistenceBlocked = null;
+      if (!proposalIsCurrent(p) || generation !== state2.workspaceGeneration) return false;
+      state2.persistenceBlocked = null;
       restoreProposalGuard();
       showProposalBar(p);
       updateWatch();
@@ -28707,8 +28707,8 @@ ${d.content || ""}` };
   async function finishProposal(action2) {
     const p = activeProposal;
     if (!p || p.reviewing) return;
-    if (state.switchingWorkspace || state.turningPage) throw new Error("\u6B63\u5728\u5207\u6362\u9875\u9762\uFF0C\u8BF7\u7A0D\u540E\u5BA1\u9605\u3002");
-    if (state.generating) throw new Error("\u8BF7\u7B49\u56DE\u590D\u7ED3\u675F\u6216\u505C\u6B62\u751F\u6210\uFF0C\u518D\u5BA1\u9605\u4FEE\u6539\u3002");
+    if (state2.switchingWorkspace || state2.turningPage) throw new Error("\u6B63\u5728\u5207\u6362\u9875\u9762\uFF0C\u8BF7\u7A0D\u540E\u5BA1\u9605\u3002");
+    if (state2.generating) throw new Error("\u8BF7\u7B49\u56DE\u590D\u7ED3\u675F\u6216\u505C\u6B62\u751F\u6210\uFF0C\u518D\u5BA1\u9605\u4FEE\u6539\u3002");
     p.reviewing = true;
     showProposalBar(p);
     const host = document.getElementById("pmHost"), wasInert = host?.inert;
@@ -28809,9 +28809,9 @@ ${d.content || ""}` };
   // src/host/revisions.js
   function writeRevision({ origin, summary, tool_name, turn_id, request_id, noteUid, pageId, contentMd, contentDocument, blocksSig, source_message_id, session: revisionSession }) {
     if (location.protocol === "file:") return;
-    const uid = noteUid || state.noteUid;
-    const session = revisionSession || state.session;
-    const page2 = pageId || state.pageId;
+    const uid = noteUid || state2.noteUid;
+    const session = revisionSession || state2.session;
+    const page2 = pageId || state2.pageId;
     const scope2 = workspaceScope.capture();
     const document2 = contentDocument !== void 0 ? contentDocument : contentMd == null ? workspaceDocument() : null;
     if (!uid) return;
@@ -28831,7 +28831,7 @@ ${d.content || ""}` };
       sig = blocksSignature();
     } catch (e) {
     }
-    const blocks = origin === "system" ? null : diffBlocks(state.lastBlocks, sig);
+    const blocks = origin === "system" ? null : diffBlocks(state2.lastBlocks, sig);
     const run = async () => {
       try {
         const res = await apiFetch("/api/note-revisions", {
@@ -28841,13 +28841,13 @@ ${d.content || ""}` };
         });
         const d = await res.json().catch(() => null);
         if (!res.ok) throw new Error("HTTP " + res.status + (d?.error ? "\uFF1A" + d.error : ""));
-        if (scope2.current() && state.noteUid === uid && d && d.revision_seq != null) {
-          state.revisionSeq = d.revision_seq;
-          state.lastBlocks = sig;
+        if (scope2.current() && state2.noteUid === uid && d && d.revision_seq != null) {
+          state2.revisionSeq = d.revision_seq;
+          state2.lastBlocks = sig;
           if (blocks && !d.skipped) {
             for (const [act, arr] of [["\u6539", blocks["\u6539"]], ["\u589E", blocks["\u589E"]], ["\u5220", blocks["\u5220"]]])
-              for (const x of arr) state.unreadBlockEvents.push({ seq: d.revision_seq, id: x.id, type: x.type, act, origin });
-            if (state.unreadBlockEvents.length > 60) state.unreadBlockEvents = state.unreadBlockEvents.slice(-60);
+              for (const x of arr) state2.unreadBlockEvents.push({ seq: d.revision_seq, id: x.id, type: x.type, act, origin });
+            if (state2.unreadBlockEvents.length > 60) state2.unreadBlockEvents = state2.unreadBlockEvents.slice(-60);
           }
         }
         return d;
@@ -28863,36 +28863,36 @@ ${d.content || ""}` };
   function syncLastBlocks() {
     if (activeProposal || !ready2()) return;
     try {
-      state.lastBlocks = blocksSignature();
+      state2.lastBlocks = blocksSignature();
     } catch (e) {
     }
   }
   async function refreshRevisionSeq() {
-    if (location.protocol === "file:" || !state.noteUid) return;
-    const uid = state.noteUid;
-    const rev0 = state.workspaceRevision;
+    if (location.protocol === "file:" || !state2.noteUid) return;
+    const uid = state2.noteUid;
+    const rev0 = state2.workspaceRevision;
     const scope2 = workspaceScope.capture({ lane: "revision-read" });
     try {
       const res = await apiFetch("/api/note-revisions?note_uid=" + encodeURIComponent(uid) + "&limit=1");
       if (!res.ok) return;
       const d = await res.json();
-      if (scope2.current()) state.revisionSeq = d.revisions?.[0]?.seq ?? 0;
+      if (scope2.current()) state2.revisionSeq = d.revisions?.[0]?.seq ?? 0;
     } catch (e) {
     }
     if (!scope2.current()) return;
-    state.unreadBlockEvents = [];
-    if (state.agentReadSeq != null) {
+    state2.unreadBlockEvents = [];
+    if (state2.agentReadSeq != null) {
       try {
-        const res2 = await apiFetch("/api/note-revisions?note_uid=" + encodeURIComponent(uid) + "&since_seq=" + state.agentReadSeq + "&limit=30");
+        const res2 = await apiFetch("/api/note-revisions?note_uid=" + encodeURIComponent(uid) + "&since_seq=" + state2.agentReadSeq + "&limit=30");
         if (res2.ok) {
           const d2 = await res2.json();
           if (!scope2.current()) return;
           for (const rev of (d2.revisions || []).slice().reverse()) {
-            if (!rev.blocks_json || (rev.page_id || "page-1") !== state.pageId) continue;
+            if (!rev.blocks_json || (rev.page_id || "page-1") !== state2.pageId) continue;
             try {
               const bj = JSON.parse(rev.blocks_json);
               for (const [act, arr] of [["\u6539", bj["\u6539"]], ["\u589E", bj["\u589E"]], ["\u5220", bj["\u5220"]]])
-                for (const x of arr || []) state.unreadBlockEvents.push({ seq: rev.seq, id: x.id, type: x.type, act, origin: rev.origin });
+                for (const x of arr || []) state2.unreadBlockEvents.push({ seq: rev.seq, id: x.id, type: x.type, act, origin: rev.origin });
             } catch (e) {
             }
           }
@@ -28900,7 +28900,7 @@ ${d.content || ""}` };
       } catch (e) {
       }
     }
-    if (scope2.current() && !activeProposal && (state.lastBlocks == null || state.workspaceRevision === rev0))
+    if (scope2.current() && !activeProposal && (state2.lastBlocks == null || state2.workspaceRevision === rev0))
       syncLastBlocks();
   }
   function agentReadSeqStore() {
@@ -28913,14 +28913,14 @@ ${d.content || ""}` };
     return {};
   }
   function loadAgentReadSeq() {
-    const seq = agentReadSeqStore()[state.noteUid + (state.pageId === "page-1" ? "" : ":" + state.pageId)];
-    state.agentReadSeq = Number.isFinite(seq) ? seq : null;
+    const seq = agentReadSeqStore()[state2.noteUid + (state2.pageId === "page-1" ? "" : ":" + state2.pageId)];
+    state2.agentReadSeq = Number.isFinite(seq) ? seq : null;
   }
   function saveAgentReadSeq(seq) {
-    state.agentReadSeq = seq;
+    state2.agentReadSeq = seq;
     try {
       const notes = agentReadSeqStore();
-      notes[state.noteUid + (state.pageId === "page-1" ? "" : ":" + state.pageId)] = seq;
+      notes[state2.noteUid + (state2.pageId === "page-1" ? "" : ":" + state2.pageId)] = seq;
       localStorage.setItem("alongside.readSeq", JSON.stringify({ schema: 2, notes }));
     } catch (e) {
     }
@@ -28934,17 +28934,17 @@ ${d.content || ""}` };
     return writeRevision({ origin: "user", summary: "\u624B\u52A8\u7F16\u8F91", noteUid: ctx.note_uid, pageId: ctx.page_id, contentMd: ctx.content_md, contentDocument: ctx.document, blocksSig: ctx.blocksSig, session: ctx.session });
   }
   function onPossibleUserEdit(snapshot2) {
-    if (!state.booted || state.toolExecuting || state.systemReplacing || activeProposal) return;
-    const current5 = snapshot2?.noteUid === state.noteUid && snapshot2?.pageId === state.pageId && snapshot2?.session === state.session && typeof snapshot2.md === "string" ? snapshot2 : null;
+    if (!state2.booted || state2.toolExecuting || state2.systemReplacing || activeProposal) return;
+    const current5 = snapshot2?.noteUid === state2.noteUid && snapshot2?.pageId === state2.pageId && snapshot2?.session === state2.session && typeof snapshot2.md === "string" ? snapshot2 : null;
     const content_md = current5 ? current5.md : getPM().docToMarkdown(getView());
-    if (userEditCtx && (userEditCtx.note_uid !== state.noteUid || userEditCtx.page_id !== state.pageId || userEditCtx.session !== state.session))
+    if (userEditCtx && (userEditCtx.note_uid !== state2.noteUid || userEditCtx.page_id !== state2.pageId || userEditCtx.session !== state2.session))
       flushPendingUserRevision();
     let sig = null;
     try {
       sig = blocksSignature();
     } catch (e) {
     }
-    userEditCtx = { note_uid: state.noteUid, page_id: state.pageId, session: state.session, content_md, document: current5 ? current5.document : workspaceDocument(), blocksSig: sig };
+    userEditCtx = { note_uid: state2.noteUid, page_id: state2.pageId, session: state2.session, content_md, document: current5 ? current5.document : workspaceDocument(), blocksSig: sig };
     clearTimeout(userEditTimer);
     userEditTimer = setTimeout(flushPendingUserRevision, 800);
   }
@@ -29051,8 +29051,8 @@ ${d.content || ""}` };
   function appendResumeSource(message, source2) {
     if (!source2 || !Number.isSafeInteger(source2.id) || !Number.isSafeInteger(source2.seq)) return;
     message.append(button2(t("\u67E5\u770B\u6765\u8DEF") + " #" + source2.seq, () => {
-      if (source2.uid !== state.noteUid) return showToast(t("\u8BF7\u5148\u56DE\u5230\u8FD9\u6B21\u4FEE\u6539\u6240\u5C5E\u7684\u7B14\u8BB0\u3002"));
-      openRevisionHistory(source2.pageId === state.pageId ? source2.blockId : null, source2);
+      if (source2.uid !== state2.noteUid) return showToast(t("\u8BF7\u5148\u56DE\u5230\u8FD9\u6B21\u4FEE\u6539\u6240\u5C5E\u7684\u7B14\u8BB0\u3002"));
+      openRevisionHistory(source2.pageId === state2.pageId ? source2.blockId : null, source2);
     }, "resume-source"));
   }
   function excerpt(row) {
@@ -29170,8 +29170,8 @@ ${d.content || ""}` };
             source2 = ref;
             for (const b of panel.querySelectorAll(".resume-choice")) b.setAttribute("aria-pressed", String(b === choose));
           }, "resume-choice");
-          const page2 = state.pageList.find((p) => p.page_id === (row.page_id || "page-1"));
-          const pageNumber = page2 && state.pageList.length > 1 ? " \xB7 p." + page2.position : "";
+          const page2 = state2.pageList.find((p) => p.page_id === (row.page_id || "page-1"));
+          const pageNumber = page2 && state2.pageList.length > 1 ? " \xB7 p." + page2.position : "";
           const preview = excerpt(row) || row.summary || t("\u4FEE\u6539\u4E86\u6B63\u6587");
           choose.title = preview;
           choose.append(el("small", "", "#" + row.seq + pageNumber + " \xB7 " + actor + " \xB7 " + (row.created_at || "").slice(0, 16)), el("span", "", preview));
@@ -29188,7 +29188,7 @@ ${d.content || ""}` };
         const ask = button2(t(label2), () => {
           if (!current5()) return close();
           if (panelBusy()) return showToast(t("\u8BF7\u7B49\u5F53\u524D\u64CD\u4F5C\u7ED3\u675F\u540E\u518D\u8BD5\u3002"));
-          if (bInput.value.trim() || state.selection || state.referenceQuote || hasPendingReferences())
+          if (bInput.value.trim() || state2.selection || state2.referenceQuote || hasPendingReferences())
             return showToast(t("\u8BF7\u5148\u5904\u7406\u8F93\u5165\u6846\u91CC\u7684\u6587\u5B57\u3001\u5F15\u7528\u6216\u9644\u4EF6\u3002"));
           if (entry?.earlier && paragraphText(getBN()?.getBlock(source2.blockId)) !== entry.liveText) {
             showToast(t("\u8FD9\u6BB5\u5DF2\u4FEE\u6539\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u8BA8\u8BBA\u7684\u8D77\u70B9\u3002"));
@@ -29210,7 +29210,7 @@ ${d.content || ""}` };
     }
     document.addEventListener("alongside:resume-revision", (e) => {
       const { source: source2 } = e.detail;
-      if (source2.uid !== state.noteUid || source2.blockId && source2.pageId !== state.pageId) return;
+      if (source2.uid !== state2.noteUid || source2.blockId && source2.pageId !== state2.pageId) return;
       document.dispatchEvent(new CustomEvent("alongside:close-materials"));
       setView("chat");
       open(e.detail);
@@ -29260,7 +29260,7 @@ ${d.content || ""}` };
   });
 
   // src/host/messages.js
-  function threadAdd(node, silent = false, turnId = state.activeTurn) {
+  function threadAdd(node, silent = false, turnId = state2.activeTurn) {
     if (turnId) node.dataset.turnId = turnId;
     const scroll = bThread.scrollTop;
     $("#bEmpty")?.remove();
@@ -29273,10 +29273,10 @@ ${d.content || ""}` };
     else followChat();
   }
   function chatMetadata(row, meta = {}, live = false) {
-    const page2 = meta?.page_id || (live ? state.pageId : null);
+    const page2 = meta?.page_id || (live ? state2.pageId : null);
     if (page2) {
       row.dataset.chatPage = page2;
-      const number = meta?.page_number || state.pageList.findIndex((p) => p.page_id === page2) + 1;
+      const number = meta?.page_number || state2.pageList.findIndex((p) => p.page_id === page2) + 1;
       if (number > 0) row.dataset.chatPageNumber = number;
     }
     if (meta?.kind) row.dataset.chatKind = meta.kind;
@@ -29308,17 +29308,17 @@ ${d.content || ""}` };
     button4.addEventListener("click", async () => {
       if (busy3 || added) return;
       if (!can("interact", {
-        generating: state.generating,
-        toolExecuting: state.toolExecuting,
-        systemReplacing: state.systemReplacing,
-        switchingWorkspace: state.switchingWorkspace,
-        restoringRevision: state.restoringRevision,
+        generating: state2.generating,
+        toolExecuting: state2.toolExecuting,
+        systemReplacing: state2.systemReplacing,
+        switchingWorkspace: state2.switchingWorkspace,
+        restoringRevision: state2.restoringRevision,
         activeProposal: !!activeProposal
       }).ok) {
         showToast(t("\u8BF7\u7B49\u56DE\u590D\u7ED3\u675F\uFF0C\u5E76\u5148\u5904\u7406\u6B63\u6587\u4E2D\u7684\u4FEE\u6539\u63D0\u6848\u3002"));
         return;
       }
-      if (!state.booted || !getBN()?.prepareNoteAppend) {
+      if (!state2.booted || !getBN()?.prepareNoteAppend) {
         showToast(t("\u7F16\u8F91\u5668\u5C1A\u672A\u5C31\u7EEA\uFF0C\u8BF7\u5237\u65B0\u9875\u9762\u540E\u91CD\u8BD5\u3002"));
         return;
       }
@@ -29332,11 +29332,11 @@ ${d.content || ""}` };
         if (!scope2.current() || !message.isConnected)
           throw new Error("\u7B14\u8BB0\u6216\u5BF9\u8BDD\u5DF2\u5207\u6362\uFF0C\u672C\u6B21\u672A\u52A0\u5165");
         if (!can("interact", {
-          generating: state.generating,
-          toolExecuting: state.toolExecuting,
-          systemReplacing: state.systemReplacing,
-          switchingWorkspace: state.switchingWorkspace,
-          restoringRevision: state.restoringRevision,
+          generating: state2.generating,
+          toolExecuting: state2.toolExecuting,
+          systemReplacing: state2.systemReplacing,
+          switchingWorkspace: state2.switchingWorkspace,
+          restoringRevision: state2.restoringRevision,
           activeProposal: !!activeProposal
         }).ok)
           throw new Error("\u5DE5\u4F5C\u533A\u6B63\u5728\u5904\u7406\u5176\u4ED6\u64CD\u4F5C\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5");
@@ -29353,11 +29353,11 @@ ${d.content || ""}` };
         setButton(t("\u5DF2\u52A0\u5165\uFF0C\u67E5\u770B\u539F\u6587"), "ph-check");
         button4.disabled = false;
         button4.addEventListener("click", () => {
-          if (state.noteUid !== added.uid) {
+          if (state2.noteUid !== added.uid) {
             showToast(t("\u5DF2\u52A0\u5165\u539F\u6765\u7684\u7B14\u8BB0\uFF0C\u8BF7\u5148\u6253\u5F00\u90A3\u7BC7\u7B14\u8BB0\u3002"));
             return;
           }
-          if (state.pageId !== added.pageId) {
+          if (state2.pageId !== added.pageId) {
             showToast(t("\u5DF2\u52A0\u5165\u8FD9\u7BC7\u7B14\u8BB0\u7684\u53E6\u4E00\u9875\uFF0C\u8BF7\u5148\u7FFB\u56DE\u90A3\u4E00\u9875\u3002"));
             return;
           }
@@ -29386,9 +29386,9 @@ ${d.content || ""}` };
     acts.appendChild(button4);
     message.insertBefore(acts, message.querySelector(".b-time"));
   }
-  function addAIMsg({ quote, body: body2, actions, skipLog, time, meta, silent = false, sourceId, turnId = state.activeTurn }) {
+  function addAIMsg({ quote, body: body2, actions, skipLog, time, meta, silent = false, sourceId, turnId = state2.activeTurn }) {
     body2 = import_alongside_history6.default.cleanAssistantTimeMetadata(body2);
-    const quotePage = meta?.page_id || state.pageId;
+    const quotePage = meta?.page_id || state2.pageId;
     if (quote) {
       const q = el("div", "b-quote", firstChars(quote, 46));
       q.title = t("\u70B9\u6309\u5B9A\u4F4D\u5230\u539F\u6587");
@@ -29398,7 +29398,7 @@ ${d.content || ""}` };
           openReference(source2.id, source2.chapter, source2.block).catch((e) => showToast(e.message));
           return;
         }
-        if (quotePage !== state.pageId) {
+        if (quotePage !== state2.pageId) {
           showToast(t("\u8FD9\u53E5\u8BDD\u6765\u81EA\u53E6\u4E00\u9875\uFF0C\u8BF7\u5148\u7FFB\u56DE\u90A3\u4E00\u9875\u3002"));
           return;
         }
@@ -29437,7 +29437,7 @@ ${d.content || ""}` };
     return m;
   }
   function addUserMsg(text2, quote, skipLog, meta = {}, turn = {}) {
-    const turnId = turn.turnId ?? state.activeTurn;
+    const turnId = turn.turnId ?? state2.activeTurn;
     const sentAt = meta.sent_at || (skipLog ? turn.time || null : (/* @__PURE__ */ new Date()).toISOString());
     if (quote) {
       const qr = el("div", "b-msg user b-quote");
@@ -29657,23 +29657,23 @@ ${d.content || ""}` };
   }
   function setSession(session) {
     if (!session) return;
-    state.session = session;
+    state2.session = session;
     localStorage.setItem("alongside.session", session);
   }
   function logExchange(role, payload = {}) {
     return queueMessage({
-      session: payload.session || state.session,
+      session: payload.session || state2.session,
       role,
       quote: payload.quote || null,
       text: role === "assistant" ? import_alongside_history7.default.cleanAssistantTimeMetadata(payload.text) : payload.text || "",
-      turn_id: payload.turn_id === void 0 ? state.activeTurn || null : payload.turn_id,
-      request_id: payload.request_id === void 0 ? state.activeRequest || null : payload.request_id,
+      turn_id: payload.turn_id === void 0 ? state2.activeTurn || null : payload.turn_id,
+      request_id: payload.request_id === void 0 ? state2.activeRequest || null : payload.request_id,
       tool_call_id: payload.tool_call_id || null,
       tool_name: payload.tool_name || null,
       tool_calls: payload.tool_calls || null,
       status: payload.status || null,
       /* 代际随消息落库（meta JSON，免表结构迁移）：组装上下文时据此识别旧文档状态的消息 */
-      meta: { ...payload.meta, sent_at: (/* @__PURE__ */ new Date()).toISOString(), sent_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, companion_name: companionName(), epoch: state.docEpoch || 0, ...state.pageList.length > 1 ? { page_id: state.pageId, page_number: state.pageList.findIndex((p) => p.page_id === state.pageId) + 1 } : {} }
+      meta: { ...payload.meta, sent_at: (/* @__PURE__ */ new Date()).toISOString(), sent_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, companion_name: companionName(), epoch: state2.docEpoch || 0, ...state2.pageList.length > 1 ? { page_id: state2.pageId, page_number: state2.pageList.findIndex((p) => p.page_id === state2.pageId) + 1 } : {} }
     });
   }
   function clearBubbleThread(hint) {
@@ -29697,14 +29697,14 @@ ${d.content || ""}` };
     resetChatTurns();
     resetChatScroll();
     hideRef();
-    state.activeThread = null;
+    state2.activeThread = null;
   }
   async function restoreHistory({ replace: replace2 = false } = {}) {
     refreshReferences().catch(() => {
     });
     const scope2 = workspaceScope.capture({ lane: "history" }), session = scope2.session, who = bridgeToken();
-    const generationSerial = state.generationSerial;
-    const current5 = () => scope2.current() && who === bridgeToken() && (!replace2 || !state.generating && generationSerial === state.generationSerial);
+    const generationSerial = state2.generationSerial;
+    const current5 = () => scope2.current() && who === bridgeToken() && (!replace2 || !state2.generating && generationSerial === state2.generationSerial);
     try {
       await flushMessages(session);
       const res = await apiFetch("/api/messages?display=1&limit=500&turns=20&session=" + encodeURIComponent(session));
@@ -29802,18 +29802,18 @@ ${d.content || ""}` };
 
   // src/host/turn-controls.js
   function rememberTurnEpoch(session, epoch) {
-    displayedScope = JSON.stringify([bridgeToken(), state.noteUid, session]);
+    displayedScope = JSON.stringify([bridgeToken(), state2.noteUid, session]);
     displayedEpoch = epoch;
   }
   async function changeTurn(turnId, version2, withdrawn) {
-    if (state.generating || state.toolExecuting || state.contextActionBusy || activeProposal) {
+    if (state2.generating || state2.toolExecuting || state2.contextActionBusy || activeProposal) {
       showToast("\u8BF7\u7B49\u56DE\u590D\u7ED3\u675F\uFF0C\u5E76\u5148\u5904\u7406\u6B63\u6587\u4FEE\u6539\u63D0\u6848\u3002");
       return;
     }
     const scope2 = workspaceScope.capture({ document: false }), who = bridgeToken();
     if (withdrawn && !await askConfirm("\u64A4\u56DE\u672C\u8F6E\u7528\u6237\u6D88\u606F\u3001\u52A9\u624B\u56DE\u590D\u548C\u5DE5\u5177\u8C03\u7528\uFF1F\u5B83\u4EEC\u5C06\u4E0D\u518D\u8FDB\u5165\u540E\u7EED\u4E0A\u4E0B\u6587\uFF0C\u53EF\u968F\u65F6\u6062\u590D\u3002\u5DF2\u7ECF\u4FEE\u6539\u7684\u7B14\u8BB0\u3001\u521B\u5EFA\u7684\u4EFB\u52A1\u548C\u5199\u5165\u7684\u957F\u671F\u8BB0\u5FC6\u4E0D\u4F1A\u64A4\u9500\u3002", "\u64A4\u56DE\u672C\u8F6E")) return;
-    if (!scope2.current() || who !== bridgeToken() || state.generating || state.toolExecuting || activeProposal) return;
-    state.contextActionBusy = true;
+    if (!scope2.current() || who !== bridgeToken() || state2.generating || state2.toolExecuting || activeProposal) return;
+    state2.contextActionBusy = true;
     try {
       await flushMessages(scope2.session);
       if (!scope2.current() || who !== bridgeToken()) throw Error("\u5BF9\u8BDD\u5DF2\u5207\u6362\uFF0C\u8BF7\u5728\u539F\u7B14\u8BB0\u64CD\u4F5C\u3002");
@@ -29836,7 +29836,7 @@ ${d.content || ""}` };
         }
       }
     } finally {
-      state.contextActionBusy = false;
+      state2.contextActionBusy = false;
     }
   }
   function addTurnControl(message, turnId, version2 = 0, withdrawn = false) {
@@ -29863,14 +29863,14 @@ ${d.content || ""}` };
   }
   function bindTurnControls() {
     const refresh3 = async () => {
-      if (refreshBusy || !state.booted || state.generating || state.toolExecuting || state.contextActionBusy || state.switchingWorkspace || !state.noteUid || !state.session || !bridgeToken()) return;
+      if (refreshBusy || !state2.booted || state2.generating || state2.toolExecuting || state2.contextActionBusy || state2.switchingWorkspace || !state2.noteUid || !state2.session || !bridgeToken()) return;
       const scope2 = workspaceScope.capture({ document: false }), who = bridgeToken(), key = JSON.stringify([who, scope2.noteUid, scope2.session]);
       refreshBusy = true;
       try {
         const r = await apiFetch("/api/context/epoch?" + new URLSearchParams({ note_uid: scope2.noteUid, session: scope2.session }), { quietAuth: true });
         if (!r.ok) return;
         const data = await r.json();
-        if (scope2.current() && who === bridgeToken() && !state.generating && !state.toolExecuting && !state.switchingWorkspace) {
+        if (scope2.current() && who === bridgeToken() && !state2.generating && !state2.toolExecuting && !state2.switchingWorkspace) {
           if (displayedScope !== key && data.epoch === 0) rememberTurnEpoch(scope2.session, 0);
           else if (displayedScope !== key || displayedEpoch !== data.epoch) await restoreHistory({ replace: true });
         }
@@ -30168,7 +30168,7 @@ ${d.content || ""}` };
     const v = (name50) => getComputedStyle(document.documentElement).getPropertyValue(name50).trim() || bodyStyle.getPropertyValue(name50).trim();
     const vars = ["--bg", "--paper", "--ink", "--ink-2", "--ink-3", "--line", "--accent", "--accent-soft", "--accent-line", "--font-sans", "--font", "--font-serif", "--font-mono"].map((n) => n + ":" + (bodyStyle.getPropertyValue(n).trim() || v(n))).join(";");
     const theme = document.body.dataset.theme || "auto";
-    const title = NOTE_NAME || getPM().getTitleText(getView()) || "\u5E76\u80A9\u7B14\u8BB0";
+    const title = state.bookTitle || NOTE_NAME || getPM().getTitleText(getView()) || "\u5E76\u80A9\u7B14\u8BB0";
     const css = `:root{${vars}}
       body{ background:var(--bg); color:var(--ink); font-family:var(--font-sans); margin:0; padding:48px 20px 80px; }
       main{ max-width:720px; margin:0 auto; line-height:1.82; font-size:15.5px; }
@@ -30397,15 +30397,15 @@ ${d.content || ""}` };
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "\u8BFB\u53D6\u9875\u9762\u5757\u7ED3\u6784\u5931\u8D25");
     if (!scope2.current()) throw new Error("\u5BFC\u51FA\u671F\u95F4\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002");
-    if (data.version !== state.noteVersion) throw new Error("\u5BFC\u51FA\u671F\u95F4\u6570\u636E\u5E93\u7248\u672C\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002");
+    if (data.version !== state2.noteVersion) throw new Error("\u5BFC\u51FA\u671F\u95F4\u6570\u636E\u5E93\u7248\u672C\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002");
     return data;
   }
   async function exportDocx() {
     if (!getPM() || !getPM().supports("docxExportBlocks"))
       throw new Error("\u7F16\u8F91\u5668\u5C1A\u672A\u5C31\u7EEA\u6216\u7248\u672C\u8FC7\u65E7\uFF0C\u8BF7\u5237\u65B0\u9875\u9762\u91CD\u8BD5");
-    const title = (getPM().getTitleText(getView()) || NOTE_NAME || "\u672A\u547D\u540D\u7B14\u8BB0").replace(/ · 草稿$/, "");
+    const title = (state2.bookTitle || getPM().getTitleText(getView()) || NOTE_NAME || "\u672A\u547D\u540D\u7B14\u8BB0").replace(/ · 草稿$/, "");
     let blob;
-    if (state.pageList && state.pageList.length > 1) {
+    if (state2.pageList && state2.pageList.length > 1) {
       const data = await fetchNoteBlocks();
       const pages = data.pages.map((p) => {
         let blocks = null;
@@ -30438,7 +30438,7 @@ ${d.content || ""}` };
   async function importDocx() {
     const serial3 = ++importSerial, scope2 = workspaceScope.capture({ revision: true });
     const verify = () => {
-      if (serial3 !== importSerial || !scope2.current() || state.generating) throw new Error("\u5BFC\u5165\u671F\u95F4\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\u6216\u6B63\u5728\u751F\u6210\uFF0C\u5DF2\u53D6\u6D88\u5BFC\u5165");
+      if (serial3 !== importSerial || !scope2.current() || state2.generating) throw new Error("\u5BFC\u5165\u671F\u95F4\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\u6216\u6B63\u5728\u751F\u6210\uFF0C\u5DF2\u53D6\u6D88\u5BFC\u5165");
     };
     if (!await askConfirm(t("\u5BFC\u5165 Word \u6587\u6863\u4F1A\u8986\u76D6\u5F53\u524D\u5DE5\u4F5C\u533A\u5185\u5BB9\uFF08\u4F1A\u5148\u5728\u672C\u6D4F\u89C8\u5668\u521B\u5EFA\u4E00\u4EFD\u672C\u5730\u5907\u4EFD\uFF09\uFF0C\u7EE7\u7EED\u5417\uFF1F"))) return;
     verify();
@@ -30538,15 +30538,15 @@ ${d.content || ""}` };
       showToast(t("\u6392\u7248\u7F8E\u5316\u9700\u8981\u63A5\u5165\u771F\u5B9E\u6A21\u578B\uFF08\u53F3\u4E0A\u89D2\u8BBE\u7F6E\uFF09"));
       return;
     }
-    if (state.generating) {
+    if (state2.generating) {
       showToast(t("\u5148\u7B49\u5F53\u524D\u56DE\u5E94\u7ED3\u675F"));
       return;
     }
     const prompt = "\u8BF7\u628A\u8FD9\u7BC7\u7B14\u8BB0\u91CD\u6392\u5F97\u66F4\u597D\u770B\uFF1A\u4E0D\u6539\u53D8\u539F\u610F\u3001\u4E0D\u589E\u5220\u89C2\u70B9\uFF1B\u62C6\u5F00\u8FC7\u957F\u7684\u6BB5\u843D\uFF1B\u4E09\u70B9\u4EE5\u4E0A\u5E76\u5217\u7684\u5185\u5BB9\u6574\u7406\u6210\u8868\u683C\u6216\u6E05\u5355\uFF1B\u7ED3\u8BBA\u3001\u63D0\u9192\u3001\u98CE\u9669\u653E\u8FDB [!tip]/[!warn] \u63D0\u793A\u5757\uFF1B\u7EDF\u4E00\u6807\u9898\u5C42\u7EA7\u4E0E\u5BC6\u5EA6\uFF1B\u9AD8\u4EAE\u6700\u591A\u4FDD\u7559\u4E00\u4E24\u5904\u6700\u5173\u952E\u7684\u3002\u5B8C\u6210\u540E\u7528\u4E00\u53E5\u8BDD\u8BF4\u8BF4\u4F60\u52A8\u4E86\u54EA\u91CC\u3002";
-    state.selection = null;
+    state2.selection = null;
     hideRef();
-    state.activeTurn = newId("turn");
-    state.activeRequest = newId("req");
+    state2.activeTurn = newId("turn");
+    state2.activeRequest = newId("req");
     try {
       beginGenerating();
       await acquireTaskForeground();
@@ -30559,8 +30559,8 @@ ${d.content || ""}` };
       else showToast("\u6392\u7248\u672A\u5B8C\u6210\uFF1A" + (err?.message || "\u8BF7\u91CD\u8BD5"));
     } finally {
       finishGenerating();
-      state.activeTurn = null;
-      state.activeRequest = null;
+      state2.activeTurn = null;
+      state2.activeRequest = null;
     }
   }
   function execFmt(cmd) {
@@ -30612,7 +30612,7 @@ ${d.content || ""}` };
   }
   function bindFormatting() {
     $("#undoEditBtn").addEventListener("click", () => {
-      if (state.generating || state.toolExecuting || state.systemReplacing || state.switchingWorkspace || state.restoringRevision || activeProposal || window.__alongsideEditGuard?.active) {
+      if (state2.generating || state2.toolExecuting || state2.systemReplacing || state2.switchingWorkspace || state2.restoringRevision || activeProposal || window.__alongsideEditGuard?.active) {
         showToast(t("\u8BF7\u5148\u7ED3\u675F\u5F53\u524D\u64CD\u4F5C\u6216\u5904\u7406\u4FEE\u6539\u63D0\u6848\uFF0C\u518D\u64A4\u9500\u4FEE\u6539"));
         return;
       }
@@ -30631,13 +30631,13 @@ ${d.content || ""}` };
       const newShelf = !!options.new_role;
       const title = await askInput(t(newShelf ? "\u65B0\u4E66\u67B6\u540D\u79F0\uFF08\u521B\u5EFA\u72EC\u7ACB\u966A\u4F34\u8005\uFF0C\u4E0D\u4F1A\u52A0\u5165\u5F53\u524D\u4E66\u67B6\uFF09" : "\u5F53\u524D\u4E66\u67B6\u7684\u65B0\u4E3B\u9898\u7B14\u8BB0\u6807\u9898"), { placeholder: t(newShelf ? "\u672A\u547D\u540D\u4E66\u67B6" : "\u672A\u547D\u540D\u7B14\u8BB0") });
       if (title === null) return;
-      const previousShelf = state.bookshelfUid;
+      const previousShelf = state2.bookshelfUid;
       const button4 = newShelf ? $("#bookshelfCreate") : $("#newNoteBtn");
       button4.disabled = true;
       try {
         const out = await toolNewNote(title.trim() || t(newShelf ? "\u672A\u547D\u540D\u4E66\u67B6" : "\u672A\u547D\u540D\u7B14\u8BB0"), options);
         showToast(out.split("\u3002")[0] + "\u3002");
-        if (newShelf && state.bookshelfUid !== previousShelf && out.includes("\u5DF2\u521B\u5EFA")) {
+        if (newShelf && state2.bookshelfUid !== previousShelf && out.includes("\u5DF2\u521B\u5EFA")) {
           closeBookshelf();
           showSettingsView("persona");
           $("#settings").classList.add("open");
@@ -31180,14 +31180,14 @@ ${d.content || ""}` };
     }
   }
   async function loadMemoryHistory() {
-    const rows = $("#memoryHistoryRows"), status = $("#memoryHistoryStatus"), previewBox = $("#memoryHistoryPreview"), noteUid = state.noteUid, token2 = bridgeToken();
+    const rows = $("#memoryHistoryRows"), status = $("#memoryHistoryStatus"), previewBox = $("#memoryHistoryPreview"), noteUid = state2.noteUid, token2 = bridgeToken();
     const seq = ++memoryHistoryLoading;
     rows.replaceChildren();
     previewBox.replaceChildren();
     status.textContent = t("\u8BFB\u53D6\u4E2D");
     try {
       const data = await listCompanionMemoryRevisions(20);
-      if (seq !== memoryHistoryLoading || noteUid !== state.noteUid || token2 !== bridgeToken()) return;
+      if (seq !== memoryHistoryLoading || noteUid !== state2.noteUid || token2 !== bridgeToken()) return;
       if (!data.revisions.length) {
         rows.append(el("p", "hint", t("\u8FD8\u6CA1\u6709\u8BB0\u5FC6\u4FEE\u8BA2\u3002\u4FDD\u5B58\u6216\u8BA9\u966A\u4F34\u8005\u66F4\u65B0\u540E\u4F1A\u5728\u8FD9\u91CC\u7559\u4E0B\u6765\u8DEF\u3002")));
         status.textContent = "";
@@ -31203,16 +31203,16 @@ ${d.content || ""}` };
         restore.type = "button";
         restore.disabled = revision.version === data.current_version;
         restore.addEventListener("click", async () => {
-          if (memorySaving || !memoryDraft || seq !== memoryHistoryLoading || noteUid !== state.noteUid || token2 !== bridgeToken()) return;
+          if (memorySaving || !memoryDraft || seq !== memoryHistoryLoading || noteUid !== state2.noteUid || token2 !== bridgeToken()) return;
           if (!await askConfirm(t("\u786E\u8BA4\u6062\u590D\u8BB0\u5FC6\u7248\u672C") + " " + revision.version + "\uFF1F" + t("\u5F53\u524D\u7F16\u8F91\u4E2D\u7684\u8BB0\u5FC6\u8349\u7A3F\u4F1A\u88AB\u66FF\u6362\uFF1B\u5386\u53F2\u4F1A\u4FDD\u7559\u3002"), t("\u6062\u590D"))) return;
-          if (memorySaving || seq !== memoryHistoryLoading || noteUid !== state.noteUid || token2 !== bridgeToken()) return;
-          const restoreToken = bridgeToken(), restoreShelf = state.bookshelfUid;
+          if (memorySaving || seq !== memoryHistoryLoading || noteUid !== state2.noteUid || token2 !== bridgeToken()) return;
+          const restoreToken = bridgeToken(), restoreShelf = state2.bookshelfUid;
           memorySaving = true;
           restore.disabled = true;
           status.textContent = t("\u6062\u590D\u4E2D");
           try {
             const restored = await restoreCompanionMemory(revision.version, memoryDraft);
-            if (restoreToken !== bridgeToken() || restoreShelf !== state.bookshelfUid) throw new Error("\u966A\u4F34\u8005\u5DF2\u5207\u6362\uFF0C\u6062\u590D\u7ED3\u679C\u5C5E\u4E8E\u539F\u966A\u4F34\u8005");
+            if (restoreToken !== bridgeToken() || restoreShelf !== state2.bookshelfUid) throw new Error("\u966A\u4F34\u8005\u5DF2\u5207\u6362\uFF0C\u6062\u590D\u7ED3\u679C\u5C5E\u4E8E\u539F\u966A\u4F34\u8005");
             memoryDraft = restored;
             $("#memoryEditor").value = restored.content;
             $("#memoryUsage").textContent = memoryUsageText(restored);
@@ -31233,7 +31233,7 @@ ${d.content || ""}` };
         select.append(heading2, meta, summary);
         select.setAttribute("aria-pressed", "false");
         select.addEventListener("click", () => {
-          if (seq !== memoryHistoryLoading || noteUid !== state.noteUid || token2 !== bridgeToken()) return;
+          if (seq !== memoryHistoryLoading || noteUid !== state2.noteUid || token2 !== bridgeToken()) return;
           rows.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", "false"));
           select.setAttribute("aria-pressed", "true");
           item.replaceChildren(el("strong", "", t("\u7248\u672C") + " " + revision.version), preview, restore);
@@ -31244,7 +31244,7 @@ ${d.content || ""}` };
       }
       status.textContent = "";
     } catch (e) {
-      if (seq === memoryHistoryLoading && noteUid === state.noteUid && token2 === bridgeToken()) {
+      if (seq === memoryHistoryLoading && noteUid === state2.noteUid && token2 === bridgeToken()) {
         status.textContent = t("\u8BFB\u53D6\u5931\u8D25");
         rows.append(el("p", "hint", t("\u8BB0\u5FC6\u5386\u53F2\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002")));
       }
@@ -31526,7 +31526,7 @@ ${d.content || ""}` };
           compactBudget: $("#cfgCompactBudget").value === "" ? void 0 : Number($("#cfgCompactBudget").value)
         });
         showSettingsView("home");
-        state.noModelTold = false;
+        state2.noModelTold = false;
         showToast(useRealAPI() ? t("\u5DF2\u63A5\u5165\u771F\u5B9E\u6A21\u578B") : t("\u5DF2\u4FDD\u5B58\u2014\u2014\u672A\u63A5\u5165\u6A21\u578B\u65F6\uFF0C\u5BF9\u8BDD\u4F1A\u63D0\u9192\u4F60"));
       } catch (e) {
         showToast(e.message);
@@ -31662,13 +31662,13 @@ ${d.content || ""}` };
     try {
       if (envelope) {
         if (local) setSession(local);
-        if (local) await apiFetch("/api/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "set", session: local, note_uid: state.noteUid }) });
+        if (local) await apiFetch("/api/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "set", session: local, note_uid: state2.noteUid }) });
         return;
       }
       if (legacyHtml) {
-        state.noteUid = state.noteUid || createNoteUid();
+        state2.noteUid = state2.noteUid || createNoteUid();
         const fallback = "s-local-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
-        const r = await apiFetch("/api/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "new", note_uid: state.noteUid }) });
+        const r = await apiFetch("/api/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "new", note_uid: state2.noteUid }) });
         const data2 = r.ok ? await r.json() : {};
         setSession(data2.session || fallback);
         return;
@@ -31676,11 +31676,11 @@ ${d.content || ""}` };
       const res = await apiFetch("/api/session");
       const data = res.ok ? await res.json() : {};
       if (data.session) setSession(data.session);
-      if (data.note_uid) state.noteUid = data.note_uid;
+      if (data.note_uid) state2.noteUid = data.note_uid;
       else if (!data.session && local) {
         setSession(local);
-        state.noteUid = state.noteUid || createNoteUid();
-        await apiFetch("/api/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "set", session: local, note_uid: state.noteUid }) });
+        state2.noteUid = state2.noteUid || createNoteUid();
+        await apiFetch("/api/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "set", session: local, note_uid: state2.noteUid }) });
       }
     } catch (e) {
       if (legacyHtml) setSession("s-local-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8));
@@ -31701,7 +31701,7 @@ ${d.content || ""}` };
         const res = await apiFetch("/api/notes/get", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(noteUid ? { note_uid: noteUid, ...pageId ? { page_id: pageId } : {} } : { session: state.session })
+          body: JSON.stringify(noteUid ? { note_uid: noteUid, ...pageId ? { page_id: pageId } : {} } : { session: state2.session })
         });
         if (!res.ok) {
           const out = await res.json().catch(() => ({}));
@@ -31713,12 +31713,12 @@ ${d.content || ""}` };
         try {
           dbDocument = noteDocument(note);
         } catch (e) {
-          state.persistenceBlocked = "\u6570\u636E\u5E93\u6587\u6863\u683C\u5F0F\u65E0\u6CD5\u8BFB\u53D6\uFF0C\u8BF7\u66F4\u65B0\u7F16\u8F91\u5668\u540E\u91CD\u65B0\u6253\u5F00\uFF0C\u672A\u8986\u76D6\u539F\u6570\u636E\u3002";
+          state2.persistenceBlocked = "\u6570\u636E\u5E93\u6587\u6863\u683C\u5F0F\u65E0\u6CD5\u8BFB\u53D6\uFF0C\u8BF7\u66F4\u65B0\u7F16\u8F91\u5668\u540E\u91CD\u65B0\u6253\u5F00\uFF0C\u672A\u8986\u76D6\u539F\u6570\u636E\u3002";
           throw e;
         }
-        state.noteUid = note.note_uid;
-        state.noteId = note.id;
-        state.noteVersion = note.version || 1;
+        state2.noteUid = note.note_uid;
+        state2.noteId = note.id;
+        state2.noteVersion = note.version || 1;
         acceptPageIdentity(note);
         setSession(note.session);
         const localHtml = envelope?.html ?? localStorage.getItem("alongside.note");
@@ -31733,15 +31733,15 @@ ${d.content || ""}` };
         const serverDirty = canCompare && dbMd.trim() !== baseMd.trim();
         const differ = envelope?.document && dbDocument ? !AlongsideCore.equal(AlongsideCore.document(envelope.document), dbDocument) : localMd != null ? localMd.trim() !== dbMd.trim() : norm(localHtml) !== norm(dbHtml);
         const proposals = await fetchNoteProposals(note.note_uid);
-        if (state.noteUid !== note.note_uid || state.pageId !== note.page_id) return { ok: false, status: 0, error: "workspace-changed" };
-        const pending7 = proposals.some((p) => p.page_id === state.pageId);
+        if (state2.noteUid !== note.note_uid || state2.pageId !== note.page_id) return { ok: false, status: 0, error: "workspace-changed" };
+        const pending7 = proposals.some((p) => p.page_id === state2.pageId);
         if (!fresh && !envelope?.proposalPreview && !pending7 && localHtml && dbHtml && differ) {
           if (canReconcileMarkdown && !localDirty) {
             dlogErr("restore", "\u670D\u52A1\u7AEF\u7248\u672C\u66F4\u65B0\uFF0C\u672C\u5730\u65E0\u672A\u4FDD\u5B58\u4FEE\u6539\uFF0C\u76F4\u63A5\u91C7\u7528\u5E93\u5185\u7248\u672C\uFF1A" + note.title);
           } else if (canReconcileMarkdown && localDirty && !serverDirty) {
-            state.syncedMd = baseMd;
-            state.syncedVersion = note.version || 1;
-            persistCurrentWorkspace(workspaceHTML());
+            state2.syncedMd = baseMd;
+            state2.syncedVersion = note.version || 1;
+            persistCurrentWorkspace(workspaceHTML(), localMd, envelope?.document);
             setSavePhase("local");
             updateWatch();
             saveAll();
@@ -31749,33 +31749,33 @@ ${d.content || ""}` };
             return { ok: true, note };
           } else {
             const remoteTitle = note.note_title || note.title;
-            dlogErr("restore", "\u5E93\u5185\u7B14\u8BB0\u4E0E\u672C\u5730\u8349\u7A3F\u4E0D\u4E00\u81F4\uFF0C\u7B49\u5F85\u7528\u6237\u9009\u62E9\uFF1A\u5E93=" + remoteTitle + " \u672C\u5730=" + (state.bookTitle || NOTE_NAME));
-            state._conflictPending = { noteTitle: remoteTitle, updatedAt: note.updated_at || "?", dbHtml, dbDocument, scope: workspaceScope.capture() };
-            state.workspaceConflict = true;
+            dlogErr("restore", "\u5E93\u5185\u7B14\u8BB0\u4E0E\u672C\u5730\u8349\u7A3F\u4E0D\u4E00\u81F4\uFF0C\u7B49\u5F85\u7528\u6237\u9009\u62E9\uFF1A\u5E93=" + remoteTitle + " \u672C\u5730=" + (state2.bookTitle || NOTE_NAME));
+            state2._conflictPending = { noteTitle: remoteTitle, updatedAt: note.updated_at || "?", dbHtml, dbMd, dbVersion: note.version || 1, dbDocument, scope: workspaceScope.capture() };
+            state2.workspaceConflict = true;
             setSavePhase("conflict", t("\u672C\u5730\u8349\u7A3F\u4E0E\u6570\u636E\u5E93\u4E0D\u540C\uFF0C\u8BF7\u5728\u5BF9\u8BDD\u4E2D\u9009\u62E9\u8981\u4FDD\u7559\u7684\u7248\u672C\u3002"));
             setTimeout(() => {
-              if (!state._conflictPending) return;
+              if (!state2._conflictPending) return;
               showWorkspaceConflict();
             }, 1500);
             return { ok: false, status: 0, error: "conflict-pending" };
           }
         }
         await setEditorHTML2(dbHtml || mdToNoteHTMLSafe(note.content_md || ""), "\u6062\u590D\u4F1A\u8BDD\u5DE5\u4F5C\u533A", dbDocument);
-        state.syncedMd = dbMd;
-        state.syncedVersion = note.version || 1;
-        persistCurrentWorkspace(workspaceHTML());
+        state2.syncedMd = dbMd;
+        state2.syncedVersion = note.version || 1;
+        persistCurrentWorkspace(workspaceHTML(), dbMd, dbDocument);
         setSavePhase("synced");
         updateWatch();
         return { ok: true, note };
       } catch (e) {
         if (scope2.current()) {
-          state.persistenceBlocked = "\u6570\u636E\u5E93\u6216\u63D0\u6848\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u540E\u4FDD\u5B58\u3002";
+          state2.persistenceBlocked = "\u6570\u636E\u5E93\u6216\u63D0\u6848\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u540E\u4FDD\u5B58\u3002";
           setSavePhase("error", t("\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u6570\u636E\u5E93\uFF1A") + e.message);
         }
         return { ok: false, status: 0, error: e.message };
       }
     };
-    const first = await applyNote(state.noteUid, envelope?.noteUid === state.noteUid ? envelope.pageId || "page-1" : void 0);
+    const first = await applyNote(state2.noteUid, envelope?.noteUid === state2.noteUid ? envelope.pageId || "page-1" : void 0);
     if (first.ok) {
       if (envelope) await pointServerAt(first.note);
       return true;
@@ -31792,7 +31792,7 @@ ${d.content || ""}` };
         } catch (e) {
         }
       } else {
-        healed = await applyNote(state.noteUid, void 0, { fresh: true });
+        healed = await applyNote(state2.noteUid, void 0, { fresh: true });
       }
       if (healed && healed.ok) {
         clearCurrentNoteEnvelope();
@@ -31805,8 +31805,8 @@ ${d.content || ""}` };
     return false;
   }
   function showWorkspaceConflict() {
-    const c = state._conflictPending;
-    state._conflictPending = null;
+    const c = state2._conflictPending;
+    state2._conflictPending = null;
     if (!c || !c.scope.current()) return;
     let resolved = false;
     const valid = () => {
@@ -31820,7 +31820,7 @@ ${d.content || ""}` };
         { label: "\u4FDD\u7559\u672C\u5730\u8349\u7A3F", onClick: () => {
           if (!valid()) return;
           resolved = true;
-          state.workspaceConflict = false;
+          state2.workspaceConflict = false;
           setSavePhase("local");
           saveAll();
           addAIMsg({ body: "\u7EE7\u7EED\u7528\u672C\u5730\u8349\u7A3F\uFF0C\u5C06\u540C\u6B65\u5230\u6570\u636E\u5E93\u3002" });
@@ -31832,8 +31832,10 @@ ${d.content || ""}` };
             return;
           }
           resolved = true;
-          state.workspaceConflict = false;
-          persistCurrentWorkspace();
+          state2.workspaceConflict = false;
+          state2.syncedMd = c.dbMd;
+          state2.syncedVersion = c.dbVersion;
+          persistCurrentWorkspace(workspaceHTML(), c.dbMd, c.dbDocument);
           setSavePhase("synced");
           updateWatch();
           addAIMsg({ body: "\u5DF2\u5207\u6362\u5230\u6570\u636E\u5E93\u7248\u672C\u3002" });
@@ -31869,11 +31871,11 @@ ${d.content || ""}` };
     await restoreWorkspaceForSession();
     loadIdentity().catch(() => {
     });
-    readNoteAgreement(state.noteUid);
-    state.collapsed = !!loadBubblePos().collapsed;
+    readNoteAgreement(state2.noteUid);
+    state2.collapsed = !!loadBubblePos().collapsed;
     placeBubbleDefault();
     updateWatch();
-    if (state.collapsed) {
+    if (state2.collapsed) {
       bubble.style.display = "none";
       orb.style.display = "grid";
       parkOrb();
@@ -31904,22 +31906,22 @@ ${d.content || ""}` };
               document: editorDocumentSeed,
               onReplaced: (replacedHtml) => {
                 setEditorSeed(replacedHtml ?? workspaceHTML());
-                state.workspaceRevision++;
+                state2.workspaceRevision++;
                 if (!activeProposal) syncLastBlocks();
                 updateWatch();
                 window.dispatchEvent(new Event("alongside:ready"));
               },
               onTransaction: (tr) => {
                 if (tr.docChanged) {
-                  state.workspaceRevision++;
+                  state2.workspaceRevision++;
                   {
                     const g = {
                       remote: !!tr.getMeta("alongside-remote"),
-                      toolExecuting: state.toolExecuting,
-                      systemReplacing: state.systemReplacing,
-                      generating: state.generating,
-                      hasGenerationAbort: !!state.generationAbort,
-                      generationAbortAborted: !!(state.generationAbort && state.generationAbort.signal.aborted),
+                      toolExecuting: state2.toolExecuting,
+                      systemReplacing: state2.systemReplacing,
+                      generating: state2.generating,
+                      hasGenerationAbort: !!state2.generationAbort,
+                      generationAbortAborted: !!(state2.generationAbort && state2.generationAbort.signal.aborted),
                       workspaceLocked: !!getPM()?.isWorkspaceLocked?.()
                     };
                     if (!(g.remote || g.toolExecuting || g.systemReplacing || !g.generating || !g.hasGenerationAbort || g.generationAbortAborted || g.workspaceLocked)) {
@@ -31929,7 +31931,7 @@ ${d.content || ""}` };
                   }
                   getPM().ensurePMBlockIds(getView());
                   let editSnapshot;
-                  if (!state.switchingWorkspace) {
+                  if (!state2.switchingWorkspace) {
                     updateWatch();
                     editSnapshot = saveAll();
                   }
@@ -31941,7 +31943,7 @@ ${d.content || ""}` };
             }
           ));
           settle().then((ok) => {
-            if (ok && !activeProposal && state.lastBlocks == null) syncLastBlocks();
+            if (ok && !activeProposal && state2.lastBlocks == null) syncLastBlocks();
           }).catch(() => {
           });
           getPM().ensurePMBlockIds(getView());
@@ -31959,7 +31961,7 @@ ${d.content || ""}` };
           try {
             await hydrateCurrentProposal();
           } catch (e) {
-            state.persistenceBlocked = "\u5F85\u5BA1\u9605\u8349\u7A3F\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u540E\u4FDD\u5B58\u3002";
+            state2.persistenceBlocked = "\u5F85\u5BA1\u9605\u8349\u7A3F\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u540E\u4FDD\u5B58\u3002";
             setSavePhase("error", e.message);
             showToast("\u5F85\u5BA1\u9605\u8349\u7A3F\u8F7D\u5165\u5931\u8D25\uFF1A" + e.message);
           }
@@ -31978,26 +31980,26 @@ ${d.content || ""}` };
       document.head.appendChild(script);
     }
     await restoreHistory();
-    state.booted = true;
+    state2.booted = true;
     window.dispatchEvent(new Event("alongside:ready"));
     loadAgentReadSeq();
     refreshRevisionSeq();
-    if (state._conflictPending) {
+    if (state2._conflictPending) {
       showWorkspaceConflict();
     }
     fitPlaceholderHeight();
   }
   window.addEventListener("alongside:session-switched", async (event2) => {
     const session = event2.detail?.session;
-    if (!session || session === state.session || state.switchingWorkspace) return;
+    if (!session || session === state2.session || state2.switchingWorkspace) return;
     try {
-      const res = await apiFetch("/api/notes/get", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ note_uid: state.noteUid }) });
+      const res = await apiFetch("/api/notes/get", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ note_uid: state2.noteUid }) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.note?.session !== session) return;
-      state.workspaceGeneration++;
+      state2.workspaceGeneration++;
       setSession(session);
-      state.noteId = data.note.id;
-      state.noteVersion = data.note.version;
+      state2.noteId = data.note.id;
+      state2.noteVersion = data.note.version;
       acceptPageIdentity(data.note);
       persistCurrentWorkspace();
       await restoreHistory({ replace: true });
@@ -32063,7 +32065,7 @@ ${d.content || ""}` };
     const count = f.querySelectorAll('input[name="reference"]:checked').length, wake = f.elements.execution_mode.value === "wake";
     summary.textContent = [t(wake ? "\u5524\u9192\u672C\u7BC7\u966A\u4F34\u8005" : "\u72EC\u7ACB\u540E\u53F0\u6267\u884C\u8005"), t("\u53EF\u8BFB\u53D6\u672C\u7BC7\u7B14\u8BB0"), wake ? t("\u53EF\u6309\u9700\u8BFB\u53D6\u672C\u4E66\u67B6\u5DF2\u5171\u4EAB\u8D44\u6599") : t("\u4EC5\u4F7F\u7528\u6240\u9009\u8D44\u6599") + " \xB7 " + count + "/8", t(f.elements.web.checked ? "\u5141\u8BB8\u8BBF\u95EE\u516C\u5F00\u7F51\u9875" : "\u4E0D\u8BBF\u95EE\u516C\u5F00\u7F51\u9875"), !wake && f.elements.notify.checked ? t("\u5B8C\u6210\u540E\u5524\u9192") : t("\u6210\u679C\u7559\u5728\u8D44\u6599\u533A")].join(" \xB7 ");
   }
-  var identity2 = () => bridgeToken() + ":" + state.noteUid;
+  var identity2 = () => bridgeToken() + ":" + state2.noteUid;
   function timing() {
     const f = $("#taskForm"), when = f.elements.when.value, repeat = ["daily", "weekly"].includes(when);
     $("#taskTimeLabel").hidden = when !== "schedule";
@@ -32084,7 +32086,7 @@ ${d.content || ""}` };
   }
   async function openTaskForm({ edit = null, parent = null, scheduled = null, materials: materials3, show, request: request7, refresh: refresh3 }) {
     if (!bridgeAvailable()) throw new Error("\u540E\u53F0\u4EFB\u52A1\u9700\u8981\u8FD0\u884C\u4E2D\u7684\u6865\u63A5\u670D\u52A1\u3002");
-    if (!state.booted || state.switchingWorkspace) throw new Error("\u8BF7\u7B49\u7B14\u8BB0\u52A0\u8F7D\u5B8C\u6210\u3002");
+    if (!state2.booted || state2.switchingWorkspace) throw new Error("\u8BF7\u7B49\u7B14\u8BB0\u52A0\u8F7D\u5B8C\u6210\u3002");
     const n = ++serial2, scope2 = workspaceScope.capture({ document: false }), who = identity2();
     const valid = () => n === serial2 && scope2.current() && who === identity2();
     const saved = await toolSaveNote(null, true);
@@ -32479,7 +32481,7 @@ ${d.content || ""}` };
   var pending6 = (s) => ["queued", "scheduled", "running", "retrying", "awaiting_confirmation", "paused"].includes(s);
   var toneOf = (s) => ({ running: "running", completed: "done", queued: "running", scheduled: "running", retrying: "warn", awaiting_confirmation: "warn", paused: "warn", failed: "error", interrupted: "warn", cancelled: "error", missed: "warn" })[s] || "";
   var date = (t2) => t2 ? new Date(t2).toLocaleString(void 0, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
-  var identity3 = () => bridgeToken() + ":" + state.noteUid;
+  var identity3 = () => bridgeToken() + ":" + state2.noteUid;
   var button3 = (text2, fn, cls = "") => {
     const b = el("button", cls, text2);
     b.type = "button";
@@ -32501,7 +32503,7 @@ ${d.content || ""}` };
     panel.hidden = !open;
     reopen.hidden = open;
     document.body.classList.toggle("materials-open", open);
-    if (changed && state.booted) avoidMaterials(open, persist);
+    if (changed && state2.booted) avoidMaterials(open, persist);
     relayoutPaper();
     $("#referencesBtn").setAttribute("aria-expanded", String(open));
     reopen.setAttribute("aria-expanded", String(open));
@@ -32760,10 +32762,10 @@ ${d.content || ""}` };
     $("#agreementTaskCount").textContent = tasks.filter((t2) => !t2.archived).length + " \u4E2A\u4EFB\u52A1 \u2192";
   }
   async function refresh() {
-    if (!state.booted || state.switchingWorkspace || !bridgeAvailable()) return;
+    if (!state2.booted || state2.switchingWorkspace || !bridgeAvailable()) return;
     scopeChanged();
     if (refreshing) return;
-    if (state.noteId == null) {
+    if (state2.noteId == null) {
       tasks = [];
       runs = [];
       renderTasks();
@@ -33513,10 +33515,10 @@ ${d.content || ""}` };
     bar.hidden = false;
     const step = practiceSteps[guide.step] || practiceSteps[0];
     $("#practiceTitle").textContent = t(guide.step + 1 + "/4 \xB7 " + step.title);
-    $("#practiceText").textContent = state.noteUid === guide.practice_uid ? t(step.text) : t("\u4F60\u6B63\u5728\u5199\u53E6\u4E00\u7BC7\u7B14\u8BB0\u3002\u7EC3\u4E60\u5DF2\u6682\u505C\uFF0C\u4E0D\u4F1A\u5F71\u54CD\u8FD9\u7BC7\u7684\u5185\u5BB9\u3002");
-    $("#practiceReturn").hidden = state.noteUid === guide.practice_uid;
-    $("#practiceNext").hidden = state.noteUid !== guide.practice_uid || guide.step === 3;
-    $("#practiceAction").hidden = state.noteUid !== guide.practice_uid || !step.action;
+    $("#practiceText").textContent = state2.noteUid === guide.practice_uid ? t(step.text) : t("\u4F60\u6B63\u5728\u5199\u53E6\u4E00\u7BC7\u7B14\u8BB0\u3002\u7EC3\u4E60\u5DF2\u6682\u505C\uFF0C\u4E0D\u4F1A\u5F71\u54CD\u8FD9\u7BC7\u7684\u5185\u5BB9\u3002");
+    $("#practiceReturn").hidden = state2.noteUid === guide.practice_uid;
+    $("#practiceNext").hidden = state2.noteUid !== guide.practice_uid || guide.step === 3;
+    $("#practiceAction").hidden = state2.noteUid !== guide.practice_uid || !step.action;
     if (step.action) $("#practiceAction").textContent = t(step.label);
   }
   async function practice() {
@@ -33524,7 +33526,7 @@ ${d.content || ""}` };
     busy2 = true;
     try {
       guide = await request6();
-      if (!getBN()?.ready() || !state.booted) throw Error("\u7F16\u8F91\u5668\u8FD8\u5728\u51C6\u5907\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5");
+      if (!getBN()?.ready() || !state2.booted) throw Error("\u7F16\u8F91\u5668\u8FD8\u5728\u51C6\u5907\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5");
       if (guide.practice_uid && guide.step < 4) {
         const r = await apiFetch("/api/notes/get", { method: "POST", body: JSON.stringify({ note_uid: guide.practice_uid }) });
         if (r.ok) {
@@ -33537,7 +33539,7 @@ ${d.content || ""}` };
       }
       const result = await toolNewNote("\u6211\u7684\u7B2C\u4E00\u7BC7 \xB7 \u7EC3\u4E60");
       if (!result.startsWith("\u65B0\u7B14\u8BB0\u300A")) throw Error(result);
-      const practiceUid = state.noteUid;
+      const practiceUid = state2.noteUid;
       try {
         await save({ welcomed: true, practice_uid: practiceUid, step: 0 });
       } catch {
@@ -33546,7 +33548,7 @@ ${d.content || ""}` };
       }
       closeDialogs();
       renderStep();
-      if (state.noteUid === practiceUid) getPM()?.pmFocusTrailing?.();
+      if (state2.noteUid === practiceUid) getPM()?.pmFocusTrailing?.();
     } catch (e) {
       showToast(e.message);
     } finally {
@@ -33568,7 +33570,7 @@ ${d.content || ""}` };
       return;
     }
     if (name50 === "chat") {
-      if (state.collapsed) $("#orb").click();
+      if (state2.collapsed) $("#orb").click();
       $("#bInput").focus();
       return;
     }
@@ -33576,13 +33578,13 @@ ${d.content || ""}` };
     $("#" + ids[name50])?.click();
   }
   async function initialize() {
-    if (ready3 || !state.booted || !getBN()?.ready()) return;
+    if (ready3 || !state2.booted || !getBN()?.ready()) return;
     ready3 = true;
     try {
       guide = await request6().catch(() => initialRequest);
       if (!guide) throw Error("\u5F15\u5BFC\u72B6\u6001\u4E0D\u53EF\u8BFB");
       $("#adminSettings").hidden = !guide.admin;
-      if (!guide.welcomed && !guide.hasNotes && !hadDraft && !state.workspaceConflict && !$("#tokModal")) openWelcome();
+      if (!guide.welcomed && !guide.hasNotes && !hadDraft && !state2.workspaceConflict && !$("#tokModal")) openWelcome();
       renderStep();
     } catch {
       ready3 = false;
@@ -33662,7 +33664,7 @@ ${d.content || ""}` };
       }
     };
     $("#practiceNext").onclick = async () => {
-      if (busy2 || state.noteUid !== guide?.practice_uid) return;
+      if (busy2 || state2.noteUid !== guide?.practice_uid) return;
       busy2 = true;
       try {
         await save({ step: guide.step + 1 });
@@ -33682,7 +33684,7 @@ ${d.content || ""}` };
       busy2 = true;
       try {
         const r = await toolLoadNote(guide.practice_uid);
-        if (state.noteUid !== guide.practice_uid) showToast(r);
+        if (state2.noteUid !== guide.practice_uid) showToast(r);
         renderStep();
       } finally {
         busy2 = false;

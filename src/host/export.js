@@ -140,7 +140,7 @@ function buildPrettyExportHTML(){
     const vars = ["--bg","--paper","--ink","--ink-2","--ink-3","--line","--accent","--accent-soft","--accent-line","--font-sans","--font","--font-serif","--font-mono"]
       .map(n => n + ":" + (bodyStyle.getPropertyValue(n).trim() || v(n))).join(";");
     const theme = document.body.dataset.theme || "auto";
-    const title = NOTE_NAME || editorAdapter.getPM().getTitleText(editorAdapter.getView()) || "并肩笔记";
+    const title = state.bookTitle || NOTE_NAME || editorAdapter.getPM().getTitleText(editorAdapter.getView()) || "并肩笔记";
     const css = `:root{${vars}}
       body{ background:var(--bg); color:var(--ink); font-family:var(--font-sans); margin:0; padding:48px 20px 80px; }
       main{ max-width:720px; margin:0 auto; line-height:1.82; font-size:15.5px; }

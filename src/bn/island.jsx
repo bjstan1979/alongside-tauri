@@ -632,16 +632,32 @@ const api = {
            存成 \|，导出再无条件转义就会层层叠加（实测每次往返反斜杠翻倍，表格内容
            逐轮损坏）。最后一步把所有「反斜杠组 + |」折叠成单层 \|：无论输入来自
            BN 内部（已转义）还是 API content_json（未转义），输出都收敛到同一形态。 */
+        const st = it.styles || {};
+        if(st.code){
+          const codeText = it.text
+            .replace(/\r?\n/g, "<br>")
+            .replace(/\|/g, "\\|")
+            .replace(/\\+\|/g, "\\|");
+          let fenceLen = 1;
+          for(const m of codeText.matchAll(/`+/g)){
+            if(m[0].length >= fenceLen) fenceLen = m[0].length + 1;
+          }
+          const fence = "`".repeat(fenceLen);
+          const pad = (codeText.startsWith("`") || codeText.endsWith("`")) ? " " : "";
+          let t = fence + pad + codeText + pad + fence;
+          if(st.backgroundColor) t = "==" + t + "=={" + st.backgroundColor + "}";
+          if(st.bold) t = "**" + t + "**";
+          if(st.italic) t = "*" + t + "*";
+          return t;
+        }
         let t = it.text
-          .replace(/\\/g, "\\\\")
-          .replace(/\|/g, "\\|")
           .replace(/\r?\n/g, "<br>")
           .replace(/[\\*`_=~\[\]]/g, "\\$&")
-          /* 必须放在最后：上面每一步都会再引入反斜杠（含最后的字符类转义） */
+          .replace(/\|/g, "\\|")
+          /* 必须放在最后：无论输入来自 BN 内部（已转义 \|）还是 API content_json（未转义 |），
+             折叠所有「反斜杠组 + |」为单层 \| 避免往返翻倍 */
           .replace(/\\+\|/g, "\\|");
-        const st = it.styles || {};
         if(st.backgroundColor) t = "==" + t + "=={" + st.backgroundColor + "}";
-        if(st.code) t = "`" + t + "`";
         if(st.bold) t = "**" + t + "**";
         if(st.italic) t = "*" + t + "*";
         return t;
@@ -665,7 +681,7 @@ const api = {
       try{ parts.push(unescapeWikiLinks(fn.call(editor, buf).trim())); }
       catch(e){
         // Never report a complete export after silently dropping a batch.
-        parts.push(buf.map(plain).filter(Boolean).join("\n\n"));
+        parts.push(buf.map(b => plain(b.content)).filter(Boolean).join("\n\n"));
       }
       buf = [];
     };
@@ -1677,6 +1693,7 @@ function EditorIsland({ shell }){
   useEffect(() => {
     const tablePaste = (ev) => {
       try {
+        if (!editor.isEditable || ctx.locked) return;                   /* 只读/生成锁定期间禁止劫持粘贴 */
         const dt = ev.clipboardData;
         if (!dt || dt.types.includes("Files") || dt.types.includes("blocknote/html") || dt.types.includes("vscode-editor-data")) return;
         if (!dt.types.includes("text/html") && !dt.types.includes("text/plain")) return;
@@ -1684,10 +1701,10 @@ function EditorIsland({ shell }){
         const anchorEl = sel && sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement);
         if (!anchorEl || !editor.domElement || !editor.domElement.contains(anchorEl)) return;
         if (!sel.isCollapsed) return;                                  /* 带选区替换的粘贴交还原生 */
-        if (anchorEl.closest("table")) return;                          /* 光标已在表格内 */
+        if (anchorEl.closest("table, textarea, input")) return;         /* 光标已在表格或源码输入框内 */
         const cur = editor.getTextCursorPosition().block;
         if (!cur) return;                                               /* OCR#34：光标块缺失时不许劫持粘贴 */
-        if (cur.type === "codeBlock") return;                           /* 代码块内保持原样 */
+        if (cur.type === "codeBlock" || cur.type === "diagram" || cur.type === "mindmap") return; /* 代码/图表/导图块保持原样 */
         let rows = null;
         const html = dt.types.includes("text/html") ? dt.getData("text/html") : "";
         if (html && /<table[\s>]/i.test(html)) {
@@ -1700,7 +1717,9 @@ function EditorIsland({ shell }){
           const text = dt.types.includes("text/plain") ? dt.getData("text/plain") : "";
           rows = rowsFromTsv(text) || rowsFromMarkdownTable(text);
         }
-        const empty = (!Array.isArray(cur.content) || cur.content.every(c => !(c.text || "").length)) && (!cur.children || !cur.children.length);
+        const empty = cur.type === "paragraph"
+          && (!Array.isArray(cur.content) || cur.content.length === 0 || cur.content.every(c => c.type === "text" && !(c.text || "").length))
+          && (!cur.children || !cur.children.length);
         if (rows && rows.length && rows[0].length) {
           /* OCR#34：纯构造全部完成后再 preventDefault——构造失败仍走原生粘贴 */
           const rowsData = rows.map(r => ({ cells: r.map(cell => [{ type: "text", text: cell, styles: {} }]) }));

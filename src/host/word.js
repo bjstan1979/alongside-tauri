@@ -78,7 +78,7 @@ async function fetchNoteBlocks(){
 async function exportDocx(){
   if(!editorAdapter.getPM() || !editorAdapter.getPM().supports('docxExportBlocks'))
     throw new Error('编辑器尚未就绪或版本过旧，请刷新页面重试');
-  const title = (editorAdapter.getPM().getTitleText(editorAdapter.getView()) || NOTE_NAME || '未命名笔记').replace(/ · 草稿$/,'');
+  const title = (state.bookTitle || editorAdapter.getPM().getTitleText(editorAdapter.getView()) || NOTE_NAME || '未命名笔记').replace(/ · 草稿$/,'');
   let blob;
   if(state.pageList && state.pageList.length > 1){
     const data = await fetchNoteBlocks();
