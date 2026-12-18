@@ -5,7 +5,6 @@
    逐字落进工作区（模拟"用户贴现成 markdown 让 AI 排版"）。随后在 BN 块级断言每种格式的
    渲染结果（块类型 + 行内样式 + 内容），并检查协议标记是否字面泄漏。
    判定基准：块级 getDocument() 是唯一权威视图（与系统提示一致）。 */
-const { firefox } = require("playwright");
 const { spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");
@@ -84,7 +83,7 @@ const FULL_MD = [
     await new Promise(r => setTimeout(r, 150));
   }
   const TOKEN = fs.readFileSync(path.join(tmp, ".alongside-token"), "utf8").trim();
-  const browser = await firefox.launch({ headless: true });
+  const browser = await require("../_harness").launchBrowser();
   const page = await (await browser.newContext()).newPage();
   await __tb(page, TOKEN);
   await __tb.applyCfg(page);

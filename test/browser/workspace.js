@@ -178,7 +178,7 @@ const harness = require('./_harness');
     await harness.assertNoHorizontalOverflow(page,{label:'no mobile horizontal overflow'});
     await page.evaluate(()=>document.dispatchEvent(new CustomEvent('alongside:open-materials')));
     await page.locator('#materialsPanel').waitFor({state:'visible'});
-    await page.locator('#skillsTab').click({trial:true});
+    await page.locator('#inboxTab').click({trial:true});
     check(await page.locator('#bubble').isHidden(),'mobile full-screen supplement reclaims the viewport');
     if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();
     await page.screenshot({path:path.join(tmp,'riso-mobile.png'),fullPage:true});
@@ -416,12 +416,12 @@ async function portOpen(port) {
       assert.equal(await page.locator('#chatSearchToggle').getAttribute('aria-expanded'), 'false');
       /* 双栏下 #minBtn 按设计隐藏（聊天栏常驻），无需收起即可打开资料面板 */
       await page.locator('#referencesBtn').click();
-      /* 五个页签常驻可见：工具不再藏进「更多工具」折叠项。 */
-      for (const id of ['skillsTab', 'commandsTab', 'inboxTab']) {
+      /* 三个页签常驻可见。 */
+      for (const id of ['materialsTab', 'tasksTab', 'inboxTab']) {
         assert.equal(await page.locator('#' + id).isVisible(), true);
         await reachable('#' + id);
       }
-      for (const id of ['skillsTab', 'commandsTab', 'inboxTab']) await page.locator('#' + id).click();
+      for (const id of ['materialsTab', 'inboxTab']) await page.locator('#' + id).click();
       await page.locator('#tasksTab').click();
       /* 任务表单的「重试模型」只在 ChatGPT OAuth 目录请求失败时出现；openai+空配置走的是
          「本地未配置」分支（无重试）。这里临时切到 canonical OAuth 以覆盖目录状态机，

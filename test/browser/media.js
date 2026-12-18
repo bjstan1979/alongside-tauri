@@ -1,10 +1,9 @@
 "use strict";
-/* 浏览器回归 · 图片、音频、粘贴与媒体菜单（9 个套件）
+/* 浏览器回归 · 图片、粘贴与媒体菜单（8 个套件）
    用法：node test/browser/media.js [--suite 名称,名称] [--list]   （说明见 test/_domain.js）
    每个套件在独立子进程里执行，函数体即原独立脚本；本域共享一个浏览器进程。
    套件 ← 原文件：
      review-staged-save    ← test/regression-review-staged-save.js
-     note-audio            ← test/regression-note-audio.js
      media-review          ← test/regression-media-review.js
      media-guard           ← test/regression-media-guard.js
      image-paste           ← test/regression-image-paste.js
@@ -131,129 +130,24 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=
 })().catch(e=>{console.error('FAIL:',e.stack);process.exit(1);});
 }},
 
-/* ═══ note-audio ══════════════════════════════════════════════════ */
-"note-audio": { origin: "regression-note-audio.js", run: (require, __dirname, __filename) => {
-'use strict';
-/* 回归：命令工具生成的语音插入笔记并可播放。
-   用户诉求：mmx 生成语音后 /file 嵌入不可行，需要 agent 能把语音嵌进笔记并支持播放。
-   方案：insert_audio 工具——从命令运行登记的音频取字节（同播放端点的鉴权路径），
-   入库为长期媒体（复用 /api/upload_image 管道，audio-* 前缀 + audio MIME），
-   按 BN 原生 audio 块（defaultBlockSpecs 自带，props {url,name,caption}，渲染 <audio>）
-   插入锚点后或文末；保存后 content_json 持久化块结构，重载恢复仍可播放。 */
-const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net'),assert=require('node:assert/strict');
-const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=require('./_tb');
-function makeWav(){
-  const rate=8000,sec=0.6,n=Math.floor(rate*sec),data=Buffer.alloc(n*2);
-  for(let i=0;i<n;i++)data.writeInt16LE(Math.floor(1200*Math.sign(Math.sin(2*Math.PI*440*i/rate))),i*2);
-  const h=Buffer.alloc(44);
-  h.write('RIFF',0);h.writeUInt32LE(36+data.length,4);h.write('WAVE',8);h.write('fmt ',12);
-  h.writeUInt32LE(16,16);h.writeUInt16LE(1,20);h.writeUInt16LE(1,22);h.writeUInt32LE(rate,24);
-  h.writeUInt32LE(rate*2,28);h.writeUInt16LE(2,32);h.writeUInt16LE(16,34);
-  h.write('data',36);h.writeUInt32LE(data.length,40);
-  return Buffer.concat([h,data]);
-}
-(async()=>{
-  let bridge, base, port, token;
-  const harness=require('./_harness');
-  const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-note-audio-' });
-
-  const gen=path.join(tmp,'fake-mmx.js');
-  fs.writeFileSync(gen,'"use strict";\nconst fs=require("fs");const chunks=[];process.stdin.on("data",c=>chunks.push(c));process.stdin.on("end",()=>{fs.writeFileSync("note-voice.wav",Buffer.from(Buffer.concat(chunks).toString("utf8").trim(),"base64"));console.log("ok note-voice.wav");});\n');
-  const wavB64=makeWav().toString('base64');
-
-  let child,browser,page;const errors=[];
-  const api=async(p,body)=>{const r=await fetch(base+'/api/'+p,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});return {status:r.status,...await r.json()};};
-  try{
-    token='note-audio-fixture';
-    bridge=await harness.startBridge({ cwd:tmp, token, stdio:'ignore' });
-    base=bridge.base; child=bridge.child; port=bridge.port;
-
-    browser=await harness.launchBrowser();page=await browser.newPage({viewport:{width:1440,height:960}});page.on('pageerror',e=>errors.push(e.message));await tb(page,token);
-    await page.addInitScript(()=>localStorage.setItem('alongside.cfg',JSON.stringify({base:location.origin+'/model',key:'fixture',model:'test'})));
-    await page.goto(base,{waitUntil:'commit'});await tb.waitSettled(page);
-    await page.evaluate(async()=>{await savePreference('review',false);await setEditorHTML('<h1>语音入笔记</h1><p>锚点段：旁白放在这里。</p><p>结尾段。</p>');await toolSaveNote(null,true);});
-    const uid=await page.evaluate(()=>state.noteUid);
-    const saved=await api('skills/commands',{note_uid:uid,tools:[{id:'mmx',name:'mmx',program:process.execPath,description:'生成语音',runtime:'native',policy:'auto',shell_env:false}],expected_version:0});
-    assert.equal(saved.ok,true,'命令工具应保存');
-    /* 直接以命令工具执行生成（不走 mock 模型：insert_audio 用页面内 executeToolCall 驱动，聚焦插入链路）*/
-    const run=await api('skills/commands/run',{note_uid:uid,tool_id:'mmx',args:[gen],stdin:wavB64});
-
-    let runRow=null;
-    for(let i=0;i<10;i++){runRow=await api('skills/run?'+new URLSearchParams({note_uid:uid,id:run.id,wait_ms:3000}));if(runRow.status!=='running')break;}
-    assert.equal(runRow.status,'completed','伪 mmx 应完成');
-    assert.ok(runRow.audio?.some(f=>f.name==='note-voice.wav'),'音频应登记');
-    /* 插入：锚点段后 */
-    const ins=await page.evaluate(async({runId})=>{const r=await executeToolCall({function:{name:'insert_audio',arguments:JSON.stringify({run_id:runId,name:'note-voice.wav',anchor_text:'锚点段：旁白放在这里。',caption:'第一段旁白'})}});return r;},{runId:run.id});
-    assert.equal(ins.ok,true,'insert_audio 应成功：'+JSON.stringify(ins).slice(0,200));
-    /* BN audio 块存在且带入库 URL */
-    const doc=await page.evaluate(()=>window.__alongsideBN.getDocument());
-    const audioBlock=doc.find(b=>b.type==='audio');
-    assert.ok(audioBlock,'文档应含 audio 块');
-    assert.match(audioBlock.props.url,/^\/images\/audio-[a-z0-9-]+\.wav$/,'URL 应为入库媒体路径');
-    /* 编辑器渲染出 <audio> 且可播放 */
-    await page.waitForSelector('.bn-block audio, [data-content-type="audio"] audio, audio');
-        const dur=await page.evaluate(()=>new Promise(res=>{const a=document.querySelector('.page audio, #pmHost audio, audio');if(a&&a.readyState>=1)res(a.duration);else a?.addEventListener('loadedmetadata',()=>res(a.duration),{once:true});setTimeout(()=>res(NaN),5000);}));
-    assert.ok(Number.isFinite(dur)&&dur>0,'笔记内 audio 应解出时长：'+dur);
-    await page.evaluate(()=>{const a=document.querySelector('audio');a.currentTime=0;a.play();});
-    await page.waitForFunction(()=>{const a=document.querySelector('audio');return a&&!a.paused&&a.currentTime>0;},{timeout:5000}).catch(()=>{});
-    const playing=await page.evaluate(()=>{const a=document.querySelector('audio');return a&&!a.paused;});
-    assert.ok(playing,'笔记内 audio 应可播放（BN 原生控件）');
-    await page.evaluate(()=>{document.querySelector('audio').pause();});
-    /* 媒体端点：audio/wav + 鉴权（cookie 同源 /images 路径带页面令牌） */
-    const bin=await fetch(base+audioBlock.props.url,{headers:{'X-Alongside-Token':token}});
-    assert.equal(bin.status,200);assert.match(bin.headers.get('content-type')||'',/audio\/wav/);
-    assert.equal((await bin.arrayBuffer()).byteLength,makeWav().length,'字节完整');
-    const noAuth=await fetch(base+audioBlock.props.url);
-    assert.ok(noAuth.status===401,'未鉴权应拒绝');
-    /* 保存 + 重载恢复：块结构与播放仍在 */
-    await page.evaluate(async()=>{await toolSaveNote(null,true);});
-    await page.reload({waitUntil:'commit'});await tb.waitSettled(page);
-    const doc2=await page.evaluate(()=>window.__alongsideBN.getDocument());
-    const audio2=doc2.find(b=>b.type==='audio');
-    assert.ok(audio2&&audio2.props.url===audioBlock.props.url,'重载后 audio 块与 URL 应保留');
-    await page.waitForSelector('audio');
-    const dur2=await page.evaluate(()=>new Promise(res=>{const a=document.querySelector('audio');if(a&&a.readyState>=1)res(a.duration);else a?.addEventListener('loadedmetadata',()=>res(a.duration),{once:true});setTimeout(()=>res(NaN),5000);}));
-    assert.ok(Number.isFinite(dur2)&&dur2>0,'重载后仍可解码播放');
-    /* 坏输入护栏：错的 run_id / 未登记文件名 */
-    const bad=await page.evaluate(async()=>{const r=await executeToolCall({function:{name:'insert_audio',arguments:JSON.stringify({run_id:'nope',name:'note-voice.wav'})}});return r;});
-    assert.equal(bad.ok,false,'错 run_id 应失败');
-    assert.match(bad.error||'',/音频|运行/,'错误应可读');
-    assert.deepEqual(errors,[],'页面无脚本错误');
-    console.log('PASS: 语音插入笔记——insert_audio、BN audio 块、笔记内播放、媒体鉴权、保存重载恢复、坏输入护栏；evidence: '+tmp);
-  }finally{
-    await browser?.close();child?.kill();
-    try{fs.rmSync(tmp,{recursive:true,force:true});}catch(e){}
-  }
-})().catch(e=>{console.error('FAIL:',e.stack);process.exit(1);});
-}},
-
 /* ═══ media-review ════════════════════════════════════════════════ */
 "media-review": { origin: "regression-media-review.js", run: (require, __dirname, __filename) => {
 'use strict';
-/* 回归：审阅模式下 agent 的媒体插入（insert_audio / insert_image）必须走提案条
-   （用户反馈：agent 插入音频条不走审核，"应用/撤销"条没出来；广义是所有 agent
-   写工作区的工具都不得绕过审阅流直接 saveAll 落盘）。
-   事实基线：edit_workspace 走 beginProposal（146-157 行），应用/撤销/超时/被替代
-   都有账本语义（84a03c2 / 2688611）。insert_audio(866eafc) 与 insert_image 曾直接
-   saveAll()+updateWatch() 落库——审阅模式形同虚设。
+/* 回归：审阅模式下 agent 的媒体插入（insert_image）必须走提案条
+   （所有 agent 写工作区的工具都不得绕过审阅流直接 saveAll 落盘）。
+   事实基线：edit_workspace 走 beginProposal，应用/撤销/超时/被替代都有账本语义。
+   insert_image 曾直接 saveAll()+updateWatch() 落库——审阅模式形同虚设。
    修复验证：
-   A. 审阅模式 insert_audio 后：提案条出现（#proposalBar.show），应用前不落盘；
-   B. 用户点「应用」→ 自动入账，笔记含 audio 块且可播；
-   C. insert_image 同一契约（用 page.route 拦截生成端点喂假 dataUrl）；
+   A. 审阅模式 insert_image 后：提案条出现（#proposalBar.show），应用前不落盘、不提前写修订账；
+   B. 用户点「撤销」→ 图片块消失、不落盘且无幽灵修订；
+   C. 再次审阅模式 insert_image 后点「应用」→ 自动入账，修订工具名为 insert_image（不误标 edit_workspace）；
    D. 直接模式（review:false）不受影响：插入后无提案条、正常落盘。 */
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net'),assert=require('node:assert/strict');
 const {spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=require('./_tb');
-const WAV=(()=>{const rate=8000,n=Math.floor(rate*0.3),data=Buffer.alloc(n*2);
-  for(let i=0;i<n;i++)data.writeInt16LE(Math.floor(800*Math.sin(2*Math.PI*440*i/rate)),i*2);
-  const h=Buffer.alloc(44);h.write('RIFF',0);h.writeUInt32LE(36+data.length,4);h.write('WAVE',8);h.write('fmt ',12);
-  h.writeUInt32LE(16,16);h.writeUInt16LE(1,20);h.writeUInt16LE(1,22);h.writeUInt32LE(rate,24);
-  h.writeUInt32LE(rate*2,28);h.writeUInt16LE(2,32);h.writeUInt16LE(16,34);h.write('data',36);h.writeUInt32LE(data.length,40);
-  return Buffer.concat([h,data]);})();
 (async()=>{
   let bridge, base, port, token;
   const harness=require('./_harness');
   const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-media-review-' });
-
 
   let child,browser,page;const errors=[];
   const api=async(p,body)=>{const r=await fetch(base+'/api/'+p,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});return {status:r.status,...await r.json()};};
@@ -268,87 +162,70 @@ const WAV=(()=>{const rate=8000,n=Math.floor(rate*0.3),data=Buffer.alloc(n*2);
     await page.route('**/api/image',route=>route.fulfill({json:{url:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='}}));
     await page.goto(base,{waitUntil:'commit'});await tb.waitSettled(page);
     /* 审阅模式默认开；建笔记 */
-    await page.evaluate(async()=>{await setEditorHTML('<h1>媒体审阅</h1><p>锚点段：语音放这里。</p><p>图放这里。</p>');await toolSaveNote(null,true);});
+    await page.evaluate(async()=>{await setEditorHTML('<h1>媒体审阅</h1><p>第一张图放这里。</p><p>第二张图放这里。</p>');await toolSaveNote(null,true);});
     const uid=await page.evaluate(()=>state.noteUid);
-    const gen=path.join(tmp,'fake-mmx.js');
-    fs.writeFileSync(gen,'"use strict";\nconst fs=require("fs");const chunks=[];process.stdin.on("data",c=>chunks.push(c));process.stdin.on("end",()=>{fs.writeFileSync("note-voice.wav",Buffer.from(Buffer.concat(chunks).toString("utf8").trim(),"base64"));console.log("ok note-voice.wav");});\n');
-    const saved=await api("skills/commands",{note_uid:uid,tools:[{id:"mmx",name:"mmx",program:process.execPath,description:"生成语音",runtime:"native",policy:"auto",shell_env:false}],expected_version:0});
-    assert.equal(saved.ok,true,"命令工具应保存: "+JSON.stringify(saved).slice(0,120));
-    const run=await api('skills/commands/run',{note_uid:uid,tool_id:'mmx',args:[gen],stdin:WAV.toString('base64')});
-    if(!run.id)console.log('run resp:',JSON.stringify(run).slice(0,200));
-    let runRow=run;
-    for(let i=0;i<10&&run.id;i++){runRow=await api('skills/run?'+new URLSearchParams({note_uid:uid,id:run.id,wait_ms:3000}));if(runRow.status!=='running')break;}
-    assert.equal(runRow.status,'completed','伪 mmx 应完成: '+JSON.stringify({status:runRow.status,stderr:String(runRow.stderr||'').slice(0,200),error:runRow.error}).slice(0,300));
 
-    /* A：审阅模式 insert_audio → 提案条出现，未应用前不落盘 */
-    const ins=await page.evaluate(async({runId})=>{const r=await executeToolCall({function:{name:'insert_audio',arguments:JSON.stringify({run_id:runId,name:'note-voice.wav',anchor_text:'锚点段：语音放这里。',caption:'第一段旁白'})}});return r;},{runId:run.id});
-    assert.equal(ins.ok,true,'insert_audio 应成功：'+JSON.stringify(ins).slice(0,200));
-    assert.ok(ins.summary.includes('等待用户审阅'),'结果应告知待审：'+ins.summary);
-    assert.ok(await page.locator('#proposalBar.show').count()>=1,'提案条应出现等待用户');
+    /* A：审阅模式 insert_image → 提案条出现，未应用前不落盘、不提前写修订账 */
+    const img1=await page.evaluate(async()=>{const r=await executeToolCall({function:{name:'insert_image',arguments:JSON.stringify({prompt:'一张测试图',anchor_text:'第一张图放这里。'})}});return r;});
+    assert.equal(img1.ok,true,'insert_image 应成功：'+JSON.stringify(img1).slice(0,300));
+    assert.ok(img1.summary.includes('等待用户审阅'),'结果应告知待审：'+img1.summary);
+    assert.ok(await page.locator('#proposalBar.show').count()>=1,'图片插入应走提案条');
+    const inEditor=await page.evaluate(()=>window.__alongsideBN.getDocument().some(b=>b.type==='image'));
+    assert.ok(inEditor,'工作区应已呈现图片块（提案预览态）');
     let note=(await api('notes/get',{note_uid:uid})).note;
     let docNow=null;
     try{docNow=JSON.parse(note.pages?.find?.(p=>p.page_id===note.current_page_id)?.content_json||note.content_json||'null');}catch{}
-    const audioBefore=docNow?JSON.stringify(docNow).includes('"type":"audio"'):JSON.stringify(note.content_md||'').includes('<audio');
-    /* 页面内可见（工作区已呈现），但库未入账 */
-    const inEditor=await page.evaluate(()=>window.__alongsideBN.getDocument().some(b=>b.type==='audio'));
-    assert.ok(inEditor,'工作区应已呈现音频块（提案预览态）');
-    assert.ok(!audioBefore,'应用前不得落盘');
-    /* OCR：审阅模式提案流工具不得即时写修订账（旧实现 insert_audio/insert_image
-       在此即写 → 撤销后残留幽灵修订） */
+    assert.ok(!(docNow&&JSON.stringify(docNow).includes('"type":"image"')),'应用前不得落盘');
     const revsAfterStage=(await api('note-revisions?note_uid='+uid+'&limit=50')).data?.revisions
       ??(await api('note-revisions?note_uid='+uid+'&limit=50')).revisions??[];
-    const stagedAgent=revsAfterStage.filter(r=>r.origin==='agent'&&r.tool_name==='insert_audio');
-    assert.equal(stagedAgent.length,0,'预览态不得先入账 insert_audio 修订：'+JSON.stringify(stagedAgent.map(r=>r.summary)).slice(0,150));
+    assert.equal(revsAfterStage.filter(r=>r.origin==='agent'&&r.tool_name==='insert_image').length,0,'预览态不得先入账 insert_image 修订');
 
-    /* B：用户点应用 → 自动入账，可播放 */
-    await page.locator('#proposalBar .pb-apply').click();
-    await page.waitForFunction(()=>saveStatus.phase==='synced');
-    note=(await api('notes/get',{note_uid:uid})).note;
-    try{docNow=JSON.parse(note.pages?.find?.(p=>p.page_id===note.current_page_id)?.content_json||note.content_json||'null');}catch{}
-    assert.ok(docNow&&JSON.stringify(docNow).includes('"type":"audio"'),'应用后库内应含 audio 块');
-    const dur=await page.evaluate(()=>new Promise(res=>{const a=document.querySelector('audio');if(!a)return res(NaN);if(a.readyState>=1)res(a.duration);else a.addEventListener('loadedmetadata',()=>res(a.duration),{once:true});setTimeout(()=>res(NaN),5000);}));
-    assert.ok(Number.isFinite(dur)&&dur>0,'应用后音频可播：'+dur);
-    /* OCR：应用后恰好一条修订，且工具名是 insert_audio（不再误标 edit_workspace） */
-    const revsApplied=(await api('note-revisions?note_uid='+uid+'&limit=50')).data?.revisions
-      ??(await api('note-revisions?note_uid='+uid+'&limit=50')).revisions??[];
-    const audioRevs=revsApplied.filter(r=>r.origin==='agent'&&r.tool_name==='insert_audio');
-    assert.equal(audioRevs.length,1,'应用后应恰好一条 insert_audio 修订：'+JSON.stringify(revsApplied.filter(r=>r.origin==='agent').map(r=>r.tool_name+':'+r.summary)).slice(0,200));
-    assert.ok(!revsApplied.some(r=>r.origin==='agent'&&r.tool_name==='edit_workspace'),'提案应用不得误标为 edit_workspace');
-
-    /* C：insert_image 同一契约 */
-    const img=await page.evaluate(async()=>{const r=await executeToolCall({function:{name:'insert_image',arguments:JSON.stringify({prompt:'一张测试图',anchor_text:'图放这里。'})}});return r;});
-    assert.equal(img.ok,true,'insert_image 应成功：'+JSON.stringify(img).slice(0,300));
-    assert.ok(await page.locator('#proposalBar.show').count()>=1,'图片插入也应走提案条');
+    /* B：撤销 → 图片块消失、不落盘且无幽灵修订 */
     await page.locator('#proposalBar .pb-undo').click();
     await page.waitForFunction(()=>!document.querySelector('#proposalBar.show'),null,{timeout:8000});
-    const imgGone=await page.evaluate(()=>!window.__alongsideBN.getDocument().some(b=>b.type==='image'&&b.props?.url?.startsWith('/images/')||b.props?.url?.startsWith('data:')));
+    const imgGone=await page.evaluate(()=>!window.__alongsideBN.getDocument().some(b=>b.type==='image'));
     assert.ok(imgGone,'撤销后图片块应消失');
     note=(await api('notes/get',{note_uid:uid})).note;
     let imgInDb=false;
-    try{const d=JSON.parse(note.pages?.find?.(p=>p.page_id===note.current_page_id)?.content_json||note.content_json||'null');imgInDb=!!d&&JSON.stringify(d).includes('/images/')===true&&JSON.stringify(d).includes('"type":"image"');}catch{}
+    try{const d=JSON.parse(note.pages?.find?.(p=>p.page_id===note.current_page_id)?.content_json||note.content_json||'null');imgInDb=!!d&&JSON.stringify(d).includes('"type":"image"');}catch{}
     assert.ok(!imgInDb,'撤销后不得落盘');
-    /* OCR：撤销不得新增修订（幽灵行）——insert_image 撤销后 agent 修订数不增 */
     const revsUndo=(await api('note-revisions?note_uid='+uid+'&limit=50')).data?.revisions
       ??(await api('note-revisions?note_uid='+uid+'&limit=50')).revisions??[];
     assert.ok(!revsUndo.some(r=>r.origin==='agent'&&r.tool_name==='insert_image'),'撤销后不得残留 insert_image 幽灵修订：'+JSON.stringify(revsUndo.filter(r=>r.tool_name==='insert_image').map(r=>r.summary)).slice(0,150));
 
-    /* D：直接模式不受影响（插入即落盘，无提案条） */
-    const ins2=await page.evaluate(async({runId})=>{
-      await savePreference('review',false);
-      const before={review:preference('review'),bar:!!document.querySelector('#proposalBar.show')};
-      const r=await executeToolCall({function:{name:'insert_audio',arguments:JSON.stringify({run_id:runId,name:'note-voice.wav'})}});
-      return {r,before,after:{review:preference('review'),bar:!!document.querySelector('#proposalBar.show')}};
-    },{runId:run.id});
-    console.log('ins2:',JSON.stringify(ins2).slice(0,360));
-    console.log('ins2:',JSON.stringify(ins2).slice(0,200));assert.ok(!ins2.r.summary.includes('等待用户审阅'),'直接模式不带待审告知: '+ins2.r.summary);
+    /* C：再插入并点「应用」→ 自动入账，修订工具名为 insert_image */
+    const img2=await page.evaluate(async()=>{const r=await executeToolCall({function:{name:'insert_image',arguments:JSON.stringify({prompt:'另一张审阅图',anchor_text:'第一张图放这里。'})}});return r;});
+    assert.equal(img2.ok,true,'再次 insert_image 应成功');
+    assert.ok(await page.locator('#proposalBar.show').count()>=1,'提案条应出现等待用户');
+    await page.locator('#proposalBar .pb-apply').click();
     await page.waitForFunction(()=>saveStatus.phase==='synced');
     note=(await api('notes/get',{note_uid:uid})).note;
-    let cnt=0;try{const d=JSON.parse(note.pages?.find?.(p=>p.page_id===note.current_page_id)?.content_json||note.content_json||'null');cnt=(JSON.stringify(d).match(/"type":"audio"/g)||[]).length;}catch{}
+    try{docNow=JSON.parse(note.pages?.find?.(p=>p.page_id===note.current_page_id)?.content_json||note.content_json||'null');}catch{}
+    assert.ok(docNow&&JSON.stringify(docNow).includes('"type":"image"'),'应用后库内应含 image 块');
+    const revsApplied=(await api('note-revisions?note_uid='+uid+'&limit=50')).data?.revisions
+      ??(await api('note-revisions?note_uid='+uid+'&limit=50')).revisions??[];
+    const imgRevs=revsApplied.filter(r=>r.origin==='agent'&&r.tool_name==='insert_image');
+    assert.equal(imgRevs.length,1,'应用后应恰好一条 insert_image 修订：'+JSON.stringify(revsApplied.filter(r=>r.origin==='agent').map(r=>r.tool_name+':'+r.summary)).slice(0,200));
+    assert.ok(!revsApplied.some(r=>r.origin==='agent'&&r.tool_name==='edit_workspace'),'提案应用不得误标为 edit_workspace');
+
+    /* D：直接模式不受影响（插入即落盘，无提案条） */
+    const ins2=await page.evaluate(async()=>{
+      await savePreference('review',false);
+      const before={review:preference('review'),bar:!!document.querySelector('#proposalBar.show')};
+      const r=await executeToolCall({function:{name:'insert_image',arguments:JSON.stringify({prompt:'直接模式图',anchor_text:'第二张图放这里。'})}});
+      return {r,before,after:{review:preference('review'),bar:!!document.querySelector('#proposalBar.show')}};
+    });
+    assert.equal(ins2.r.ok,true,'直接模式 insert_image 应成功：'+JSON.stringify(ins2.r));
+    assert.ok(!ins2.r.summary.includes('等待用户审阅'),'直接模式不带待审告知: '+ins2.r.summary);
+    assert.equal(ins2.after.bar,false,'直接模式不应出现提案条');
+    await page.waitForFunction(()=>saveStatus.phase==='synced');
+    note=(await api('notes/get',{note_uid:uid})).note;
+    let cnt=0;try{const d=JSON.parse(note.pages?.find?.(p=>p.page_id===note.current_page_id)?.content_json||note.content_json||'null');cnt=(JSON.stringify(d).match(/"type":"image"/g)||[]).length;}catch{}
     assert.ok(cnt>=2,'直接模式应直接落盘：'+cnt);
 
     assert.deepEqual(errors,[],'页面无脚本错误');
     await page.screenshot({path:path.join(tmp,'media-review.png'),fullPage:true});
-    console.log('PASS: 媒体插入审阅契约——insert_audio/insert_image 走提案条（应用才落盘、撤销即回滚），直接模式不受影响；evidence: '+tmp);
+    console.log('PASS: 媒体插入审阅契约——insert_image 走提案条（应用才落盘、撤销即回滚），直接模式不受影响；evidence: '+tmp);
   }finally{
     await browser?.close();child?.kill();
     try{fs.rmSync(tmp,{recursive:true,force:true});}catch(e){}

@@ -11,7 +11,6 @@
    S9 按 search_notes → load_note 契约切换历史笔记
    S10 真实生成生命周期、工作区锁、只读回复与页面无错误。
    旧版 modeSwitch/mascot 主动评论断言已移除：当前产品没有对应 UI/状态契约。 */
-const { firefox } = require("playwright");
 const { spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");
@@ -70,7 +69,7 @@ const check = (name, ok, extra) => {
   const seededUid = seeded.note?.note_uid || seeded.note_uid;
   if(!seededUid) throw new Error("预置旅行清单未返回 note_uid");
 
-  const browser = await firefox.launch({ headless: true });
+  const browser = await require("../_harness").launchBrowser();
   const page = await (await browser.newContext()).newPage();
   const errors = [];
   page.on("pageerror", e => { errors.push(String(e)); console.log("  [pageerror]", String(e).slice(0, 120)); });

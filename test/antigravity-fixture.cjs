@@ -186,14 +186,6 @@ async function handle(href, o, options) {
         assert.ok(!names.includes('task_manage'));
         assert.ok(names.includes('write_wake_page'));
         const step = response?.name;
-        const cmdSteps = new Set(['list_command_tools', 'run_command', 'command_status']);
-        if (system.includes('凌晨信笺') || last.includes('留一段语音信笺') || cmdSteps.has(step)) {
-          const calls = step === 'list_command_tools' ? [outputCall('run_command', { tool_id: 'wake-voice', args: [] }, 'call_wake_cmd_1')]
-            : step === 'run_command' ? [outputCall('command_status', { id: response.value?.id || '', wait_ms: 8000 }, 'call_wake_cmd_2')]
-              : step === 'command_status' ? [outputCall('write_wake_page', { text: '醒来后想对你说的话，已录成语音。', audio: [{ run_id: String(response.value?.commandRunId || response.value?.id || ''), name: 'wake-voice.wav' }] }, 'call_wake_write')]
-                : step === 'write_wake_page' ? [] : [outputCall('list_command_tools', {}, 'call_wake_cmd_0')];
-          return respond({ body: step === 'write_wake_page' ? '语音信笺已留在专属页。' : '', calls });
-        }
         const calls = step === 'task_status' ? [outputCall('write_wake_page', { text: '醒来后留下的精炼想法：慢一点，也可以看得更清楚。' }, 'call_wake_write')] : response ? [] : [outputCall('task_status', { action: 'list' }, 'call_wake_status')];
         return respond({ body: response ? '沿着同一会话的记忆锚点继续讨论，成果值得继续想。' : '', calls });
       }

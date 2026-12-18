@@ -30,7 +30,6 @@ defineDomain(module, { browser: true }, {
    T6 loadNote 不再静默换 SEED
    T7 HH:MM 结尾正文不被时间戳剥离截断
    T8 真实模型（读 env 配置，见 _tb.js 头注释；未配置则跳过）：流式 + <think> 跨 chunk 剥离 */
-const { firefox } = require("playwright");
 const { spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");
@@ -63,7 +62,7 @@ const waitPort = async (port, tries = 50) => {
   BASE = "http://localhost:" + port + "/alongside-notes.html";
   console.log("[隔离桥接] 端口 " + port + "，令牌 " + TOKEN.slice(0, 8) + "…，目录 " + tmp);
 
-  const browser = await firefox.launch({ headless: true });
+  const browser = await harness.launchBrowser();
 
   /* ---- T1a 无令牌 ---- */
   {
@@ -324,11 +323,10 @@ const waitPort = async (port, tries = 50) => {
 /* ═══ audit-fixes ═════════════════════════════════════════════════ */
 "audit-fixes": { origin: "regression-audit-fixes.js", run: (require, __dirname, __filename) => {
 "use strict";
-/* 审计修复隔离回归：临时桥接/数据库 + 真实 Firefox + 假 SSE 服务，不接触工作区数据。
+/* 审计修复隔离回归：临时桥接/数据库 + 真实浏览器 + 假 SSE 服务，不接触工作区数据。
    夹具/桥接/浏览器经 test/_harness.js 统一供给；需要「重启桥接」的用例用 startBridge
    两连发。唯一保留的手写点：预置过宽权限的 token 文件（0o644）——这正是本套件
    第一个断言的对象（启动收紧已有凭据），harness 的自动 token 管理会把它归位。 */
-const { firefox } = require("playwright");
 const { DatabaseSync } = require("node:sqlite");
 const fs = require("fs");
 const http = require("http");
@@ -423,7 +421,7 @@ const model = http.createServer((req, res) => {
   // 复现原始错位：bridge 当前是《alongside需求》，旧本地草稿可见《今天》；启动不得把两者身份绑在一起。
   const serverMismatch = await (await save({session:"mismatch-session",title:"alongside需求",content_md:"# alongside需求\n服务端正文"})).json();
   await api("/api/session", TOKEN, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"set",session:"mismatch-session",note_uid:serverMismatch.note_uid})});
-  const browser = await firefox.launch({ headless:true });
+  const browser = await harness.launchBrowser();
   browserRef = browser;   /* 供 finally 兜底关闭（FATAL 路径不吊死事件循环） */
   const mismatchPage = await browser.newPage();
   await require('./_tb').hostHarness(mismatchPage);
@@ -734,7 +732,7 @@ const model = http.createServer((req, res) => {
   // Normal dragging must keep the editor's native text selection and the highlight command usable.
   const sentence=page.locator('#pmHost .bn-block-content').filter({hasText:'这句话需要普通选择并高亮。'}).first();
   const sentenceBox=await sentence.boundingBox();
-  await page.mouse.move(sentenceBox.x+8,sentenceBox.y+sentenceBox.height/2);
+  await page.mouse.move(sentenceBox.x+4,sentenceBox.y+sentenceBox.height/2);
   await page.mouse.down();
   await page.mouse.move(sentenceBox.x+Math.min(sentenceBox.width-8,150),sentenceBox.y+sentenceBox.height/2,{steps:6});
   await page.mouse.up();
@@ -1220,7 +1218,7 @@ const model = http.createServer((req, res) => {
   if(fail) process.exitCode = 1;
 })().catch(err => { console.error("FATAL:", err); process.exitCode = 1; })
   .finally(async () => {
-    /* FATAL 路径也要关浏览器：firefox 子进程会吊住 node 事件循环，失败用例会变成无限挂死 */
+    /* FATAL 路径也要关浏览器：浏览器子进程会吊住 node 事件循环，失败用例会变成无限挂死 */
     try{ await browserRef?.close(); }catch(e){}
     try{ model.close(); }catch(e){}
     try{ if(bridge && bridge.exitCode === null) bridge.kill("SIGTERM"); }catch(e){}
