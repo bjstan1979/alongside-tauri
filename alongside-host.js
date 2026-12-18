@@ -1688,7 +1688,10 @@
         "\u65B0\u7B14\u8BB0\u540D\u79F0": "New note title",
         "\u7B14\u8BB0\u540D\u79F0\u4E0D\u80FD\u4E3A\u7A7A": "Note title cannot be empty",
         "\u5DF2\u91CD\u547D\u540D": "Renamed to ",
-        "\u91CD\u547D\u540D\u5931\u8D25\uFF1A": "Rename failed: "
+        "\u91CD\u547D\u540D\u5931\u8D25\uFF1A": "Rename failed: ",
+        "\u5220\u9664\u5F53\u524D\u6253\u5F00\u7684\u7B14\u8BB0\uFF08\u4E8C\u6B21\u786E\u8BA4\uFF0C\u5220\u9664\u540E\u81EA\u52A8\u5207\u6362\uFF09": "Delete current open note (confirm twice; switches automatically)",
+        "\uFF0C\u5DF2\u81EA\u52A8\u5207\u6362\u5230": ", switched to ",
+        "\uFF0C\u5F53\u524D\u5DF2\u56DE\u5230\u7A7A\u767D\u9875": ", returned to a blank page"
       };
     }
   });
@@ -20869,7 +20872,7 @@
   function cleanTitle(t2) {
     return String(t2 || "").replace(/[《》「」"'']/g, "").trim();
   }
-  async function loadNoteResult(noteUid, pageId, { agent = false } = {}) {
+  async function loadNoteResult(noteUid, pageId, { agent = false, skipSave = false } = {}) {
     if (state.turningPage) return { ok: false, text: "\u52A0\u8F7D\u5931\u8D25\uFF1A\u6B63\u5728\u7FFB\u9875\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" };
     if (state.switchingWorkspace || state.restoringRevision) return { ok: false, text: "\u52A0\u8F7D\u5931\u8D25\uFF1A\u5DE5\u4F5C\u533A\u6B63\u5728\u5207\u6362\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" };
     const scope2 = workspaceScope.capture({ lane: "workspace-navigation" });
@@ -20889,22 +20892,25 @@
       const note = data.note;
       noteDocument(note);
       clearTimeout(dbSaveTimer);
-      await flushPendingUserRevision();
-      const draft = workspaceScope.capture({ revision: true });
-      const before = { session: state.session, rev: state.workspaceRevision, gen: state.workspaceGeneration, epoch: state.docEpoch, uid: state.noteUid, page: state.pageId };
-      const saveResult = await toolSaveNote(null, true);
-      const sessionNormalized = before.uid === state.noteUid && before.page === state.pageId && before.rev === state.workspaceRevision && before.gen === state.workspaceGeneration && before.epoch === state.docEpoch && before.session !== state.session;
-      if ((!scope2.current() || !draft.current()) && !sessionNormalized) return { ok: false, text: "\u52A0\u8F7D\u5DF2\u53D6\u6D88\uFF1A\u4FDD\u5B58\u671F\u95F4\u5DE5\u4F5C\u533A\u53D1\u751F\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002" };
-      if (/^(保存失败|保存冲突)/.test(saveResult)) return { ok: false, text: saveResult + "\n\u5F53\u524D\u7B14\u8BB0\u4ECD\u4FDD\u7559\u5728\u5DE5\u4F5C\u533A\uFF0C\u672A\u5207\u6362\u3002" };
+      if (!skipSave) {
+        await flushPendingUserRevision();
+        const draft = workspaceScope.capture({ revision: true });
+        const before = { session: state.session, rev: state.workspaceRevision, gen: state.workspaceGeneration, epoch: state.docEpoch, uid: state.noteUid, page: state.pageId };
+        const saveResult = await toolSaveNote(null, true);
+        const sessionNormalized = before.uid === state.noteUid && before.page === state.pageId && before.rev === state.workspaceRevision && before.gen === state.workspaceGeneration && before.epoch === state.docEpoch && before.session !== state.session;
+        if ((!scope2.current() || !draft.current()) && !sessionNormalized) return { ok: false, text: "\u52A0\u8F7D\u5DF2\u53D6\u6D88\uFF1A\u4FDD\u5B58\u671F\u95F4\u5DE5\u4F5C\u533A\u53D1\u751F\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002" };
+        if (/^(保存失败|保存冲突)/.test(saveResult)) return { ok: false, text: saveResult + "\n\u5F53\u524D\u7B14\u8BB0\u4ECD\u4FDD\u7559\u5728\u5DE5\u4F5C\u533A\uFF0C\u672A\u5207\u6362\u3002" };
+      }
+      const displayTitle = note.note_title || note.title;
       const html = note.content_md ? mdToNoteHTMLSafe(note.content_md) : note.content_html || '<p class="note-title"></p><p></p>';
       const previousSession = state.session;
-      if (!await commitWorkspace({ ...note, version: note.version || 1, reason: "\u52A0\u8F7D\u7B14\u8BB0\u300A" + note.title + "\u300B" }, html))
+      if (!await commitWorkspace({ ...note, version: note.version || 1, reason: "\u52A0\u8F7D\u7B14\u8BB0\u300A" + displayTitle + "\u300B" }, html))
         return { ok: false, text: "\u52A0\u8F7D\u5931\u8D25\uFF1A\u76EE\u6807\u7B14\u8BB0\u65E0\u6CD5\u89E3\u6790\uFF0C\u5F53\u524D\u5DE5\u4F5C\u533A\u548C\u8EAB\u4EFD\u5747\u672A\u5207\u6362\u3002" };
       if (state.generating) state.generatingWorkspaceEpoch = state.workspaceGeneration;
       syncSessionPointer();
       resetReferences();
       if (state.session !== previousSession) {
-        clearBubbleThread("<b>\u300A" + esc(note.title) + "\u300B\u5DF2\u6253\u5F00\u3002</b><br>\u8FD9\u662F\u8FD9\u7BC7\u7B14\u8BB0\u7684\u4E0A\u4E0B\u6587\u3002");
+        clearBubbleThread("<b>\u300A" + esc(displayTitle) + "\u300B\u5DF2\u6253\u5F00\u3002</b><br>\u8FD9\u662F\u8FD9\u7BC7\u7B14\u8BB0\u7684\u4E0A\u4E0B\u6587\u3002");
         await restoreHistory();
       }
       updateWatch();
@@ -20912,7 +20918,7 @@
       });
       clearTimeout(refreshBacklinks._t);
       refreshBacklinks();
-      return { ok: true, text: "\u300A" + note.title + "\u300B\u5DF2\u52A0\u8F7D\u5230\u5F53\u524D\u53EF\u89C1\u5DE5\u4F5C\u533A\uFF08note_uid=" + note.note_uid + "\uFF0C" + (note.words || 0) + " \u5B57\uFF09\u3002\u540E\u7EED\u4E0A\u4E0B\u6587\u5DF2\u540C\u6B65\u5207\u6362\u3002" };
+      return { ok: true, text: "\u300A" + displayTitle + "\u300B\u5DF2\u52A0\u8F7D\u5230\u5F53\u524D\u53EF\u89C1\u5DE5\u4F5C\u533A\uFF08note_uid=" + note.note_uid + "\uFF0C" + (note.words || 0) + " \u5B57\uFF09\u3002\u540E\u7EED\u4E0A\u4E0B\u6587\u5DF2\u540C\u6B65\u5207\u6362\u3002" };
     } catch (e) {
       return { ok: false, text: "\u52A0\u8F7D\u5931\u8D25\uFF1A" + e.message };
     }
@@ -21004,6 +21010,27 @@
   }
   async function toolNewNote(title, options) {
     return (await newNoteResult(title, options)).text;
+  }
+  async function resetWorkspaceAfterDelete(fallbackShelfUid = "") {
+    clearTimeout(dbSaveTimer);
+    const ok = await commitWorkspace({
+      session: state.session,
+      note_uid: createNoteUid(),
+      bookshelf_uid: fallbackShelfUid || state.bookshelfUid || void 0,
+      icon: "notebook",
+      id: null,
+      version: null,
+      note_title: "\u672A\u547D\u540D\u7B14\u8BB0",
+      title: "\u7B2C 1 \u9875",
+      skipRevision: true
+    }, SEED);
+    if (ok) {
+      resetReferences();
+      updateWatch();
+      clearTimeout(refreshBacklinks._t);
+      refreshBacklinks();
+    }
+    return ok;
   }
   var init_notes = __esm({
     "src/host/notes.js"() {
@@ -23418,8 +23445,8 @@ ${md2}
       move.append(target);
       const remove = el("button", "book-note-delete", t("\u5220\u9664"));
       remove.type = "button";
-      remove.title = note.note_uid === state.noteUid ? t("\u5F53\u524D\u7B14\u8BB0\u4E0D\u53EF\u5220\u9664") : t("\u5220\u9664\u8FD9\u7BC7\u7B14\u8BB0\uFF08\u4E8C\u6B21\u786E\u8BA4\uFF09");
-      remove.disabled = note.note_uid === state.noteUid;
+      const isCurrentNote = note.note_uid === state.noteUid;
+      remove.title = isCurrentNote ? t("\u5220\u9664\u5F53\u524D\u6253\u5F00\u7684\u7B14\u8BB0\uFF08\u4E8C\u6B21\u786E\u8BA4\uFF0C\u5220\u9664\u540E\u81EA\u52A8\u5207\u6362\uFF09") : t("\u5220\u9664\u8FD9\u7BC7\u7B14\u8BB0\uFF08\u4E8C\u6B21\u786E\u8BA4\uFF09");
       remove.addEventListener("click", async (ev) => {
         ev.stopPropagation();
         if (state.generating || state.switchingWorkspace || state.turningPage) {
@@ -23429,16 +23456,33 @@ ${md2}
         if (noteDeleteArm === remove) {
           clearNoteDeleteArm();
           remove.disabled = true;
+          const deletingCurrent = note.note_uid === state.noteUid;
+          if (deletingCurrent) clearTimeout(dbSaveTimer);
           try {
             const r = await apiFetch("/api/notes/delete", { method: "POST", body: JSON.stringify({ note_uid: note.note_uid }) });
             const d = await r.json().catch(() => ({}));
             if (!r.ok) throw Error(d.error || "HTTP " + r.status);
-            showToast(t("\u5DF2\u5220\u9664") + "\u300A" + note.title + "\u300B");
             await refreshBookshelf();
+            if (deletingCurrent) {
+              const sameShelf = findShelf(note.bookshelf_uid || selectedUid);
+              const fallback = sameShelf?.notes?.[0] || shelves.flatMap((sh) => sh.notes || [])[0] || null;
+              if (fallback) {
+                const switched = await loadNoteResult(fallback.note_uid, null, { skipSave: true });
+                await refreshBookshelf();
+                if (switched.ok) showToast(t("\u5DF2\u5220\u9664") + "\u300A" + note.title + "\u300B" + t("\uFF0C\u5DF2\u81EA\u52A8\u5207\u6362\u5230") + "\u300A" + (fallback.title || t("\u672A\u547D\u540D\u7B14\u8BB0")) + "\u300B");
+                else showToast(t("\u5DF2\u5220\u9664") + "\u300A" + note.title + "\u300B");
+              } else {
+                await resetWorkspaceAfterDelete(selectedUid);
+                await refreshBookshelf();
+                showToast(t("\u5DF2\u5220\u9664") + "\u300A" + note.title + "\u300B" + t("\uFF0C\u5F53\u524D\u5DF2\u56DE\u5230\u7A7A\u767D\u9875"));
+              }
+            } else {
+              showToast(t("\u5DF2\u5220\u9664") + "\u300A" + note.title + "\u300B");
+            }
           } catch (e) {
             showToast(t("\u5220\u9664\u5931\u8D25\uFF1A") + (e.message || e));
           } finally {
-            remove.disabled = note.note_uid === state.noteUid;
+            remove.disabled = false;
           }
           return;
         }

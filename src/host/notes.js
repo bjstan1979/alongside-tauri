@@ -11,7 +11,7 @@ import { flushPendingUserRevision, refreshRevisionSeq, writeRevision } from './r
 import { clearBubbleThread, restoreHistory, syncSessionPointer } from './sessions.js';
 import { resetReferences } from './references.js';
 import { createNoteUid, state, workspaceScope } from './state.js';
-import { NOTE_NAME, NOTE_NAME_DEFAULT, commitWorkspace, dbSaveTimer, deriveNoteName, noteDocument, setDraftName, toolSaveNote, updateWatch } from './workspace.js';
+import { NOTE_NAME, NOTE_NAME_DEFAULT, SEED, commitWorkspace, dbSaveTimer, deriveNoteName, noteDocument, setDraftName, toolSaveNote, updateWatch } from './workspace.js';
 
 /* ---------- 笔记管理工具（数据库后端） ---------- */
 async function readNoteResult(noteUid, offset){
@@ -92,7 +92,7 @@ function cleanTitle(t){
   return String(t || "").replace(/[《》「」"'']/g, "").trim();
 }
 
-async function loadNoteResult(noteUid, pageId, { agent = false } = {}){
+async function loadNoteResult(noteUid, pageId, { agent = false, skipSave = false } = {}){
   if(state.turningPage)return {ok:false, text:'加载失败：正在翻页，请稍后重试。'};
   if(state.switchingWorkspace || state.restoringRevision) return {ok:false, text:'加载失败：工作区正在切换，请稍后重试。'};
   const scope = workspaceScope.capture({lane:'workspace-navigation'});
@@ -115,33 +115,34 @@ async function loadNoteResult(noteUid, pageId, { agent = false } = {}){
     if(!res.ok || !data.note) return {ok:false, text:pageId ? "没找到目标页面，可能已被删除或当前账号无权访问。当前笔记未切换。" : "没找到 note_uid=" + noteUid + "。请先用 search_notes 取得准确标识。"};
     const note = data.note;
     noteDocument(note); // Invalid JSON must fail before saving/replacing anything.
-    // 获取目标成功后才保存当前笔记；保存失败则绝不替换屏幕。
+    // 获取目标成功后才保存当前笔记；若当前笔记刚被删除（skipSave），跳过保存以免复活或 404。
     clearTimeout(dbSaveTimer);
-    await flushPendingUserRevision();
-    const draft = workspaceScope.capture({revision:true});
-    const before={session:state.session,rev:state.workspaceRevision,gen:state.workspaceGeneration,epoch:state.docEpoch,uid:state.noteUid,page:state.pageId};
-    const saveResult = await toolSaveNote(null, true);
-    const sessionNormalized=before.uid===state.noteUid&&before.page===state.pageId&&before.rev===state.workspaceRevision
-      &&before.gen===state.workspaceGeneration&&before.epoch===state.docEpoch&&before.session!==state.session;
-    if((!scope.current() || !draft.current()) && !sessionNormalized) return {ok:false, text:'加载已取消：保存期间工作区发生变化，请重试。'};
-    if(/^(保存失败|保存冲突)/.test(saveResult)) return {ok:false, text:saveResult + "\n当前笔记仍保留在工作区，未切换。"};
+    if(!skipSave){
+      await flushPendingUserRevision();
+      const draft = workspaceScope.capture({revision:true});
+      const before={session:state.session,rev:state.workspaceRevision,gen:state.workspaceGeneration,epoch:state.docEpoch,uid:state.noteUid,page:state.pageId};
+      const saveResult = await toolSaveNote(null, true);
+      const sessionNormalized=before.uid===state.noteUid&&before.page===state.pageId&&before.rev===state.workspaceRevision
+        &&before.gen===state.workspaceGeneration&&before.epoch===state.docEpoch&&before.session!==state.session;
+      if((!scope.current() || !draft.current()) && !sessionNormalized) return {ok:false, text:'加载已取消：保存期间工作区发生变化，请重试。'};
+      if(/^(保存失败|保存冲突)/.test(saveResult)) return {ok:false, text:saveResult + "\n当前笔记仍保留在工作区，未切换。"};
+    }
+    const displayTitle = note.note_title || note.title;
     const html = note.content_md ? mdToNoteHTMLSafe(note.content_md) : (note.content_html || '<p class="note-title"></p><p></p>');
     const previousSession=state.session;
-    if(!(await commitWorkspace({...note,version:note.version || 1,reason:"加载笔记《" + note.title + "》"}, html)))
+    if(!(await commitWorkspace({...note,version:note.version || 1,reason:"加载笔记《" + displayTitle + "》"}, html)))
       return {ok:false, text:"加载失败：目标笔记无法解析，当前工作区和身份均未切换。"};
     if(state.generating)state.generatingWorkspaceEpoch=state.workspaceGeneration;
     syncSessionPointer();
     resetReferences();
     if(state.session!==previousSession){
-      clearBubbleThread('<b>《' + esc(note.title) + '》已打开。</b><br>这是这篇笔记的上下文。');
-      /* 立即重放该会话旧对话（与刷新后 restoreHistory 同一条渲染路径，skipLog 不重复落库）；
-         无旧对话则保留上面的占位提示 */
+      clearBubbleThread('<b>《' + esc(displayTitle) + '》已打开。</b><br>这是这篇笔记的上下文。');
       await restoreHistory();
     }
     updateWatch();
-    loadIdentity().catch(() => {}); /* 名字/语气随笔记切换，静默重载刷新气泡 */
+    loadIdentity().catch(() => {});
     clearTimeout(refreshBacklinks._t); refreshBacklinks();
-    return {ok:true, text:"《" + note.title + "》已加载到当前可见工作区（note_uid=" + note.note_uid + "，" + (note.words||0) + " 字）。后续上下文已同步切换。"};
+    return {ok:true, text:"《" + displayTitle + "》已加载到当前可见工作区（note_uid=" + note.note_uid + "，" + (note.words||0) + " 字）。后续上下文已同步切换。"};
   }catch(e){
     return {ok:false, text:"加载失败：" + e.message};
   }
@@ -235,7 +236,28 @@ async function newNoteResult(title,options={}){
 }
 async function toolNewNote(title, options){ return (await newNoteResult(title, options)).text; }
 
-export { toolLoadNote, toolNewNote, loadNoteResult, newNoteResult, toolReadNote, toolSearchNotes, readNoteResult, searchNotesResult };
+async function resetWorkspaceAfterDelete(fallbackShelfUid = ''){
+  clearTimeout(dbSaveTimer);
+  const ok = await commitWorkspace({
+    session: state.session,
+    note_uid: createNoteUid(),
+    bookshelf_uid: fallbackShelfUid || state.bookshelfUid || undefined,
+    icon: 'notebook',
+    id: null,
+    version: null,
+    note_title: '未命名笔记',
+    title: '第 1 页',
+    skipRevision: true,
+  }, SEED);
+  if(ok){
+    resetReferences();
+    updateWatch();
+    clearTimeout(refreshBacklinks._t); refreshBacklinks();
+  }
+  return ok;
+}
+
+export { toolLoadNote, toolNewNote, loadNoteResult, newNoteResult, resetWorkspaceAfterDelete, toolReadNote, toolSearchNotes, readNoteResult, searchNotesResult };
 
 
 

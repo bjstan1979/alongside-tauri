@@ -1515,4 +1515,7 @@ export const EN = {
   "笔记名称不能为空": "Note title cannot be empty",
   "已重命名": "Renamed to ",
   "重命名失败：": "Rename failed: ",
+  "删除当前打开的笔记（二次确认，删除后自动切换）": "Delete current open note (confirm twice; switches automatically)",
+  "，已自动切换到": ", switched to ",
+  "，当前已回到空白页": ", returned to a blank page",
 };

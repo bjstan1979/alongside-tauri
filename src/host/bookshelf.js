@@ -2,12 +2,12 @@
 import { apiFetch } from './bridge.js';
 import { $, el, askConfirm, askInput, esc, showToast } from './dom.js';
 import { locale, t } from './i18n.js';
-import { toolLoadNote, toolNewNote } from './notes.js';
+import { loadNoteResult, resetWorkspaceAfterDelete, toolLoadNote, toolNewNote } from './notes.js';
 import { state } from './state.js';
 import { loadIdentity } from './identity.js';
 import { invalidateCompanionMemory } from './companion-memory.js';
 import { clearBubbleThread, restoreHistory, setSession, syncSessionPointer } from './sessions.js';
-import { persistCurrentWorkspace, updateWatch } from './workspace.js';
+import { dbSaveTimer, persistCurrentWorkspace, updateWatch } from './workspace.js';
 
 const ICONS = ['notebook','book','book-bookmark','book-open','book-open-text','lightbulb','compass','chart-bar','code','flask','heart','star','globe','brain','map-trifold','images'];
 const ICON_LABELS = {notebook:'笔记本',book:'书', 'book-bookmark':'书签', 'book-open':'翻开', 'book-open-text':'批注',lightbulb:'灵感',compass:'方向','chart-bar':'数据',code:'代码',flask:'实验',heart:'感受',star:'重点',globe:'世界',brain:'思考','map-trifold':'地图',images:'图像'};
@@ -404,22 +404,39 @@ function renderShelf(){
     move.append(target);
     const remove=el('button','book-note-delete',t('删除'));
     remove.type='button';
-    remove.title=note.note_uid===state.noteUid?t('当前笔记不可删除'):t('删除这篇笔记（二次确认）');
-    remove.disabled=note.note_uid===state.noteUid;
+    const isCurrentNote=note.note_uid===state.noteUid;
+    remove.title=isCurrentNote?t('删除当前打开的笔记（二次确认，删除后自动切换）'):t('删除这篇笔记（二次确认）');
     remove.addEventListener('click',async ev=>{
       ev.stopPropagation();
       if(state.generating||state.switchingWorkspace||state.turningPage){showToast(t('正在处理当前笔记，稍后再删除'));return;}
       if(noteDeleteArm===remove){
         clearNoteDeleteArm();
         remove.disabled=true;
+        const deletingCurrent=note.note_uid===state.noteUid;
+        if(deletingCurrent)clearTimeout(dbSaveTimer);
         try{
           const r=await apiFetch('/api/notes/delete',{method:'POST',body:JSON.stringify({note_uid:note.note_uid})});
           const d=await r.json().catch(()=>({}));
           if(!r.ok)throw Error(d.error||'HTTP '+r.status);
-          showToast(t('已删除')+'《'+note.title+'》');
           await refreshBookshelf();
+          if(deletingCurrent){
+            const sameShelf=findShelf(note.bookshelf_uid||selectedUid);
+            const fallback=sameShelf?.notes?.[0]||shelves.flatMap(sh=>sh.notes||[])[0]||null;
+            if(fallback){
+              const switched=await loadNoteResult(fallback.note_uid,null,{skipSave:true});
+              await refreshBookshelf();
+              if(switched.ok)showToast(t('已删除')+'《'+note.title+'》'+t('，已自动切换到')+'《'+(fallback.title||t('未命名笔记'))+'》');
+              else showToast(t('已删除')+'《'+note.title+'》');
+            }else{
+              await resetWorkspaceAfterDelete(selectedUid);
+              await refreshBookshelf();
+              showToast(t('已删除')+'《'+note.title+'》'+t('，当前已回到空白页'));
+            }
+          }else{
+            showToast(t('已删除')+'《'+note.title+'》');
+          }
         }catch(e){showToast(t('删除失败：')+(e.message||e));}
-        finally{remove.disabled=note.note_uid===state.noteUid;}
+        finally{remove.disabled=false;}
         return;
       }
       clearNoteDeleteArm();
