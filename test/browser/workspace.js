@@ -66,11 +66,12 @@ const root=path.resolve(__dirname,'..');
     assert.ok(nativeOptions.length);assert.ok(nativeOptions.every(x=>x==='rgb(34, 37, 41)'),JSON.stringify([...new Set(nativeOptions)]));
 
     await page.locator('#bookshelfBtn').click();
+    await page.locator('.shelf-open-control').first().click();
     await page.locator('.book-note-menu > summary').first().click();
     await page.locator('.book-card .book-move-select').first().waitFor();
     const shelves=await page.evaluate(()=>[...document.querySelectorAll('#bookshelfSelect,.book-move-select')].map(e=>({scheme:getComputedStyle(e).colorScheme,option:getComputedStyle(e.querySelector('option')).backgroundColor})));
     assert.ok(shelves.length>=2);assert.ok(shelves.every(x=>x.scheme==='dark'&&x.option==='rgb(34, 37, 41)'),JSON.stringify(shelves));
-    await page.screenshot({path:path.join(tmp,'bookshelf-night.png'),fullPage:true});await page.locator('#bookshelfBack').click();
+    await page.screenshot({path:path.join(tmp,'bookshelf-night.png'),fullPage:true});await page.locator('#bookshelfBtn').click();
 
     await page.locator('#settingsBtn').click();await page.locator('[data-settings-view="model"]').click();
     const setting=await page.locator('#cfgProvider').evaluate(e=>({scheme:getComputedStyle(e).colorScheme,background:getComputedStyle(e).backgroundColor,option:getComputedStyle(e.querySelector('option')).backgroundColor}));

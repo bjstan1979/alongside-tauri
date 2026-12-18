@@ -136,37 +136,38 @@
   <footer class="reader-foot"><span id="readerLocation"></span><span id="readerStatus" role="status"></span></footer>
 </aside>
 <button id="materialsReopen" class="materials-reopen" type="button" title="展开资料与任务" data-i18n-title="展开资料与任务" aria-label="展开资料与任务" data-i18n-aria="展开资料与任务" aria-controls="materialsPanel" aria-expanded="false">‹</button>
-<section id="bookshelfView" class="bookshelf-view" aria-label="书架" data-i18n-aria="书架" hidden>
+<section id="bookshelfView" class="bookshelf-view" data-view="shelves" aria-label="书架" data-i18n-aria="书架" hidden>
   <header class="bookshelf-head">
     <div class="bookshelf-title-group">
       <button class="bookshelf-back" id="bookshelfBack" type="button" title="返回当前笔记" data-i18n-title="返回当前笔记" aria-label="返回当前笔记" data-i18n-aria="返回当前笔记"><i class="ph ph-arrow-left" aria-hidden="true"></i></button>
       <div>
-        <p class="bookshelf-eyebrow" data-i18n="Agent 书架">Agent 书架</p>
-        <h2 id="bookshelfName">书架</h2>
+        <p id="bookshelfEyebrow" class="bookshelf-eyebrow" data-i18n="Agent 书架">Agent 书架</p>
+        <h2 id="bookshelfName">全部书架</h2>
       </div>
     </div>
     <div class="bookshelf-actions">
-      <label class="bookshelf-switch"><span data-i18n="角色">角色</span><select id="bookshelfSelect" aria-label="切换书架" data-i18n-aria="切换书架"></select></label>
-      <button id="bookshelfSessionsBtn" class="secondary" type="button" aria-expanded="false" aria-controls="bookshelfSessions"><i class="ph ph-chats-circle" aria-hidden="true"></i><span data-i18n="会话">会话</span></button>
-      <button id="bookshelfCreate" class="secondary" type="button"><i class="ph ph-books" aria-hidden="true"></i><span data-i18n="新建书架">新建书架</span></button>
-      <button id="bookshelfNewNote" type="button"><i class="ph ph-plus" aria-hidden="true"></i><span data-i18n="新建主题笔记">新建主题笔记</span></button>
-      <button id="bookshelfDelete" class="secondary" type="button" title="删除没有笔记的空书架及其角色资料" data-i18n-title="删除没有笔记的空书架及其角色资料"><i class="ph ph-trash" aria-hidden="true"></i><span data-i18n="删除空书架">删除空书架</span></button>
+      <button id="bookshelfCreate" class="bookshelf-shelves-only" type="button"><i class="ph ph-books" aria-hidden="true"></i><span data-i18n="新建书架">新建书架</span></button>
+      <label class="bookshelf-switch bookshelf-notes-only"><span data-i18n="角色">角色</span><select id="bookshelfSelect" aria-label="切换书架" data-i18n-aria="切换书架"></select></label>
+      <button id="bookshelfSessionsBtn" class="secondary bookshelf-notes-only" type="button" aria-expanded="false" aria-controls="bookshelfSessions"><i class="ph ph-chats-circle" aria-hidden="true"></i><span data-i18n="会话">会话</span></button>
+      <button id="bookshelfNewNote" class="bookshelf-notes-only" type="button"><i class="ph ph-plus" aria-hidden="true"></i><span data-i18n="新建主题笔记">新建主题笔记</span></button>
+      <button id="bookshelfDelete" class="secondary bookshelf-notes-only" type="button" title="删除没有笔记的空书架及其角色资料" data-i18n-title="删除没有笔记的空书架及其角色资料"><i class="ph ph-trash" aria-hidden="true"></i><span data-i18n="删除空书架">删除空书架</span></button>
     </div>
   </header>
-  <p class="bookshelf-meta" data-i18n="每个书架都有独立的陪伴者；新建后可在「名字与性格」设置，同架主题笔记共用。">每个书架都有独立的陪伴者；新建后可在「名字与性格」设置，同架主题笔记共用。</p>
-  <div class="bookshelf-toolbar">
+  <p class="bookshelf-meta bookshelf-intro bookshelf-shelves-only" data-i18n="每个书架都有独立的陪伴者；新建后可在「名字与性格」设置，同架主题笔记共用。">每个书架都有独立的陪伴者；新建后可在「名字与性格」设置，同架主题笔记共用。</p>
+  <div class="bookshelf-toolbar bookshelf-notes-only">
     <label for="bookshelfFilter" data-i18n="查找笔记">查找笔记</label>
     <span class="bookshelf-search-wrap"><i class="ph ph-magnifying-glass" aria-hidden="true"></i><input id="bookshelfFilter" type="search" placeholder="输入笔记标题、图标或更新时间" data-i18n-placeholder="输入笔记标题、图标或更新时间" spellcheck="false" /></span>
   </div>
   <div id="bookshelfMeta" class="bookshelf-meta" role="status"></div>
-  <section id="bookshelfSessions" class="bookshelf-sessions" aria-labelledby="bookshelfSessionsHeading" hidden>
+  <div id="bookshelfShelvesGrid" class="bookshelf-shelves-grid bookshelf-shelves-only" role="list"></div>
+  <section id="bookshelfSessions" class="bookshelf-sessions bookshelf-notes-only" aria-labelledby="bookshelfSessionsHeading" hidden>
     <header>
       <h3 id="bookshelfSessionsHeading" data-i18n="继续会话">继续会话</h3>
       <button id="bookshelfSessionsClose" type="button" title="收起会话" data-i18n-title="收起会话" aria-label="收起会话" data-i18n-aria="收起会话"><i class="ph ph-caret-up" aria-hidden="true"></i></button>
     </header>
     <div id="bookshelfSessionList" role="list"></div>
   </section>
-  <div id="bookshelfGrid" class="bookshelf-grid" role="list"></div>
+  <div id="bookshelfGrid" class="bookshelf-grid bookshelf-notes-only" role="list"></div>
 </section>
 <main class="workspace-shell" id="workspaceShell" data-chat-view="chat">
   <nav class="workspace-tabs" aria-label="工作区视图" data-i18n-aria="工作区视图">

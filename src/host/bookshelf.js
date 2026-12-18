@@ -14,6 +14,7 @@ const ICON_LABELS = {notebook:'笔记本',book:'书', 'book-bookmark':'书签', 
 
 let shelves = [];
 let selectedUid = '';
+let viewMode = 'shelves';
 let applyingHistory = false;
 let noteFilter = '';
 let noteDeleteArm = null;
@@ -185,12 +186,103 @@ async function continueShelfSession(row){
   showToast(t('已切换会话'));
 }
 
+function syncViewMode(){
+  const view=$('#bookshelfView');
+  if(view)view.dataset.view=viewMode;
+  const back=$('#bookshelfBack');
+  if(back){
+    const label=viewMode==='notes'?t('返回全部书架'):t('返回当前笔记');
+    back.title=label;
+    back.setAttribute('aria-label',label);
+  }
+  const eyebrow=$('#bookshelfEyebrow');
+  if(eyebrow)eyebrow.textContent=viewMode==='notes'?t('书架笔记'):t('Agent 书架');
+}
+
+function enterShelf(uid){
+  if(!findShelf(uid))return;
+  selectedUid=uid;
+  viewMode='notes';
+  noteFilter='';
+  const filter=$('#bookshelfFilter');
+  if(filter)filter.value='';
+  sessionPanelOpen=false;
+  sessionRows=[];
+  clearSessionDeleteArm();
+  renderShelf();
+  $('#bookshelfBack')?.focus();
+}
+
+function leaveShelf(){
+  viewMode='shelves';
+  noteFilter='';
+  const filter=$('#bookshelfFilter');
+  if(filter)filter.value='';
+  sessionPanelOpen=false;
+  sessionRows=[];
+  clearSessionDeleteArm();
+  clearNoteDeleteArm();
+  renderShelf();
+  $('#bookshelfBack')?.focus();
+}
+
+function renderShelves(){
+  const grid=$('#bookshelfShelvesGrid');
+  if(!grid)return;
+  if(!shelves.length){
+    grid.replaceChildren(el('div','bookshelf-empty',t('还没有书架')));
+    return;
+  }
+  grid.replaceChildren(...shelves.map(shelf=>{
+    const isCurrent=shelf.bookshelf_uid===state.bookshelfUid;
+    const item=el('article','shelf-card'+(isCurrent?' current':''));
+    item.role='listitem';
+    item.dataset.uid=shelf.bookshelf_uid;
+    const open=el('button','shelf-open-control');
+    open.type='button';
+    const label=shelfLabel(shelf);
+    open.title=t('进入书架');
+    open.setAttribute('aria-label',t('进入书架')+'「'+label+'」');
+    const icon=el('span','shelf-icon','');icon.append(el('i','ph ph-books'));
+    const text=el('span','shelf-text');
+    const title=el('strong','shelf-title',label);
+    if(isCurrent)title.append(el('em','book-current',t('当前')));
+    const pages=shelf.notes.reduce((n,x)=>n+x.page_count,0);
+    const words=shelf.notes.reduce((n,x)=>n+x.total_words,0);
+    const summary=shelf.notes.length
+      ? t('笔记')+' '+shelf.notes.length+' · '+t('页面')+' '+pages+' · '+words+' '+t('字')
+      : t('空书架');
+    text.append(title,el('small','shelf-meta',summary));
+    const enter=el('span','shelf-enter','');enter.append(el('i','ph ph-caret-right'));
+    open.append(icon,text,enter);
+    open.addEventListener('click',()=>enterShelf(shelf.bookshelf_uid));
+    item.append(open);
+    if(!shelf.notes.length){
+      const actions=el('div','shelf-card-actions');
+      const remove=el('button','shelf-delete-btn');
+      remove.type='button';
+      remove.title=t('删除没有笔记的空书架及其角色资料');
+      remove.append(el('i','ph ph-trash'),el('span','',t('删除空书架')));
+      remove.addEventListener('click',ev=>{
+        ev.stopPropagation();
+        deleteEmptyShelf(shelf.bookshelf_uid,remove);
+      });
+      actions.append(remove);
+      item.append(actions);
+    }
+    return item;
+  }));
+}
+
 function renderShelf(){
   const select=$('#bookshelfSelect'), shelf=findShelf(selectedUid)||shelves[0];
   if(!shelf){
-    selectedUid='';select.replaceChildren();clearNoteDeleteArm();
+    selectedUid='';viewMode='shelves';syncViewMode();
+    select.replaceChildren();clearNoteDeleteArm();
     $('#bookshelfFilter').disabled=true;$('#bookshelfName').textContent=t('还没有书架');
-    $('#bookshelfMeta').textContent=t('保存第一篇笔记后会出现书架。');$('#bookshelfGrid').replaceChildren(el('div','bookshelf-empty',t('还没有笔记')));
+    $('#bookshelfMeta').textContent=t('保存第一篇笔记后会出现书架。');
+    $('#bookshelfGrid').replaceChildren(el('div','bookshelf-empty',t('还没有笔记')));
+    renderShelves();
     return;
   }
   selectedUid=shelf.bookshelf_uid;
@@ -199,6 +291,17 @@ function renderShelf(){
     select.dataset.sig=JSON.stringify(shelves.map(s=>[s.bookshelf_uid,s.title,s.agent_name]));
   }
   select.value=selectedUid;
+  syncViewMode();
+  if(viewMode==='shelves'){
+    clearNoteDeleteArm();
+    $('#bookshelfSessions').hidden=true;
+    $('#bookshelfSessionsBtn')?.setAttribute('aria-expanded','false');
+    $('#bookshelfName').textContent=t('全部书架');
+    const totalNotes=shelves.reduce((n,s)=>n+s.notes.length,0);
+    $('#bookshelfMeta').textContent=t('书架')+' '+shelves.length+' · '+t('笔记')+' '+totalNotes;
+    renderShelves();
+    return;
+  }
   $('#bookshelfName').textContent=shelfLabel(shelf);
   const visible=filterNotes(shelf),pages=visible.reduce((n,x)=>n+x.page_count,0),words=visible.reduce((n,x)=>n+x.total_words,0);
   const count=noteFilter.trim()?visible.length+' / '+shelf.notes.length:String(shelf.notes.length);
@@ -340,20 +443,24 @@ function renderShelf(){
   if(!visible.length)grid.append(el('div','bookshelf-empty',noteFilter.trim()?t('没有匹配笔记'):t('这个书架还没有笔记')));
 }
 
-async function deleteEmptyShelf(){
-  const shelf=findShelf(selectedUid);
+async function deleteEmptyShelf(targetUid,triggerButton){
+  const uid=typeof targetUid==='string'&&targetUid?targetUid:selectedUid;
+  const shelf=findShelf(uid);
   if(!shelf||shelf.notes.length){showToast(t('只有空书架可删除'));return;}
   if(!await askConfirm(t('删除空书架「{shelf}」？其名字、人格与长期记忆会一起删除。').replace('{shelf}',shelfLabel(shelf)),t('删除')))return;
-  const button=$('#bookshelfDelete');
-  button.disabled=true;
+  const button=triggerButton||$('#bookshelfDelete');
+  if(button)button.disabled=true;
   try{
     const r=await apiFetch('/api/bookshelves/delete',{method:'POST',body:JSON.stringify({bookshelf_uid:shelf.bookshelf_uid,expected_version:shelf.version})});
     const d=await r.json();
     if(!r.ok)throw Error(d.error||'HTTP '+r.status);
-    selectedUid=state.bookshelfUid&&state.bookshelfUid!==shelf.bookshelf_uid?state.bookshelfUid:shelves.find(s=>s.bookshelf_uid!==shelf.bookshelf_uid)?.bookshelf_uid||'';
+    if(uid===selectedUid){
+      selectedUid=state.bookshelfUid&&state.bookshelfUid!==shelf.bookshelf_uid?state.bookshelfUid:shelves.find(s=>s.bookshelf_uid!==shelf.bookshelf_uid)?.bookshelf_uid||'';
+      if(viewMode==='notes')viewMode='shelves';
+    }
     await refreshBookshelf();
   }catch(e){showToast(e.message||String(e));}
-  finally{button.disabled=false;}
+  finally{if(button)button.disabled=false;}
 }
 
 async function refreshBookshelf(){
@@ -380,6 +487,11 @@ function setBookshelfVisible(visible,fromHistory=false){
   document.body.classList.toggle('bookshelf-open',visible);
   $('#bookshelfBtn')?.setAttribute('aria-expanded',String(visible));
   if(visible){
+    viewMode='shelves';
+    sessionPanelOpen=false;
+    sessionRows=[];
+    clearSessionDeleteArm();
+    syncViewMode();
     if(!fromHistory&&location.hash!=='#bookshelf'){
       applyingHistory=true;
       history.pushState({alongsideBookshelf:true},'','#bookshelf');
@@ -411,6 +523,8 @@ async function createNote(){
   finally{button.disabled=false;}
 }
 
+export function closeBookshelf(){ setBookshelfVisible(false); }
+
 export async function readBookshelf(){
   const uid=state.bookshelfUid||selectedUid;
   if(!uid)throw Error('当前笔记尚未归入书架');
@@ -428,9 +542,9 @@ export function bindBookshelf(){
     if(state.generating){showToast(t('正在生成回复，稍后再查看书架'));return;}
     setBookshelfVisible(true);
   });
-  $('#bookshelfBack').addEventListener('click',()=>setBookshelfVisible(false));
+  $('#bookshelfBack').addEventListener('click',()=>{if(viewMode==='notes')leaveShelf();else setBookshelfVisible(false);});
   $('#bookshelfNewNote').addEventListener('click',createNote);
-  $('#bookshelfDelete').addEventListener('click',deleteEmptyShelf);
+  $('#bookshelfDelete').addEventListener('click',()=>deleteEmptyShelf());
   $('#bookshelfSelect').addEventListener('change',e=>{selectedUid=e.target.value;sessionRows=[];renderShelf();if(sessionPanelOpen)loadShelfSessions().catch(err=>showToast(err.message||String(err)));});
   $('#bookshelfFilter').addEventListener('input',e=>{noteFilter=e.target.value;renderShelf();});
   $('#bookshelfSessionsBtn').addEventListener('click',()=>setSessionPanel(!sessionPanelOpen).catch(e=>showToast(e.message||String(e))));
@@ -466,7 +580,8 @@ export function bindBookshelf(){
         return;
       }
       e.preventDefault();
-      setBookshelfVisible(false);
+      if(viewMode==='notes')leaveShelf();
+      else setBookshelfVisible(false);
     }
   });
   document.addEventListener('alongside:locale',()=>{renderShelf();renderSessions();});

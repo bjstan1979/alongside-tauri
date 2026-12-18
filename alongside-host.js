@@ -419,6 +419,10 @@
         "\u5728\u5F53\u524D\u7B14\u8BB0\u65B0\u5EFA\u9875": "New page in this note",
         "Agent \u4E66\u67B6": "Agent bookshelf",
         "\u8FD4\u56DE\u5F53\u524D\u7B14\u8BB0": "Back to current note",
+        "\u8FD4\u56DE\u5168\u90E8\u4E66\u67B6": "Back to all bookshelves",
+        "\u4E66\u67B6\u7B14\u8BB0": "Bookshelf notes",
+        "\u7A7A\u4E66\u67B6": "Empty bookshelf",
+        "\u8FDB\u5165\u4E66\u67B6": "Open bookshelf",
         "\u89D2\u8272": "Role",
         "\u5207\u6362\u4E66\u67B6": "Switch bookshelf",
         "\u65B0\u5EFA\u4E3B\u9898\u7B14\u8BB0": "New topic note",
@@ -23123,16 +23127,103 @@ ${md2}
     await loadShelfSessions();
     showToast(t("\u5DF2\u5207\u6362\u4F1A\u8BDD"));
   }
+  function syncViewMode() {
+    const view2 = $("#bookshelfView");
+    if (view2) view2.dataset.view = viewMode;
+    const back = $("#bookshelfBack");
+    if (back) {
+      const label2 = viewMode === "notes" ? t("\u8FD4\u56DE\u5168\u90E8\u4E66\u67B6") : t("\u8FD4\u56DE\u5F53\u524D\u7B14\u8BB0");
+      back.title = label2;
+      back.setAttribute("aria-label", label2);
+    }
+    const eyebrow = $("#bookshelfEyebrow");
+    if (eyebrow) eyebrow.textContent = viewMode === "notes" ? t("\u4E66\u67B6\u7B14\u8BB0") : t("Agent \u4E66\u67B6");
+  }
+  function enterShelf(uid) {
+    if (!findShelf(uid)) return;
+    selectedUid = uid;
+    viewMode = "notes";
+    noteFilter = "";
+    const filter = $("#bookshelfFilter");
+    if (filter) filter.value = "";
+    sessionPanelOpen = false;
+    sessionRows = [];
+    clearSessionDeleteArm();
+    renderShelf();
+    $("#bookshelfBack")?.focus();
+  }
+  function leaveShelf() {
+    viewMode = "shelves";
+    noteFilter = "";
+    const filter = $("#bookshelfFilter");
+    if (filter) filter.value = "";
+    sessionPanelOpen = false;
+    sessionRows = [];
+    clearSessionDeleteArm();
+    clearNoteDeleteArm();
+    renderShelf();
+    $("#bookshelfBack")?.focus();
+  }
+  function renderShelves() {
+    const grid = $("#bookshelfShelvesGrid");
+    if (!grid) return;
+    if (!shelves.length) {
+      grid.replaceChildren(el("div", "bookshelf-empty", t("\u8FD8\u6CA1\u6709\u4E66\u67B6")));
+      return;
+    }
+    grid.replaceChildren(...shelves.map((shelf) => {
+      const isCurrent = shelf.bookshelf_uid === state.bookshelfUid;
+      const item = el("article", "shelf-card" + (isCurrent ? " current" : ""));
+      item.role = "listitem";
+      item.dataset.uid = shelf.bookshelf_uid;
+      const open = el("button", "shelf-open-control");
+      open.type = "button";
+      const label2 = shelfLabel(shelf);
+      open.title = t("\u8FDB\u5165\u4E66\u67B6");
+      open.setAttribute("aria-label", t("\u8FDB\u5165\u4E66\u67B6") + "\u300C" + label2 + "\u300D");
+      const icon = el("span", "shelf-icon", "");
+      icon.append(el("i", "ph ph-books"));
+      const text2 = el("span", "shelf-text");
+      const title = el("strong", "shelf-title", label2);
+      if (isCurrent) title.append(el("em", "book-current", t("\u5F53\u524D")));
+      const pages = shelf.notes.reduce((n, x) => n + x.page_count, 0);
+      const words = shelf.notes.reduce((n, x) => n + x.total_words, 0);
+      const summary = shelf.notes.length ? t("\u7B14\u8BB0") + " " + shelf.notes.length + " \xB7 " + t("\u9875\u9762") + " " + pages + " \xB7 " + words + " " + t("\u5B57") : t("\u7A7A\u4E66\u67B6");
+      text2.append(title, el("small", "shelf-meta", summary));
+      const enter = el("span", "shelf-enter", "");
+      enter.append(el("i", "ph ph-caret-right"));
+      open.append(icon, text2, enter);
+      open.addEventListener("click", () => enterShelf(shelf.bookshelf_uid));
+      item.append(open);
+      if (!shelf.notes.length) {
+        const actions = el("div", "shelf-card-actions");
+        const remove = el("button", "shelf-delete-btn");
+        remove.type = "button";
+        remove.title = t("\u5220\u9664\u6CA1\u6709\u7B14\u8BB0\u7684\u7A7A\u4E66\u67B6\u53CA\u5176\u89D2\u8272\u8D44\u6599");
+        remove.append(el("i", "ph ph-trash"), el("span", "", t("\u5220\u9664\u7A7A\u4E66\u67B6")));
+        remove.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          deleteEmptyShelf(shelf.bookshelf_uid, remove);
+        });
+        actions.append(remove);
+        item.append(actions);
+      }
+      return item;
+    }));
+  }
   function renderShelf() {
     const select = $("#bookshelfSelect"), shelf = findShelf(selectedUid) || shelves[0];
     if (!shelf) {
       selectedUid = "";
+      viewMode = "shelves";
+      syncViewMode();
       select.replaceChildren();
       clearNoteDeleteArm();
       $("#bookshelfFilter").disabled = true;
       $("#bookshelfName").textContent = t("\u8FD8\u6CA1\u6709\u4E66\u67B6");
       $("#bookshelfMeta").textContent = t("\u4FDD\u5B58\u7B2C\u4E00\u7BC7\u7B14\u8BB0\u540E\u4F1A\u51FA\u73B0\u4E66\u67B6\u3002");
       $("#bookshelfGrid").replaceChildren(el("div", "bookshelf-empty", t("\u8FD8\u6CA1\u6709\u7B14\u8BB0")));
+      renderShelves();
       return;
     }
     selectedUid = shelf.bookshelf_uid;
@@ -23141,6 +23232,17 @@ ${md2}
       select.dataset.sig = JSON.stringify(shelves.map((s) => [s.bookshelf_uid, s.title, s.agent_name]));
     }
     select.value = selectedUid;
+    syncViewMode();
+    if (viewMode === "shelves") {
+      clearNoteDeleteArm();
+      $("#bookshelfSessions").hidden = true;
+      $("#bookshelfSessionsBtn")?.setAttribute("aria-expanded", "false");
+      $("#bookshelfName").textContent = t("\u5168\u90E8\u4E66\u67B6");
+      const totalNotes = shelves.reduce((n, s) => n + s.notes.length, 0);
+      $("#bookshelfMeta").textContent = t("\u4E66\u67B6") + " " + shelves.length + " \xB7 " + t("\u7B14\u8BB0") + " " + totalNotes;
+      renderShelves();
+      return;
+    }
     $("#bookshelfName").textContent = shelfLabel(shelf);
     const visible2 = filterNotes(shelf), pages = visible2.reduce((n, x) => n + x.page_count, 0), words = visible2.reduce((n, x) => n + x.total_words, 0);
     const count = noteFilter.trim() ? visible2.length + " / " + shelf.notes.length : String(shelf.notes.length);
@@ -23307,25 +23409,29 @@ ${md2}
     }));
     if (!visible2.length) grid.append(el("div", "bookshelf-empty", noteFilter.trim() ? t("\u6CA1\u6709\u5339\u914D\u7B14\u8BB0") : t("\u8FD9\u4E2A\u4E66\u67B6\u8FD8\u6CA1\u6709\u7B14\u8BB0")));
   }
-  async function deleteEmptyShelf() {
-    const shelf = findShelf(selectedUid);
+  async function deleteEmptyShelf(targetUid, triggerButton) {
+    const uid = typeof targetUid === "string" && targetUid ? targetUid : selectedUid;
+    const shelf = findShelf(uid);
     if (!shelf || shelf.notes.length) {
       showToast(t("\u53EA\u6709\u7A7A\u4E66\u67B6\u53EF\u5220\u9664"));
       return;
     }
     if (!await askConfirm(t("\u5220\u9664\u7A7A\u4E66\u67B6\u300C{shelf}\u300D\uFF1F\u5176\u540D\u5B57\u3001\u4EBA\u683C\u4E0E\u957F\u671F\u8BB0\u5FC6\u4F1A\u4E00\u8D77\u5220\u9664\u3002").replace("{shelf}", shelfLabel(shelf)), t("\u5220\u9664"))) return;
-    const button4 = $("#bookshelfDelete");
-    button4.disabled = true;
+    const button4 = triggerButton || $("#bookshelfDelete");
+    if (button4) button4.disabled = true;
     try {
       const r = await apiFetch("/api/bookshelves/delete", { method: "POST", body: JSON.stringify({ bookshelf_uid: shelf.bookshelf_uid, expected_version: shelf.version }) });
       const d = await r.json();
       if (!r.ok) throw Error(d.error || "HTTP " + r.status);
-      selectedUid = state.bookshelfUid && state.bookshelfUid !== shelf.bookshelf_uid ? state.bookshelfUid : shelves.find((s) => s.bookshelf_uid !== shelf.bookshelf_uid)?.bookshelf_uid || "";
+      if (uid === selectedUid) {
+        selectedUid = state.bookshelfUid && state.bookshelfUid !== shelf.bookshelf_uid ? state.bookshelfUid : shelves.find((s) => s.bookshelf_uid !== shelf.bookshelf_uid)?.bookshelf_uid || "";
+        if (viewMode === "notes") viewMode = "shelves";
+      }
       await refreshBookshelf();
     } catch (e) {
       showToast(e.message || String(e));
     } finally {
-      button4.disabled = false;
+      if (button4) button4.disabled = false;
     }
   }
   async function refreshBookshelf() {
@@ -23351,6 +23457,11 @@ ${md2}
     document.body.classList.toggle("bookshelf-open", visible2);
     $("#bookshelfBtn")?.setAttribute("aria-expanded", String(visible2));
     if (visible2) {
+      viewMode = "shelves";
+      sessionPanelOpen = false;
+      sessionRows = [];
+      clearSessionDeleteArm();
+      syncViewMode();
       if (!fromHistory && location.hash !== "#bookshelf") {
         applyingHistory = true;
         history.pushState({ alongsideBookshelf: true }, "", "#bookshelf");
@@ -23386,6 +23497,9 @@ ${md2}
       button4.disabled = false;
     }
   }
+  function closeBookshelf() {
+    setBookshelfVisible(false);
+  }
   async function readBookshelf() {
     const uid = state.bookshelfUid || selectedUid;
     if (!uid) throw Error("\u5F53\u524D\u7B14\u8BB0\u5C1A\u672A\u5F52\u5165\u4E66\u67B6");
@@ -23407,9 +23521,12 @@ ${md2}
       }
       setBookshelfVisible(true);
     });
-    $("#bookshelfBack").addEventListener("click", () => setBookshelfVisible(false));
+    $("#bookshelfBack").addEventListener("click", () => {
+      if (viewMode === "notes") leaveShelf();
+      else setBookshelfVisible(false);
+    });
     $("#bookshelfNewNote").addEventListener("click", createNote);
-    $("#bookshelfDelete").addEventListener("click", deleteEmptyShelf);
+    $("#bookshelfDelete").addEventListener("click", () => deleteEmptyShelf());
     $("#bookshelfSelect").addEventListener("change", (e) => {
       selectedUid = e.target.value;
       sessionRows = [];
@@ -23452,7 +23569,8 @@ ${md2}
           return;
         }
         e.preventDefault();
-        setBookshelfVisible(false);
+        if (viewMode === "notes") leaveShelf();
+        else setBookshelfVisible(false);
       }
     });
     document.addEventListener("alongside:locale", () => {
@@ -23462,7 +23580,7 @@ ${md2}
     document.addEventListener("alongside:bookshelf-changed", () => refreshBookshelf().catch((e) => showToast(e.message || String(e))));
     if (location.hash === "#bookshelf") setBookshelfVisible(true, true);
   }
-  var ICONS, ICON_LABELS, shelves, selectedUid, applyingHistory, noteFilter, noteDeleteArm, noteDeleteTimer, sessionPanelOpen, sessionRows, sessionDeleteArm, sessionDeleteTimer;
+  var ICONS, ICON_LABELS, shelves, selectedUid, viewMode, applyingHistory, noteFilter, noteDeleteArm, noteDeleteTimer, sessionPanelOpen, sessionRows, sessionDeleteArm, sessionDeleteTimer;
   var init_bookshelf = __esm({
     "src/host/bookshelf.js"() {
       init_bridge();
@@ -23478,6 +23596,7 @@ ${md2}
       ICON_LABELS = { notebook: "\u7B14\u8BB0\u672C", book: "\u4E66", "book-bookmark": "\u4E66\u7B7E", "book-open": "\u7FFB\u5F00", "book-open-text": "\u6279\u6CE8", lightbulb: "\u7075\u611F", compass: "\u65B9\u5411", "chart-bar": "\u6570\u636E", code: "\u4EE3\u7801", flask: "\u5B9E\u9A8C", heart: "\u611F\u53D7", star: "\u91CD\u70B9", globe: "\u4E16\u754C", brain: "\u601D\u8003", "map-trifold": "\u5730\u56FE", images: "\u56FE\u50CF" };
       shelves = [];
       selectedUid = "";
+      viewMode = "shelves";
       applyingHistory = false;
       noteFilter = "";
       noteDeleteArm = null;
@@ -30067,6 +30186,7 @@ ${d.content || ""}` };
   init_dom();
 
   // src/host/formatting.js
+  init_bookshelf();
   init_editor_adapter();
   init_chat();
   init_dom();
@@ -30191,7 +30311,7 @@ ${d.content || ""}` };
         const out = await toolNewNote(title.trim() || t(newShelf ? "\u672A\u547D\u540D\u4E66\u67B6" : "\u672A\u547D\u540D\u7B14\u8BB0"), options);
         showToast(out.split("\u3002")[0] + "\u3002");
         if (newShelf && state.bookshelfUid !== previousShelf && out.includes("\u5DF2\u521B\u5EFA")) {
-          $("#bookshelfBack").click();
+          closeBookshelf();
           showSettingsView("persona");
           $("#settings").classList.add("open");
           $("#companionName").focus();

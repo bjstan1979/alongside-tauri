@@ -848,7 +848,16 @@ const token='bookshelf-ui-fixture';
     const initialShelf=(await api('/api/bookshelves')).data.bookshelves[0];
     const disposable=(await api('/api/notes',{title:'待删除笔记',session:'disposable-session',content_md:'# 待删除笔记',bookshelf_uid:initialShelf.bookshelf_uid})).data;
     await page.locator('#bookshelfBtn').click();
+    await page.locator('.shelf-card').first().waitFor();
+    assert.equal(await page.locator('#bookshelfView').getAttribute('data-view'),'shelves');
+    assert.equal(await page.locator('#bookshelfCreate').isVisible(),true);
+    assert.equal(await page.locator('#bookshelfNewNote').isVisible(),false);
+    assert.equal(await page.locator('#bookshelfGrid').isVisible(),false);
+    await page.locator('.shelf-open-control').first().click();
     await page.locator('.book-card').filter({hasText:'第一主题'}).waitFor();
+    assert.equal(await page.locator('#bookshelfView').getAttribute('data-view'),'notes');
+    assert.equal(await page.locator('#bookshelfCreate').isVisible(),false);
+    assert.equal(await page.locator('#bookshelfNewNote').isVisible(),true);
     assert.equal(await page.locator('.book-card').count(),2);
     assert.equal(await page.locator('#bookshelfBtn').getAttribute('title'),'书架笔记：查看 / 加载 / 删除');
     assert.equal(await page.locator('.book-card').filter({hasText:'第一主题'}).locator('.book-icon .ph-notebook').count(),1);
@@ -882,6 +891,7 @@ const token='bookshelf-ui-fixture';
 
     // A shelf note joins the same role and returns to the normal pages workspace.
     await page.locator('#bookshelfBtn').click();
+    await page.locator('.shelf-open-control').first().click();
     await page.locator('#bookshelfNewNote').click();
     await page.locator('.ask-input-field').fill('第二主题');
     await page.locator('.ask-confirm-yes').click();
@@ -914,6 +924,7 @@ const token='bookshelf-ui-fixture';
     await page.reload({waitUntil:'domcontentloaded'});await tb.waitSettled(page);
     await page.waitForFunction(session=>state.session===session,renewed);
     await page.locator('#bookshelfBtn').click();
+    await page.locator('.shelf-open-control').first().click();
     await page.locator('#bookshelfSessionsBtn').click();
     await page.locator('.bookshelf-session').filter({hasText:'旧书架上下文不应跟着笔记移动'}).waitFor();
     assert.ok((await page.locator('.bookshelf-session').filter({hasText:'手动开的新会话'}).innerText()).includes('当前'));
@@ -947,7 +958,11 @@ const token='bookshelf-ui-fixture';
     // Organize legacy notes: move to another role, restore it, then remove the empty shelf.
     const temporary=(await api('/api/bookshelves',{title:'临时角色'})).data.bookshelf;
     await page.locator('#bookshelfBack').click();
+    assert.equal(await page.locator('#bookshelfView').getAttribute('data-view'),'shelves');
+    await page.locator('#bookshelfBack').click();
+    await page.waitForFunction(()=>document.querySelector('#bookshelfView').hidden);
     await page.locator('#bookshelfBtn').click();
+    await page.locator('.shelf-card').filter({hasText:'共享角色'}).locator('.shelf-open-control').click();
     await page.locator('.book-card').filter({hasText:'第二主题'}).waitFor();
     if(!(await secondCard.locator('.book-note-menu').evaluate(d=>d.open)))await secondCard.locator('.book-note-menu-summary').click();
     await secondCard.locator('.book-move-select').selectOption(temporary.bookshelf_uid);
@@ -969,6 +984,7 @@ const token='bookshelf-ui-fixture';
     await page.locator('#bookshelfDelete').click();
     await page.getByRole('button',{name:'删除',exact:true}).click();
     await page.waitForFunction(uid=>![...document.querySelectorAll('#bookshelfSelect option')].some(o=>o.value===uid),temporary.bookshelf_uid);
+    assert.equal(await page.locator('#bookshelfView').getAttribute('data-view'),'shelves');
     assert.equal((await api('/api/bookshelves')).data.bookshelves.some(s=>s.bookshelf_uid===temporary.bookshelf_uid),false);
 
     // Creating from another selected shelf sends the old live session, but the
@@ -976,8 +992,7 @@ const token='bookshelf-ui-fixture';
     // adopt the returned identity/version before the next save.
     const crossShelf=(await api('/api/bookshelves',{title:'跨架目标角色'})).data.bookshelf;
     await page.evaluate(()=>document.dispatchEvent(new Event('alongside:bookshelf-changed')));
-    await page.waitForFunction(uid=>[...document.querySelectorAll('#bookshelfSelect option')].some(o=>o.value===uid),crossShelf.bookshelf_uid);
-    await page.locator('#bookshelfSelect').selectOption(crossShelf.bookshelf_uid);
+    await page.locator('.shelf-card').filter({hasText:'跨架目标角色'}).locator('.shelf-open-control').click();
     const createResult=await page.evaluate(uid=>toolNewNote('跨架新主题',{bookshelf_uid:uid}),crossShelf.bookshelf_uid);
     assert.match(createResult,/已创建/);
     await page.waitForFunction(uid=>state.bookshelfUid===uid&&!state.switchingWorkspace,crossShelf.bookshelf_uid);
@@ -1036,13 +1051,14 @@ const token='bookshelf-ui-fixture';
     }
     // Restore the original shelf for the existing mobile-session checks.
     await page.locator('#bookshelfBtn').click();
-    await page.locator('#bookshelfSelect').selectOption(shelves[0].bookshelf_uid);
+    await page.locator('.shelf-card').filter({hasText:'共享角色'}).locator('.shelf-open-control').click();
     await page.locator('.book-open-control').filter({hasText:'第一主题'}).click();
     await page.waitForFunction(uid=>state.noteUid===uid&&document.querySelector('#bookshelfView').hidden,firstUid);
 
     await page.setViewportSize({width:390,height:844});
     await page.reload({waitUntil:'domcontentloaded'});await tb.waitSettled(page);
-    await page.locator('#bookshelfBtn').click();await page.locator('.book-card').first().waitFor();
+    await page.locator('#bookshelfBtn').click();await page.locator('.shelf-card').first().waitFor();
+    await page.locator('.shelf-open-control').first().click();await page.locator('.book-card').first().waitFor();
     await page.locator('#bookshelfSessionsBtn').click();await page.locator('.bookshelf-session').first().waitFor();
     assert.equal(await page.locator('.bookshelf-session-continue').first().evaluate(button=>button.scrollWidth<=button.clientWidth+1),true);
     assert.equal(await page.locator('.bookshelf-session-delete').first().evaluate(button=>button.scrollWidth<=button.clientWidth+1),true);

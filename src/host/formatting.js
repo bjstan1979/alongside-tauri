@@ -1,3 +1,4 @@
+import { closeBookshelf } from './bookshelf.js';
 import * as editorAdapter from './editor-adapter.js';
 // formatting: host-page module. See docs/host-modules.md for ownership and startup.
 import { aiRespond } from './chat.js';
@@ -99,7 +100,7 @@ export function bindFormatting(){
       const out = await toolNewNote(title.trim() || t(newShelf ? "未命名书架" : "未命名笔记"),options);
       showToast(out.split("。")[0] + "。");
       if(newShelf && state.bookshelfUid !== previousShelf && out.includes('已创建')){
-        $('#bookshelfBack').click();
+        closeBookshelf();
         showSettingsView('persona');
         $('#settings').classList.add('open');
         $('#companionName').focus();
