@@ -361,7 +361,13 @@ export function bindSettings(){
     if(focusModel)focusSettings(undefined,{model:true});
   }));
   settings.addEventListener("click", e=> e.stopPropagation());
-  document.addEventListener("mousedown", e => { settingsDownIn = settings.contains(e.target)||!!e.target.closest?.('.ask-confirm-dialog'); }, true);
+  document.addEventListener("mousedown", e => {
+    const inside = settings.contains(e.target) || !!e.target.closest?.('.ask-confirm-dialog');
+    settingsDownIn = inside;
+    if (!inside && !e.target.closest?.('#settingsBtn') && settings.classList.contains('open')) {
+      closeSettings({ restoreFocus: false });
+    }
+  }, true);
   document.addEventListener("click", ()=> { if(!settingsDownIn) closeSettings({restoreFocus:false}); settingsDownIn = false; });
   $("#cfgSave").addEventListener("click", async ()=>{
     if($("#cfgSave").disabled)return;

@@ -621,6 +621,9 @@ const harness=require('./_harness');
     await page.locator('#settingsBtn').click();await page.waitForFunction(()=>document.querySelector('#settings').classList.contains('open'));
     await page.locator('#settingsBtn').click();await page.waitForFunction(()=>!document.querySelector('#settings').classList.contains('open'));
     assert.equal(await page.locator('#settings').evaluate(n=>n.classList.contains('open')),false,'设置再点应收起');
+    await page.locator('#settingsBtn').click();await page.waitForFunction(()=>document.querySelector('#settings').classList.contains('open'));
+    await page.locator('#pmHost').click();await page.waitForFunction(()=>!document.querySelector('#settings').classList.contains('open'));
+    assert.equal(await page.locator('#settings').evaluate(n=>n.classList.contains('open')),false,'点击正文区应自动收起设置菜单');
 
     await page.locator('#chatSearchToggle').click();await page.waitForFunction(()=>document.querySelector('#chatSearchToggle').getAttribute('aria-expanded')==='true');
     await page.locator('#chatSearchToggle').click();await page.waitForFunction(()=>document.querySelector('#chatSearchToggle').getAttribute('aria-expanded')==='false');

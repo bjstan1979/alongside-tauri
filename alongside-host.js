@@ -31020,7 +31020,11 @@ ${d.content || ""}` };
     }));
     settings.addEventListener("click", (e) => e.stopPropagation());
     document.addEventListener("mousedown", (e) => {
-      settingsDownIn = settings.contains(e.target) || !!e.target.closest?.(".ask-confirm-dialog");
+      const inside = settings.contains(e.target) || !!e.target.closest?.(".ask-confirm-dialog");
+      settingsDownIn = inside;
+      if (!inside && !e.target.closest?.("#settingsBtn") && settings.classList.contains("open")) {
+        closeSettings({ restoreFocus: false });
+      }
     }, true);
     document.addEventListener("click", () => {
       if (!settingsDownIn) closeSettings({ restoreFocus: false });
