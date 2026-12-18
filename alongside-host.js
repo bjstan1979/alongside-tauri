@@ -1430,7 +1430,10 @@
         "\u641C\u7D22\u8D44\u6599\u4E0E\u6210\u679C\u2026": "Search references and results\u2026",
         "\u586B\u5199\u670D\u52A1\u63D0\u4F9B\u7684\u6A21\u578B ID": "Enter the model ID from your provider",
         "\u9009\u62E9\u4E0B\u65B9\u966A\u4F34\u65B9\u5F0F\uFF0C\u6216\u81EA\u5DF1\u586B\u5199": "Pick a style below, or write your own",
-        "\u7528\u4E8E\u672C\u5730 tvly CLI \u7684\u641C\u7D22\u548C\u7F51\u9875\u63D0\u53D6": "Used by the local tvly CLI for search and page fetch",
+        "Tavily \u641C\u7D22 \xB7 API Key": "Tavily Search \xB7 API Key",
+        "\u7528\u4E8E\u8054\u7F51\u641C\u7D22\u4E0E\u7F51\u9875\u6B63\u6587\u63D0\u53D6": "Used for web search and page extraction",
+        "\u76F4\u8FDE Tavily API \u8FDB\u884C\u8054\u7F51\u641C\u7D22\u548C\u7F51\u9875\u63D0\u53D6\uFF08\u9700\u8054\u7F51\uFF09\uFF1BKey \u968F\u5F53\u524D\u8D26\u53F7\u52A0\u5BC6\u4FDD\u5B58\u5728\u672C\u5730\u6570\u636E\u5E93\u3002": "Connects directly to the Tavily API for web search and page extraction (internet required); key is stored encrypted with the current account.",
+        "\u4EC5\u5BF9\u5F53\u524D\u4E66\u67B6\u751F\u6548\uFF0C\u540C\u67B6\u7B14\u8BB0\u5171\u4EAB\uFF1B\u4FDD\u5B58\u540E\u4E0B\u4E00\u8F6E\u5BF9\u8BDD\u751F\u6548\u3002": "Applies to this bookshelf and is shared across its notes; takes effect on the next turn.",
         "eyJ...\u6216 sk-...": "eyJ\u2026 or sk-\u2026",
         "\u672C\u5730\u8349\u7A3F\u6307\u5411\u7684\u7B14\u8BB0\u4E0D\u5728\u6B64\u5DE5\u4F5C\u533A\uFF0C\u5DF2\u6539\u4E3A\u6253\u5F00\u5E93\u5185\u6700\u8FD1\u7684\u7B14\u8BB0\u3002": "The local draft pointed to a note outside this workspace; opened the most recent note in this library instead.",
         "\u6B64\u7B14\u8BB0\u6216\u6B64\u9875\u5DF2\u4E0D\u5728\u6B64\u5DE5\u4F5C\u533A\uFF08\u53EF\u80FD\u6765\u81EA\u53E6\u4E00\u4EFD\u5E93\uFF0C\u6216\u5DF2\u88AB\u5220\u9664\uFF09\u3002\u5237\u65B0\u9875\u9762\u4F1A\u81EA\u52A8\u6539\u5F00\u5E93\u5185\u7B14\u8BB0\u3002": "This note or page no longer exists in this workspace (from another library, or deleted). Refreshing the page will open a note from this library.",
@@ -29733,10 +29736,7 @@ ${d.content || ""}` };
     const view2 = name50 === "model" ? $("#settingsModel") : name50 === "memory" ? $("#settingsMemory") : name50 === "memoryHistory" ? $("#settingsMemoryHistory") : name50 === "theme" ? $("#settingsTheme") : name50 === "persona" ? $("#settingsPersona") : $("#settingsHome");
     view2.classList.add("open");
     settings.scrollTop = 0;
-    if (name50 === "memory" && !preserveDraft) {
-      loadMemory();
-      loadSemanticRecall();
-    }
+    if (name50 === "memory" && !preserveDraft) loadMemory();
     if (name50 === "memoryHistory") loadMemoryHistory();
     if (name50 === "theme") syncThemeUI();
     if (name50 === "persona") readPersonaForm();
@@ -29758,15 +29758,12 @@ ${d.content || ""}` };
     if (memorySaving) return false;
     const seq = ++memoryLoading;
     memoryDraft = null;
-    $("#legacyMemoryEditor").value = "";
-    $("#legacyMemoryStatus").textContent = "";
     $("#memorySave").disabled = true;
     $("#memoryEditor").disabled = true;
     $("#memoryEditor").value = "";
     $("#memoryStatus").textContent = t("\u8BFB\u53D6\u4E2D");
     $("#memoryEditor").placeholder = t("\u6B63\u5728\u8BFB\u53D6\u957F\u671F\u8BB0\u5FC6\u2026");
     $("#memoryEditor").setAttribute("aria-busy", "true");
-    $("#memoryEmptyHint").hidden = true;
     memorySaveSummary = "\u624B\u52A8\u7F16\u8F91\u957F\u671F\u8BB0\u5FC6";
     $("#memoryUsage").textContent = "";
     $("#memoryHistoryRows").replaceChildren();
@@ -29778,7 +29775,6 @@ ${d.content || ""}` };
       $("#memoryEditor").value = data.content;
       $("#memoryStatus").textContent = data.content.trim() ? t("\u5DF2\u8BFB\u53D6") : t("\u6682\u65E0\u8BB0\u5FC6");
       $("#memoryEditor").placeholder = t(emptyMemoryPlaceholder);
-      $("#memoryEmptyHint").hidden = !!data.content.trim();
       $("#memorySave").disabled = false;
       $("#memoryEditor").disabled = false;
       $("#memoryUsage").textContent = memoryUsageText(data);
@@ -29834,7 +29830,6 @@ ${d.content || ""}` };
             $("#memoryEditor").value = restored.content;
             $("#memoryUsage").textContent = memoryUsageText(restored);
             $("#memoryStatus").textContent = t("\u5DF2\u6062\u590D");
-            $("#memoryEmptyHint").hidden = !!restored.content.trim();
             showToast(t("\u8BB0\u5FC6\u5DF2\u6062\u590D\uFF0C\u4E0B\u4E00\u8F6E\u5BF9\u8BDD\u751F\u6548"));
             await loadMemoryHistory();
             status.textContent = t("\u5DF2\u6062\u590D");
@@ -29866,130 +29861,6 @@ ${d.content || ""}` };
         status.textContent = t("\u8BFB\u53D6\u5931\u8D25");
         rows.append(el("p", "hint", t("\u8BB0\u5FC6\u5386\u53F2\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002")));
       }
-    }
-  }
-  var recallScope = () => ({ token: bridgeToken(), note: state.noteUid, shelf: state.bookshelfUid });
-  var recallScopeCurrent = (s) => !!s && s.token === bridgeToken() && s.note === state.noteUid && s.shelf === state.bookshelfUid;
-  var semanticRead = 0;
-  var semanticBusy = false;
-  var semanticScope = null;
-  var semanticData = null;
-  var semanticContinue = false;
-  var semanticStop = false;
-  function resetSemanticRecall() {
-    semanticStop = true;
-    ++semanticRead;
-    semanticScope = null;
-    semanticData = null;
-    semanticContinue = false;
-    $("#semanticEnabled").checked = false;
-    $("#semanticEnabled").disabled = true;
-    $("#semanticReindex").textContent = t("\u91CD\u5EFA\u8BED\u4E49\u7D22\u5F15");
-    $("#semanticReload").disabled = semanticBusy;
-    $("#semanticReindex").disabled = true;
-    $("#semanticStatus").textContent = "";
-  }
-  function semanticControls() {
-    const ready4 = !!semanticData && recallScopeCurrent(semanticScope) && !semanticBusy;
-    $("#semanticStop").hidden = !semanticBusy;
-    $("#semanticStop").disabled = semanticStop;
-    $("#semanticEnabled").disabled = !ready4;
-    $("#semanticReload").disabled = semanticBusy;
-    $("#semanticReindex").disabled = !ready4 || !semanticData.enabled || semanticData.provider_enabled !== true;
-    $("#semanticReindex").textContent = t(semanticContinue ? "\u7EE7\u7EED\u5EFA\u7ACB\u8BED\u4E49\u7D22\u5F15" : "\u91CD\u5EFA\u8BED\u4E49\u7D22\u5F15");
-  }
-  async function semanticRequest(path, scope2, body2) {
-    const res = await apiFetch("/api/companion-history/semantic/" + path + (body2 === void 0 ? "?note_uid=" + encodeURIComponent(scope2.note) : ""), body2 === void 0 ? {} : { method: "POST", body: JSON.stringify({ note_uid: scope2.note, ...body2 }) });
-    const data = await res.json();
-    if (!res.ok) throw new Error(t("\u6D88\u606F\u8BED\u4E49\u56DE\u5FC6\u64CD\u4F5C\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002"));
-    return data;
-  }
-  async function loadSemanticRecall() {
-    if (semanticBusy) return;
-    resetSemanticRecall();
-    const seq = semanticRead, scope2 = recallScope();
-    semanticScope = scope2;
-    $("#semanticStatus").textContent = t("\u8BFB\u53D6\u4E2D");
-    try {
-      if (!scope2.note) throw new Error();
-      const data = await semanticRequest("preferences", scope2);
-      if (seq !== semanticRead || !recallScopeCurrent(scope2)) return;
-      if (typeof data.enabled !== "boolean" || typeof data.provider_enabled !== "boolean") throw new Error();
-      semanticData = data;
-      $("#semanticEnabled").checked = data.enabled;
-      semanticControls();
-      $("#semanticStatus").textContent = t(data.provider_enabled === false ? "\u5D4C\u5165\u670D\u52A1\u5C1A\u672A\u542F\u7528\uFF0C\u4ECD\u53EF\u4F7F\u7528\u5173\u952E\u8BCD\u56DE\u5FC6\u3002" : "\u5DF2\u8BFB\u53D6");
-    } catch (e) {
-      if (seq === semanticRead && recallScopeCurrent(scope2)) $("#semanticStatus").textContent = t("\u6D88\u606F\u8BED\u4E49\u56DE\u5FC6\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002");
-    }
-  }
-  async function changeSemanticRecall(reindex = false) {
-    const scope2 = semanticScope, previous = semanticData;
-    if (semanticBusy || !previous || !recallScopeCurrent(scope2)) return;
-    if (reindex && (!previous.enabled || previous.provider_enabled !== true)) return;
-    const enabled = $("#semanticEnabled").checked;
-    if (!reindex) semanticContinue = false;
-    semanticStop = false;
-    semanticBusy = true;
-    semanticControls();
-    $("#semanticStatus").textContent = t(reindex ? "\u6B63\u5728\u9010\u6B65\u5EFA\u7ACB\u8BED\u4E49\u7D22\u5F15\u2026" : "\u4FDD\u5B58\u4E2D");
-    try {
-      let lastRemaining = null;
-      do {
-        const data = await semanticRequest(reindex ? "reindex" : "preferences", scope2, reindex ? { continue: semanticContinue } : { enabled });
-        if (!recallScopeCurrent(scope2)) return;
-        if (typeof data.enabled !== "boolean") throw new Error();
-        if (reindex && !data.reason && data.enabled && typeof data.indexing?.partial !== "boolean") throw new Error();
-        if (reindex) {
-          semanticContinue = true;
-          const partial = data.indexing?.partial === true;
-          semanticData = { ...previous, ...data.reason === "disabled" ? { provider_enabled: false } : {}, ...data.reason === "not_opted_in" ? { enabled: false } : {} };
-          $("#semanticEnabled").checked = semanticData.enabled;
-          const messages = { embedding_failed: "\u5D4C\u5165\u5931\u8D25\uFF0C\u7D22\u5F15\u672A\u5B8C\u6210\uFF1B\u53EF\u91CD\u8BD5\uFF0C\u4ECD\u53EF\u4F7F\u7528\u5173\u952E\u8BCD\u56DE\u5FC6\u3002", indexing_busy: "\u8BED\u4E49\u7D22\u5F15\u6B63\u5728\u5904\u7406\u5176\u4ED6\u8BF7\u6C42\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002", disabled: "\u5D4C\u5165\u670D\u52A1\u5C1A\u672A\u542F\u7528\uFF0C\u4ECD\u53EF\u4F7F\u7528\u5173\u952E\u8BCD\u56DE\u5FC6\u3002", not_opted_in: "\u6D88\u606F\u8BED\u4E49\u56DE\u5FC6\u672A\u5F00\u542F\uFF0C\u672A\u5EFA\u7ACB\u7D22\u5F15\uFF1B\u4ECD\u53EF\u4F7F\u7528\u5173\u952E\u8BCD\u56DE\u5FC6\u3002" };
-          if (messages[data.reason]) $("#semanticStatus").textContent = t(messages[data.reason]);
-          else if (data.enabled === false || data.reason) $("#semanticStatus").textContent = t("\u8BED\u4E49\u7D22\u5F15\u672A\u5B8C\u6210\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u8BBE\u7F6E\u540E\u91CD\u8BD5\uFF1B\u4ECD\u53EF\u4F7F\u7528\u5173\u952E\u8BCD\u56DE\u5FC6\u3002");
-          else if (partial) {
-            const remaining2 = data.indexing?.remaining;
-            $("#semanticStatus").textContent = t("\u672C\u6279\u7D22\u5F15\u5904\u7406\u5B8C\u6210\uFF0C\u5269\u4F59\u6D88\u606F\u6570\uFF1A") + " " + (Number.isSafeInteger(remaining2) && remaining2 >= 0 ? remaining2 : t("\u672A\u77E5")) + "\u3002" + t("\u5C06\u81EA\u52A8\u7EE7\u7EED\u5904\u7406\u4E0B\u4E00\u6279\uFF1B\u4ECD\u53EF\u4F7F\u7528\u5173\u952E\u8BCD\u56DE\u5FC6\u3002");
-          } else {
-            semanticContinue = false;
-            $("#semanticStatus").textContent = t("\u8BED\u4E49\u7D22\u5F15\u5DF2\u5B8C\u6210\uFF1B\u518D\u6B21\u70B9\u51FB\u5C06\u91CD\u65B0\u5EFA\u7ACB\u7D22\u5F15\u3002");
-          }
-          if (data.reason || data.enabled === false || !partial) break;
-          const remaining = data.indexing?.remaining;
-          if (!Number.isSafeInteger(remaining) || remaining < 0 || lastRemaining !== null && remaining >= lastRemaining) {
-            $("#semanticStatus").textContent = t("\u7D22\u5F15\u672A\u53D6\u5F97\u8FDB\u5C55\uFF0C\u5DF2\u6682\u505C\uFF1B\u8BF7\u7A0D\u540E\u7EE7\u7EED\u3002");
-            break;
-          }
-          lastRemaining = remaining;
-          if (semanticStop) {
-            $("#semanticStatus").textContent = t("\u7D22\u5F15\u5DF2\u505C\u6B62\uFF0C\u5DF2\u5B8C\u6210\u90E8\u5206\u4FDD\u7559\uFF1B\u53EF\u4EE5\u7EE7\u7EED\u5EFA\u7ACB\u3002");
-            break;
-          }
-          await new Promise((resolve) => setTimeout(resolve, 0));
-        } else {
-          semanticData = { ...previous, ...data };
-          $("#semanticEnabled").checked = data.enabled;
-          $("#semanticStatus").textContent = t(data.enabled !== enabled ? "\u6D88\u606F\u8BED\u4E49\u56DE\u5FC6\u8BBE\u7F6E\u672A\u6309\u8BF7\u6C42\u751F\u6548\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u540E\u91CD\u8BD5\u3002" : data.enabled ? "\u6D88\u606F\u8BED\u4E49\u56DE\u5FC6\u5DF2\u5F00\u542F\u3002" : "\u6D88\u606F\u8BED\u4E49\u56DE\u5FC6\u5DF2\u5173\u95ED\uFF0C\u8BED\u4E49\u7D22\u5F15\u5DF2\u5220\u9664\uFF0C\u804A\u5929\u4FDD\u7559\u3002");
-        }
-      } while (reindex && !semanticStop && recallScopeCurrent(scope2));
-      if (reindex && semanticStop && semanticContinue && recallScopeCurrent(scope2)) $("#semanticStatus").textContent = t("\u7D22\u5F15\u5DF2\u505C\u6B62\uFF0C\u5DF2\u5B8C\u6210\u90E8\u5206\u4FDD\u7559\uFF1B\u53EF\u4EE5\u7EE7\u7EED\u5EFA\u7ACB\u3002");
-    } catch (e) {
-      if (recallScopeCurrent(scope2)) {
-        if (reindex) semanticContinue = true;
-        $("#semanticEnabled").checked = previous.enabled;
-        $("#semanticStatus").textContent = t("\u6D88\u606F\u8BED\u4E49\u56DE\u5FC6\u64CD\u4F5C\u5931\u8D25\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u540E\u91CD\u8BD5\u3002");
-      }
-    } finally {
-      semanticBusy = false;
-      if (!recallScopeCurrent(scope2)) await loadSemanticRecall();
-      else semanticControls();
-    }
-  }
-  function syncRecallScope() {
-    if (semanticScope && !recallScopeCurrent(semanticScope)) {
-      resetSemanticRecall();
-      if ($("#settingsMemory").classList.contains("open")) loadSemanticRecall();
     }
   }
   var settingsDownIn = false;
@@ -30121,19 +29992,6 @@ ${d.content || ""}` };
     $("#cfgSummaryGoogle").hidden = !oauth;
   }
   function bindSettings() {
-    $("#semanticReload").addEventListener("click", loadSemanticRecall);
-    $("#semanticEnabled").addEventListener("change", () => changeSemanticRecall());
-    $("#semanticReindex").addEventListener("click", () => changeSemanticRecall(true));
-    $("#semanticStop").addEventListener("click", () => {
-      semanticStop = true;
-      semanticControls();
-      $("#semanticStatus").textContent = t("\u5C06\u5728\u5F53\u524D\u6279\u6B21\u7ED3\u675F\u540E\u505C\u6B62\uFF0C\u5DF2\u5B8C\u6210\u90E8\u5206\u4FDD\u7559\u3002");
-    });
-    for (const event of ["alongside:page", "alongside:bookshelf-changed"]) document.addEventListener(event, syncRecallScope);
-    for (const event of ["alongside:ready", "alongside:preferences"]) window.addEventListener(event, syncRecallScope);
-    document.addEventListener("alongside:locale", () => {
-      semanticControls();
-    });
     window.addEventListener("alongside:preferences", syncReviewToggle);
     window.addEventListener("alongside:preferences", syncVoiceToggle);
     syncVoiceToggle();
@@ -30199,8 +30057,6 @@ ${d.content || ""}` };
         $("#cfgKey").placeholder = keyHint(c.key_set, "eyJ...\u6216 sk-...");
         $("#cfgTavilyKey").value = "";
         $("#cfgTavilyKey").placeholder = keyHint(c.tavilyKey_set, "tvly-...");
-        $("#cfgAnysearchKey").value = "";
-        $("#cfgAnysearchKey").placeholder = keyHint(c.anysearchKey_set, "\u53EF\u7559\u7A7A\u4F7F\u7528\u533F\u540D\u989D\u5EA6");
         $("#cfgEnvironmentStatus").textContent = "";
         const oauth = ["openai-oauth", "antigravity"].includes(c.provider);
         $("#cfgModel").value = (oauth ? c.openaiModel : c.model) || "";
@@ -30266,7 +30122,6 @@ ${d.content || ""}` };
           provider,
           compression,
           tavilyKey: $("#cfgTavilyKey").value.trim(),
-          anysearchKey: $("#cfgAnysearchKey").value.trim(),
           base: $("#cfgBase").value.trim(),
           key: $("#cfgKey").value.trim(),
           model: oauth ? selected : $("#cfgModel").value.trim(),
@@ -30292,7 +30147,7 @@ ${d.content || ""}` };
       const button2 = $("#cfgSaveSearch");
       button2.disabled = true;
       try {
-        await saveModelConfig({ ...cfg(), tavilyKey: $("#cfgTavilyKey").value.trim(), anysearchKey: $("#cfgAnysearchKey").value.trim() });
+        await saveModelConfig({ ...cfg(), tavilyKey: $("#cfgTavilyKey").value.trim() });
         showToast(t("\u641C\u7D22 Key \u5DF2\u4FDD\u5B58\u5230\u5F53\u524D\u8D26\u53F7"));
       } catch (e) {
         showToast(e.message);
@@ -30351,12 +30206,11 @@ ${d.content || ""}` };
       if (memorySaving || !memoryDraft) return;
       memorySaving = true;
       const content = $("#memoryEditor").value, expected = memoryDraft;
-      for (const id of ["memorySave", "memoryEditor", "memoryReload", "legacyMemoryCopy"]) $("#" + id).disabled = true;
+      for (const id of ["memorySave", "memoryEditor", "memoryReload"]) $("#" + id).disabled = true;
       $("#memoryStatus").textContent = t("\u4FDD\u5B58\u4E2D");
       try {
         memoryDraft = await saveCompanionMemory(content, expected, { origin: "user", summary: memorySaveSummary });
         $("#memoryStatus").textContent = t("\u5DF2\u4FDD\u5B58");
-        $("#memoryEmptyHint").hidden = !!content.trim();
         $("#memoryUsage").textContent = memoryUsageText(memoryDraft);
         showToast(t("\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u957F\u671F\u8BB0\u5FC6\u5DF2\u4FDD\u5B58"));
         if ($("#settingsMemoryHistory").classList.contains("open")) await loadMemoryHistory().catch(() => {
@@ -30367,40 +30221,10 @@ ${d.content || ""}` };
         showToast("\u957F\u671F\u8BB0\u5FC6\u4FDD\u5B58\u5931\u8D25\uFF1A" + friendlyError(err));
       } finally {
         memorySaving = false;
-        for (const id of ["memorySave", "memoryEditor", "memoryReload", "legacyMemoryCopy"]) $("#" + id).disabled = false;
+        for (const id of ["memorySave", "memoryEditor", "memoryReload"]) $("#" + id).disabled = false;
       }
     });
-    $("#legacyMemoryLoad").addEventListener("click", async () => {
-      const uid = state.noteUid, token2 = bridgeToken();
-      $("#legacyMemoryEditor").value = "";
-      $("#legacyMemoryStatus").textContent = t("\u8BFB\u53D6\u4E2D");
-      try {
-        const res = await apiFetch("/api/memory");
-        if (!res.ok) throw new Error("\u65E7\u8BB0\u5FC6\u8BFB\u53D6\u5931\u8D25");
-        const data = await res.json();
-        if (uid !== state.noteUid || token2 !== bridgeToken()) return;
-        $("#legacyMemoryEditor").value = data.content || "";
-        $("#legacyMemoryStatus").textContent = data.content ? t("\u8BF7\u9009\u4E2D\u8981\u4EA4\u7ED9\u5F53\u524D\u966A\u4F34\u8005\u7684\u6587\u5B57") : t("\u6CA1\u6709\u65E7\u5168\u5C40\u8BB0\u5FC6");
-      } catch (e) {
-        if (uid === state.noteUid && token2 === bridgeToken()) $("#legacyMemoryStatus").textContent = e.message;
-      }
-    });
-    $("#legacyMemoryCopy").addEventListener("click", () => {
-      if (memorySaving || !memoryDraft) return;
-      const old = $("#legacyMemoryEditor"), selected = old.value.slice(old.selectionStart, old.selectionEnd).trim();
-      if (!selected) {
-        showToast(t("\u8BF7\u5148\u5728\u65E7\u8BB0\u5FC6\u4E2D\u9009\u4E2D\u8981\u4EA4\u7ED9\u8FD9\u4F4D\u966A\u4F34\u8005\u7684\u6587\u5B57"));
-        return;
-      }
-      const draft = $("#memoryEditor");
-      if ((draft.value + "\n\n" + selected).length > 16e3) {
-        showToast(t("\u8BB0\u5FC6\u8D85\u8FC7 16000 \u5B57\uFF0C\u8BF7\u5148\u6574\u7406"));
-        return;
-      }
-      draft.value = [draft.value.trim(), selected].filter(Boolean).join("\n\n");
-      $("#memoryUsage").textContent = memoryUsageText({ current_length: draft.value.length });
-      $("#memoryStatus").textContent = t("\u5DF2\u52A0\u5165\u8349\u7A3F\uFF0C\u8BF7\u68C0\u67E5\u5E76\u4FDD\u5B58");
-    });
+    $("#memoryReload").addEventListener("click", () => loadMemory());
     $("#memoryHistory").addEventListener("click", () => showSettingsView("memoryHistory"));
     $("#memoryHistoryBack").addEventListener("click", () => showSettingsView("memory", { preserveDraft: true }));
     $("#memoryHistoryReload").addEventListener("click", () => loadMemoryHistory().catch(() => {

@@ -63,7 +63,7 @@ function showSettingsView(name,{preserveDraft=false}={}){
   const view = name === "model" ? $("#settingsModel") : name === "memory" ? $("#settingsMemory") : name === 'memoryHistory' ? $('#settingsMemoryHistory') : name === "theme" ? $("#settingsTheme") : name === "persona" ? $("#settingsPersona") : $("#settingsHome");
   view.classList.add("open");
   settings.scrollTop=0;
-  if(name === "memory"&&!preserveDraft){ loadMemory(); loadSemanticRecall(); }
+  if(name === "memory"&&!preserveDraft) loadMemory();
   if(name === 'memoryHistory')loadMemoryHistory();
   if(name === "theme") syncThemeUI();
   if(name === "persona") readPersonaForm();
@@ -81,15 +81,12 @@ async function loadMemory(){
   if(memorySaving)return false;
   const seq=++memoryLoading;
   memoryDraft=null;
-  $('#legacyMemoryEditor').value='';
-  $('#legacyMemoryStatus').textContent='';
   $("#memorySave").disabled=true;
   $("#memoryEditor").disabled=true;
   $("#memoryEditor").value='';
   $("#memoryStatus").textContent = t("读取中");
   $("#memoryEditor").placeholder=t("正在读取长期记忆…");
   $("#memoryEditor").setAttribute("aria-busy","true");
-  $("#memoryEmptyHint").hidden=true;
   memorySaveSummary='手动编辑长期记忆';
   $("#memoryUsage").textContent='';
   $("#memoryHistoryRows").replaceChildren();
@@ -101,7 +98,6 @@ async function loadMemory(){
     $("#memoryEditor").value = data.content;
     $("#memoryStatus").textContent = data.content.trim()?t("已读取"):t("暂无记忆");
     $("#memoryEditor").placeholder=t(emptyMemoryPlaceholder);
-    $("#memoryEmptyHint").hidden=!!data.content.trim();
     $("#memorySave").disabled=false;
     $("#memoryEditor").disabled=false;
     $("#memoryUsage").textContent=memoryUsageText(data);
@@ -113,30 +109,6 @@ async function loadMemory(){
   }finally{
     if(seq===memoryLoading)$("#memoryEditor").setAttribute("aria-busy","false");
   }
-}
-async function appendMemoryDraft({entry,marker,summary}){
-  if(memorySaving)throw new Error('正在保存长期记忆，请稍后再试。');
-  if(typeof entry!=='string'||!entry.trim()||typeof marker!=='string'||!marker||typeof summary!=='string'||!summary.trim())
-    throw new Error('记忆草稿内容无效。');
-  const noteUid=state.noteUid,token=bridgeToken();
-  settingsDownIn=true;   // This materials-panel click intentionally opens settings.
-  openSettings();
-  showSettingsView('memory');
-  const loaded=await loadMemory();
-  if(!loaded)throw new Error('长期记忆读取失败，请重试。');
-  if(noteUid!==state.noteUid||token!==bridgeToken())throw new Error('陪伴者已切换，本次未加入记忆草稿。');
-  if(memoryDraft.content.includes(marker))throw new Error('这条联想已在当前长期记忆中，不重复加入。');
-  const next=[memoryDraft.content.trim(),entry.trim()].filter(Boolean).join('\n\n');
-  if(next.length>16000){
-    const overflow=next.length-16000;
-    throw new Error(`记忆超过 16000 字，还需精简 ${overflow} 字；草稿未保存。`);
-  }
-  memorySaveSummary=summary.slice(0,160);
-  $("#memoryEditor").value=next;
-  $("#memoryEmptyHint").hidden=!!next.trim();
-  $("#memoryUsage").textContent=memoryUsageText({current_length:next.length});   // 草稿变化同步用量计数
-  $("#memoryStatus").textContent=t('已加入草稿，请检查并保存');
-  return {current_length:next.length,limit:16000};
 }
 async function loadMemoryHistory(){
   const rows=$("#memoryHistoryRows"),status=$("#memoryHistoryStatus"),previewBox=$('#memoryHistoryPreview'),noteUid=state.noteUid,token=bridgeToken();
@@ -169,7 +141,6 @@ async function loadMemoryHistory(){
           if(restoreToken!==bridgeToken()||restoreShelf!==state.bookshelfUid)throw new Error('陪伴者已切换，恢复结果属于原陪伴者');
           memoryDraft=restored;$("#memoryEditor").value=restored.content;$("#memoryUsage").textContent=memoryUsageText(restored);
           $("#memoryStatus").textContent=t('已恢复');
-          $("#memoryEmptyHint").hidden=!!restored.content.trim();
           showToast(t('记忆已恢复，下一轮对话生效'));
           await loadMemoryHistory();
           status.textContent=t('已恢复');
@@ -195,88 +166,6 @@ async function loadMemoryHistory(){
       status.textContent=t('读取失败');rows.append(el('p','hint',t('记忆历史读取失败，请重试。')));
     }
   }
-}
-
-// Each section loads independently. Never reuse a form or a CAS snapshot across
-// note, bookshelf or account switches, including switches during confirmation.
-const recallScope=()=>({token:bridgeToken(),note:state.noteUid,shelf:state.bookshelfUid});
-const recallScopeCurrent=s=>!!s&&s.token===bridgeToken()&&s.note===state.noteUid&&s.shelf===state.bookshelfUid;
-let semanticRead=0,semanticBusy=false,semanticScope=null,semanticData=null,semanticContinue=false,semanticStop=false;
-function resetSemanticRecall(){
-  semanticStop=true;++semanticRead;semanticScope=null;semanticData=null;semanticContinue=false;$('#semanticEnabled').checked=false;$('#semanticEnabled').disabled=true;
-  $('#semanticReindex').textContent=t('重建语义索引');
-  $('#semanticReload').disabled=semanticBusy;$('#semanticReindex').disabled=true;$('#semanticStatus').textContent='';
-}
-function semanticControls(){
-  const ready=!!semanticData&&recallScopeCurrent(semanticScope)&&!semanticBusy;
-  $('#semanticStop').hidden=!semanticBusy;$('#semanticStop').disabled=semanticStop;
-  $('#semanticEnabled').disabled=!ready;$('#semanticReload').disabled=semanticBusy;
-  $('#semanticReindex').disabled=!ready||!semanticData.enabled||semanticData.provider_enabled!==true;
-  $('#semanticReindex').textContent=t(semanticContinue?'继续建立语义索引':'重建语义索引');
-}
-async function semanticRequest(path,scope,body){
-  const res=await apiFetch('/api/companion-history/semantic/'+path+(body===undefined?'?note_uid='+encodeURIComponent(scope.note):''),body===undefined?{}:{method:'POST',body:JSON.stringify({note_uid:scope.note,...body})});
-  const data=await res.json();if(!res.ok)throw new Error(t('消息语义回忆操作失败，请重试。'));return data;
-}
-async function loadSemanticRecall(){
-  if(semanticBusy)return;
-  resetSemanticRecall();const seq=semanticRead,scope=recallScope();semanticScope=scope;$('#semanticStatus').textContent=t('读取中');
-  try{
-    if(!scope.note)throw new Error();const data=await semanticRequest('preferences',scope);
-    if(seq!==semanticRead||!recallScopeCurrent(scope))return;
-    if(typeof data.enabled!=='boolean'||typeof data.provider_enabled!=='boolean')throw new Error();semanticData=data;$('#semanticEnabled').checked=data.enabled;semanticControls();
-    $('#semanticStatus').textContent=t(data.provider_enabled===false?'嵌入服务尚未启用，仍可使用关键词回忆。':'已读取');
-  }catch(e){if(seq===semanticRead&&recallScopeCurrent(scope))$('#semanticStatus').textContent=t('消息语义回忆读取失败，请重试。');}
-}
-async function changeSemanticRecall(reindex=false){
-  const scope=semanticScope,previous=semanticData;
-  if(semanticBusy||!previous||!recallScopeCurrent(scope))return;
-  if(reindex&&(!previous.enabled||previous.provider_enabled!==true))return;
-  const enabled=$('#semanticEnabled').checked;
-  if(!reindex)semanticContinue=false;
-  semanticStop=false;semanticBusy=true;semanticControls();$('#semanticStatus').textContent=t(reindex?'正在逐步建立语义索引…':'保存中');
-  try{
-    let lastRemaining=null;
-    do {
-      const data=await semanticRequest(reindex?'reindex':'preferences',scope,reindex?{continue:semanticContinue}:{enabled});
-      if(!recallScopeCurrent(scope))return;
-      if(typeof data.enabled!=='boolean')throw new Error();
-      if(reindex&&!data.reason&&data.enabled&&typeof data.indexing?.partial!=='boolean')throw new Error();
-      if(reindex){
-        // Once a batch has been submitted, retries must never clear completed work.
-        semanticContinue=true;
-        const partial=data.indexing?.partial===true;
-        // Provider availability and user consent are separate. A disabled provider
-        // must not make the opt-in checkbox falsely look switched off.
-        semanticData={...previous,...(data.reason==='disabled'?{provider_enabled:false}:{}),...(data.reason==='not_opted_in'?{enabled:false}:{})};
-        $('#semanticEnabled').checked=semanticData.enabled;
-        const messages={embedding_failed:'嵌入失败，索引未完成；可重试，仍可使用关键词回忆。',indexing_busy:'语义索引正在处理其他请求，请稍后重试。',disabled:'嵌入服务尚未启用，仍可使用关键词回忆。',not_opted_in:'消息语义回忆未开启，未建立索引；仍可使用关键词回忆。'};
-        if(messages[data.reason])$('#semanticStatus').textContent=t(messages[data.reason]);
-        else if(data.enabled===false||data.reason)$('#semanticStatus').textContent=t('语义索引未完成，请重新读取设置后重试；仍可使用关键词回忆。');
-        else if(partial){
-          const remaining=data.indexing?.remaining;
-          $('#semanticStatus').textContent=t('本批索引处理完成，剩余消息数：')+' '+(Number.isSafeInteger(remaining)&&remaining>=0?remaining:t('未知'))+'。'+t('将自动继续处理下一批；仍可使用关键词回忆。');
-        }else {semanticContinue=false;$('#semanticStatus').textContent=t('语义索引已完成；再次点击将重新建立索引。');}
-        if(data.reason||data.enabled===false||!partial)break;
-        const remaining=data.indexing?.remaining;
-        if(!Number.isSafeInteger(remaining)||remaining<0||(lastRemaining!==null&&remaining>=lastRemaining)){
-          $('#semanticStatus').textContent=t('索引未取得进展，已暂停；请稍后继续。');break;
-        }
-        lastRemaining=remaining;
-        if(semanticStop){$('#semanticStatus').textContent=t('索引已停止，已完成部分保留；可以继续建立。');break;}
-        // Yield between batches so stop/navigation events can be observed.
-        await new Promise(resolve=>setTimeout(resolve,0));
-      }else{
-        semanticData={...previous,...data};$('#semanticEnabled').checked=data.enabled;
-        $('#semanticStatus').textContent=t(data.enabled!==enabled?'消息语义回忆设置未按请求生效，请重新读取后重试。':data.enabled?'消息语义回忆已开启。':'消息语义回忆已关闭，语义索引已删除，聊天保留。');
-      }
-    }while(reindex&&!semanticStop&&recallScopeCurrent(scope));
-    if(reindex&&semanticStop&&semanticContinue&&recallScopeCurrent(scope))$('#semanticStatus').textContent=t('索引已停止，已完成部分保留；可以继续建立。');
-  }catch(e){if(recallScopeCurrent(scope)){if(reindex)semanticContinue=true;$('#semanticEnabled').checked=previous.enabled;$('#semanticStatus').textContent=t('消息语义回忆操作失败，请重新读取后重试。');}}
-  finally{semanticBusy=false;if(!recallScopeCurrent(scope))await loadSemanticRecall();else semanticControls();}
-}
-function syncRecallScope(){
-  if(semanticScope&&!recallScopeCurrent(semanticScope)){resetSemanticRecall();if($('#settingsMemory').classList.contains('open'))loadSemanticRecall();}
 }
 
 /* 拖选复制时（mousedown 在面板内、mouseup 移到面板外）click 事件落在两者的公共祖先上，
@@ -398,16 +287,6 @@ function syncCompressionForm(){
 }
 
 export function bindSettings(){
-  $('#semanticReload').addEventListener('click',loadSemanticRecall);
-  $('#semanticEnabled').addEventListener('change',()=>changeSemanticRecall());
-  $('#semanticReindex').addEventListener('click',()=>changeSemanticRecall(true));
-  $('#semanticStop').addEventListener('click',()=>{semanticStop=true;semanticControls();$('#semanticStatus').textContent=t('将在当前批次结束后停止，已完成部分保留。');});
-  for(const event of ['alongside:page','alongside:bookshelf-changed'])document.addEventListener(event,syncRecallScope);
-  for(const event of ['alongside:ready','alongside:preferences'])window.addEventListener(event,syncRecallScope);
-  // Preserve unsaved fields and the confirmation gate when the locale changes.
-  document.addEventListener('alongside:locale',()=>{
-    semanticControls();
-  });
   window.addEventListener("alongside:preferences",syncReviewToggle);
   window.addEventListener("alongside:preferences",syncVoiceToggle);
   syncVoiceToggle();
@@ -460,8 +339,6 @@ export function bindSettings(){
       $("#cfgKey").placeholder = keyHint(c.key_set,'eyJ...或 sk-...');
       $('#cfgTavilyKey').value='';
       $('#cfgTavilyKey').placeholder=keyHint(c.tavilyKey_set,'tvly-...');
-      $('#cfgAnysearchKey').value='';
-      $('#cfgAnysearchKey').placeholder=keyHint(c.anysearchKey_set,'可留空使用匿名额度');
       $('#cfgEnvironmentStatus').textContent='';
       const oauth=['openai-oauth','antigravity'].includes(c.provider);
       $("#cfgModel").value = (oauth ? c.openaiModel : c.model) || "";
@@ -504,7 +381,7 @@ export function bindSettings(){
     $("#cfgSave").disabled=true;
     try{await saveModelConfig({
       ...previous, provider, compression,
-      tavilyKey:$('#cfgTavilyKey').value.trim(), anysearchKey:$('#cfgAnysearchKey').value.trim(),
+      tavilyKey:$('#cfgTavilyKey').value.trim(),
       base: $("#cfgBase").value.trim(), key: $("#cfgKey").value.trim(),
       model: oauth ? selected : $("#cfgModel").value.trim(),
       openaiModel: $("#cfgModel").value.trim(), antigravityModel: selected || previous.antigravityModel || "", openaiOauthModel: selected || previous.openaiOauthModel || "",
@@ -522,7 +399,7 @@ export function bindSettings(){
   });
   $('#cfgSaveSearch').addEventListener('click',async()=>{
     const button=$('#cfgSaveSearch');button.disabled=true;
-    try{await saveModelConfig({...cfg(),tavilyKey:$('#cfgTavilyKey').value.trim(),anysearchKey:$('#cfgAnysearchKey').value.trim()});showToast(t('搜索 Key 已保存到当前账号'));}
+    try{await saveModelConfig({...cfg(),tavilyKey:$('#cfgTavilyKey').value.trim()});showToast(t('搜索 Key 已保存到当前账号'));}
     catch(e){showToast(e.message);}finally{button.disabled=false;}
   });
   $('#cfgCheckEnvironment').addEventListener('click',async()=>{
@@ -554,12 +431,11 @@ export function bindSettings(){
     if(memorySaving||!memoryDraft)return;
     memorySaving=true;
     const content=$("#memoryEditor").value, expected=memoryDraft;
-    for(const id of ['memorySave','memoryEditor','memoryReload','legacyMemoryCopy'])$('#'+id).disabled=true;
+    for(const id of ['memorySave','memoryEditor','memoryReload'])$('#'+id).disabled=true;
     $("#memoryStatus").textContent = t("保存中");
     try{
       memoryDraft=await saveCompanionMemory(content,expected,{origin:'user',summary:memorySaveSummary});
       $("#memoryStatus").textContent = t("已保存");
-      $("#memoryEmptyHint").hidden=!!content.trim();
       $("#memoryUsage").textContent=memoryUsageText(memoryDraft);
       showToast(t("这位陪伴者的长期记忆已保存"));
       if($('#settingsMemoryHistory').classList.contains('open'))await loadMemoryHistory().catch(()=>{});
@@ -569,39 +445,16 @@ export function bindSettings(){
       showToast("长期记忆保存失败：" + friendlyError(err));
     }finally{
       memorySaving=false;
-      for(const id of ['memorySave','memoryEditor','memoryReload','legacyMemoryCopy'])$('#'+id).disabled=false;
+      for(const id of ['memorySave','memoryEditor','memoryReload'])$('#'+id).disabled=false;
     }
   });
-  $('#legacyMemoryLoad').addEventListener('click',async()=>{
-    const uid=state.noteUid,token=bridgeToken();
-    $('#legacyMemoryEditor').value='';
-    $('#legacyMemoryStatus').textContent=t('读取中');
-    try{
-      const res=await apiFetch('/api/memory');
-      if(!res.ok)throw new Error('旧记忆读取失败');
-      const data=await res.json();
-      if(uid!==state.noteUid||token!==bridgeToken())return;
-      $('#legacyMemoryEditor').value=data.content||'';
-      $('#legacyMemoryStatus').textContent=data.content?t('请选中要交给当前陪伴者的文字'):t('没有旧全局记忆');
-    }catch(e){if(uid===state.noteUid&&token===bridgeToken())$('#legacyMemoryStatus').textContent=e.message;}
-  });
-  $('#legacyMemoryCopy').addEventListener('click',()=>{
-    if(memorySaving||!memoryDraft)return;
-    const old=$('#legacyMemoryEditor'),selected=old.value.slice(old.selectionStart,old.selectionEnd).trim();
-    if(!selected){showToast(t('请先在旧记忆中选中要交给这位陪伴者的文字'));return;}
-    const draft=$('#memoryEditor');
-    if((draft.value+'\n\n'+selected).length>16000){showToast(t('记忆超过 16000 字，请先整理'));return;}
-    draft.value=[draft.value.trim(),selected].filter(Boolean).join('\n\n');
-    /* 草稿变了就同步用量计数：用户正是在决定要不要精简的时刻，过期数字最误导 */
-    $('#memoryUsage').textContent=memoryUsageText({current_length:draft.value.length});
-    $('#memoryStatus').textContent=t('已加入草稿，请检查并保存');
-  });
+  $('#memoryReload').addEventListener('click',()=>loadMemory());
   $('#memoryHistory').addEventListener('click',()=>showSettingsView('memoryHistory'));
   $('#memoryHistoryBack').addEventListener('click',()=>showSettingsView('memory',{preserveDraft:true}));
   $('#memoryHistoryReload').addEventListener('click',()=>loadMemoryHistory().catch(()=>{}));
 }
 
-export { appendMemoryDraft, loadMemory, showSettingsView };
+export { loadMemory, showSettingsView };
 
 
 

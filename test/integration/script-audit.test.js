@@ -46,36 +46,6 @@ test('credential scan covers nested .env variants but permits public templates',
   fs.writeFileSync(path.join(nested, '.env.local'), 'KEY=private');
   assert.throws(() => rejectCredentials(dir), /禁止打包本地凭据/);
 });
-test('AnySearch recovery keeps punctuation, escapes and nested arrays intact', () => {
-  const { repairJson } = require('../../search-tools/anysearch/scripts/anysearch_cli.js');
-  const items = repairJson('[{query:"a,b {c}",params:{url:"https://a/b:c",tags:["x,y","z"]}}]');
-  assert.equal(items.length, 1); assert.equal(items[0].query, 'a,b {c}');
-  assert.equal(items[0].params.url, 'https://a/b:c');
-  assert.deepEqual(items[0].params.tags, ['x,y', 'z']);
-});
-
-test('AnySearch honors environment precedence and total deadline over trickling HTTP', async t => {
-  const vm = require('node:vm'), http = require('node:http');
-  const source = fs.readFileSync(path.join(HERE, '../search-tools/anysearch/scripts/anysearch_cli.js'), 'utf8');
-  const dir = fixture(t); fs.writeFileSync(path.join(dir, '.env'), 'ANYSEARCH_API_KEY=local\n');
-  const server = http.createServer((req, res) => {
-    res.writeHead(200); res.write('{');
-    const interval = setInterval(() => res.write(' '), 10);
-    res.on('close', () => clearInterval(interval));
-  });
-  const mockPort = await require('../_harness').freePort();
-  await new Promise(resolve => server.listen(mockPort, '127.0.0.1', resolve));
-  t.after(() => server.close());
-  const environment = { ANYSEARCH_API_KEY: 'caller', ANYSEARCH_API_BASE_URL: `http://127.0.0.1:${server.address().port}` };
-  const sandbox = { require, module: { exports: {} }, __dirname: dir, process: { env: environment, stdout: {} }, Buffer, URL, console, setTimeout, clearTimeout };
-  // Shorten only the production deadline constant; keep real Node HTTP sockets.
-  vm.runInNewContext(source.replace(", 30000);", ", 100);"), sandbox);
-  assert.equal(environment.ANYSEARCH_API_KEY, 'caller');
-  const started = Date.now();
-  await assert.rejects(sandbox.module.exports.restRequest('GET', '/', 'key'), /Timeout/);
-  assert.ok(Date.now() - started < 2000);
-});
-
 test('test report rejects invalid deadlines and settles errors/timeouts', async () => {
   const { timeoutMs, runSegment, segmentsOf } = require('../../scripts/test-report.cjs');
   for(const value of ['-1', '0', 'NaN', 'Infinity', '999999999']) assert.throws(() => timeoutMs(value), /positive/);
