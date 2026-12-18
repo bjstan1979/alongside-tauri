@@ -2,17 +2,20 @@
 const {extractLinks,pageHref}=require('./alongside-page-links.js');
 function installPageLinks({db,route,json,readBody}){
   const hasBookshelves=!!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bookshelves'").get();
+  const hasPage1Title=()=>db.prepare("PRAGMA table_info(notes)").all().some(c=>c.name==='page1_title');
   const select=",n.bookshelf_uid,COALESCE(b.title,'') bookshelf_title,COALESCE(p2.name,'') agent_name";
   /* LEFT JOIN：bookshelf_uid 为空/悬垂的笔记（迁移中途、被孤立书架）不能从目录里静默消失，
      否则 targets 少列、POST 假 404、incoming 环节产出无元数据坏条目（与 bookshelves 修复迁移同判定） */
   const join="LEFT JOIN bookshelves b ON b.user=n.user AND b.bookshelf_uid=n.bookshelf_uid LEFT JOIN bookshelf_profiles p2 ON p2.user=b.user AND p2.bookshelf_uid=b.bookshelf_uid";
   const catalog=user=>{
+    const p1Plain=hasPage1Title()?'COALESCE(page1_title,title)':'title';
+    const p1Aliased=hasPage1Title()?'COALESCE(n.page1_title,n.title)':'n.title';
     if(!hasBookshelves)return [
-      ...db.prepare("SELECT note_uid,'page-1' page_id,1 position,COALESCE(page1_title,title) title,note_uid book_id,title note_title,'' bookshelf_uid,'' bookshelf_title,'' agent_name FROM notes WHERE user=?").all(user),
+      ...db.prepare(`SELECT note_uid,'page-1' page_id,1 position,${p1Plain} title,note_uid book_id,title note_title,'' bookshelf_uid,'' bookshelf_title,'' agent_name FROM notes WHERE user=?`).all(user),
       ...db.prepare("SELECT p.note_uid,p.page_id,p.position,p.title,p.note_uid book_id,n.title note_title,'' bookshelf_uid,'' bookshelf_title,'' agent_name FROM note_pages p JOIN notes n ON n.user=p.user AND n.note_uid=p.note_uid WHERE p.user=?").all(user)
     ];
     return [
-      ...db.prepare(`SELECT n.note_uid,'page-1' page_id,1 position,COALESCE(n.page1_title,n.title) title,n.note_uid book_id,n.title note_title${select} FROM notes n ${join} WHERE n.user=?`).all(user),
+      ...db.prepare(`SELECT n.note_uid,'page-1' page_id,1 position,${p1Aliased} title,n.note_uid book_id,n.title note_title${select} FROM notes n ${join} WHERE n.user=?`).all(user),
       ...db.prepare(`SELECT p.note_uid,p.page_id,p.position,p.title,p.note_uid book_id,n.title note_title${select} FROM note_pages p JOIN notes n ON n.user=p.user AND n.note_uid=p.note_uid ${join} WHERE p.user=?`).all(user)
     ];
   };

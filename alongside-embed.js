@@ -429,7 +429,8 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
     }
     scored.sort((a,b)=>b.score-a.score);
     return scored.slice(0,limit).map(hit=>{
-      const row=db.prepare('SELECT c.text,n.title AS note_title,COALESCE(p.title,n.page1_title,n.title) AS page_title,p.position AS page_position FROM note_embed_chunks c JOIN notes n ON n.user=c.user AND n.note_uid=c.note_uid LEFT JOIN note_pages p ON p.user=c.user AND p.note_uid=c.note_uid AND p.page_id=c.page_id WHERE c.user=? AND c.note_uid=? AND c.page_id=? AND c.block_id=? AND c.ord=? AND (c.page_id=\'page-1\' OR p.page_id IS NOT NULL)').get(user,hit.note_uid,hit.page_id,hit.block_id,hit.ord);
+      const pTitleCol=db.prepare('PRAGMA table_info(notes)').all().some(c=>c.name==='page1_title')?'COALESCE(p.title,n.page1_title,n.title)':'COALESCE(p.title,n.title)';
+      const row=db.prepare('SELECT c.text,n.title AS note_title,'+pTitleCol+' AS page_title,p.position AS page_position FROM note_embed_chunks c JOIN notes n ON n.user=c.user AND n.note_uid=c.note_uid LEFT JOIN note_pages p ON p.user=c.user AND p.note_uid=c.note_uid AND p.page_id=c.page_id WHERE c.user=? AND c.note_uid=? AND c.page_id=? AND c.block_id=? AND c.ord=? AND (c.page_id=\'page-1\' OR p.page_id IS NOT NULL)').get(user,hit.note_uid,hit.page_id,hit.block_id,hit.ord);
       return row?{note_uid:hit.note_uid,page_id:hit.page_id,block_id:hit.block_id,
         score:Number(hit.score.toFixed(4)),snippet:String(row.text||'').slice(0,300),
         note_title:row.note_title||'',page_title:row.page_title||'',page:row.page_position||1}:null;
