@@ -17,6 +17,34 @@ const { fetchImageDataUrl } = require('./image-fetch.js');
 ipcMain.handle('alongside:fetch-image', async (_event, url) =>
   typeof url === 'string' && url.length <= 2048 ? fetchImageDataUrl(url) : null);
 
+ipcMain.handle('alongside:pick-folder', async (event, title) => {
+  if(!isAppOrigin(event.sender?.getURL?.() || '')) return null;
+  const owner = BrowserWindow.fromWebContents(event.sender) || win || undefined;
+  const res = await dialog.showOpenDialog(owner, {
+    title: typeof title === 'string' && title ? title : '选择文件夹',
+    properties: ['openDirectory', 'createDirectory'],
+  });
+  return res.canceled ? null : (res.filePaths?.[0] || null);
+});
+
+ipcMain.handle('alongside:open-folder', async (event, dirPath) => {
+  if(!isAppOrigin(event.sender?.getURL?.() || '')) return false;
+  if(typeof dirPath !== 'string' || !dirPath.trim()) return false;
+  try{
+    if(!fs.statSync(dirPath).isDirectory()) return false;
+    const err = await shell.openPath(dirPath);
+    return !err;
+  }catch(_){ return false; }
+});
+
+ipcMain.handle('alongside:relaunch', async (event) => {
+  if(!isAppOrigin(event.sender?.getURL?.() || '')) return false;
+  quitting = true;
+  app.relaunch();
+  app.quit();
+  return true;
+});
+
 /* Web Audio 播放（语音播报）需要 AudioContext 可自动启动；Chromium 默认策略下
    无用户激活时 context 停在 suspended，表现为回复完全静音且 onended 永不触发。 */
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');

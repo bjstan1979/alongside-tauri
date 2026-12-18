@@ -553,6 +553,48 @@
         "\u5173\u95ED": "Close",
         "\u5173\u95ED\u6216\u79BB\u5F00\u6B64\u9875\u9762\u540E\u4E0D\u518D\u663E\u793A\u3002\u9700\u8981\u65F6\u53EF\u91CD\u65B0\u67E5\u770B\u3002": "No longer shown after closing or leaving this page. You can view it again when needed.",
         "\u5173\u95ED\u6570\u636E\u4E0E\u5907\u4EFD": "Close data & backups",
+        "\u672C\u5730\u4F18\u5148 \xB7 \u5B89\u5168\u53EF\u63A7": "Local-first \xB7 Safe & in your control",
+        "\u672C\u673A\u5907\u4EFD": "Local backup",
+        "\u5907\u4EFD\u4F60\u7684\u5168\u90E8\u7B14\u8BB0\u3001\u4E66\u67B6\u3001\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u53C2\u8003\u8D44\u6599\u4E0E\u56FE\u7247\u3002\u5F00\u542F\u81EA\u52A8\u5907\u4EFD\u540E\uFF0C\u5185\u5BB9\u6709\u53D8\u5316\u65F6\u6BCF\u5C0F\u65F6\u81EA\u52A8\u7559\u5B58\u4E00\u4EFD\uFF08\u6700\u591A\u4FDD\u7559 24 \u4EFD\uFF09\u3002": "Backs up all your notes, bookshelves, conversations, provenance, references, and images. When automatic backup is on, a new snapshot is saved hourly if anything changed (up to 24 copies).",
+        "\u67E5\u770B\u672C\u673A\u5907\u4EFD\u8BB0\u5F55": "View local backup history",
+        "\u5BFC\u51FA\u5168\u90E8\u6570\u636E": "Export all data",
+        "\u5C06\u5168\u90E8\u6570\u636E\u6253\u5305\u4E3A\u4E00\u4E2A\u5B8C\u6574\u5907\u4EFD\u6587\u4EF6\u5939\uFF0C\u65B9\u4FBF\u6362\u7535\u8111\u3001\u62F7\u8D1D\u5230 U \u76D8\u6216\u7F51\u76D8\u7559\u5B58\u3002": "Packages all data into one verified backup folder for moving to another PC or saving to a USB drive or cloud storage.",
+        "\u9009\u62E9\u4F4D\u7F6E\u5E76\u5BFC\u51FA": "Choose folder & export",
+        "\u5BFC\u51FA\u5907\u4EFD\u5305": "Export backup",
+        "\u6253\u5F00\u5BFC\u51FA\u6587\u4EF6\u5939": "Open export folder",
+        "\u5BFC\u5165\u6570\u636E": "Import data",
+        "\u9009\u62E9\u4E4B\u524D\u5BFC\u51FA\u7684\u5907\u4EFD\u6587\u4EF6\u5939\u6062\u590D\u6570\u636E\u3002\u5BFC\u5165\u524D\u4F1A\u81EA\u52A8\u6821\u9A8C\u5B8C\u6574\u6027\uFF0C\u5E76\u5148\u5907\u4EFD\u5F53\u524D\u6570\u636E\uFF0C\u4E0D\u4F1A\u8986\u76D6\u4E22\u5931\u3002": "Restore from a previously exported backup folder. Integrity is verified first and your current data is backed up automatically.",
+        "\u9009\u62E9\u5907\u4EFD\u6587\u4EF6\u5939": "Choose backup folder",
+        "\u6821\u9A8C": "Verify",
+        "\u786E\u8BA4\u5BFC\u5165": "Confirm import",
+        "\u5C1A\u65E0\u5907\u4EFD": "No backups yet",
+        "\u5907\u4EFD\u64CD\u4F5C\u5931\u8D25": "Backup operation failed",
+        "\u6570\u636E\u64CD\u4F5C\u5931\u8D25": "Data operation failed",
+        "\u81EA\u52A8\u5907\u4EFD\u672A\u5F00\u542F": "Automatic backup is off",
+        "\u5173\u95ED\u81EA\u52A8\u5907\u4EFD": "Turn off automatic backup",
+        "\u5907\u4EFD\u4E2D\u2026": "Backing up\u2026",
+        "\u6700\u8FD1\u5907\u4EFD\uFF1A": "Last backup: ",
+        "\u7BC7\u7B14\u8BB0": "notes",
+        "\u5185\u5BB9\u65E0\u53D8\u5316": "unchanged",
+        "\u5C1A\u672A\u521B\u5EFA\u672C\u673A\u5907\u4EFD\uFF0C\u70B9\u51FB\u300C\u7ACB\u5373\u5907\u4EFD\u300D\u5373\u53EF\u751F\u6210\u7B2C\u4E00\u4EFD\u3002": "No local backup yet. Click Back up now to create the first one.",
+        "\u6253\u5F00\u6587\u4EF6\u5939": "Open folder",
+        "\u8FD8\u6CA1\u6709\u5907\u4EFD\u8BB0\u5F55\u3002": "No backup records yet.",
+        "\u8BF7\u5148\u9009\u62E9\u6216\u586B\u5199\u5907\u4EFD\u6587\u4EF6\u5939\u8DEF\u5F84": "Please choose or enter a backup folder path first",
+        "\u6B63\u5728\u6821\u9A8C\u5907\u4EFD\u5B8C\u6574\u6027\u2026": "Verifying backup integrity\u2026",
+        "\u6821\u9A8C\u901A\u8FC7": "Verified",
+        "\u5DF2\u51C6\u5907\u597D\u5F85\u5BFC\u5165\u7684\u6570\u636E\uFF08": "Import package ready (",
+        "\uFF09\uFF0C\u91CD\u542F\u5E76\u80A9\u540E\u7ACB\u5373\u751F\u6548\uFF1B\u539F\u6570\u636E\u4F1A\u81EA\u52A8\u5907\u4EFD\u4FDD\u7559\u3002": "). Restart Alongside to apply; your current data will be backed up automatically.",
+        "\u9009\u62E9\u5BFC\u51FA\u4FDD\u5B58\u4F4D\u7F6E": "Choose export destination",
+        "\u6B63\u5728\u6253\u5305\u5E76\u6821\u9A8C\u6570\u636E\u2026": "Packaging and verifying data\u2026",
+        "\u5BFC\u51FA\u6210\u529F": "Export complete",
+        "\u4E2A\u6587\u4EF6": "files",
+        "\u9009\u62E9\u8981\u5BFC\u5165\u7684\u5907\u4EFD\u6587\u4EF6\u5939": "Choose backup folder to import",
+        "\u5BFC\u5165\u5DF2\u5C31\u7EEA\u3002\u91CD\u542F\u5E76\u80A9\u540E\u7ACB\u5373\u751F\u6548\uFF0C\u5F53\u524D\u6570\u636E\u4F1A\u81EA\u52A8\u5907\u4EFD\u4FDD\u7559\u3002": "Import ready. Restart Alongside to apply; your current data will be backed up automatically.",
+        "\u5BFC\u5165\u5305\u5DF2\u5C31\u7EEA\uFF0C\u70B9\u51FB\u53F3\u4FA7\u6309\u94AE\u7ACB\u5373\u91CD\u542F\u5E76\u751F\u6548\uFF08\u5F53\u524D\u6570\u636E\u4F1A\u81EA\u52A8\u5907\u4EFD\uFF09\u3002": "Import package ready. Click the button to restart and apply now (current data is backed up automatically).",
+        "\u5DF2\u6682\u5B58\u3002\u5B8C\u5168\u9000\u51FA\u5E76\u91CD\u65B0\u6253\u5F00\u5E76\u80A9\u540E\u81EA\u52A8\u751F\u6548\uFF0C\u539F\u6570\u636E\u4F1A\u81EA\u52A8\u5907\u4EFD\u4FDD\u7559\u3002": "Staged. Quit and reopen Alongside to apply; your current data will be backed up automatically.",
+        "\u5BFC\u5165\u51C6\u5907\u5931\u8D25\uFF1A": "Import staging failed: ",
+        "\u6B63\u5728\u91CD\u542F\u2026": "Restarting\u2026",
+        "\u7ACB\u5373\u91CD\u542F\u751F\u6548": "Restart now to apply",
         "\u5173\u95ED\u6765\u8DEF": "Close provenance",
         "\u5173\u95ED\u7BA1\u7406\u5458\u5165\u53E3": "Close admin",
         "\u5173\u95ED\u7EA6\u5B9A": "Close agreement",
@@ -32845,90 +32887,194 @@ ${d.content || ""}` };
   var dialog;
   var timer;
   var loading = false;
-  var nasPrefill = false;
-  var date2 = (at) => at ? new Date(at).toLocaleString(locale()) : t("\u5C1A\u65E0\u6210\u529F\u526F\u672C");
+  var lastLocalDir = "";
+  var lastExportPath = "";
+  var desktop = () => window.alongsideDesktop || null;
+  var hasDesktopFiles = () => typeof desktop()?.pickFolder === "function" && typeof desktop()?.openFolder === "function";
+  var date2 = (at) => at ? new Date(at).toLocaleString(locale()) : t("\u5C1A\u65E0\u5907\u4EFD");
   async function call(path = "", body2) {
     const r = await apiFetch("/api/backups" + path, body2 ? { method: "POST", body: JSON.stringify(body2) } : {});
     const d = await r.json();
-    if (!r.ok) throw Error(d.error || "\u5907\u4EFD\u64CD\u4F5C\u5931\u8D25");
+    if (!r.ok) throw Error(d.error || t("\u5907\u4EFD\u64CD\u4F5C\u5931\u8D25"));
     return d;
   }
   async function mcall(path = "", body2) {
     const r = await apiFetch("/api/migrate" + path, body2 ? { method: "POST", body: JSON.stringify(body2) } : {});
     const d = await r.json();
-    if (!r.ok) throw Error(d.error || "\u8FC1\u79FB\u64CD\u4F5C\u5931\u8D25");
+    if (!r.ok) throw Error(d.error || t("\u6570\u636E\u64CD\u4F5C\u5931\u8D25"));
     return d;
   }
+  var LABELS = {
+    notes: "\u7B14\u8BB0",
+    bookshelves: "\u4E66\u67B6",
+    messages: "\u5BF9\u8BDD",
+    note_revisions: "\u4FEE\u8BA2",
+    reference_assets: "\u8D44\u6599",
+    note_pages: "\u9875\u9762",
+    planned_tasks: "\u4EFB\u52A1"
+  };
+  function summarizeCounts(counts) {
+    if (!counts) return "";
+    const keys = ["notes", "bookshelves", "messages", "reference_assets", "note_pages"];
+    const parts = keys.filter((k) => counts[k] != null).map((k) => (LABELS[k] || k) + " " + counts[k]);
+    return parts.length ? parts.join(" \xB7 ") : Object.entries(counts).slice(0, 5).map(([k, v]) => (LABELS[k] || k) + " " + v).join(" \xB7 ");
+  }
+  function showPendingBanner(info) {
+    const banner = $("#migratePendingBanner"), text2 = $("#migratePendingText"), relaunch = $("#migrateRelaunch");
+    if (!banner) return;
+    if (!info) {
+      banner.hidden = true;
+      return;
+    }
+    text2.textContent = info;
+    relaunch.hidden = typeof desktop()?.relaunch !== "function";
+    banner.hidden = false;
+  }
   async function refresh2() {
-    if (loading || !dialog.open) return;
+    if (loading || !dialog?.open) return;
     loading = true;
     try {
       const d = await call();
       if (!dialog.open) return;
-      $("#backupToggle").textContent = d.enabled ? t("\u81EA\u52A8\u5907\u4EFD\uFF1A\u5DF2\u5F00\u542F") : t("\u5F00\u542F\u81EA\u52A8\u5907\u4EFD");
-      $("#backupToggle").setAttribute("aria-pressed", String(d.enabled));
-      $("#backupRun").disabled = d.running;
-      $("#backupRun").textContent = d.running ? t("\u5907\u4EFD\u4E0E\u6821\u9A8C\u4E2D\u2026") : t("\u7ACB\u5373\u5907\u4EFD");
-      $("#backupSummary").innerHTML = '<section class="backup-status"><strong>' + t("\u672C\u673A\u526F\u672C") + "</strong><p>" + esc(date2(d.local?.createdAt)) + "</p><p>\u6700\u8FD1\u68C0\u67E5\uFF1A" + esc(date2(d.checkedAt)) + (d.local?.unchanged ? " \xB7 " + t("\u5185\u5BB9\u672A\u53D8\uFF0C\u6CBF\u7528\u5DF2\u6821\u9A8C\u526F\u672C") : "") + "</p><p>" + esc(d.localDir) + "</p>" + (d.error ? '<p class="backup-error">' + esc(d.error) + "</p>" : "") + '</section><section class="backup-status"><strong>' + t("NAS \u526F\u672C") + "</strong><p>" + esc(d.nasConfigured ? date2(d.nas?.createdAt) : t("\u5C1A\u672A\u914D\u7F6E\uFF0C\u5728\u4E0B\u65B9\u201CNAS \u526F\u672C\u8BBE\u7F6E\u201D\u586B\u5199\u6302\u8F7D\u8DEF\u5F84")) + "</p>" + (d.nasDir ? "<p>" + esc(d.nasDir) + "</p>" : "") + (d.nasError ? '<p class="backup-error">' + esc(d.nasError) + t("\uFF08\u672C\u673A\u526F\u672C\u4E0D\u53D7\u5F71\u54CD\uFF09") + "</p>" : "") + "</section>";
-      if (nasPrefill) {
-        nasPrefill = false;
-        $("#nasDirInput").value = d.nasDir || "";
-        $("#nasMountInput").value = d.nasMount || "";
-        $("#nasSourceInput").value = d.nasSource || "";
-      }
-      const staleBridge = d.nasEnvLocked === void 0;
-      $("#backupNasSave").disabled = staleBridge;
-      $("#nasHint").textContent = staleBridge ? t("\u68C0\u6D4B\u5230\u6865\u63A5\u670D\u52A1\u4E3A\u65E7\u7248\u672C\uFF0C\u8BF7\u5B8C\u5168\u9000\u51FA\u5E76\u80A9\uFF08\u6258\u76D8\u56FE\u6807 \u2192 \u9000\u51FA\uFF09\u5E76\u91CD\u65B0\u6253\u5F00\u540E\u518D\u914D\u7F6E NAS\u3002") : d.nasEnvLocked ? t("NAS \u8DEF\u5F84\u5DF2\u7531\u670D\u52A1\u7AEF\u73AF\u5883\u53D8\u91CF\u6307\u5B9A\uFF0C\u6B64\u5904\u914D\u7F6E\u4E0D\u751F\u6548\u3002") : t("Windows\uFF1A\u5148\u5728\u6587\u4EF6\u8D44\u6E90\u7BA1\u7406\u5668\u628A NAS \u6620\u5C04\u4E3A\u7F51\u7EDC\u9A71\u52A8\u5668\uFF08\u6620\u5C04\u65F6\u52FE\u9009\u201C\u767B\u5F55\u65F6\u91CD\u65B0\u8FDE\u63A5\u201D\uFF09\uFF0C\u518D\u586B\u4E0A\u9762\u7684\u76D8\u7B26\u3002\u4E09\u4E2A\u5B57\u6BB5\u7559\u7A7A\u5373\u4E0D\u542F\u7528 NAS \u526F\u672C\uFF1B\u670D\u52A1\u5668\u90E8\u7F72\u53EF\u7528\u73AF\u5883\u53D8\u91CF\u8986\u76D6\uFF08\u5C4A\u65F6\u6B64\u5904\u53EA\u8BFB\uFF09\u3002");
-      if (d.stateError) $("#backupSummary").insertAdjacentHTML("beforeend", '<p class="backup-error">' + esc(d.stateError) + "</p>");
-      $("#backupRecords").innerHTML = (d.records || []).map((r) => "<li>" + esc(date2(r.createdAt)) + " \xB7 " + esc(String(r.counts?.notes ?? "?")) + " \u7BC7\u7B14\u8BB0<br><code>" + esc(r.name) + "</code></li>").join("") || "<li>" + t("\u8FD8\u6CA1\u6709\u81EA\u52A8\u5907\u4EFD\u8BB0\u5F55\u3002\u7ACB\u5373\u5907\u4EFD\u5373\u53EF\u521B\u5EFA\u7B2C\u4E00\u4EFD\u3002") + "</li>";
+      lastLocalDir = d.localDir || "";
+      const enabled = !!d.enabled;
+      const badge = $("#backupAutoBadge");
+      badge.textContent = enabled ? t("\u81EA\u52A8\u5907\u4EFD\u5DF2\u5F00\u542F") : t("\u81EA\u52A8\u5907\u4EFD\u672A\u5F00\u542F");
+      badge.classList.toggle("is-on", enabled);
+      const toggle = $("#backupToggle");
+      toggle.textContent = enabled ? t("\u5173\u95ED\u81EA\u52A8\u5907\u4EFD") : t("\u5F00\u542F\u81EA\u52A8\u5907\u4EFD");
+      toggle.setAttribute("aria-pressed", String(enabled));
+      const runBtn = $("#backupRun");
+      runBtn.disabled = !!d.running;
+      runBtn.textContent = d.running ? t("\u5907\u4EFD\u4E2D\u2026") : t("\u7ACB\u5373\u5907\u4EFD");
+      const latest2 = d.local;
+      const notesCount = latest2?.counts?.notes;
+      const line1 = latest2?.createdAt ? t("\u6700\u8FD1\u5907\u4EFD\uFF1A") + date2(latest2.createdAt) + (notesCount != null ? " \xB7 " + notesCount + " " + t("\u7BC7\u7B14\u8BB0") : "") + (latest2.unchanged ? "\uFF08" + t("\u5185\u5BB9\u65E0\u53D8\u5316") + "\uFF09" : "") : t("\u5C1A\u672A\u521B\u5EFA\u672C\u673A\u5907\u4EFD\uFF0C\u70B9\u51FB\u300C\u7ACB\u5373\u5907\u4EFD\u300D\u5373\u53EF\u751F\u6210\u7B2C\u4E00\u4EFD\u3002");
+      const errText = d.error || d.stateError || "";
+      $("#backupSummary").innerHTML = '<p class="backup-status-main">' + esc(line1) + "</p>" + (d.localDir ? '<div class="backup-path-row"><code class="backup-path-code" title="' + esc(d.localDir) + '">' + esc(d.localDir) + "</code>" + (hasDesktopFiles() ? '<button type="button" class="backup-link-btn" id="backupOpenDir">' + esc(t("\u6253\u5F00\u6587\u4EF6\u5939")) + "</button>" : "") + "</div>" : "") + (errText ? '<p class="backup-error">' + esc(errText) + "</p>" : "");
+      const openDirBtn = $("#backupOpenDir");
+      if (openDirBtn) openDirBtn.onclick = () => desktop()?.openFolder?.(lastLocalDir);
+      const records2 = d.records || [];
+      $("#backupRecordsCount").textContent = records2.length ? "\uFF08" + records2.length + "\uFF09" : "";
+      $("#backupRecords").innerHTML = records2.map(
+        (r) => "<li><span>" + esc(date2(r.createdAt)) + " \xB7 " + esc(String(r.counts?.notes ?? "?")) + " " + esc(t("\u7BC7\u7B14\u8BB0")) + "</span><code>" + esc(r.name) + "</code></li>"
+      ).join("") || "<li>" + esc(t("\u8FD8\u6CA1\u6709\u5907\u4EFD\u8BB0\u5F55\u3002")) + "</li>";
     } catch (e) {
-      if (dialog.open) $("#backupSummary").textContent = e.message;
+      if (dialog?.open) $("#backupSummary").innerHTML = '<p class="backup-error">' + esc(e.message) + "</p>";
     } finally {
       loading = false;
     }
   }
+  async function runVerify(dirPath) {
+    const p = (dirPath ?? $("#migrateImportInput").value).trim();
+    if (!p) {
+      showToast(t("\u8BF7\u5148\u9009\u62E9\u6216\u586B\u5199\u5907\u4EFD\u6587\u4EF6\u5939\u8DEF\u5F84"));
+      return;
+    }
+    const vBtn = $("#migrateVerify"), iBtn = $("#migrateImport"), out = $("#migrateOut");
+    vBtn.disabled = true;
+    iBtn.disabled = true;
+    delete iBtn.dataset.path;
+    out.className = "backup-feedback";
+    out.textContent = t("\u6B63\u5728\u6821\u9A8C\u5907\u4EFD\u5B8C\u6574\u6027\u2026");
+    try {
+      const d = await mcall("/import", { path: p, confirm: false });
+      const summary = summarizeCounts(d.report?.counts);
+      out.className = "backup-feedback is-ok";
+      out.innerHTML = "<strong>" + esc(t("\u6821\u9A8C\u901A\u8FC7")) + "</strong>\uFF1A" + esc(summary) + "\uFF08" + esc(String(d.report.mb)) + " MB\uFF0C\u5BFC\u51FA\u4E8E " + esc(date2(d.report.createdAt)) + "\uFF09\u3002\u786E\u8BA4\u65E0\u8BEF\u540E\u70B9\u51FB\u300C\u786E\u8BA4\u5BFC\u5165\u300D\u3002";
+      iBtn.disabled = false;
+      iBtn.dataset.path = d.report.path;
+    } catch (e) {
+      out.className = "backup-feedback is-error";
+      out.textContent = e.message;
+    } finally {
+      vBtn.disabled = false;
+    }
+  }
   function openBackups() {
-    $("#settings").classList.remove("open");
-    nasPrefill = true;
+    $("#settings")?.classList.remove("open");
     if (!dialog.open) dialog.showModal();
     refresh2();
     clearInterval(timer);
-    timer = setInterval(refresh2, 2500);
+    timer = setInterval(refresh2, 3e3);
     mcall("/pending").then((d) => {
-      if (d.pending) $("#migrateOut").innerHTML = "\u6709\u4E00\u4E2A\u5DF2\u6682\u5B58\u7684\u8FC1\u79FB\u5305\uFF08" + esc(date2(d.stagedAt)) + "\uFF0C\u6765\u6E90 " + esc(d.source || "\u672A\u77E5") + "\uFF09\u7B49\u5F85\u6536\u7F16\uFF1A\u5B8C\u5168\u9000\u51FA\u5E76\u91CD\u65B0\u6253\u5F00\u5E76\u80A9\u540E\u751F\u6548\u3002";
+      if (d.pending) {
+        showPendingBanner(t("\u5DF2\u51C6\u5907\u597D\u5F85\u5BFC\u5165\u7684\u6570\u636E\uFF08") + date2(d.stagedAt) + t("\uFF09\uFF0C\u91CD\u542F\u5E76\u80A9\u540E\u7ACB\u5373\u751F\u6548\uFF1B\u539F\u6570\u636E\u4F1A\u81EA\u52A8\u5907\u4EFD\u4FDD\u7559\u3002"));
+      } else {
+        showPendingBanner("");
+      }
     }).catch(() => {
     });
   }
   function bindProtection() {
     const adminBtn = $("#adminSettings");
     if (adminBtn) adminBtn.onclick = openBackups;
-    document.body.insertAdjacentHTML("beforeend", `<dialog class="learning-dialog" id="backupDialog" aria-labelledby="backupTitle"><header><div><p class="learning-kicker" data-i18n="\u8BA9\u6BCF\u4E00\u6B21\u4FDD\u5B58\u591A\u4E00\u4EFD\u4FDD\u969C">\u8BA9\u6BCF\u4E00\u6B21\u4FDD\u5B58\u591A\u4E00\u4EFD\u4FDD\u969C</p><h2 id="backupTitle" data-i18n="\u6570\u636E\u4E0E\u5907\u4EFD">\u6570\u636E\u4E0E\u5907\u4EFD</h2></div><button id="backupClose" aria-label="\u5173\u95ED\u6570\u636E\u4E0E\u5907\u4EFD" data-i18n-aria="\u5173\u95ED\u6570\u636E\u4E0E\u5907\u4EFD">\xD7</button></header>
-    <p class="learning-muted" data-i18n="\u5305\u542B\u6570\u636E\u5E93\u3001\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u53C2\u8003\u8D44\u6599\u3001\u4EFB\u52A1\u4E0E\u751F\u6210\u56FE\u7247\u3002\u672A\u540C\u6B65\u7684\u6D4F\u89C8\u5668\u8349\u7A3F\u3001\u6A21\u578B\u8BBE\u7F6E\u3001\u8BBF\u95EE\u4EE4\u724C\u3001ChatGPT \u6388\u6743\u548C TLS \u5BC6\u94A5\u4E0D\u5305\u542B\u5728\u5185\u3002\u526F\u672C\u672A\u52A0\u5BC6\uFF0C\u8BF7\u4FDD\u62A4\u5907\u4EFD\u78C1\u76D8\u4E0E NAS \u6743\u9650\u3002">\u5305\u542B\u6570\u636E\u5E93\u3001\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u53C2\u8003\u8D44\u6599\u3001\u4EFB\u52A1\u4E0E\u751F\u6210\u56FE\u7247\u3002\u672A\u540C\u6B65\u7684\u6D4F\u89C8\u5668\u8349\u7A3F\u3001\u6A21\u578B\u8BBE\u7F6E\u3001\u8BBF\u95EE\u4EE4\u724C\u3001ChatGPT \u6388\u6743\u548C TLS \u5BC6\u94A5\u4E0D\u5305\u542B\u5728\u5185\u3002\u526F\u672C\u672A\u52A0\u5BC6\uFF0C\u8BF7\u4FDD\u62A4\u5907\u4EFD\u78C1\u76D8\u4E0E NAS \u6743\u9650\u3002</p>
-    <div class="learning-actions"><button id="backupRun" data-i18n="\u7ACB\u5373\u5907\u4EFD">\u7ACB\u5373\u5907\u4EFD</button><button id="backupToggle" aria-pressed="false" data-i18n="\u8BFB\u53D6\u4E2D\u2026">\u8BFB\u53D6\u4E2D\u2026</button></div>
-    <p class="learning-muted" data-i18n="\u5F00\u542F\u540E\u6BCF\u5C0F\u65F6\u68C0\u67E5\uFF0C\u5185\u5BB9\u53D8\u5316\u624D\u521B\u5EFA\u672C\u673A\u5FEB\u7167\uFF0C\u4FDD\u7559\u6700\u8FD1 24 \u4EFD\uFF1B\u6BCF\u5929\u540C\u6B65 NAS\uFF0C\u4FDD\u7559\u6700\u8FD1 7 \u4EFD\u53CA 4 \u5468\u4EE3\u8868\u526F\u672C\u3002\u670D\u52A1\u6062\u590D\u540E\u8865\u68C0\u67E5\u4E00\u6B21\u3002\u7535\u8111\u3001WSL \u4E0E\u670D\u52A1\u987B\u8FD0\u884C\u3002">\u5F00\u542F\u540E\u6BCF\u5C0F\u65F6\u68C0\u67E5\uFF0C\u5185\u5BB9\u53D8\u5316\u624D\u521B\u5EFA\u672C\u673A\u5FEB\u7167\uFF0C\u4FDD\u7559\u6700\u8FD1 24 \u4EFD\uFF1B\u6BCF\u5929\u540C\u6B65 NAS\uFF0C\u4FDD\u7559\u6700\u8FD1 7 \u4EFD\u53CA 4 \u5468\u4EE3\u8868\u526F\u672C\u3002\u670D\u52A1\u6062\u590D\u540E\u8865\u68C0\u67E5\u4E00\u6B21\u3002\u7535\u8111\u3001WSL \u4E0E\u670D\u52A1\u987B\u8FD0\u884C\u3002</p>
-    <div id="backupSummary" role="status" data-i18n="\u8BFB\u53D6\u5907\u4EFD\u72B6\u6001\u2026">\u8BFB\u53D6\u5907\u4EFD\u72B6\u6001\u2026</div>
-    <details id="backupNasBox"><summary data-i18n="NAS \u526F\u672C\u8BBE\u7F6E">NAS \u526F\u672C\u8BBE\u7F6E</summary>
-      <label class="nas-field"><span data-i18n="\u5907\u4EFD\u76EE\u5F55\uFF08\u987B\u5728\u6302\u8F7D\u76D8\u7B26\u5185\uFF09">\u5907\u4EFD\u76EE\u5F55\uFF08\u987B\u5728\u6302\u8F7D\u76D8\u7B26\u5185\uFF09</span><input id="nasDirInput" placeholder="\u4F8B\u5982 Z:\\alongside-backups" autocomplete="off" spellcheck="false"></label>
-      <label class="nas-field"><span data-i18n="\u6302\u8F7D\u70B9\uFF08Windows \u4E3A\u76D8\u7B26\u6839\uFF09">\u6302\u8F7D\u70B9\uFF08Windows \u4E3A\u76D8\u7B26\u6839\uFF09</span><input id="nasMountInput" placeholder="\u4F8B\u5982 Z:\\" autocomplete="off" spellcheck="false"></label>
-      <label class="nas-field"><span data-i18n="\u7F51\u7EDC\u6765\u6E90">\u7F51\u7EDC\u6765\u6E90</span><input id="nasSourceInput" placeholder="\u4F8B\u5982 \\\\192.168.0.203\\Files" autocomplete="off" spellcheck="false"></label>
-      <div class="learning-actions"><button id="backupNasSave" data-i18n="\u4FDD\u5B58 NAS \u8BBE\u7F6E">\u4FDD\u5B58 NAS \u8BBE\u7F6E</button></div>
-      <p class="learning-muted" id="nasHint" data-i18n="Windows\uFF1A\u5148\u5728\u6587\u4EF6\u8D44\u6E90\u7BA1\u7406\u5668\u628A NAS \u6620\u5C04\u4E3A\u7F51\u7EDC\u9A71\u52A8\u5668\uFF08\u6620\u5C04\u65F6\u52FE\u9009\u201C\u767B\u5F55\u65F6\u91CD\u65B0\u8FDE\u63A5\u201D\uFF09\uFF0C\u518D\u586B\u4E0A\u9762\u7684\u76D8\u7B26\u3002\u4E09\u4E2A\u5B57\u6BB5\u7559\u7A7A\u5373\u4E0D\u542F\u7528 NAS \u526F\u672C\uFF1B\u670D\u52A1\u5668\u90E8\u7F72\u53EF\u7528\u73AF\u5883\u53D8\u91CF\u8986\u76D6\uFF08\u5C4A\u65F6\u6B64\u5904\u53EA\u8BFB\uFF09\u3002">Windows\uFF1A\u5148\u5728\u6587\u4EF6\u8D44\u6E90\u7BA1\u7406\u5668\u628A NAS \u6620\u5C04\u4E3A\u7F51\u7EDC\u9A71\u52A8\u5668\uFF08\u6620\u5C04\u65F6\u52FE\u9009\u201C\u767B\u5F55\u65F6\u91CD\u65B0\u8FDE\u63A5\u201D\uFF09\uFF0C\u518D\u586B\u4E0A\u9762\u7684\u76D8\u7B26\u3002\u4E09\u4E2A\u5B57\u6BB5\u7559\u7A7A\u5373\u4E0D\u542F\u7528 NAS \u526F\u672C\uFF1B\u670D\u52A1\u5668\u90E8\u7F72\u53EF\u7528\u73AF\u5883\u53D8\u91CF\u8986\u76D6\uFF08\u5C4A\u65F6\u6B64\u5904\u53EA\u8BFB\uFF09\u3002</p>
-    </details>
-    <details id="migrateBox"><summary data-i18n="\u8FC1\u79FB\u5230\u53E6\u4E00\u53F0\u8BBE\u5907\uFF08\u5BFC\u51FA / \u5BFC\u5165\u6574\u5305\uFF09">\u8FC1\u79FB\u5230\u53E6\u4E00\u53F0\u8BBE\u5907\uFF08\u5BFC\u51FA / \u5BFC\u5165\u6574\u5305\uFF09</summary>
-      <p class="learning-muted" data-i18n="\u5BFC\u51FA = \u5F53\u524D\u5168\u90E8\u6570\u636E\uFF08\u6240\u6709\u7528\u6237\u7684\u7B14\u8BB0\u3001\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u8D44\u6599\u3001\u4EFB\u52A1\u4E0E\u56FE\u7247\uFF09\u6253\u5305\u4E3A\u4E00\u4EFD\u5DF2\u6821\u9A8C\u5FEB\u7167\uFF0C\u6210\u5458\u4EE4\u724C\u4E0D\u968F\u5305\uFF08\u6362\u673A\u540E\u540C\u540D\u91CD\u5EFA\u8D26\u53F7\u5E76\u91CD\u53D1\uFF09\u3002\u5BFC\u5165 = \u5148\u6821\u9A8C\u51FA\u62A5\u544A\u4E0D\u52A8\u6570\u636E\uFF0C\u786E\u8BA4\u540E\u6682\u5B58\uFF0C\u91CD\u542F\u6865\u63A5\u65F6\u81EA\u52A8\u6536\u7F16\uFF1B\u6536\u7F16\u524D\u65E7\u5E93\u4E0E\u56FE\u7247\u4F1A\u6574\u4F53\u5907\u4EFD\u3002\u8FC1\u79FB\u524D\u5148\u505C\u6389\u65E7\u8BBE\u5907\u4E0A\u7684\u5E76\u80A9\uFF0C\u907F\u514D\u4EFB\u52A1\u53CC\u8DD1\u3002NAS/TLS \u7B49\u90E8\u7F72\u914D\u7F6E\u4E0E\u6D4F\u89C8\u5668\u91CC\u7684\u6A21\u578B\u8BBE\u7F6E\u4E0D\u968F\u5305\u8FC1\u79FB\u3002">\u5BFC\u51FA = \u5F53\u524D\u5168\u90E8\u6570\u636E\uFF08\u6240\u6709\u7528\u6237\u7684\u7B14\u8BB0\u3001\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u8D44\u6599\u3001\u4EFB\u52A1\u4E0E\u56FE\u7247\uFF09\u6253\u5305\u4E3A\u4E00\u4EFD\u5DF2\u6821\u9A8C\u5FEB\u7167\uFF0C\u6210\u5458\u4EE4\u724C\u4E0D\u968F\u5305\uFF08\u6362\u673A\u540E\u540C\u540D\u91CD\u5EFA\u8D26\u53F7\u5E76\u91CD\u53D1\uFF09\u3002\u5BFC\u5165 = \u5148\u6821\u9A8C\u51FA\u62A5\u544A\u4E0D\u52A8\u6570\u636E\uFF0C\u786E\u8BA4\u540E\u6682\u5B58\uFF0C\u91CD\u542F\u6865\u63A5\u65F6\u81EA\u52A8\u6536\u7F16\uFF1B\u6536\u7F16\u524D\u65E7\u5E93\u4E0E\u56FE\u7247\u4F1A\u6574\u4F53\u5907\u4EFD\u3002\u8FC1\u79FB\u524D\u5148\u505C\u6389\u65E7\u8BBE\u5907\u4E0A\u7684\u5E76\u80A9\uFF0C\u907F\u514D\u4EFB\u52A1\u53CC\u8DD1\u3002NAS/TLS \u7B49\u90E8\u7F72\u914D\u7F6E\u4E0E\u6D4F\u89C8\u5668\u91CC\u7684\u6A21\u578B\u8BBE\u7F6E\u4E0D\u968F\u5305\u8FC1\u79FB\u3002</p>
-      <div class="learning-actions"><button id="migrateExport" data-i18n="\u5BFC\u51FA\u8FC1\u79FB\u5305">\u5BFC\u51FA\u8FC1\u79FB\u5305</button></div>
-      <p class="learning-muted" id="migrateExportOut" data-i18n="\u9ED8\u8BA4\u5BFC\u51FA\u5230\u6570\u636E\u76EE\u5F55\u7684 migrate-export \u6587\u4EF6\u5939\u3002">\u9ED8\u8BA4\u5BFC\u51FA\u5230\u6570\u636E\u76EE\u5F55\u7684 migrate-export \u6587\u4EF6\u5939\u3002</p>
-      <label class="nas-field"><span data-i18n="\u8FC1\u79FB\u5305\u76EE\u5F55\uFF08\u5FEB\u7167\u6587\u4EF6\u5939\u8DEF\u5F84\uFF0C\u542B manifest.json\uFF09">\u8FC1\u79FB\u5305\u76EE\u5F55\uFF08\u5FEB\u7167\u6587\u4EF6\u5939\u8DEF\u5F84\uFF0C\u542B manifest.json\uFF09</span><input id="migrateImportInput" placeholder="\u628A\u5BFC\u51FA\u7684\u5FEB\u7167\u6587\u4EF6\u5939\u62F7\u5230\u672C\u673A\u540E\u586B\u5B83\u7684\u8DEF\u5F84" autocomplete="off" spellcheck="false"></label>
-      <div class="learning-actions"><button id="migrateVerify" data-i18n="\u6821\u9A8C\u5E76\u51FA\u62A5\u544A">\u6821\u9A8C\u5E76\u51FA\u62A5\u544A</button><button id="migrateImport" disabled data-i18n="\u786E\u8BA4\u6682\u5B58\uFF08\u91CD\u542F\u540E\u6536\u7F16\uFF09">\u786E\u8BA4\u6682\u5B58\uFF08\u91CD\u542F\u540E\u6536\u7F16\uFF09</button></div>
-      <p class="learning-muted" id="migrateOut"></p>
-    </details>
-    <details><summary data-i18n="\u672C\u673A\u5907\u4EFD\u8BB0\u5F55">\u672C\u673A\u5907\u4EFD\u8BB0\u5F55</summary><ol id="backupRecords" class="backup-records"></ol></details>
-    <details><summary data-i18n="\u5982\u4F55\u5B89\u5168\u6062\u590D">\u5982\u4F55\u5B89\u5168\u6062\u590D</summary><p class="learning-muted" data-i18n="\u5148\u6821\u9A8C\u5FEB\u7167\uFF0C\u518D\u51C6\u5907\u4E00\u4E2A\u5168\u65B0\u7684\u9694\u79BB\u76EE\u5F55\uFF1B\u8FD9\u4E00\u6B65\u4E0D\u4F1A\u542F\u52A8\u670D\u52A1\uFF0C\u4E5F\u4E0D\u4F1A\u8986\u76D6\u5F53\u524D\u6570\u636E\u3002\u6062\u590D\u526F\u672C\u7684\u4EFB\u52A1\u5168\u90E8\u6682\u505C\uFF0C\u6210\u5458\u8BBF\u95EE\u4EE4\u724C\u9700\u8981\u91CD\u65B0\u53D1\u653E\u3002">\u5148\u6821\u9A8C\u5FEB\u7167\uFF0C\u518D\u51C6\u5907\u4E00\u4E2A\u5168\u65B0\u7684\u9694\u79BB\u76EE\u5F55\uFF1B\u8FD9\u4E00\u6B65\u4E0D\u4F1A\u542F\u52A8\u670D\u52A1\uFF0C\u4E5F\u4E0D\u4F1A\u8986\u76D6\u5F53\u524D\u6570\u636E\u3002\u6062\u590D\u526F\u672C\u7684\u4EFB\u52A1\u5168\u90E8\u6682\u505C\uFF0C\u6210\u5458\u8BBF\u95EE\u4EE4\u724C\u9700\u8981\u91CD\u65B0\u53D1\u653E\u3002</p><p class="learning-muted"><span data-i18n="\u5728\u9879\u76EE\u76EE\u5F55\u6267\u884C\uFF08\u8DEF\u5F84\u9700\u52A0\u5F15\u53F7\uFF09\uFF1A">\u5728\u9879\u76EE\u76EE\u5F55\u6267\u884C\uFF08\u8DEF\u5F84\u9700\u52A0\u5F15\u53F7\uFF09\uFF1A</span><br><code>node scripts/backup-data.js verify "\u5FEB\u7167\u76EE\u5F55"</code><br><code>node scripts/backup-data.js prepare "\u5FEB\u7167\u76EE\u5F55" "\u5168\u65B0\u7684\u6062\u590D\u76EE\u5F55"</code></p><p class="learning-muted"><span data-i18n="\u6838\u5BF9\u540E\u5148\u5907\u4EFD\u73B0\u72B6\u3001\u505C\u6B62\u670D\u52A1\uFF0C\u5C06\u539F\u6570\u636E\u5E93\u3001WAL \u548C\u56FE\u7247\u6574\u4F53\u79FB\u5230\u5B89\u5168\u76EE\u5F55\uFF0C\u518D\u5B89\u88C5\u6062\u590D\u526F\u672C\u3002\u4E0D\u8981\u5411\u8FD0\u884C\u4E2D\u7684\u6570\u636E\u5E93\u8986\u76D6\u6587\u4EF6\u3002">\u6838\u5BF9\u540E\u5148\u5907\u4EFD\u73B0\u72B6\u3001\u505C\u6B62\u670D\u52A1\uFF0C\u5C06\u539F\u6570\u636E\u5E93\u3001WAL \u548C\u56FE\u7247\u6574\u4F53\u79FB\u5230\u5B89\u5168\u76EE\u5F55\uFF0C\u518D\u5B89\u88C5\u6062\u590D\u526F\u672C\u3002\u4E0D\u8981\u5411\u8FD0\u884C\u4E2D\u7684\u6570\u636E\u5E93\u8986\u76D6\u6587\u4EF6\u3002</span>\u5B8C\u6574\u64CD\u4F5C\u548C\u9650\u5236\u89C1\u9879\u76EE\u6587\u6863 <code>docs/data-protection.md</code>\u3002</p></details></dialog>`);
+    const isDesktop = hasDesktopFiles();
+    document.body.insertAdjacentHTML("beforeend", `<dialog class="learning-dialog backup-dialog" id="backupDialog" aria-labelledby="backupTitle">
+    <header class="backup-header">
+      <div>
+        <p class="learning-kicker" data-i18n="\u672C\u5730\u4F18\u5148 \xB7 \u5B89\u5168\u53EF\u63A7">\u672C\u5730\u4F18\u5148 \xB7 \u5B89\u5168\u53EF\u63A7</p>
+        <h2 id="backupTitle" data-i18n="\u6570\u636E\u4E0E\u5907\u4EFD">\u6570\u636E\u4E0E\u5907\u4EFD</h2>
+      </div>
+      <button id="backupClose" type="button" aria-label="\u5173\u95ED\u6570\u636E\u4E0E\u5907\u4EFD" data-i18n-aria="\u5173\u95ED\u6570\u636E\u4E0E\u5907\u4EFD">\xD7</button>
+    </header>
+
+    <section class="backup-card">
+      <div class="backup-card-head">
+        <h3 data-i18n="\u672C\u673A\u5907\u4EFD">\u672C\u673A\u5907\u4EFD</h3>
+        <span id="backupAutoBadge" class="backup-pill" data-i18n="\u8BFB\u53D6\u4E2D\u2026">\u8BFB\u53D6\u4E2D\u2026</span>
+      </div>
+      <p class="backup-desc" data-i18n="\u5907\u4EFD\u4F60\u7684\u5168\u90E8\u7B14\u8BB0\u3001\u4E66\u67B6\u3001\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u53C2\u8003\u8D44\u6599\u4E0E\u56FE\u7247\u3002\u5F00\u542F\u81EA\u52A8\u5907\u4EFD\u540E\uFF0C\u5185\u5BB9\u6709\u53D8\u5316\u65F6\u6BCF\u5C0F\u65F6\u81EA\u52A8\u7559\u5B58\u4E00\u4EFD\uFF08\u6700\u591A\u4FDD\u7559 24 \u4EFD\uFF09\u3002">\u5907\u4EFD\u4F60\u7684\u5168\u90E8\u7B14\u8BB0\u3001\u4E66\u67B6\u3001\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u53C2\u8003\u8D44\u6599\u4E0E\u56FE\u7247\u3002\u5F00\u542F\u81EA\u52A8\u5907\u4EFD\u540E\uFF0C\u5185\u5BB9\u6709\u53D8\u5316\u65F6\u6BCF\u5C0F\u65F6\u81EA\u52A8\u7559\u5B58\u4E00\u4EFD\uFF08\u6700\u591A\u4FDD\u7559 24 \u4EFD\uFF09\u3002</p>
+      <div id="backupSummary" class="backup-summary" role="status" data-i18n="\u8BFB\u53D6\u5907\u4EFD\u72B6\u6001\u2026">\u8BFB\u53D6\u5907\u4EFD\u72B6\u6001\u2026</div>
+      <div class="learning-actions">
+        <button id="backupRun" class="learning-primary" type="button" data-i18n="\u7ACB\u5373\u5907\u4EFD">\u7ACB\u5373\u5907\u4EFD</button>
+        <button id="backupToggle" type="button" aria-pressed="false" data-i18n="\u8BFB\u53D6\u4E2D\u2026">\u8BFB\u53D6\u4E2D\u2026</button>
+      </div>
+      <details class="backup-records-box">
+        <summary><span data-i18n="\u67E5\u770B\u672C\u673A\u5907\u4EFD\u8BB0\u5F55">\u67E5\u770B\u672C\u673A\u5907\u4EFD\u8BB0\u5F55</span><span id="backupRecordsCount"></span></summary>
+        <ol id="backupRecords" class="backup-records"></ol>
+      </details>
+    </section>
+
+    <section class="backup-card">
+      <div class="backup-card-head">
+        <h3 data-i18n="\u5BFC\u51FA\u5168\u90E8\u6570\u636E">\u5BFC\u51FA\u5168\u90E8\u6570\u636E</h3>
+      </div>
+      <p class="backup-desc" data-i18n="\u5C06\u5168\u90E8\u6570\u636E\u6253\u5305\u4E3A\u4E00\u4E2A\u5B8C\u6574\u5907\u4EFD\u6587\u4EF6\u5939\uFF0C\u65B9\u4FBF\u6362\u7535\u8111\u3001\u62F7\u8D1D\u5230 U \u76D8\u6216\u7F51\u76D8\u7559\u5B58\u3002">\u5C06\u5168\u90E8\u6570\u636E\u6253\u5305\u4E3A\u4E00\u4E2A\u5B8C\u6574\u5907\u4EFD\u6587\u4EF6\u5939\uFF0C\u65B9\u4FBF\u6362\u7535\u8111\u3001\u62F7\u8D1D\u5230 U \u76D8\u6216\u7F51\u76D8\u7559\u5B58\u3002</p>
+      <div class="learning-actions">
+        <button id="migrateExport" class="learning-primary" type="button" data-i18n="${isDesktop ? "\u9009\u62E9\u4F4D\u7F6E\u5E76\u5BFC\u51FA" : "\u5BFC\u51FA\u5907\u4EFD\u5305"}">${isDesktop ? "\u9009\u62E9\u4F4D\u7F6E\u5E76\u5BFC\u51FA" : "\u5BFC\u51FA\u5907\u4EFD\u5305"}</button>
+        <button id="migrateOpenExport" type="button" hidden data-i18n="\u6253\u5F00\u5BFC\u51FA\u6587\u4EF6\u5939">\u6253\u5F00\u5BFC\u51FA\u6587\u4EF6\u5939</button>
+      </div>
+      <div id="migrateExportOut" class="backup-feedback"></div>
+    </section>
+
+    <section class="backup-card">
+      <div class="backup-card-head">
+        <h3 data-i18n="\u5BFC\u5165\u6570\u636E">\u5BFC\u5165\u6570\u636E</h3>
+      </div>
+      <p class="backup-desc" data-i18n="\u9009\u62E9\u4E4B\u524D\u5BFC\u51FA\u7684\u5907\u4EFD\u6587\u4EF6\u5939\u6062\u590D\u6570\u636E\u3002\u5BFC\u5165\u524D\u4F1A\u81EA\u52A8\u6821\u9A8C\u5B8C\u6574\u6027\uFF0C\u5E76\u5148\u5907\u4EFD\u5F53\u524D\u6570\u636E\uFF0C\u4E0D\u4F1A\u8986\u76D6\u4E22\u5931\u3002">\u9009\u62E9\u4E4B\u524D\u5BFC\u51FA\u7684\u5907\u4EFD\u6587\u4EF6\u5939\u6062\u590D\u6570\u636E\u3002\u5BFC\u5165\u524D\u4F1A\u81EA\u52A8\u6821\u9A8C\u5B8C\u6574\u6027\uFF0C\u5E76\u5148\u5907\u4EFD\u5F53\u524D\u6570\u636E\uFF0C\u4E0D\u4F1A\u8986\u76D6\u4E22\u5931\u3002</p>
+      <div id="migratePendingBanner" class="backup-pending-banner" hidden>
+        <p id="migratePendingText"></p>
+        <button id="migrateRelaunch" class="learning-primary" type="button" hidden data-i18n="\u7ACB\u5373\u91CD\u542F\u751F\u6548">\u7ACB\u5373\u91CD\u542F\u751F\u6548</button>
+      </div>
+      <div class="backup-import-row">
+        <button id="migratePickBtn" class="learning-primary" type="button"${isDesktop ? "" : " hidden"} data-i18n="\u9009\u62E9\u5907\u4EFD\u6587\u4EF6\u5939">\u9009\u62E9\u5907\u4EFD\u6587\u4EF6\u5939</button>
+        <input id="migrateImportInput" type="text" placeholder="${isDesktop ? "\u70B9\u51FB\u5DE6\u4FA7\u6309\u94AE\u9009\u62E9\uFF0C\u6216\u7C98\u8D34\u5907\u4EFD\u6587\u4EF6\u5939\u8DEF\u5F84" : "\u7C98\u8D34\u5BFC\u51FA\u7684\u5907\u4EFD\u6587\u4EF6\u5939\u8DEF\u5F84"}" autocomplete="off" spellcheck="false">
+        <button id="migrateVerify" type="button" data-i18n="\u6821\u9A8C">\u6821\u9A8C</button>
+      </div>
+      <div id="migrateOut" class="backup-feedback"></div>
+      <div class="learning-actions">
+        <button id="migrateImport" class="learning-primary" type="button" disabled data-i18n="\u786E\u8BA4\u5BFC\u5165">\u786E\u8BA4\u5BFC\u5165</button>
+      </div>
+    </section>
+  </dialog>`);
     dialog = $("#backupDialog");
     document.addEventListener("alongside:locale", refresh2);
     $("#backupClose").onclick = () => dialog.close();
     dialog.addEventListener("close", () => clearInterval(timer));
     $("#backupRun").onclick = async () => {
+      const b = $("#backupRun");
+      b.disabled = true;
       try {
         await call("/run", {});
         await refresh2();
@@ -32948,75 +33094,81 @@ ${d.content || ""}` };
         b.disabled = false;
       }
     };
-    $("#backupNasSave").onclick = async () => {
-      const b = $("#backupNasSave");
-      b.disabled = true;
-      try {
-        await call("/config", {
-          enabled: $("#backupToggle").getAttribute("aria-pressed") === "true",
-          nasDir: $("#nasDirInput").value.trim(),
-          nasMount: $("#nasMountInput").value.trim(),
-          nasSource: $("#nasSourceInput").value.trim()
-        });
-        nasPrefill = true;
-        showToast(t("NAS \u8BBE\u7F6E\u5DF2\u4FDD\u5B58"));
-      } catch (e) {
-        showToast("\u4FDD\u5B58\u5931\u8D25\uFF1A" + e.message + "\uFF08\u8F93\u5165\u5185\u5BB9\u5DF2\u4FDD\u7559\uFF09");
-      } finally {
-        b.disabled = false;
-      }
-      await refresh2();
-    };
     $("#migrateExport").onclick = async () => {
-      const b = $("#migrateExport");
+      const b = $("#migrateExport"), out = $("#migrateExportOut"), openBtn = $("#migrateOpenExport");
+      let dir;
+      if (hasDesktopFiles()) {
+        dir = await desktop().pickFolder(t("\u9009\u62E9\u5BFC\u51FA\u4FDD\u5B58\u4F4D\u7F6E"));
+        if (!dir) return;
+      }
       b.disabled = true;
-      $("#migrateExportOut").textContent = t("\u5BFC\u51FA\u4E2D\uFF08\u542B\u6821\u9A8C\uFF09\u2026");
+      openBtn.hidden = true;
+      out.className = "backup-feedback";
+      out.textContent = t("\u6B63\u5728\u6253\u5305\u5E76\u6821\u9A8C\u6570\u636E\u2026");
       try {
-        const d = await mcall("/export", {});
-        $("#migrateExportOut").innerHTML = "\u5DF2\u5BFC\u51FA <code>" + esc(d.path) + "</code>\uFF08" + d.files + " \u4E2A\u6587\u4EF6\uFF0C" + d.mb + "MB\uFF0C\u7B14\u8BB0 " + esc(String(d.counts?.notes ?? "?")) + " \u7BC7\uFF09\u3002\u628A\u6574\u4E2A\u6587\u4EF6\u5939\u62F7\u5230\u76EE\u6807\u8BBE\u5907\uFF0C\u5728\u90A3\u8FB9\u7528\u4E0B\u65B9\u5BFC\u5165\u3002";
+        const d = await mcall("/export", dir ? { dir } : {});
+        lastExportPath = d.path || "";
+        out.className = "backup-feedback is-ok";
+        out.innerHTML = "<strong>" + esc(t("\u5BFC\u51FA\u6210\u529F")) + "</strong>\uFF1A" + esc(String(d.counts?.notes ?? "?")) + " " + esc(t("\u7BC7\u7B14\u8BB0")) + "\uFF0C" + esc(String(d.files)) + " " + esc(t("\u4E2A\u6587\u4EF6")) + "\uFF08" + esc(String(d.mb)) + ' MB\uFF09<br><code class="backup-path-code">' + esc(d.path) + "</code>";
+        if (hasDesktopFiles() && lastExportPath) openBtn.hidden = false;
       } catch (e) {
-        $("#migrateExportOut").textContent = "\u5BFC\u51FA\u5931\u8D25\uFF1A" + e.message;
+        out.className = "backup-feedback is-error";
+        out.textContent = t("\u5BFC\u51FA\u5931\u8D25\uFF1A") + e.message;
       } finally {
         b.disabled = false;
       }
     };
-    const LABELS = { notes: "\u7B14\u8BB0", bookshelves: "\u4E66\u67B6", "bookshelf_profiles": "\u4E66\u67B6\u89D2\u8272", "bookshelf_session_owners": "\u4E66\u67B6\u4F1A\u8BDD\u5F52\u5C5E", "bookshelf_title_markers": "\u4E66\u67B6\u6807\u9898\u6807\u8BB0", messages: "\u5BF9\u8BDD\u6D88\u606F", note_revisions: "\u4FEE\u8BA2", reference_assets: "\u8D44\u6599", "note_references": "\u8D44\u6599\u5173\u8054", companion_profiles: "\u65E7\u966A\u4F34\u4EBA\u683C", note_agreements: "\u7B14\u8BB0\u7EA6\u5B9A", planned_tasks: "\u8BA1\u5212\u4EFB\u52A1", task_runs: "\u6267\u884C\u8BB0\u5F55", note_pages: "\u7B14\u8BB0\u9875" };
-    $("#migrateVerify").onclick = async () => {
-      const p = $("#migrateImportInput").value.trim();
-      if (!p) return showToast(t("\u5148\u586B\u8FC1\u79FB\u5305\u76EE\u5F55\u8DEF\u5F84"));
-      const b = $("#migrateVerify");
-      b.disabled = true;
-      $("#migrateOut").textContent = t("\u6821\u9A8C\u4E2D\u2026");
+    $("#migrateOpenExport").onclick = () => {
+      if (lastExportPath) desktop()?.openFolder?.(lastExportPath);
+    };
+    $("#migratePickBtn").onclick = async () => {
+      if (!hasDesktopFiles()) return;
+      const picked = await desktop().pickFolder(t("\u9009\u62E9\u8981\u5BFC\u5165\u7684\u5907\u4EFD\u6587\u4EF6\u5939"));
+      if (!picked) return;
+      $("#migrateImportInput").value = picked;
+      await runVerify(picked);
+    };
+    $("#migrateVerify").onclick = () => runVerify();
+    $("#migrateImportInput").addEventListener("input", () => {
       $("#migrateImport").disabled = true;
-      try {
-        const d = await mcall("/import", { path: p, confirm: false });
-        const counts = Object.entries(d.report.counts || {}).map(([k, v]) => (LABELS[k] || k) + " " + v).join(" \xB7 ");
-        $("#migrateOut").innerHTML = "\u6821\u9A8C\u901A\u8FC7\uFF1A" + esc(counts) + "\uFF08" + d.report.files + " \u4E2A\u6587\u4EF6\uFF0C" + d.report.mb + "MB\uFF0C\u5BFC\u51FA\u4E8E " + esc(date2(d.report.createdAt)) + "\uFF09\u3002\u786E\u8BA4\u65E0\u8BEF\u540E\u70B9\u300C\u786E\u8BA4\u6682\u5B58\u300D\u2014\u2014\u4E0D\u4F1A\u7ACB\u5373\u6539\u52A8\u73B0\u6709\u6570\u636E\uFF0C\u91CD\u542F\u6865\u63A5\u65F6\u624D\u6536\u7F16\u3002";
-        $("#migrateImport").disabled = false;
-        $("#migrateImport").dataset.path = d.report.path;
-      } catch (e) {
-        $("#migrateOut").textContent = e.message;
-      } finally {
-        b.disabled = false;
-      }
-    };
+      delete $("#migrateImport").dataset.path;
+    });
     $("#migrateImport").onclick = async () => {
       const p = $("#migrateImport").dataset.path;
       if (!p) return;
-      const b = $("#migrateImport");
+      const b = $("#migrateImport"), out = $("#migrateOut");
       b.disabled = true;
       try {
-        const d = await mcall("/import", { path: p, confirm: true });
-        $("#migrateOut").textContent = t("\u5DF2\u6682\u5B58\u3002\u5B8C\u5168\u9000\u51FA\u5E76\u80A9\uFF08\u6258\u76D8 \u2192 \u9000\u51FA\uFF09\u5E76\u91CD\u65B0\u6253\u5F00\u540E\u81EA\u52A8\u6536\u7F16\uFF0C\u65E7\u6570\u636E\u5907\u4EFD\u5728\u6570\u636E\u76EE\u5F55 .pre-migrate-* \u6587\u4EF6\u5939\u3002");
+        await mcall("/import", { path: p, confirm: true });
+        out.className = "backup-feedback is-ok";
+        if (typeof desktop()?.relaunch === "function") {
+          out.textContent = t("\u5BFC\u5165\u5DF2\u5C31\u7EEA\u3002\u91CD\u542F\u5E76\u80A9\u540E\u7ACB\u5373\u751F\u6548\uFF0C\u5F53\u524D\u6570\u636E\u4F1A\u81EA\u52A8\u5907\u4EFD\u4FDD\u7559\u3002");
+          showPendingBanner(t("\u5BFC\u5165\u5305\u5DF2\u5C31\u7EEA\uFF0C\u70B9\u51FB\u53F3\u4FA7\u6309\u94AE\u7ACB\u5373\u91CD\u542F\u5E76\u751F\u6548\uFF08\u5F53\u524D\u6570\u636E\u4F1A\u81EA\u52A8\u5907\u4EFD\uFF09\u3002"));
+        } else {
+          out.textContent = t("\u5DF2\u6682\u5B58\u3002\u5B8C\u5168\u9000\u51FA\u5E76\u91CD\u65B0\u6253\u5F00\u5E76\u80A9\u540E\u81EA\u52A8\u751F\u6548\uFF0C\u539F\u6570\u636E\u4F1A\u81EA\u52A8\u5907\u4EFD\u4FDD\u7559\u3002");
+        }
       } catch (e) {
-        $("#migrateOut").textContent = "\u6682\u5B58\u5931\u8D25\uFF1A" + e.message;
-        $("#migrateImport").disabled = false;
+        out.className = "backup-feedback is-error";
+        out.textContent = t("\u5BFC\u5165\u51C6\u5907\u5931\u8D25\uFF1A") + e.message;
+        b.disabled = false;
+      }
+    };
+    $("#migrateRelaunch").onclick = async () => {
+      const b = $("#migrateRelaunch");
+      b.disabled = true;
+      b.textContent = t("\u6B63\u5728\u91CD\u542F\u2026");
+      try {
+        await desktop()?.relaunch?.();
+      } catch (e) {
+        showToast(e.message || String(e));
+        b.disabled = false;
+        b.textContent = t("\u7ACB\u5373\u91CD\u542F\u751F\u6548");
       }
     };
     $("#settingsBtn").addEventListener("click", async () => {
       if ($("#adminSettings").hidden) return;
       try {
-        const d = await call(), attention = !!(d.error || d.nasError || d.stateError);
+        const d = await call(), attention = !!(d.error || d.stateError);
         $("#adminSettings").title = attention ? t("\u5907\u4EFD\u9700\u8981\u68C0\u67E5") : d.enabled ? t("\u81EA\u52A8\u5907\u4EFD\u5DF2\u5F00\u542F") : t("\u81EA\u52A8\u5907\u4EFD\u5C1A\u672A\u5F00\u542F");
       } catch {
       }

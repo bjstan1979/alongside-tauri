@@ -1,6 +1,11 @@
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
-contextBridge.exposeInMainWorld('alongsideDesktop', { selectionMenu: true });
+contextBridge.exposeInMainWorld('alongsideDesktop', {
+  selectionMenu: true,
+  pickFolder: (title) => ipcRenderer.invoke('alongside:pick-folder', title),
+  openFolder: (dirPath) => ipcRenderer.invoke('alongside:open-folder', dirPath),
+  relaunch: () => ipcRenderer.invoke('alongside:relaunch'),
+});
 /* OCR#27：md 导入期图片抓取走主进程 net.fetch（绕浏览器 CORS，白名单守卫在 main）。
    reference-import 的 fetcher 探测此函数；无它时生产环境 md https 图永远"未能抓取"。 */
 contextBridge.exposeInMainWorld('__alongsideFetchImage', (url) => ipcRenderer.invoke('alongside:fetch-image', url));
