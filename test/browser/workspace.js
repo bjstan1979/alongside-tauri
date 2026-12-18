@@ -169,6 +169,7 @@ const harness = require('./_harness');
     await harness.assertNoHorizontalOverflow(page,{label:'night keeps the layout within the viewport'});
     await page.screenshot({path:path.join(tmp,'riso-night.png'),fullPage:true});
     await page.evaluate(()=>{document.body.removeAttribute('data-theme');if(document.querySelector('#bookshelfView').hidden)document.querySelector('#bookshelfBtn').click();});
+    await page.locator('.shelf-open-control').first().click();
     await page.locator('.book-card').nth(1).waitFor();
     const card=await page.evaluate(()=>getComputedStyle(document.querySelector('.book-card')).boxShadow);
     check(card.includes('4px 4px 12px'),'bookshelf cards use printed offset');

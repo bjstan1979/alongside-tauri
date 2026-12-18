@@ -26992,6 +26992,7 @@ ${d.content || ""}` };
       else loadCompanionHistory();
     });
     revisionDialog.addEventListener("close", () => {
+      if (revisionDialog.open) return;
       ++companionHistoryRequest;
       historySelection = null;
       ++revisionRequest;

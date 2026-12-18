@@ -452,6 +452,7 @@ export function bindHistory(){
     else loadCompanionHistory();
   });
   revisionDialog.addEventListener("close", () => {
+    if(revisionDialog.open) return;
     ++companionHistoryRequest;
     historySelection=null;
     ++revisionRequest; ++revisionSelection;

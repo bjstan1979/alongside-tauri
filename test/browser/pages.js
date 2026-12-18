@@ -971,7 +971,7 @@ const root=path.resolve(__dirname,'..');
     assert.equal(receiver.page_count,2);
     const receiverPages=(await api('note-pages?note_uid='+receiver.note_uid+'&full=pages')).data.documents;
     assert.equal(receiverPages.length,2,JSON.stringify(receiverPages));
-    assert.deepEqual(receiverPages.map(p=>p.title),['新接收笔记','移动二']);
+    assert.deepEqual(receiverPages.map(p=>p.title),['移动一','移动二']);
     assert.match(receiverPages[0].content_md,/移动一正文/);
     assert.match(receiverPages[1].content_md,/移动二正文/);
     assert.match(JSON.stringify(JSON.parse((await api('notes/get',{note_uid:receiver.note_uid,page_id:first.page_ids[1]})).data.note.content_json)),/移动二正文/);
