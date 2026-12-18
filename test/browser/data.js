@@ -824,7 +824,8 @@ const harness=require('./_harness');
 const token='bookshelf-ui-fixture';
 (async()=>{
   /* 夹具/桥接/清理走 harness。 */
-  const h=await harness.create({ token, stdio:'ignore' });
+  const realCfg=process.env.ALONGSIDE_BOOKSHELF_REAL==='1'?tb.modelCfg():null;
+  const h=await harness.create({ token, nodeArgs:tb.realBridgeArgs(realCfg), stdio:'ignore' });
   const tmp=h.dir, base=h.base, child=h.child;
   const api=async(url,body)=>{
     const r=await fetch(base+url,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
@@ -838,7 +839,6 @@ const token='bookshelf-ui-fixture';
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await tb(page,token);
     await page.addInitScript(()=>localStorage.setItem('alongside.mode','quiet'));
-    const realCfg=process.env.ALONGSIDE_BOOKSHELF_REAL==='1'?tb.modelCfg():null;
     if(realCfg){
       assert.equal((await api('/api/model-config',{expected_version:0,config:{...realCfg,max_tokens:512}})).status,200);
     }else await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());

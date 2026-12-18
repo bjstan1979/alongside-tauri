@@ -57,7 +57,7 @@ const waitPort = async (port, tries = 50) => {
   /* 端口池/僵尸实例自检/令牌轮询都由 harness.startBridge 内部的 waitForBridge 实探接管
      （原实现固定 8900+rand 段并用 API 401 猜残留实例，正是这套 harness 要消除的重复）。 */
   let BASE, TOKEN;
-  bridge=await harness.startBridge({ cwd:tmp, token:'isolated-token', stdio:'ignore' });
+  bridge=await harness.startBridge({ cwd:tmp, token:'isolated-token', nodeArgs:__tb.realBridgeArgs(__tb.modelCfg()), stdio:'ignore' });
   child=bridge.child; port=bridge.port; TOKEN=bridge.token;
   BASE = "http://localhost:" + port + "/alongside-notes.html";
   console.log("[隔离桥接] 端口 " + port + "，令牌 " + TOKEN.slice(0, 8) + "…，目录 " + tmp);

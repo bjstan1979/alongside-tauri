@@ -549,6 +549,11 @@ const tinyPNG='data:image/png;base64,'+PNG;
     await page.waitForFunction(()=>!!document.querySelector('#readerContent img.reader-inline-img'),null,{timeout:15000});
     const legacyImg=await page.evaluate(()=>{const i=document.querySelector('#readerContent img.reader-inline-img');return {src:(i?.src||'').slice(0,30),inBlock:!!i?.closest('[data-block]')};});
     check('老资料 ![](https…) 原样语法渲染为 <img>',legacyImg.src.startsWith('https://img.example.com')&&legacyImg.inBlock,JSON.stringify(legacyImg));
+    const legacyBlock=page.locator('#readerContent [data-block]').filter({hasText:'文字段'}).first();
+    check('老图保留原段文字和替代文字，不泄漏占位符',await legacyBlock.evaluate(n=>
+      n.querySelector('img')?.alt==='老图' && n.textContent.includes('行内。') && !n.textContent.includes('�MDI')));
+    await legacyBlock.locator('img').evaluate(img=>img.click());
+    check('老图可展开大图',await page.locator('#readerLightboxImg').evaluate(img=>img.src==='https://img.example.com/a.png'));
     check('无页面错误',errors.length===0,errors.join(' | ').slice(0,200));
   }catch(e){fail++;console.error('FATAL',e);}
   finally{try{await browser?.close();}catch{} try{child.kill('SIGKILL');}catch{} try{fs.rmSync(tmp,{recursive:true,force:true});}catch{}}

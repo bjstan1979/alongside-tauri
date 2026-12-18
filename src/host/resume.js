@@ -1,3 +1,4 @@
+import { flushPendingUserRevision, revisionChain } from './revisions.js';
 import { findVoiceTrace } from './voice-traces.js';
 import { getBN } from './editor-adapter.js';
 import { paragraphText } from './paragraph-history.js';
@@ -66,8 +67,10 @@ function invitation(index,source){
 
 async function showVoiceTrace(slot,uid,pageId,current,open){
   const params=new URLSearchParams({note_uid:uid,page_id:pageId,limit:60});
+  // One time budget for the optional lookup, including all snapshot checks.
+  const signal=AbortSignal.timeout(1800);
   const get=async url=>{
-    const res=await apiFetch(url,{timeoutMs:1800});
+    const res=await apiFetch(url,{signal});
     if(!res.ok)throw new Error(String(res.status));
     return res.json();
   };
@@ -85,7 +88,7 @@ async function showVoiceTrace(slot,uid,pageId,current,open){
   slot.append(button(t('从这句接着想'),()=>{
     if(!current())return;
     if(paragraphText(live(source.blockId))!==trace.liveText)return open();
-    open({source,preview:trace.quote,earlier:early});
+    open({source,preview:trace.quote,earlier:early,liveText:trace.liveText});
   },'resume-source'));
   slot.hidden=false;
 }
@@ -108,6 +111,12 @@ export function bindResume(send){
     toggle.setAttribute('aria-expanded','true');
     panel.replaceChildren(el('p','',t('正在读取修改记录…')));
     const uid=scope.noteUid;
+    if(uid && !entry){
+      // Include a pending edit even when opened during the typing debounce.
+      flushPendingUserRevision();
+      await revisionChain;
+      if(!current())return;
+    }
     const slot=el('section','voice-trace');
     slot.hidden=true;
     const [agreement,rows]=await Promise.all([
@@ -165,6 +174,10 @@ export function bindResume(send){
         if(panelBusy())return showToast(t('请等当前操作结束后再试。'));
         if(bInput.value.trim()||state.selection||state.referenceQuote||hasPendingReferences())
           return showToast(t('请先处理输入框里的文字、引用或附件。'));
+        if(entry?.earlier && paragraphText(getBN()?.getBlock(source.blockId))!==entry.liveText){
+          showToast(t('这段已修改，请重新选择讨论的起点。'));
+          return open();
+        }
         if(!useRealAPI())return showToast(t('未接入真实模型——右上角设置里填写'));
         const resume=invitation(index,source);
         if(entry?.earlier){

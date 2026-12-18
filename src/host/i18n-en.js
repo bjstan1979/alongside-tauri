@@ -2,6 +2,7 @@
 // 约定：目录里没有的键在 English 下原样显示中文，不破版；产品专名按 docs/i18n.md 术语表。
 // 本文件由人工/迁移批次维护：三批并行迁移（a/b/c）与 6 处跨批裁决已于 2026-09-28 合并。
 export const EN = {
+  "这段已修改，请重新选择讨论的起点。": "This paragraph changed. Please select a starting point again.",
   "并肩改过这段，后来你又用回了这句": "After Alongside edited this paragraph, you brought this sentence back",
   "你改过这段，后来又用回了这句": "You brought this sentence back in a later edit",
   "这段改了两次，这句话都留了下来": "This sentence stayed through two edits",

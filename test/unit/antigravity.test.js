@@ -455,7 +455,10 @@ test('collectResponses handles split UTF-8, reasoning, text and call_id tool del
   assert.ok(!JSON.stringify(choice).includes('extra_content.google'));
   assert.equal(chunks.map(c => c.choices[0].delta.reasoning_content || '').join(''), '私人思考');
   assert.equal(chunks.map(c => c.choices[0].delta.content || '').join(''), '中文回复');
-  assert.ok(chunks.some(c => c.choices[0].delta.tool_calls?.[0]?.id === 'call_read_workspace'));
+  const parts = chunks.flatMap(c => c.choices[0].delta?.tool_calls || []);
+  assert.deepEqual(parts.filter(tc => tc.id).map(tc => tc.id), ['call_read_workspace']);
+  assert.equal(parts.map(tc => tc.function.name).join(''), 'read_workspace');
+  assert.equal(parts.map(tc => tc.function.arguments).join(''), '{"offset":0}');
   assert.equal(chunks.at(-1).choices[0].finish_reason, 'tool_calls');
   assert.ok(chunks.every(c => !c.choices[0].delta.content?.includes('私人思考')));
 });

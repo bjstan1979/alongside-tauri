@@ -1139,7 +1139,7 @@ async function run({real=false,cfg=null,controlRef=null}={}){
   const port=await new Promise(resolve=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});
   const base='http://127.0.0.1:'+port,token='synthetic-multipage-fixture';
   const api=async(p,body)=>{const response=await fetch(base+'/api/'+p,{method:body===undefined?'GET':'POST',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});return {status:response.status,...await response.json()};};
-  child=spawn(process.execPath,[path.join(runtime,'alongside-bridge.js'),String(port)],{cwd:runtime,env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_TLS_KEY:'',ALONGSIDE_TLS_CERT:'',ALONGSIDE_HTTP_DISABLED:'0',ALONGSIDE_HTTPS_PORT:''},stdio:'ignore'});
+  child=spawn(process.execPath,[...tb.realBridgeArgs(cfg),path.join(runtime,'alongside-bridge.js'),String(port)],{cwd:runtime,env:{...process.env,ALONGSIDE_DATA_DIR:runtime,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_TLS_KEY:'',ALONGSIDE_TLS_CERT:'',ALONGSIDE_HTTP_DISABLED:'0',ALONGSIDE_HTTPS_PORT:''},stdio:'ignore'});
   let started=false;
   for(let i=0;i<100;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false)){started=true;break;}await new Promise(r=>setTimeout(r,100));}
   assert.ok(started,'isolated bridge did not become ready');
@@ -1361,7 +1361,17 @@ async function run({real=false,cfg=null,controlRef=null}={}){
  }
 }
 module.exports={run,FROZEN_HEAD};
-if(require.main===module){const control=process.argv.indexOf('--control');run({controlRef:control>=0?(process.argv[control+1]||FROZEN_HEAD):null}).catch(()=>{console.error('Regression failed; see sanitized evidence failurePhase.');process.exitCode=1;});}
+if(require.main===module){
+ const control=process.argv.indexOf('--control');
+ const real=process.argv.includes('--real');
+ if(real){
+  assert.equal(process.env.ALONGSIDE_REAL_MULTIPAGE_AUTHORIZED,'1');
+  assert.equal(control,-1);
+ }
+ const cfg=real?tb.modelCfg():null;
+ if(real)assert.equal(cfg?.model,'gpt-6.1-sol');
+ run({real,cfg,controlRef:control>=0?(process.argv[control+1]||FROZEN_HEAD):null}).catch(()=>{console.error('Regression failed; see sanitized evidence failurePhase.');process.exitCode=1;});
+}
 }},
 
 /* ═══ session-continuity ══════════════════════════════════════════ */

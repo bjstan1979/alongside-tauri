@@ -255,7 +255,7 @@ async function setup(t, options = {}) {
   } = options;
   if (!token) throw new Error("harness.setup 需要 token");
   const dir = fixtureDir({ kind, link, prefix });
-  const bridge = await startBridge({ cwd: dir, token, env, readyPath, readyKind, stdio });
+  const bridge = await startBridge({ cwd: dir, token, env, nodeArgs:options.nodeArgs, readyPath, readyKind, stdio });
   const api = apiClient(bridge.base, token);
   const cleanups = [];
   let browser = null;

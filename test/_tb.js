@@ -40,7 +40,7 @@ module.exports.hostHarness = async function(page){
   // not make deterministic mock suites fail before they can install their routes.
   let realCfg = null;
   try{ realCfg = module.exports.modelCfg(); }catch(e){ realCfg = null; }
-  const modelHost = realCfg ? new URL(realCfg.base).host : '';
+  const modelHost = realCfg?.base ? new URL(realCfg.base).host : '';
   await page.route(/^https?:\/\//,route=>{
     const host=route.request().url().split('/')[2]||'';
     if(/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host))return route.continue();
@@ -117,6 +117,7 @@ module.exports.waitSettled = async function(page){
   return true;
 };
 module.exports.modelCfg = modelCfg;
+module.exports.realBridgeArgs = require("./_real-model-config").realBridgeArgs;
 /* 资料抽屉的工具栏按钮是开关（再点收起）：测试里要"确保打开"而不是"点一下"，
    否则抽屉因偏好持久化已展开时，这一下会把它关掉。 */
 module.exports.openMaterials = async function(page){

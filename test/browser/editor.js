@@ -1107,8 +1107,11 @@ console.log('PASS: editor globals are confined to the adapter and island publish
       assert.equal(requests.length,1);
       await page.locator('#resumeThink').click();
       await edit(blockId,'我可以任意挑选，但谁定了这些选项？');
-      await edit(blockId,last);
-      await page.locator('#resumeThink').click();
+      // Reopen immediately, before the pending edit would normally be saved.
+      await page.evaluate(({blockId,last})=>{
+        __alongsideBN.updateBlock(blockId,{content:last});
+        document.querySelector('#resumeThink').click();
+      },{blockId,last});
       const trace=page.locator('.voice-trace');
       await trace.getByText(last,{exact:true}).waitFor();
       assert.match(await trace.innerText(),/又用回了这句/);
@@ -1134,6 +1137,13 @@ console.log('PASS: editor globals are confined to the adapter and island publish
       assert.ok(!JSON.stringify(requests.at(-1)).includes(reason));
       await page.locator('#resumeThink').click();
       await trace.waitFor();
+      await trace.getByText('从这句接着想').click();
+      await page.locator('.resume-preview').waitFor();
+      await edit(blockId,'我想再听一听不同的回答。');
+      await page.getByRole('button',{name:'听听自己的声音',exact:true}).click();
+      await page.locator('.resume-choice').first().waitFor();
+      assert.equal(await trace.count(),0,'stale voice trace is removed before sending');
+      assert.equal(requests.length,2);
       await page.evaluate(()=>toolNewNote('另一篇笔记'));
       assert.equal(await page.locator('#resumePanel').isVisible(),false,'voice trace cannot cross notes');
       assert.equal(requests.length,2);

@@ -5,13 +5,13 @@ const { spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { modelCfg } = require("../_real-model-config");
+const { modelCfg, realBridgeArgs } = require("../_real-model-config");
 
 /* Centralized strict real-test configuration; values are never logged. */
 
 (async () => {
 const cfg = modelCfg();
-console.log("模型:", cfg.model, "| base:", cfg.base);
+console.log("模型:", cfg.model, "| provider:", cfg.provider || cfg.base);
 let pass = 0, fail = 0;
 const check = (name, ok, detail) => { ok ? pass++ : fail++; console.log((ok ? "  ✓ " : "  ✗ ") + name + (detail ? " —— " + String(detail).slice(0, 180) : "")); };
 
@@ -21,7 +21,7 @@ const harness = require("../_harness");
    startBridge，不再自己猜端口与轮询。 */
 const tmp = harness.fixtureDir({ kind: "full", prefix: "alongside-e2e-life-" });
 const TOKEN = "e2e-life";
-const boot = await harness.startBridge({ cwd: tmp, token: TOKEN, stdio: "ignore" });
+const boot = await harness.startBridge({ cwd: tmp, token: TOKEN, nodeArgs: realBridgeArgs(cfg), stdio: "ignore" });
 const port = boot.port;
 const BASE = boot.base;
 const bridge = boot.child;
@@ -37,7 +37,7 @@ await page.addInitScript(t => {
 }, TOKEN);
 await page.addInitScript(c => {
   try{ localStorage.setItem("alongside.cfg", JSON.stringify(c)); }catch(e){}
-}, { base: cfg.base, key: cfg.key, model: cfg.model });
+}, cfg);
 await page.exposeFunction("__noteToolCall", (name, ok) => { toolCalls.push({ name, ok, t: Date.now() }); });
 await page.addInitScript(() => {
   try{ window.__revPosts = [];

@@ -525,20 +525,22 @@ export async function openReference(id,chapter,block,illustration){
             /* md 行内图片语法（![](https/data:)）原位渲染——兼容三类来源：功能上线前的老资料
                （图片语法原样入库）、抓取失败未收录的图、超出 24 张预算未收集的图。
                只放行 http(s)/data 图片源（协议白名单，同 inlineMD 链接约定）；相对路径无法解析留文字。 */
-            const mdImgs=[];
-            let html=b.text.replace(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+|data:image\/(?:png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+)\)/g,(m,alt,src)=>{
-              mdImgs.push({alt:alt||'',src});
-              return '\u0000MDI'+(mdImgs.length-1)+'\u0000';
-            });
-            html=inlineMD(html);
-            html=html.replace(/\u0000MDI(\d+)\u0000/g,(m,i)=>{
-              const {alt,src}=mdImgs[Number(i)];
-              const pic=document.createElement('img');
-              pic.className='reader-inline-img';pic.alt=alt;pic.loading='lazy';pic.decoding='async';pic.src=src;
-              return pic.outerHTML;
-            });
-            node.innerHTML=html;
-            for(const pic of node.querySelectorAll('img.reader-inline-img'))pic.addEventListener('click',()=>window.__openReaderLightbox?.(pic.src,pic.alt));
+            // Parse once. Markdown normalizes NULs, so replacing NUL-delimited
+            // tokens after inlineMD would leave literal replacement characters.
+            const template=document.createElement('template');
+            template.innerHTML=inlineMD(b.text);
+            for(const pic of template.content.querySelectorAll('img')){
+              const src=pic.getAttribute('src')||'';
+              if(!/^(?:https?:\/\/|data:image\/(?:png|jpe?g|gif|webp);base64,)/i.test(src)){
+                pic.replaceWith(document.createTextNode(pic.alt||''));
+                continue;
+              }
+              pic.classList.add('reader-inline-img');
+              pic.loading='lazy';
+              pic.decoding='async';
+              pic.addEventListener('click',()=>window.__openReaderLightbox?.(pic.src,pic.alt));
+            }
+            node.replaceChildren(template.content);
           }
           node.dataset.chapter=ci;node.dataset.block=bi;fragment.append(node);snapshot.nodes.push(node);
           if(++count%200===0){content.append(fragment);await new Promise(resolve=>setTimeout(resolve,0));if(!active())return;}

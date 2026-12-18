@@ -31,7 +31,7 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
   const harness=require('./_harness');
   const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-harness-' });
   token="companion-isolated-test";
-  bridge=await harness.startBridge({ cwd:tmp, token:'companion-isolated-test', stdio:['ignore','pipe','pipe'] });
+  bridge=await harness.startBridge({ cwd:tmp, token:'companion-isolated-test', nodeArgs:process.env.ALONGSIDE_REAL_COMPANION==='1'?tb.realBridgeArgs(tb.modelCfg()):[], stdio:['ignore','pipe','pipe'] });
   base=bridge.base; child=bridge.child; port=bridge.port;
   let browser;
   const api = async (url, body, auth=token) => {

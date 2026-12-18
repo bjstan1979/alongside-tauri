@@ -38,3 +38,19 @@ test('malformed, empty, and file config are handled strictly', () => {
   assert.deepEqual(modelCfg({}, file), { base, key: 'file-key', model: 'gpt-6.1-sol' });
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('ChatGPT OAuth default needs no browser secrets and explicit API config stays independent', t => {
+  const {realBridgeArgs} = require('../_real-model-config');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'alongside-test-provider-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const file = path.join(dir,'test.env');
+  fs.writeFileSync(file,'export ALONGSIDE_TEST_PROVIDER=openai-oauth\n',{mode:0o600});
+  const oauth = modelCfg({},file);
+  assert.deepEqual(oauth,{provider:'openai-oauth',model:'gpt-6.1-sol'});
+  assert.deepEqual(realBridgeArgs(oauth),['--require',require.resolve('../_codex-oauth')]);
+  assert.deepEqual(realBridgeArgs(null),[]);
+  const api = modelCfg({ALONGSIDE_API_BASE:base,ALONGSIDE_API_KEY:'key'},file);
+  assert.deepEqual(api,{base,key:'key',model:'gpt-6.1-sol'});
+  assert.deepEqual(realBridgeArgs(api),[]);
+  assert.throws(()=>resolveConfig({ALONGSIDE_TEST_PROVIDER:'openai-oauth', ALONGSIDE_API_KEY:'secret'}), /cannot be combined/);
+});

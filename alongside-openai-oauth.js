@@ -278,8 +278,12 @@ async function collectResponses(response,{signal,onChunk}={}){
   };
   const emitCall=(index,call,delta=call.function.arguments)=>{
     const slot=slots.get(index);if(slot)slot.started=true;
+    // Chat Completions consumers concatenate name fragments as well as arguments.
+    const first=!emittedCallIds.has(call.id);
     emittedCallIds.add(call.id);
-    return emit({tool_calls:[{index:denseIndex(index),id:call.id,type:'function',function:{name:call.function.name,arguments:delta}}]});
+    const part={index:denseIndex(index),function:{arguments:delta}};
+    if(first){part.id=call.id;part.type='function';part.function.name=call.function.name;}
+    return emit({tool_calls:[part]});
   };
   const addCallArguments=(index,delta)=>{
     const slot=slots.get(index);if(!slot||slot.kind!=='call')return;
@@ -347,7 +351,7 @@ async function collectResponses(response,{signal,onChunk}={}){
           const duplicate=[...calls.values()].some(existing=>existing.id===call.id||existing.function.name===call.function.name&&existing.function.arguments===call.function.arguments);
           if(!duplicate){
             const index=r.output.indexOf(item);
-            calls.set(index,call);slots.set(index,{kind:'call',started:true,call});emittedCallIds.add(call.id);
+            calls.set(index,call);slots.set(index,{kind:'call',started:true,call});
             await emitCall(index,call);
           }
         }

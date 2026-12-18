@@ -14,6 +14,7 @@
 | `real-gen-lock.js` | 是 | `node test/e2e/real-gen-lock.js` | 生成中锁定正文编辑。名字带 real 但**自带慢速 SSE mock**（~2.8s 锁窗口），不需要真实 API |
 | `real-proposal-autosave.js` | 是 | `node test/e2e/real-proposal-autosave.js` | 提案预览期的自动保存 agency-leak 回归，用 `mock-model.js` |
 | `real-full-scenario.js` | — | `ALONGSIDE_API_BASE=… ALONGSIDE_API_KEY=… ALONGSIDE_MODEL=… node test/e2e/real-full-scenario.js` | 真实模型全场景人机交互 |
+| `real-companion-quality.js` | — | `node test/e2e/real-companion-quality.js` | 真实模型多轮陪伴对话，使用测试配置，产生调用费用。可在命令后指定场景名，见 [复测方法](../../docs/companion-quality.md) |
 | `real-markdown-coverage.js` | — | 同上 | 真实模型创建全格式笔记的渲染覆盖 |
 | `real-review-stream.js` | — | `node test/e2e/real-review-stream.js` | 真实厂商的流式审阅冒烟（opt-in，一次性运行时，证据脱敏） |
 | `real-review-capability.js` | — | 不单独运行 | 被 `real-review-stream.js` require 的能力探测与 SSE 解析 helper |

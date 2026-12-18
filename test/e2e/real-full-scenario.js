@@ -32,7 +32,7 @@ const check = (name, ok, extra) => {
 (async () => {
   const cfg = __tb.modelCfg();
   if(!cfg){ console.error("缺少真实模型配置：设置 ALONGSIDE_API_BASE/ALONGSIDE_API_KEY/ALONGSIDE_MODEL"); process.exit(2); }
-  console.log("[真实E2E] 模型: " + cfg.model + " @ " + cfg.base);
+  console.log("[真实E2E] 模型: " + cfg.model + " @ " + (cfg.provider || cfg.base));
 
   /* ---- 隔离环境 ---- */
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-real-e2e-"));
@@ -42,7 +42,7 @@ const check = (name, ok, extra) => {
   for(const f of ALL)
     fs.cpSync(path.join(ROOT, f), path.join(tmp, f), { recursive: true });
   const port = 9100 + Math.floor(Math.random() * 400);
-  const child = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(port)], { cwd: tmp, stdio: "ignore" });
+  const child = spawn(process.execPath, [...__tb.realBridgeArgs(cfg), path.join(tmp, "alongside-bridge.js"), String(port)], { cwd: tmp, env:{...process.env,ALONGSIDE_HOST:"127.0.0.1",ALONGSIDE_DATA_DIR:tmp}, stdio: "ignore" });
   process.on("exit", () => { try{ child.kill(); }catch(e){} });   // 任何退出路径都杀掉隔离桥接，不留孤儿
   const BASE = "http://127.0.0.1:" + port;
   const waitPort = async () => {

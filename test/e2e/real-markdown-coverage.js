@@ -67,7 +67,7 @@ const FULL_MD = [
 (async () => {
   const cfg = __tb.modelCfg();
   if(!cfg){ console.error("缺少真实模型配置：设置 ALONGSIDE_API_BASE/ALONGSIDE_API_KEY/ALONGSIDE_MODEL"); process.exit(2); }
-  console.log("[真实E2E] 模型: " + cfg.model + " @ " + cfg.base);
+  console.log("[真实E2E] 模型: " + cfg.model + " @ " + (cfg.provider || cfg.base));
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alongside-mdcov-"));
   for(const f of ["alongside-bookshelves.js", "alongside-bridge.js",  "alongside-notes.html", "alongside-pm.js", "alongside-md.js", "alongside-pm.css"])
@@ -75,7 +75,7 @@ const FULL_MD = [
   fs.cpSync(path.join(ROOT, "bn-assets"), path.join(tmp, "bn-assets"), { recursive: true });
   fs.cpSync(path.join(ROOT, "vendor"), path.join(tmp, "vendor"), { recursive: true });
   const port = 9500 + Math.floor(Math.random() * 300);
-  const child = spawn(process.execPath, [path.join(tmp, "alongside-bridge.js"), String(port)], { cwd: tmp, stdio: "ignore" });
+  const child = spawn(process.execPath, [...__tb.realBridgeArgs(cfg), path.join(tmp, "alongside-bridge.js"), String(port)], { cwd: tmp, env:{...process.env,ALONGSIDE_HOST:"127.0.0.1",ALONGSIDE_DATA_DIR:tmp}, stdio: "ignore" });
   process.on("exit", () => { try{ child.kill(); }catch(e){} });
   const BASE = "http://127.0.0.1:" + port;
   for(let i = 0; i < 60; i++){

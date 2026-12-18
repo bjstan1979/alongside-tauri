@@ -29,7 +29,8 @@ const hash=x=>createHash('sha256').update(x).digest('hex');
   const base='http://127.0.0.1:'+port,token=randomBytes(24).toString('hex');
   // Private-runtime dependency symlink; no installs or shared builds.
   const env={PATH:process.env.PATH,HOME:tmp,NODE_PATH:path.join(root,'node_modules'),ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token};
-  const child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{cwd:tmp,env,stdio:'ignore'});
+  if(cfg?.provider==="openai-oauth")env.CODEX_HOME=process.env.CODEX_HOME||path.join(os.homedir(),".codex");
+  const child=spawn(process.execPath,[...tb.realBridgeArgs(cfg),path.join(tmp,'alongside-bridge.js'),String(port)],{cwd:tmp,env,stdio:'ignore'});
   let browser,page,phase='setup',pending=[];const spokenTexts={};
   const check=(name,ok)=>{assert.ok(ok,name);report.checks.push(name);console.log('PASS: '+name);};
   const playback=()=>page.evaluate(()=>({samples:window.realReadoutEvidence.samples, sources:window.realReadoutEvidence.sources.map(s=>({phase:s.phase,start:s.start,last:s.last,ended:s.ended,duration:s.duration})),

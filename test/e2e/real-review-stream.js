@@ -12,12 +12,12 @@ const {reasoningCapability,parseSseJson}=require('./real-review-capability');
  const evidenceDir=fs.mkdtempSync(path.join(os.tmpdir(),'alongside-review-evidence-'));
  fs.chmodSync(tmp,0o700);fs.chmodSync(evidenceDir,0o700);
  let browser,child;
- const evidence={provider:cfg.base,model:cfg.model,reproducer:'npm run test:real-provider-smoke',runtimeRemoved:false};
+ const evidence={provider:cfg.provider||cfg.base,model:cfg.model,reproducer:'npm run test:real-provider-smoke',runtimeRemoved:false};
  try{
   for(const f of require('../_server-files').ALL)fs.cpSync(path.join(root,f),path.join(tmp,f),{recursive:true});
   const probe=http.createServer();await new Promise(r=>probe.listen(0,'127.0.0.1',r));const port=probe.address().port;await new Promise(r=>probe.close(r));
   const token='isolated-review-token',base='http://127.0.0.1:'+port;
-  child=spawn(process.execPath,[path.join(tmp,'alongside-bridge.js'),String(port)],{cwd:tmp,env:{...process.env,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_TLS_CERT:'',ALONGSIDE_TLS_KEY:''},stdio:'ignore'});
+  child=spawn(process.execPath,[...tb.realBridgeArgs(cfg),path.join(tmp,'alongside-bridge.js'),String(port)],{cwd:tmp,env:{...process.env,ALONGSIDE_DATA_DIR:tmp,ALONGSIDE_HOST:'127.0.0.1',ALONGSIDE_TOKEN:token,ALONGSIDE_TLS_CERT:'',ALONGSIDE_TLS_KEY:''},stdio:'ignore'});
   for(let i=0;i<100;i++){if(await fetch(base).then(r=>r.ok).catch(()=>false))break;await new Promise(r=>setTimeout(r,100));}
   const response=await fetch(base+'/api/model-config',{method:'POST',headers:{'Content-Type':'application/json','X-Alongside-Token':token},body:JSON.stringify({expected_version:0,config:{...cfg,max_tokens:2048}})});assert.ok(response.ok);
   browser=await tb.launchBrowser();const page=await browser.newPage({viewport:{width:1440,height:960}}),errors=[],httpErrors=[],modelRequests=[],modelResponses=[],bodyReads=[];

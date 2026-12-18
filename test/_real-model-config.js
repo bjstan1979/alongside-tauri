@@ -16,6 +16,10 @@ function validateConfig(cfg){
   const model = (cfg.model || "").trim() || DEFAULT_MODEL;
   if(model.toLowerCase() === "glm-5.3-flash")
     throw Object.assign(new Error("Deprecated real-test model glm-5.3-flash is prohibited; use gpt-6.1-sol"), { code: "ALONGSIDE_REAL_MODEL_DEPRECATED" });
+  if(cfg.provider === "openai-oauth"){
+    if(cfg.base || cfg.key) throw invalid("ChatGPT OAuth cannot be combined with endpoint credentials");
+    return {provider:"openai-oauth",model};
+  }
   const base = (cfg.base || "").trim(), key = (cfg.key || "").trim();
   if(!base || !key)
     throw invalid("Invalid real-test model configuration: base and key are required");
@@ -33,6 +37,8 @@ function resolveConfig(env){
     catch{ throw invalid("Invalid ALONGSIDE_TEST_MODEL: expected valid JSON (configuration values redacted)"); }
     return validateConfig(cfg);
   }
+  if(env.ALONGSIDE_TEST_PROVIDER === "openai-oauth")
+    return validateConfig({provider:"openai-oauth",model:env.ALONGSIDE_MODEL,base:env.ALONGSIDE_API_BASE,key:env.ALONGSIDE_API_KEY});
   const cfg = { base: env.ALONGSIDE_API_BASE, key: env.ALONGSIDE_API_KEY, model: env.ALONGSIDE_MODEL };
   // A stale prohibited model must fail even when credentials are incomplete.
   if(typeof cfg.model === "string" && cfg.model.trim().toLowerCase() === "glm-5.3-flash")
@@ -42,6 +48,8 @@ function resolveConfig(env){
 }
 
 function modelCfg(env = process.env, envFile = path.join(os.homedir(), ".config", "alongside", "test.env")){
+  if(env.ALONGSIDE_TEST_MODEL?.trim() || env.ALONGSIDE_API_BASE || env.ALONGSIDE_API_KEY || env.ALONGSIDE_TEST_PROVIDER)
+    return resolveConfig(env);
   const merged = { ...env };
   let text;
   try{ text = fs.readFileSync(envFile, "utf8"); }
@@ -59,4 +67,7 @@ function modelCfg(env = process.env, envFile = path.join(os.homedir(), ".config"
   }
   return resolveConfig(merged);
 }
-module.exports = { DEFAULT_MODEL, validateConfig, resolveConfig, modelCfg };
+function realBridgeArgs(cfg){
+  return cfg?.provider === "openai-oauth" ? ["--require", require.resolve("./_codex-oauth")] : [];
+}
+module.exports = { realBridgeArgs, DEFAULT_MODEL, validateConfig, resolveConfig, modelCfg };
