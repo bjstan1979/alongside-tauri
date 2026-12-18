@@ -40,7 +40,7 @@ typography:
     lineHeight: 1.5
     letterSpacing: "0"
   companion:
-    fontFamily: "Alongside WenKai Screen, PingFang SC, Microsoft YaHei UI, system-ui, sans-serif"
+    fontFamily: "Alongside MiSans, PingFang SC, Microsoft YaHei UI, system-ui, sans-serif"
     fontSize: "15px"
     fontWeight: 400
     lineHeight: 1.72
@@ -116,7 +116,7 @@ components:
 ### Font Families
 - **UI & Writing / Reader Sans (`--font-sans` / `--font`):** `"PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif`
 - **Display & Primary Headings (`--font-serif`):** `"Noto Serif SC", "Source Han Serif SC", "Songti SC", "STZhongsong", "FangSong", Georgia, serif`
-- **Companion Voice (`--font-agent`):** `"Alongside WenKai Screen", var(--font-sans)` (vendored locally via `agent-wenkai-screen-v1.522.woff2`, dedicated exclusively to AI reply prose)
+- **Companion Voice (`--font-agent`):** `"Alongside MiSans", var(--font-sans)` (vendored locally via `agent-misans-regular.woff2`, dedicated exclusively to AI reply prose)
 - **Code / Logs / Source (`--font-mono`):** `ui-monospace, "SFMono-Regular", "Cascadia Code", "JetBrains Mono", Consolas, Menlo, monospace`
 
 ### Type Scale & Weights
@@ -124,7 +124,7 @@ components:
 - **Standard Weights:** `400` (body), `500` (controls/labels), `600` (subheadings/tabs), `700` (primary headings/strong)
 
 ### Named Rules
-**The Writing Voice Rule.** 仅笔记题名、H1/H2、书架主标题及弹窗展示级标题使用衬线表达作品声音；AI 陪伴回复固定使用内置霞鹜文楷（`--font-agent`）形成笔迹区隔；参考阅读器、工具栏、表单、面板与数据一律使用无衬线（`--font-sans`）及 `tabular-nums`。
+**The Writing Voice Rule.** 仅笔记题名、H1/H2、书架主标题及弹窗展示级标题使用衬线表达作品声音；AI 陪伴回复固定使用内置 MiSans（`--font-agent`）与正文形成字体区隔；参考阅读器、工具栏、表单、面板与数据一律使用无衬线（`--font-sans`）及 `tabular-nums`。
 
 ## Layout
 

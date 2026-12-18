@@ -23,7 +23,7 @@ extraResources:
       - docs/privacy.zh.md
       - vendor/**/*
       - bn-assets/**/*
-      - "!bn-assets/agent-wenkai-screen-v1.522.woff2"   # 源字体只用于构建；运行时用哈希产物
+      - "!bn-assets/agent-misans-regular.woff2"   # 源字体只用于构建；运行时用哈希产物
   - from: .voice-runtime/node_modules
     to: server/node_modules
     filter:

@@ -184,7 +184,7 @@
   --font: var(--font-sans);
   --font-serif:
     "Noto Serif SC","Source Han Serif SC","Songti SC","STZhongsong","FangSong",Georgia,serif;
-  --font-agent: "Alongside WenKai Screen",var(--font-sans);
+  --font-agent: "Alongside MiSans",var(--font-sans);
   --font-mono:
     ui-monospace,"SFMono-Regular","Cascadia Code","JetBrains Mono",Consolas,Menlo,monospace;
   --fs-2xs: 11px;
@@ -1046,8 +1046,8 @@ body.page-tail-off #pageInsights {
   justify-content: flex-end;
 }
 @font-face {
-  font-family: "Alongside WenKai Screen";
-  src: url("./bn-assets/agent-wenkai-screen-v1.522-KCS3EV37.woff2") format("woff2");
+  font-family: "Alongside MiSans";
+  src: url("./bn-assets/agent-misans-regular-ZVFMABSC.woff2") format("woff2");
   font-style: normal;
   font-weight: 400;
   font-display: swap;

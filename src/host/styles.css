@@ -15,7 +15,7 @@
   --font: var(--font-sans);
   --font-serif: "Noto Serif SC","Source Han Serif SC","Songti SC","STZhongsong","FangSong",Georgia,serif;
   /* 助手回复独立排版，不随正文或界面字体一起变化。 */
-  --font-agent: "Alongside WenKai Screen",var(--font-sans);
+  --font-agent: "Alongside MiSans",var(--font-sans);
   --font-mono: ui-monospace,"SFMono-Regular","Cascadia Code","JetBrains Mono",Consolas,Menlo,monospace;
 
   /* 统一字号阶梯（消除 .25/.5 碎步进与 <11px 微字） */
@@ -342,8 +342,8 @@ body.page-tail-off #backlinks, body.page-tail-off #pageInsights{ display: none !
 .b-row{ display:flex; gap:8px; align-items:flex-end; max-width:100%; }
 .b-row.user-row{ justify-content:flex-end; }
 @font-face{
-  font-family: "Alongside WenKai Screen";
-  src: url("../../bn-assets/agent-wenkai-screen-v1.522.woff2") format("woff2");
+  font-family: "Alongside MiSans";
+  src: url("../../bn-assets/agent-misans-regular.woff2") format("woff2");
   font-style: normal;
   font-weight: 400;
   font-display: swap;
