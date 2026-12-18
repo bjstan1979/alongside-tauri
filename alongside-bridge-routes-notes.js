@@ -787,6 +787,19 @@ route("POST", "/api/notes/delete", async ({ req, res, USER }) => {
   const r = deleteNote(USER, JSON.parse(await readBody(req) || "{}"));
   return json(res, r.status, r.body);
 });
+route("POST", "/api/notes/rename", async ({ req, res, USER }) => {
+  const b = JSON.parse(await readBody(req) || "{}");
+  const noteUid = typeof b.note_uid === "string" ? b.note_uid.trim() : "";
+  const title = typeof b.title === "string" ? b.title.trim() : "";
+  if (!noteUid) return json(res, 400, { error: "note_uid required" });
+  if (!title) return json(res, 400, { error: "title required" });
+  if (title.length > 300) return json(res, 400, { error: "title too long" });
+  const existing = db.prepare("SELECT id, title FROM notes WHERE user=? AND note_uid=?").get(USER, noteUid);
+  if (!existing) return json(res, 404, { error: "note not found" });
+  // Only update notes.title; leave page1_title and bookshelves.title untouched.
+  db.prepare("UPDATE notes SET title=?, updated_at=datetime('now','localtime') WHERE user=? AND note_uid=?").run(title, USER, noteUid);
+  return json(res, 200, { ok: true, note_uid: noteUid, title });
+});
 route("POST", "/api/notes/search", async ({ req, res, USER }) => {
   // 全文搜索（对话+笔记一起搜，供 AI 回答"我当时写了什么/说过什么"）
   const { q, note_uid } = JSON.parse(await readBody(req, 256 * 1024) || "{}");

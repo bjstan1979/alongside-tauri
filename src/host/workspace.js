@@ -36,7 +36,6 @@ function deriveNoteName(){
   const t = (editorAdapter.getPM() && editorAdapter.getView())
     ? editorAdapter.getPM().getTitleText(editorAdapter.getView()) : null;
   NOTE_NAME = (t || "").replace(/\s+$/, "") || NOTE_NAME_DEFAULT;
-  if(state.pageId==='page-1')state.bookTitle=NOTE_NAME;
   const elName = $("#noteName");
   if(elName) elName.textContent = state.bookTitle||NOTE_NAME;
   return state.bookTitle||NOTE_NAME;

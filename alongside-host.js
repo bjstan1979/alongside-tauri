@@ -1683,7 +1683,12 @@
         "\u8BF7\u5148\u5B8C\u6210 Sign in with ChatGPT": "Finish Sign in with ChatGPT first",
         "\u8BF7\u5148\u5B8C\u6210 Sign in with ChatGPT\uFF0C\u518D\u91CD\u8BD5\u8BFB\u53D6\u6A21\u578B\u3002": "Finish Sign in with ChatGPT, then retry loading models.",
         "OpenAI \u6A21\u578B\u6682\u65F6\u4E0D\u53EF\u7528": "OpenAI models are temporarily unavailable",
-        "\u8FDE\u63A5 ChatGPT \u6A21\u578B": "Connect ChatGPT model"
+        "\u8FDE\u63A5 ChatGPT \u6A21\u578B": "Connect ChatGPT model",
+        "\u66F4\u6539\u7B14\u8BB0\u540D\u79F0": "Rename note",
+        "\u65B0\u7B14\u8BB0\u540D\u79F0": "New note title",
+        "\u7B14\u8BB0\u540D\u79F0\u4E0D\u80FD\u4E3A\u7A7A": "Note title cannot be empty",
+        "\u5DF2\u91CD\u547D\u540D": "Renamed to ",
+        "\u91CD\u547D\u540D\u5931\u8D25\uFF1A": "Rename failed: "
       };
     }
   });
@@ -23442,11 +23447,42 @@ ${md2}
         remove.textContent = t("\u786E\u8BA4\u5220\u9664");
         noteDeleteTimer = setTimeout(clearNoteDeleteArm, 3e3);
       });
+      const rename = el("button", "book-note-rename", t("\u66F4\u6539\u7B14\u8BB0\u540D\u79F0"));
+      rename.type = "button";
+      rename.addEventListener("click", async (ev) => {
+        ev.stopPropagation();
+        const input = await askInput(t("\u65B0\u7B14\u8BB0\u540D\u79F0"), { placeholder: t("\u672A\u547D\u540D\u7B14\u8BB0"), initial: note.title || "" });
+        if (input === null) return;
+        const nextTitle = input.trim();
+        if (!nextTitle) {
+          showToast(t("\u7B14\u8BB0\u540D\u79F0\u4E0D\u80FD\u4E3A\u7A7A"));
+          return;
+        }
+        if (nextTitle === (note.title || "").trim()) return;
+        rename.disabled = true;
+        try {
+          const r = await apiFetch("/api/notes/rename", { method: "POST", body: JSON.stringify({ note_uid: note.note_uid, title: nextTitle }) });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) throw Error(d.error || "HTTP " + r.status);
+          if (note.note_uid === state.noteUid) {
+            state.bookTitle = nextTitle;
+            const elName = $("#noteName");
+            if (elName) elName.textContent = nextTitle;
+            persistCurrentWorkspace();
+          }
+          showToast(t("\u5DF2\u91CD\u547D\u540D") + "\u300A" + nextTitle + "\u300B");
+          await refreshBookshelf();
+        } catch (e) {
+          showToast(t("\u91CD\u547D\u540D\u5931\u8D25\uFF1A") + (e.message || e));
+        } finally {
+          rename.disabled = false;
+        }
+      });
       const menu = el("details", "book-note-menu");
       const summary = el("summary", "book-note-menu-summary", t("\u7B14\u8BB0\u64CD\u4F5C"));
       summary.setAttribute("aria-label", t("\u7B14\u8BB0\u64CD\u4F5C") + "\u300A" + (note.title || t("\u672A\u547D\u540D\u7B14\u8BB0")) + "\u300B");
       const actions = el("div", "book-note-actions");
-      actions.append(move, remove);
+      actions.append(rename, move, remove);
       menu.append(summary, icons, actions);
       menu.addEventListener("toggle", () => {
         if (!menu.open && noteDeleteArm === remove) clearNoteDeleteArm();
@@ -27513,7 +27549,6 @@ ${d.content || ""}` };
   function deriveNoteName() {
     const t2 = getPM() && getView() ? getPM().getTitleText(getView()) : null;
     NOTE_NAME = (t2 || "").replace(/\s+$/, "") || NOTE_NAME_DEFAULT;
-    if (state.pageId === "page-1") state.bookTitle = NOTE_NAME;
     const elName = $("#noteName");
     if (elName) elName.textContent = state.bookTitle || NOTE_NAME;
     return state.bookTitle || NOTE_NAME;

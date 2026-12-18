@@ -1510,4 +1510,9 @@ export const EN = {
   "请先完成 Sign in with ChatGPT，再重试读取模型。": "Finish Sign in with ChatGPT, then retry loading models.",
   "OpenAI 模型暂时不可用": "OpenAI models are temporarily unavailable",
   "连接 ChatGPT 模型": "Connect ChatGPT model",
+  "更改笔记名称": "Rename note",
+  "新笔记名称": "New note title",
+  "笔记名称不能为空": "Note title cannot be empty",
+  "已重命名": "Renamed to ",
+  "重命名失败：": "Rename failed: ",
 };

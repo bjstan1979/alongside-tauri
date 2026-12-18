@@ -428,11 +428,36 @@ function renderShelf(){
       remove.textContent=t('确认删除');
       noteDeleteTimer=setTimeout(clearNoteDeleteArm,3000);
     });
+    const rename=el('button','book-note-rename',t('更改笔记名称'));
+    rename.type='button';
+    rename.addEventListener('click',async ev=>{
+      ev.stopPropagation();
+      const input=await askInput(t('新笔记名称'),{placeholder:t('未命名笔记'),initial:note.title||''});
+      if(input===null)return;
+      const nextTitle=input.trim();
+      if(!nextTitle){showToast(t('笔记名称不能为空'));return;}
+      if(nextTitle===(note.title||'').trim())return;
+      rename.disabled=true;
+      try{
+        const r=await apiFetch('/api/notes/rename',{method:'POST',body:JSON.stringify({note_uid:note.note_uid,title:nextTitle})});
+        const d=await r.json().catch(()=>({}));
+        if(!r.ok)throw Error(d.error||'HTTP '+r.status);
+        if(note.note_uid===state.noteUid){
+          state.bookTitle=nextTitle;
+          const elName=$('#noteName');
+          if(elName)elName.textContent=nextTitle;
+          persistCurrentWorkspace();
+        }
+        showToast(t('已重命名')+'《'+nextTitle+'》');
+        await refreshBookshelf();
+      }catch(e){showToast(t('重命名失败：')+(e.message||e));}
+      finally{rename.disabled=false;}
+    });
     const menu=el('details','book-note-menu');
     const summary=el('summary','book-note-menu-summary',t('笔记操作'));
     summary.setAttribute('aria-label',t('笔记操作')+'《'+(note.title||t('未命名笔记'))+'》');
     const actions=el('div','book-note-actions');
-    actions.append(move,remove);
+    actions.append(rename,move,remove);
     menu.append(summary,icons,actions);
     menu.addEventListener('toggle',()=>{
       if(!menu.open&&noteDeleteArm===remove)clearNoteDeleteArm();

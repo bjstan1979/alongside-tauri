@@ -5008,6 +5008,31 @@ button[aria-disabled=true] {
   flex: none;
   white-space: nowrap;
 }
+.book-note-rename {
+  flex: none;
+  min-width: 64px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-2);
+  font: var(--fs-xs) var(--font-sans);
+  cursor: pointer;
+  text-align: left;
+}
+.book-note-rename:hover:not(:disabled) {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-soft) 55%, transparent);
+}
+.book-note-rename:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+.book-note-menu .book-note-rename {
+  margin: 10px 14px 0;
+}
 .book-note-menu .book-note-delete {
   margin: 0 14px;
 }
