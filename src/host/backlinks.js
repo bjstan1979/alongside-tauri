@@ -114,9 +114,19 @@ function captureMenu(x,y){
   const media=editorAdapter.getPM()?.pmCaptureMediaAt?.(x,y);
   if(media){const token=createClientId();menuSnapshot={token,media};return token;}
   const snapshot=capture(x,y);if(!snapshot)return null;
-  const token=createClientId();menuSnapshot={token,snapshot};return token;
+  const blockId=document.elementFromPoint(x,y)?.closest('[data-id]')?.dataset.id;
+  const token=createClientId();menuSnapshot={token,snapshot,blockId};return token;
 }
-function runMenu(token){const m=menuSnapshot;menuSnapshot=null;if(m?.token===token&&m.snapshot)openPicker(m.snapshot);}
+function runMenu(token,action='link'){
+  const m=menuSnapshot;
+  if(!m || m.token!==token || !m.snapshot)return;
+  menuSnapshot=null;
+  if(action==='link')return openPicker(m.snapshot);
+  if(action==='history'){
+    if(!m.blockId || !current(m.snapshot))return showToast(t('正文已变化，请重新右键操作。'));
+    openRevisionHistory(m.blockId);
+  }
+}
 /* 媒体块动作的唯一实现（OCR#18）：浏览器 DOM 菜单按钮与 Electron 原生菜单
    （__alongsideMediaMenu.run）共用，两条路径行为永不分叉——上移在下标1处静默
    无效（OCR#16，双路径同病）、原生剪切剪贴板失败仍删块（OCR#17，数据丢失）、
@@ -195,9 +205,7 @@ function browserMenu(e,token){
   const outside=e=>{if(!menu.contains(e.target))dismiss();};
   const add=(name,action)=>{const b=el('button','',name);b.type='button';b.setAttribute('role','menuitem');b.onclick=()=>{dismiss();action();};menu.append(b);};
   /* 段落来路入口：右键命中的块 id（BN 原生 data-id）→ 打开来路面板的块传记视图 */
-  const blockId=inWorkspace(document.elementFromPoint(e.clientX,e.clientY))
-    ?document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-id]')?.getAttribute('data-id'):null;
-  if(blockId)add(t('查看这段的来路'),()=>openRevisionHistory(blockId));
+  if(menuSnapshot?.blockId)add(t('查看这段的来路'),()=>runMenu(token,'history'));
   add(t('插入双向链接…'),()=>runMenu(token));
   for(const [name,command] of [[t('复制'),'copy'],[t('剪切'),'cut'],[t('粘贴'),'paste'],[t('全选'),'selectAll']])add(name,async()=>{
     if(!current(snapshot)){showToast(t('正文已变化，请重新右键操作。'));return;}

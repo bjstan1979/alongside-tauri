@@ -4,12 +4,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium } = require('playwright');
+const { launchBrowser } = require('../_harness');
 
 // Execute the production preprocessing functions in a real browser, with no bridge/user data.
 test('HTML preprocessing stays inert and preserves literal callout text', async () => {
   const source = fs.readFileSync(path.join(HERE, '../src/bn/core/html-normalize.js'), 'utf8');
-  const browser = await chromium.launch({ headless: true });
+  const browser = await launchBrowser();
   try {
     const page = await browser.newPage();
     await page.route('**/*', route => route.fulfill(route.request().resourceType() === 'document'

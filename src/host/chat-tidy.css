@@ -273,3 +273,36 @@
   .workspace-shell > #bubble .b-inputrow { margin: 6px 12px 12px !important; padding: 6px 8px !important; }
   .agreement-strip, .workspace-shell .agreement-strip { margin: 4px 12px 2px !important; max-width: calc(100% - 24px) !important; }
 }
+
+/* Return to a draft without covering the editor or replacing the chat. */
+#resumeThink, #resumePanel button, #bubble .resume-source {
+  font: inherit; font-size: 13px; color: var(--ink-2); cursor: pointer;
+  background: transparent; border: 0; border-radius: 6px; padding: 6px 8px;
+}
+#resumeThink, #bubble .resume-source { flex: none; color: var(--accent); white-space: nowrap; }
+#resumeThink[aria-expanded=true], #resumeThink:hover, #resumePanel button:hover,
+#resumePanel .resume-choice[aria-pressed=true] { background: var(--chat-hover-bg); }
+#resumePanel {
+  flex: none; max-height: 52dvh; overflow: auto; overscroll-behavior: contain;
+  padding: 4px 18px 16px; border-bottom: 1px solid var(--line); background: var(--paper);
+  font-size: 14px; line-height: 1.55; color: var(--ink);
+}
+#resumePanel p { margin: 4px 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+#resumePanel .resume-intent { border-left: 2px solid var(--accent); padding-left: 10px; }
+.resume-heading,.resume-line,.resume-actions { display: flex; align-items: center; justify-content: space-between; }
+.resume-heading { margin: 12px 0 5px; color: var(--ink-2); font-size: 13px; }
+#resumePanel .resume-choice { flex: 1; min-width: 0; text-align: left; border-left: 2px solid transparent; }
+#resumePanel .resume-choice[aria-pressed=true] { border-color: var(--accent); color: var(--ink); }
+.resume-choice small { color: var(--ink-2); font-size: 12px; }
+.resume-choice span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.resume-actions { gap: 6px; flex-wrap: wrap; justify-content: flex-start; }
+#resumePanel .resume-actions button { border: 1px solid var(--line); color: var(--ink); }
+#resumePanel .resume-actions button:first-child { color: var(--paper); background: var(--ink); }
+#bubble .b-msg .resume-source { display: block; text-decoration: underline; color: inherit; }
+.resume-hint { display: block; margin: 0 0 9px; font-size: 12px; color: var(--ink-2); }
+#resumePanel .resume-preview { display: block; width: 100%; text-align: left; background: var(--chat-hover-bg); overflow-wrap: anywhere; font: 14px/1.6 var(--font); }
+#resumePanel .resume-preview:hover { text-decoration: underline; text-underline-offset: 3px; }
+#resumePanel .voice-trace { margin: 8px 0; border-left: 2px solid var(--accent); padding: 6px 10px; background: var(--chat-hover-bg); }
+.voice-trace small { color: var(--ink-2); }
+#resumePanel .voice-trace p { font: 16px/1.65 var(--font-serif); }
+#resumePanel .voice-trace button { color: var(--accent); padding: 4px 10px 4px 0; }

@@ -24,6 +24,8 @@
 | `panel` | 面板生命周期公共件：忙态守卫 `panelBusy`、语言切换订阅 `onLocaleRefresh`（backlinks/insights 等共用，勿复制公式） |
 | `agreement`、`alongside-core.js` | 固定全局相处规则（COMPANION_FOUNDATION，供聊天/发酵/任务共用）、按笔记保存的三项意图、六种陪伴方式与前后台共享的优先级提示；旧主动观察调度已移除 |
 | `history`、`bookshelf`、`backlinks`、`insights` | 来路版本/讨论/恢复与块传记、书架笔记搜索/加载/删除/移动、双向链接、本页洞察（大纲/相关段落/口语版回顾） |
+| `revision-reasons` | 作者短注的独立读写、版本冲突保护与作者主动选择的同书架回看 |
+| `paragraph-history`、`voice-traces`、`resume` | 同页段落的精确定位和原文对照，供来路和只读历史工具共用；`voice-traces` 从日常修订中按需识别改回或保留的句级线索（零主动标记）。「接着想」负责起点预览、提问与聊天来源回查 |
 | `settings`、`oauth`、`appearance` | 设置与记忆、Sign in with ChatGPT 授权表单（旧 `#ag*` ID 与 `antigravity` provider 值保留作兼容别名）、主题/字体/专注（含全局 Alt/Option 临时手型拖动与 Esc 退出） |
 | `companion-memory` | 书架级精炼记忆缓存、容量提示、保存错误结构化透传与最近 100 版修订读取/恢复。 |
 | `identity` | 用户级名字与人格的读取、版本校验保存、旧本地人格兼容与安全文本展示 |

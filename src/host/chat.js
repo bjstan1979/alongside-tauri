@@ -1,4 +1,5 @@
 // chat: host-page module. See docs/host-modules.md for ownership and startup.
+import { bindResume } from './resume.js';
 import { fitPlaceholderHeight } from './bubble.js';
 import { bInput, bSend, el, firstChars, showToast, timeStr } from './dom.js';
 import { friendlyError } from './errors.js';
@@ -142,22 +143,22 @@ async function send(options = {}){
   const gate=can('send',{contextActionBusy:state.contextActionBusy,turningPage:state.turningPage});
   if(!gate.ok){ showToast(t(gate.toastKey)); return; }
   const draft=bInput.value;
-  const text = draft.trim() || (hasPendingReferences()?'一起看看这些资料。':'');
+  const text = options.resume?.text || draft.trim() || (hasPendingReferences()?'一起看看这些资料。':'');
   if(!text || state.generating) return;
   beginGenerating();
   resumeChatFollow();
   let references;
   const sourceQuote=state.referenceQuote;
   const q=state.selection;
-  try{await acquireTaskForeground();await flushMessages(state.session);state.generationAbort?.signal.throwIfAborted();references=await prepareReferenceSend(state.generationAbort?.signal);}
+  try{await acquireTaskForeground();await flushMessages(state.session);state.generationAbort?.signal.throwIfAborted();references=options.resume?{attachments:[],sources:[],content:[]}:await prepareReferenceSend(state.generationAbort?.signal);}
   catch(err){if(isGenerationStopped(err))showGenerationStopped();else showToast(err.message);finishGenerating();return;}
-  if(bInput.value===draft){bInput.value = ""; bInput.style.height = "auto";}
+  if(!options.resume && bInput.value===draft){bInput.value = ""; bInput.style.height = "auto";}
   fitPlaceholderHeight();
   // Only an explicit discussion action can attach a passage to this message.
   if(state.selection===q)hideRef(true);   // 消费本次引用，不改等待期间新选的引用。
   beginExchange(newId("turn"), newId("req"));
   const sources=mergeSources(references.sources,sourceQuote?[sourceQuote]:[]);
-  const meta={kind:'request',readOnly:!!options.readOnly,attachments:references.attachments,sources,};
+  const meta={kind:'request',...(options.resume?.earlier?{earlierSource:options.resume.earlier}:{}),...(options.resume?.source?{resumeSource:options.resume.source}:{}),readOnly:!!options.readOnly,attachments:references.attachments,sources,};
   addUserMsg(text, q, true,meta);
   try{
     await logExchange("user", { text, quote: q, meta, status: "complete" });
@@ -193,6 +194,7 @@ function noModelNotice(full){
 
 export function bindChat(){
   bindReadoutControls();
+  bindResume(send);
   /* ---------- 气泡输入 ---------- */
   bInput.addEventListener("input", ()=>{
     if(document.getElementById('bubble')?.style.display === 'none') return;

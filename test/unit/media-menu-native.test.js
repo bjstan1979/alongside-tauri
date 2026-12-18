@@ -69,3 +69,21 @@ test('右键非媒体（capture 返回 null）弹默认编辑菜单', async () =
   assert.ok(labels.includes('全选'), '默认菜单应含全选');
   assert.ok(!labels.includes('上移'), '默认菜单不应含媒体动作');
 });
+
+test('编辑区右键把来路和双向链接分派到同一段落的不同动作', async () => {
+  const { installContextMenu, popupCalls } = loadWithMockElectron();
+  const win = fakeWindow(null), runs = [];
+  win.webContents.executeJavaScript = async expr => {
+    if (expr.includes('__alongsidePageLinksMenu?.capture')) return HEX32;
+    if (expr.includes('__alongsidePageLinksMenu?.run')) runs.push(expr);
+    return null;
+  };
+  installContextMenu(win);
+  for (const [label, action] of [['查看这段的来路','history'],['插入双向链接…','link']]) {
+    win.webContents.emit('context-menu', {}, { x: 1, y: 2, editFlags: {}, isEditable: true });
+    await new Promise(resolve => setImmediate(resolve));
+    const template = popupCalls.pop().template;
+    template.find(item => item.label === label).click();
+    assert.deepStrictEqual(runs.splice(0), [`window.__alongsidePageLinksMenu?.run("${HEX32}","${action}")`]);
+  }
+});

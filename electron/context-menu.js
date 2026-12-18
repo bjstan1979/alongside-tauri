@@ -51,9 +51,9 @@ function installContextMenu(win){
       if(contents.isDestroyed() || contents.getURL()!==url)return;
       contents.executeJavaScript(`window.__alongsideSelectionMenu?.run(${JSON.stringify(ticket)},${JSON.stringify(action)})`).catch(()=>{});
     };
-    const insertLink = () => {
+    const paragraphAction = action => {
       if(contents.isDestroyed() || contents.getURL()!==url)return;
-      contents.executeJavaScript(`window.__alongsidePageLinksMenu?.run(${JSON.stringify(linkTicket)})`).catch(()=>{});
+      contents.executeJavaScript(`window.__alongsidePageLinksMenu?.run(${JSON.stringify(linkTicket)},${JSON.stringify(action)})`).catch(()=>{});
     };
     const flags = params.editFlags;
     const editable = params.isEditable;
@@ -84,7 +84,8 @@ function installContextMenu(win){
       : { role:'selectAll', label:'全选', enabled:flags.canSelectAll };
     menu = Menu.buildFromTemplate([
       ...(isTicket(linkTicket) ? [
-        {label:'插入双向链接…',click:insertLink}, {type:'separator'},
+        {label:'查看这段的来路',click:()=>paragraphAction('history')},
+        {label:'插入双向链接…',click:()=>paragraphAction('link')}, {type:'separator'},
       ] : []),
       ...(isTicket(ticket) ? [
         {label:'聊聊这句', click:()=>discuss('chat')},

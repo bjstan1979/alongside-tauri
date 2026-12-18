@@ -1,11 +1,14 @@
+import { paragraphReasons } from './revision-reasons.js';
 import timeContext from '../../alongside-history.js';
 // history: host-page module. See docs/host-modules.md for ownership and startup.
-import { apiFetch } from './bridge.js';
-import { $, bThread, el, showToast } from './dom.js';
+import { apiFetch, bridgeToken } from './bridge.js';
+import { getBN } from './editor-adapter.js';
+import { paragraphChange, compareParagraph, canDiscussParagraph } from './paragraph-history.js';
+import { $, bThread, el, firstChars, showToast } from './dom.js';
 import { t } from './i18n.js';
 import { activeProposal } from './proposals.js';
 import { flushPendingUserRevision, revisionChain } from './revisions.js';
-import { hideRef } from './selection.js';
+import { currentParagraphId, hideRef } from './selection.js';
 import { state, workspaceScope } from './state.js';
 import { commitWorkspace, dbSaveTimer, noteDocument, toolSaveNote, workspaceHTML } from './workspace.js';
 import {turnNotePage} from './note-pages.js';
@@ -17,7 +20,7 @@ const revisionDialog = $("#revisionDialog");
 
 let revisionRequest = 0, revisionSelection = 0;
 
-let revisionView="version", revisionReturn=null;
+let revisionView="version", revisionReturn=null, resumeAfterClose=null, historySelection=null;
 
 const revisionActor = r => r.origin === "agent" ? t("并肩 AI") : r.origin === "user" ? t("你") : t("系统");
 
@@ -204,16 +207,93 @@ function renderRevisionDiff(target, before, after){
   target.append(view);
 }
 
-async function openRevisionHistory(blockId=null){
+// Keep the full text of each version readable. Colour highlights the edit
+// inside the two originals, without mixing deleted words into the later one.
+function renderParagraph(target,comparison,onResume,mountReason){
+  const {before,selected,now}=comparison;
+  const changed=before.status==='present' && selected.status==='present' && before.text!==selected.text;
+  const parts=changed?diffRevisionText(before.text,selected.text).parts:null;
+  const group=el('section','paragraph-comparison');
+  group.setAttribute('aria-label',t('这段的变化'));
+  const add=(label,item,side)=>{
+    const box=el('div','paragraph-stage');
+    box.append(el('h4','',label+(item.seq?' · #'+item.seq:'')));
+    if(item.status==='present'){
+      const paragraph=el('p','paragraph-text');
+      if(!item.text)paragraph.append(el('span','revision-meta',t('空段落')));
+      else if(parts && side){
+        for(const part of parts){
+          if(part.type==='equal')paragraph.append(document.createTextNode(part.text));
+          else if(part.type===side)paragraph.append(el(side==='delete'?'del':'ins','',part.text));
+        }
+      }else paragraph.textContent=item.text;
+      box.append(paragraph);
+    }else box.append(el('p','revision-meta',item.status==='absent'?t('这一版里没有这段文字。'):t('无法准确定位这段文字，请查看当时正文。')));
+    group.append(box);
+  };
+  if(before.status!=='first')add(t('修改前'),before,'delete');
+  else group.append(el('p','revision-meta',t('这是首个留存版本，没有更早的版本可比较。')));
+  const same=selected.status==='present' && now.status==='present' && selected.text===now.text;
+  if(before.status==='present' && selected.status==='present' && before.text===selected.text){
+    group.append(el('p','revision-meta',t('这次修改前后，段落文字相同。')+' #'+selected.seq));
+  }else add(t('所选版本'),selected,'insert');
+  if(same)group.append(el('p','revision-meta',t('现在的文字与所选版本相同。')));
+  else if(now.status==='present' && before.status==='present' && now.text===before.text)
+    group.append(el('p','revision-meta',t('现在的文字与修改前相同。')));
+  else add(t('现在'),now);
+  mountReason(group);
+  if(canDiscussParagraph(comparison))group.append(revisionButton(t('从这段接着想'),onResume,'paragraph-resume'));
+  target.append(group);
+}
+
+async function loadParagraphList({list,detail,source,current,showRevision,target,reasons}){
+  const {uid,pageId,blockId}=source;
+  const labels={'增':t('新增了这段'),'改':t('修改了这段'),'删':t('删除了这段')};
+  const params=new URLSearchParams({note_uid:uid,page_id:pageId,block_id:blockId});
+  const response=await apiFetch('/api/note-revisions?'+params);
+  if(!response.ok)throw new Error(String(response.status));
+  const data=await response.json();
+  if(!current())return;
+  list.replaceChildren(el('p','revision-list-heading',t('这段的来路 · 从新到旧')));
+  list.append(revisionButton(t('← 查看整篇来路'),()=>openRevisionHistory(),'revision-row'));
+  let lastDay='', match=null;
+  for(const rev of data.revisions){
+    const change=paragraphChange(rev,source);
+    if(!change)continue;
+    const day=(rev.created_at||'').split(' ')[0];
+    if(day && day!==lastDay){ list.append(el('p','revision-day',day));lastDay=day; }
+    const row=revisionButton('',()=>showRevision(rev,row),'revision-row');
+    row.append(el('strong','',labels[change.action]+' · #'+rev.seq));
+    if(change.excerpt)row.append(el('span','paragraph-excerpt',firstChars(change.excerpt,48)));
+    row.append(el('small','',[revisionActor(rev),pageLabel(rev),(rev.created_at||'').split(' ')[1]||t('时间未记录')].join(' · ')));
+    reasons.register(rev.id,row);
+    row.title=change.excerpt||revisionSummary(rev);
+    list.append(row);
+    if(!match && (!target || (target.id===rev.id && target.seq===rev.seq)))match={rev,row};
+  }
+  if(match){
+    showRevision(match.rev,match.row);
+    if(target)match.row.scrollIntoView({block:'nearest'});
+  }else{
+    const message=target?t('找不到这次修改。'):t('没有找到能准确对应这段的修改记录。');
+    list.append(el('p','revision-state',message));
+    revisionState(detail,message);
+  }
+}
+
+async function openRevisionHistory(blockId=null, target=null){
   if(state.restoringRevision) return;
+  historySelection={blockId,target};
   showHistorySection(false);
   const request = ++revisionRequest, uid = state.noteUid;
-  const scope = workspaceScope.capture();
+  const scope = workspaceScope.capture(), who=bridgeToken();
+  const cursorBlockId=currentParagraphId();
+  const paragraph=blockId?{uid,pageId:scope.pageId,blockId}:null;
   ++revisionSelection;
   const list = $("#revisionList"), detail = $("#revisionDetail");
   $("#revisionNote").textContent = $("#noteName").textContent;
+  revisionView=paragraph?"paragraph":"version";
   if(!revisionDialog.open){
-    revisionView="version";
     revisionReturn={page:$(".page").scrollTop,chat:bThread.scrollTop};
     revisionDialog.showModal();
   }
@@ -221,62 +301,31 @@ async function openRevisionHistory(blockId=null){
   detail.classList.remove("has-conversation");detail.dataset.view="version";
   revisionState(list, t("正在读取修改记录…"));
   revisionState(detail, t("选择一次修改，看看内容和想法如何演变。"));
-  const current = () => revisionDialog.open && request === revisionRequest && scope.current();
+  const current = () => revisionDialog.open && request === revisionRequest && scope.current() && who===bridgeToken();
   if(!uid){ revisionState(list, t("还没有修改记录。写下内容并保存后，就可以在这里回看。")); revisionState(detail,t("从第一段文字开始，记录这篇笔记的变化。")); return; }
   try{
     flushPendingUserRevision();
     await revisionChain;
-    if(blockId){
-      /* 段落来路（块传记）：正文右键「查看这段的来路」进来——只列涉及该块 id
-         的修订，从旧到新讲这个段落自己的故事；服务器 block_id 是子串粗筛，
-         这里对 blocks_json 精确匹配块 id。 */
-      const res = await apiFetch("/api/note-revisions?note_uid=" + encodeURIComponent(uid) + "&block_id=" + encodeURIComponent(blockId) + "&limit=200");
-      if(!res.ok) throw new Error("HTTP " + res.status);
-      const data = await res.json();
-      if(!current()) return;
-      const hit = rev => {
-        try{
-          const bj = JSON.parse(rev.blocks_json || "null");
-          if(!bj) return null;
-          for(const [act,label] of [["增",t("新增了这段")],["改",t("修改了这段")],["删",t("删除了这段")]])
-            if((bj[act]||[]).some(x => String(x.id) === blockId)) return label;
-        }catch(e){}
-        return null;
-      };
-      const rows = (data.revisions || []).filter(r => hit(r)).reverse();   // 从旧到新：块的出现→演变→消失
-      list.replaceChildren(el("p","revision-list-heading",t("这段的来路 · 从出现到消失")));
-      const back = el("button","revision-row",t("← 查看整篇来路"));
-      back.addEventListener("click", () => openRevisionHistory());
-      list.append(back);
-      if(!rows.length){
-        revisionState(list, t("这个段落自记录以来没有变化（或在账本建立前就已存在）。"));
-        revisionState(detail, t("选择一次修改，看看内容和想法如何演变。"));
-        return;
-      }
-      let lastDay = null;
-      for(const rev of rows){
-        const row = el("button", "revision-row");
-        const day = (rev.created_at || '').split(' ')[0];
-        if(day && day !== lastDay){ list.append(el("p","revision-day",day)); lastDay=day; }
-        row.append(el("strong","",hit(rev)), el("span","",revisionActor(rev) + " · " + pageLabel(rev)), el("small","",(rev.created_at || '').split(' ')[1] || t('时间未记录')));
-        row.title=revisionSummary(rev);
-        row.addEventListener("click", () => showRevision(rev, row));
-        list.append(row);
-      }
-      const newest = rows[rows.length-1], newRow = list.querySelector('.revision-row:nth-of-type(2)');
-      if(newRow) showRevision(newest, newRow);
+    if(!current())return;
+    const reasons=paragraph && paragraphReasons(paragraph,current);
+    if(paragraph){
+      await loadParagraphList({list,detail,source:paragraph,current,showRevision,target,reasons});
       return;
     }
-    let beforeSeq = null, lastDay = null;
+    let beforeSeq = target ? target.seq + 1 : null, lastDay = null;
     async function loadPage(){
       const res = await apiFetch("/api/note-revisions?note_uid=" + encodeURIComponent(uid) + "&limit=30" + (beforeSeq ? "&before_seq=" + beforeSeq : ""));
       if(!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
       if(!current()) return;
       const rows = data.revisions || [];
-      const firstPage = !beforeSeq;
+      const firstPage = !beforeSeq || (target && beforeSeq===target.seq+1);
       if(firstPage) list.replaceChildren(el("p","revision-list-heading",t("修改记录 · 从新到旧")));
-      if(!rows.length && !beforeSeq){ revisionState(list, t("还没有修改记录。你和并肩对正文的修改，会自动留在这里。")); revisionState(detail,t("从第一段文字开始，记录这篇笔记的变化。")); return; }
+      if(firstPage && !target && cursorBlockId){
+        list.append(revisionButton(t('查看光标所在段落的来路'),()=>{if(current())openRevisionHistory(cursorBlockId);},'revision-cursor'));
+      }
+      if(firstPage && target) list.append(revisionButton(t('← 查看整篇来路'),()=>openRevisionHistory()));
+      if(!rows.length && firstPage){ revisionState(list, t("还没有修改记录。你和并肩对正文的修改，会自动留在这里。")); revisionState(detail,t("从第一段文字开始，记录这篇笔记的变化。")); return; }
       for(const rev of rows){
         const row = el("button", "revision-row");
         const day = (rev.created_at || '').split(' ')[0];
@@ -286,7 +335,12 @@ async function openRevisionHistory(blockId=null){
         row.addEventListener("click", () => showRevision(rev, row));
         list.append(row);
       }
-      if(firstPage && rows.length) showRevision(rows[0],list.querySelector('.revision-row'));
+      if(firstPage && target && !rows.some(r=>r.id===target.id)){
+        revisionState(detail,t('找不到这次修改。'));
+      }else if(firstPage && rows.length){
+        const index=target?rows.findIndex(r=>r.id===target.id):0;
+        showRevision(rows[index],list.querySelectorAll('.revision-row')[index]);
+      }
       if(rows.length === 30){
         beforeSeq = rows[rows.length - 1].seq;
         const more = el("button", "revision-row", t("查看更早的修改"));
@@ -302,6 +356,7 @@ async function openRevisionHistory(blockId=null){
       if(state.restoringRevision) return;
       if(!current()){ revisionState(detail, t("当前笔记已切换，请关闭后重新打开来路。")); return; }
       const selected = ++revisionSelection;
+      historySelection={blockId,target:blockId?{id:rev.id,seq:rev.seq}:target};
       list.querySelectorAll("[aria-current]").forEach(x => x.removeAttribute("aria-current"));
       row.setAttribute("aria-current", "true");
       revisionDialog.dataset.selected="true";
@@ -313,12 +368,23 @@ async function openRevisionHistory(blockId=null){
       revisionState(detail, t("正在读取这次修改…"));
       detail.prepend(choose);
       try{
-        const res = await apiFetch("/api/note-revisions/get?id=" + encodeURIComponent(rev.id) + "&note_uid=" + encodeURIComponent(uid) + "&context=3");
+        const res = await apiFetch("/api/note-revisions/get?id=" + encodeURIComponent(rev.id) + "&note_uid=" + encodeURIComponent(uid) + "&context=3" + (paragraph?"&compare=paragraph":""));
         if(!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
         if(!current() || selected !== revisionSelection) return;
         const r = data.revision;
+        if(r.id!==rev.id || r.seq!==rev.seq || r.note_uid!==uid)throw new Error('修订身份不匹配');
         const chosen=()=>current() && selected===revisionSelection;
+        const source={id:r.id,seq:r.seq,uid};
+        const paragraphSource=paragraph && {...paragraph,...source};
+        const result=paragraphSource && compareParagraph(data,paragraphSource,getBN()?.getBlock(blockId));
+        // Media and unstructured versions still open in the full-page reader.
+        const comparison=result && (result.before.status==='present' || result.selected.status==='present')?result:null;
+        const resume=ref=>{
+          if(!chosen())return;
+          resumeAfterClose={scope,who,source:ref,preview:ref.blockId?comparison.selected.text:revisionSummary(r)};
+          revisionDialog.close();
+        };
         const toolbar=el("div","revision-toolbar"),tabs=el("div","revision-tabs"),body=el("div","revision-body"),aside=el("aside","revision-conversation");
         aside.setAttribute("aria-label",t("历史关联对话"));aside.hidden=true;
         const controls={};
@@ -326,23 +392,27 @@ async function openRevisionHistory(blockId=null){
           detail.dataset.view=revisionView;
           Object.entries(controls).forEach(([view,b])=>b.setAttribute("aria-pressed",String(view===revisionView)));
           body.replaceChildren();
-          if(revisionView==="diff")renderRevisionDiff(body,data.prev_content_md,r.content_md);
+          body.scrollTop=0;
+          if(revisionView==="paragraph" && comparison)renderParagraph(body,comparison,()=>resume(paragraphSource),
+            group=>reasons.mount(group,paragraphSource,comparison.selected.text||comparison.before.text||'',chosen));
+          else if(revisionView==="diff")renderRevisionDiff(body,data.prev_content_md,r.content_md);
           else body.append(revisionPreview(r.content_md));
         };
-        for(const [view,label] of [["version",t("当时正文")],["diff",t("改了哪里")],["conversation",t("相关对话")]]){
+        for(const [view,label] of [...(comparison?[["paragraph",t("这段的变化")]]:[]),["version",t("当时正文")],["diff",t("改了哪里")],["conversation",t("相关对话")]]){
           controls[view]=revisionButton(label,()=>{revisionView=view;render();},view==="conversation"?"revision-mobile-tab":"");tabs.append(controls[view]);
         }
         controls.conversation.hidden=true;
         const heading=el("div","revision-record-heading");
-        heading.append(el("h3","",revisionSummary(r)),el("p","revision-meta",revisionActor(r)+" · "+pageLabel(r)+" · "+(r.created_at || t("时间未记录"))+" · 第 "+r.seq+" 版"));
+        heading.append(el("h3","",comparison?t('段落对照'):revisionSummary(r)),el("p","revision-meta",revisionActor(r)+" · "+pageLabel(r)+" · "+(r.created_at || t("时间未记录"))+" · 第 "+r.seq+" 版"));
         const actions=el("div","revision-record-actions");
-        actions.append(revisionButton(t("恢复此版本"),()=>confirmRevisionRestore(r,detail,chosen)));
+        if(!comparison)actions.append(revisionButton(t('从这版接着想'),()=>resume(source)));
+        actions.append(revisionButton(comparison?t('恢复整页版本'):t("恢复此版本"),()=>confirmRevisionRestore(r,detail,chosen)));
         if(state.pageList.some(p=>p.page_id===(r.page_id||'page-1'))){
           actions.append(revisionButton('回到'+pageLabel(r),async()=>{try{await turnNotePage('open',r.page_id||'page-1');revisionDialog.close();}catch(e){showToast(e.message);}}));
         }
         toolbar.append(choose,heading,tabs,actions);
         detail.classList.remove("has-conversation");detail.replaceChildren(toolbar,body,aside);
-        if(revisionView==="conversation")revisionView="version";
+        if(revisionView==="conversation" || !controls[revisionView])revisionView=comparison?"paragraph":"version";
         render();
         if(matchMedia('(max-width:540px)').matches) choose.focus({preventScroll:true});
         loadRevisionConversation(r,aside,chosen,(available,kind)=>{
@@ -363,7 +433,7 @@ async function openRevisionHistory(blockId=null){
     if(!current()) return;
     revisionState(list, "暂时无法读取历史（" + e.message + "）。请确认本地桥接已连接。");
     const retry = el("button", "revision-row", t("重新读取"));
-    retry.addEventListener("click", () => openRevisionHistory(blockId));
+    retry.addEventListener("click", () => openRevisionHistory(blockId,target));
     list.append(retry);
   }
 }
@@ -378,13 +448,19 @@ export function bindHistory(){
   document.addEventListener('alongside:locale',()=>{ /* 语言切换后重渲染当前所在的历史面板 */
     if(!revisionDialog.open)return;
     showHistorySection(historySectionState);
-    if(historySectionState===false)openRevisionHistory();
+    if(historySectionState===false)openRevisionHistory(historySelection?.blockId,historySelection?.target);
     else loadCompanionHistory();
   });
   revisionDialog.addEventListener("close", () => {
     ++companionHistoryRequest;
-    ++revisionRequest; ++revisionSelection; focusHistoryEntry();
+    historySelection=null;
+    ++revisionRequest; ++revisionSelection;
     if(revisionReturn){$(".page").scrollTop=revisionReturn.page;bThread.scrollTop=revisionReturn.chat;}
+    const pending=resumeAfterClose;
+    resumeAfterClose=null;
+    if(pending?.scope.current() && pending.who===bridgeToken()){
+      document.dispatchEvent(new CustomEvent('alongside:resume-revision',{detail:{source:pending.source,preview:pending.preview}}));
+    }else focusHistoryEntry();
   });
 }
 
@@ -395,7 +471,8 @@ function showHistorySection(conversations){
   historySectionState=conversations;
   $('.revision-layout').hidden=conversations;
   $('#companionHistory').hidden=!conversations;
-  $('.revision-foot').textContent=conversations?t('这些是当时留下的原话。陪伴者会按需查阅，不把每段经历都当成你现在的想法。'):t('这里只是回看，不会改变正在写的内容。需要找回旧内容时，再选择「恢复此版本」。');
+  $('.revision-foot').textContent=conversations?t('这些是当时留下的原话。陪伴者会按需查阅，不把每段经历都当成你现在的想法。'):
+    historySelection?.blockId?t('回看不会改动正文。确认恢复时，整页都会回到所选版本。'):t('这里只是回看，不会改变正在写的内容。需要找回旧内容时，再选择「恢复此版本」。');
   $('#historyRevisions').setAttribute('aria-pressed',String(!conversations));
   $('#historyConversations').setAttribute('aria-pressed',String(conversations));
   if(!conversations)++companionHistoryRequest;

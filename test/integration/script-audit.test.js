@@ -7,45 +7,12 @@ const path = require('node:path');
 const os = require('node:os');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
-const { verifyManifest, readSums, rejectCredentials, readManifest } = require('../../scripts/verify-search-runtime.cjs');
 const { decodeRgbaPng } = require('../../scripts/verify-icon-alpha.cjs');
-const hash = b => crypto.createHash('sha256').update(b).digest('hex');
 function fixture(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'alongside-script-audit-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
-test('search manifests validate hashes, missing files and portable path boundaries', t => {
-  const dir = fixture(t); fs.writeFileSync(path.join(dir, 'ok'), 'payload');
-  verifyManifest(dir, { ok: hash('payload').toUpperCase() }, ['ok']);
-  for (const name of ['../outside', '/outside', 'C:/outside', 'x\\outside', './ok', 'x/../ok'])
-    assert.throws(() => verifyManifest(dir, { [name]: hash('payload') }), /路径/);
-  assert.throws(() => verifyManifest(dir, { missing: hash('payload') }), /missing/);
-  assert.throws(() => verifyManifest(dir, { ok: 'bad' }), /哈希/);
-  assert.throws(() => verifyManifest(dir, { ok: hash('wrong') }), /校验失败/);
-  assert.throws(() => verifyManifest(dir, { ok: hash('payload') }, ['required']), /缺少/);
-});
-test('manifest symlink cannot escape its root', t => {
-  const dir = fixture(t), outside = fixture(t);
-  fs.writeFileSync(path.join(outside, 'secret'), 'secret');
-  fs.symlinkSync(path.join(outside, 'secret'), path.join(dir, 'link'));
-  assert.throws(() => verifyManifest(dir, { link: hash('secret') }), /路径越界/);
-});
-test('checksum lines reject malformed and duplicate records; JSON manifests reject arrays', t => {
-  const dir = fixture(t), sums = path.join(dir, 'sums');
-  fs.writeFileSync(sums, `# comment\n${hash('ok')}  filename with spaces\r\n`);
-  assert.equal(readSums(sums)['filename with spaces'], hash('ok'));
-  for (const text of ['invalid', '', `${hash('ok')}  a\n${hash('ok')}  a`]) {
-    fs.writeFileSync(sums, text); assert.throws(() => readSums(sums));
-  }
-  fs.writeFileSync(sums, '[]'); assert.throws(() => readManifest(sums), /格式/);
-});
-test('credential scan covers nested .env variants but permits public templates', t => {
-  const dir = fixture(t), nested = path.join(dir, 'nested'); fs.mkdirSync(nested);
-  fs.writeFileSync(path.join(nested, '.env.example'), 'KEY='); rejectCredentials(dir);
-  fs.writeFileSync(path.join(nested, '.env.local'), 'KEY=private');
-  assert.throws(() => rejectCredentials(dir), /禁止打包本地凭据/);
-});
 test('test report rejects invalid deadlines and settles errors/timeouts', async () => {
   const { timeoutMs, runSegment, segmentsOf } = require('../../scripts/test-report.cjs');
   for(const value of ['-1', '0', 'NaN', 'Infinity', '999999999']) assert.throws(() => timeoutMs(value), /positive/);

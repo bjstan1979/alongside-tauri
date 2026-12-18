@@ -1,6 +1,7 @@
 import * as editorAdapter from './editor-adapter.js';
 // selection: host-page module. See docs/host-modules.md for ownership and startup.
 import { fitPlaceholderHeight, toggleBubble } from './bubble.js';
+import { openRevisionHistory } from './history.js';
 import { send } from './chat.js';
 import { openReference } from './references.js';
 import { t } from './i18n.js';
@@ -24,8 +25,23 @@ let selRange = null, selNoteUid = null;
    同一动作的晚到滚动藏掉且再无事件带回——凭空消失。 */
 let selPlacedAt = 0;
 
+// Resolve the editor's actual cursor/selection even after a mobile menu
+// takes focus. Never match by text when two paragraphs say the same thing.
+export function currentParagraphId(){
+  const view=editorAdapter.getView();
+  if(!view)return null;
+  const { $from, $to }=view.state.selection;
+  if(!$from.sameParent($to) || !$from.parent.isTextblock || $from.parent.type.spec.code)return null;
+  for(let d=$from.depth;d>0;d--){
+    const id=$from.node(d).attrs.id;
+    if(id)return id;
+  }
+  return null;
+}
+
 function placeSelectionActions(rect){
   if(window.alongsideDesktop?.selectionMenu || usesNativeTouchSelection()){ selBtn.style.display = "none"; return; }
+  $('#selHistoryBtn').hidden=!currentParagraphId();
   selBtn.style.display = "flex";
   selPlacedAt = performance.now();
   const width = selBtn.offsetWidth, height = selBtn.offsetHeight;
@@ -188,6 +204,12 @@ function runDesktopSelection(token, action){
 }
 
 export function bindSelection(){
+  const history=document.createElement('button');
+  history.id='selHistoryBtn';
+  history.type='button';
+  history.dataset.i18n='看这段的变化';
+  history.textContent=t('看这段的变化');
+  selBtn.append(history);
   if(window.alongsideDesktop?.selectionMenu){
     window.__alongsideSelectionMenu = {capture:captureDesktopSelection,run:runDesktopSelection};
   }
@@ -289,6 +311,14 @@ export function bindSelection(){
       else return;
     }
     if(!selRange || selNoteUid !== state.noteUid) return;
+    if(e.target.closest('#selHistoryBtn')){
+      hideActions();
+      const view=editorAdapter.getView(), id=currentParagraphId();
+      if(!id || view.state.selection.empty || editorAdapter.getPM().pmSelectionText(view).trim()!==selRange)
+        return showToast(t('选区已变化，请重新选择。'));
+      openRevisionHistory(id);
+      return;
+    }
     discussSelection(!!e.target.closest("#selUnclearBtn"));
   });
   quoteHighlight.id = "discussionHighlight";

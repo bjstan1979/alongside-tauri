@@ -78,3 +78,11 @@ test('/api/message-status：仅 pending assistant 行可回写三种终态，越
   // 非法终态被端点 400 拒（此处验证词汇表本身）
   for(const bad of ['pending','editing','deleted','']) assert.ok(!['complete','paused','aborted'].includes(bad));
 });
+
+test('tool-runner 续轮保留 reasoning_content 且 model.js 解析代理错误详情', async () => {
+  const runner = read('tool-runner.js');
+  assert.match(runner, /reasoning_content:ctx\.reasoning/);
+  const model = read('model.js');
+  assert.match(model, /parsed\?\.error/);
+  assert.match(model, /parsed\?\.upstream_status/);
+});

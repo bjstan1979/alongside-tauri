@@ -558,14 +558,78 @@ route("GET", "/api/note-revisions", async ({ u, res, USER }) => {
   const limit = clampLimit(u.searchParams.get("limit"), 1, 200);
   const before = Number(u.searchParams.get("before_seq")) || null;
   const blockId = u.searchParams.get("block_id");
+  const pageId = u.searchParams.get("page_id");
   const cols = `id, note_uid, page_id, seq, origin, actor, turn_id, request_id, tool_name, summary, content_len, blocks_json, created_at, session, source_message_id, restored_from`;
   const since = Number(u.searchParams.get("since_seq")) || null;
   let rows = db.prepare(
-    `SELECT ${cols} FROM note_revisions WHERE user=? AND note_uid=? ${before ? "AND seq<?" : ""} ${since ? "AND seq>?" : ""} ORDER BY seq DESC LIMIT ?`
-  ).all(...[USER, String(note_uid), ...(before ? [before] : []), ...(since ? [since] : []), blockId ? 500 : limit]);
+    `SELECT ${cols} FROM note_revisions WHERE user=? AND note_uid=? ${pageId ? "AND page_id=?" : ""} ${before ? "AND seq<?" : ""} ${since ? "AND seq>?" : ""} ORDER BY seq DESC LIMIT ?`
+  ).all(USER, String(note_uid), ...(pageId ? [pageId] : []), ...(before ? [before] : []), ...(since ? [since] : []), blockId ? 500 : limit);
   if(blockId) rows = rows.filter(r => r.blocks_json && r.blocks_json.includes(blockId));   // 粗筛无引号（支持前缀），工具层做精确 startsWith
   return json(res, 200, { revisions: rows });
 });
+
+// Private annotations stay outside revision snapshots, exports and model tools.
+// Joining through the revision keeps ownership and page identity authoritative.
+route('GET','/api/revision-reasons/notes',({u,res,USER})=>{
+  const uid=u.searchParams.get('note_uid');
+  if(!uid)return json(res,400,{error:'note_uid required'});
+  const notes=db.prepare(`SELECT n.note_uid,n.title,count(*) AS total
+    FROM notes n JOIN note_revisions r ON r.user=n.user AND r.note_uid=n.note_uid
+    JOIN revision_reasons a ON a.revision_id=r.id
+    WHERE n.user=? AND n.bookshelf_uid=(SELECT bookshelf_uid FROM notes WHERE user=? AND note_uid=?)
+    GROUP BY n.note_uid ORDER BY n.note_uid=? DESC,max(a.updated_at) DESC`).all(USER,USER,uid,uid);
+  return json(res,200,{notes});
+});
+
+route('GET','/api/revision-reasons',({u,res,USER})=>{
+  const uid=u.searchParams.get('note_uid'), block=u.searchParams.get('block_id');
+  if(!uid)return json(res,400,{error:'note_uid required'});
+  const reasons=db.prepare(`SELECT r.id,r.seq,r.page_id,a.block_id,a.reason,a.version,a.updated_at
+    FROM note_revisions r JOIN revision_reasons a ON a.revision_id=r.id
+    WHERE r.user=? AND r.note_uid=? ${block?'AND a.block_id=? AND r.page_id=?':''}
+    ORDER BY r.seq DESC,a.updated_at DESC`).all(USER,uid,...(block?[block,u.searchParams.get('page_id')]:[]));
+  return json(res,200,{reasons});
+});
+
+route('POST','/api/revision-reasons',async({req,res,USER})=>{
+  const {id,note_uid,page_id,block_id,reason,expected_version}=JSON.parse(await readBody(req)||'{}')||{};
+  if(!Number.isSafeInteger(id) || ![note_uid,page_id,block_id].every(x=>typeof x==='string' && x) ||
+      typeof expected_version!=='string' || typeof reason!=='string' || reason.length>1000 || (reason && !reason.trim()))
+    return json(res,400,{error:'请核对版本、段落和修改理由。'});
+  // An empty string explicitly removes an existing annotation. A fresh random
+  // version on each write prevents a stale edit after deletion and recreation.
+  db.exec('BEGIN IMMEDIATE');
+  try{
+    const rev=db.prepare('SELECT blocks_json FROM note_revisions WHERE user=? AND note_uid=? AND page_id=? AND id=?')
+      .get(USER,note_uid,page_id,id);
+    let index;
+    try{index=JSON.parse(rev?.blocks_json);}catch{}
+    if(!['增','改','删'].some(key=>Array.isArray(index?.[key]) && index[key].some(item=>item?.id===block_id))){
+      db.exec('ROLLBACK');
+      return json(res,404,{error:'找不到这次段落修改。'});
+    }
+    const previous=db.prepare('SELECT version FROM revision_reasons WHERE revision_id=? AND block_id=?').get(id,block_id);
+    if((previous?.version||'')!==expected_version || (!reason && !previous)){
+      db.exec('ROLLBACK');
+      return json(res,409,{error:'理由已变更，请重新查看。'});
+    }
+    const saved=reason?db.prepare(`INSERT INTO revision_reasons(revision_id,block_id,reason,version)
+      VALUES(?,?,?,?) ON CONFLICT(revision_id,block_id) DO UPDATE SET
+      reason=excluded.reason,version=excluded.version,updated_at=excluded.updated_at
+      RETURNING reason,version,updated_at`).get(id,block_id,reason.trim(),crypto.randomUUID()):null;
+    if(!reason)db.prepare('DELETE FROM revision_reasons WHERE revision_id=? AND block_id=?').run(id,block_id);
+    db.exec('COMMIT');
+    return json(res,200,{saved});
+  }catch(e){db.exec('ROLLBACK');throw e;}
+});
+
+// Older revisions captured only a turn ID. It can identify a conversation
+// only if it is unique across this user's sessions.
+function revisionTurnSession(user,row){
+  if(row.session || !row.turn_id)return row.session;
+  const matches=db.prepare("SELECT DISTINCT session FROM messages WHERE user=? AND turn_id=? LIMIT 2").all(user,row.turn_id);
+  return matches.length===1?matches[0].session:null;
+}
 
 /* 修订详情：全量快照 + 前一版（供 diff） + 对话上下文（turn_id join messages） */
 route("GET", "/api/note-revisions/get", async ({ u, res, USER }) => {
@@ -577,26 +641,36 @@ route("GET", "/api/note-revisions/get", async ({ u, res, USER }) => {
     : db.prepare("SELECT * FROM note_revisions WHERE id=? AND user=?").get(id, USER);
   if(!row) return json(res, 404, { error: "修订不存在" });
   const ctxN = clampLimit(u.searchParams.get("context"), 3, 10);
-  const prev = db.prepare("SELECT content_md FROM note_revisions WHERE note_uid=? AND user=? AND page_id=? AND seq<? ORDER BY seq DESC LIMIT 1").get(row.note_uid, USER,row.page_id, row.seq);
+  // Return the previous structured snapshot only for a paragraph comparison.
+  const compare = u.searchParams.get("compare") === "paragraph";
+  const prevCols = compare ? "content_md,id,seq,note_uid,page_id,content_json" : "content_md";
+  const prev = db.prepare(`SELECT ${prevCols} FROM note_revisions WHERE note_uid=? AND user=? AND page_id=? AND seq<? ORDER BY seq DESC LIMIT 1`).get(row.note_uid, USER,row.page_id, row.seq);
   /* 对话关联：agent 修订取整回合 + 前后近 N 条；user/system 按时间前后 N 条 */
   const stripMsg = m => ({ role: m.role, text: String(m.text || "").slice(0, 800), tool_name: m.tool_name, created_at: m.created_at });
   let context = { turn: null, before: [], after: [] };
-  if(row.turn_id){
-    context.turn = db.prepare("SELECT role, text, tool_name, tool_call_id, created_at FROM messages WHERE NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=messages.user AND e.session=messages.session AND e.turn_id=messages.turn_id) AND user=? AND turn_id=? ORDER BY id").all(USER, row.turn_id)
-      .map(m => ({ ...stripMsg(m), tool_call_id: m.tool_call_id }));
-    const anchorMsg = db.prepare("SELECT session, id FROM messages WHERE NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=messages.user AND e.session=messages.session AND e.turn_id=messages.turn_id) AND user=? AND turn_id=? ORDER BY id LIMIT 1").get(USER, row.turn_id);
-    if(anchorMsg){
-      context.before = db.prepare("SELECT role, text, tool_name, created_at FROM messages WHERE NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=messages.user AND e.session=messages.session AND e.turn_id=messages.turn_id) AND user=? AND session=? AND id<? AND role IN ('user','assistant') AND text!='' ORDER BY id DESC LIMIT ?").all(USER, anchorMsg.session, anchorMsg.id, ctxN).reverse().map(stripMsg);
-      context.after = db.prepare("SELECT role, text, tool_name, created_at FROM messages WHERE NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=messages.user AND e.session=messages.session AND e.turn_id=messages.turn_id) AND user=? AND session=? AND id>? AND role IN ('user','assistant') AND text!='' ORDER BY id LIMIT ?").all(USER, anchorMsg.session, anchorMsg.id, ctxN).map(stripMsg);
+  const session=compare ? row.session : revisionTurnSession(USER,row);
+  const notExcluded="NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=messages.user AND e.session=messages.session AND e.turn_id=messages.turn_id)";
+  const readable="role IN ('user','assistant') AND text!='' AND COALESCE(tool_calls_json,'')=''";
+  if(session && row.turn_id){
+    const turn=db.prepare(`SELECT id,role,text,tool_name,tool_call_id,created_at FROM messages
+      WHERE user=? AND session=? AND ${notExcluded} AND turn_id=? ${compare ? "AND "+readable : ""} ORDER BY id`).all(USER,session,row.turn_id);
+    if(compare){
+      // A collected reply only establishes a link to that reply and its request.
+      const source=row.source_message_id && turn.find(m=>m.id===row.source_message_id);
+      const request=source && turn.findLast(m=>m.role==='user' && m.id<source.id);
+      context.turn=(row.source_message_id?[request,source].filter(Boolean):turn).map(stripMsg);
+    }else if(turn.length){
+      context.turn=turn.map(m=>({...stripMsg(m),tool_call_id:m.tool_call_id}));
+      context.before=db.prepare(`SELECT role,text,created_at FROM messages WHERE user=? AND session=? AND ${notExcluded} AND ${readable} AND id<? ORDER BY id DESC LIMIT ?`).all(USER,session,turn[0].id,ctxN).reverse().map(stripMsg);
+      context.after=db.prepare(`SELECT role,text,created_at FROM messages WHERE user=? AND session=? AND ${notExcluded} AND ${readable} AND id>? ORDER BY id LIMIT ?`).all(USER,session,turn.at(-1).id,ctxN).map(stripMsg);
     }
-  }else{
-    const near = db.prepare("SELECT session FROM notes WHERE note_uid=? AND user=?").get(row.note_uid, USER);
-    if(near){
-      context.before = db.prepare("SELECT role, text, tool_name, created_at FROM messages WHERE NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=messages.user AND e.session=messages.session AND e.turn_id=messages.turn_id) AND user=? AND session=? AND created_at<=? AND role IN ('user','assistant') AND text!='' ORDER BY id DESC LIMIT ?").all(USER, near.session, row.created_at, ctxN).reverse().map(stripMsg);
-      context.after = db.prepare("SELECT role, text, tool_name, created_at FROM messages WHERE NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=messages.user AND e.session=messages.session AND e.turn_id=messages.turn_id) AND user=? AND session=? AND created_at>? AND role IN ('user','assistant') AND text!='' ORDER BY id LIMIT ?").all(USER, near.session, row.created_at, ctxN).map(stripMsg);
-    }
+  }else if(!compare && session){
+    context.before=db.prepare(`SELECT role,text,created_at FROM messages WHERE user=? AND session=? AND ${notExcluded} AND ${readable} AND created_at<=? ORDER BY id DESC LIMIT ?`).all(USER,session,row.created_at,ctxN).reverse().map(stripMsg);
+    context.after=db.prepare(`SELECT role,text,created_at FROM messages WHERE user=? AND session=? AND ${notExcluded} AND ${readable} AND created_at>? ORDER BY id LIMIT ?`).all(USER,session,row.created_at,ctxN).map(stripMsg);
   }
-  return json(res, 200, { revision: row, prev_content_md: prev ? prev.content_md : null, context });
+  const {content_md:previousMarkdown, ...previousRevision}=prev || {};
+  return json(res, 200, { revision: row, prev_content_md: previousMarkdown ?? null, context,
+    ...(compare ? {prev_revision:prev ? previousRevision : null} : {}) });
 });
 /* 来路专用完整对话分页；模型工具的800字摘要契约保持不变。 */
 route("GET", "/api/note-revisions/conversation", async ({u,res,USER}) => {
@@ -604,8 +678,8 @@ route("GET", "/api/note-revisions/conversation", async ({u,res,USER}) => {
     .get(Number(u.searchParams.get("id")), u.searchParams.get("note_uid") || "", USER);
   if(!row) return json(res,404,{error:"修订不存在"});
   const source = row.source_message_id ? db.prepare("SELECT * FROM messages WHERE id=? AND user=?").get(row.source_message_id,USER) : null;
-  const anchor = source || (row.turn_id ? db.prepare("SELECT * FROM messages WHERE NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=messages.user AND e.session=messages.session AND e.turn_id=messages.turn_id) AND user=? AND turn_id=?"+(row.session?" AND session=?":"")+" ORDER BY id LIMIT 1").get(USER,row.turn_id,...(row.session?[row.session]:[])) : null);
-  const session = anchor?.session || row.session;
+  const session = source?.session || revisionTurnSession(USER,row);
+  const anchor = source || (row.turn_id && session ? db.prepare("SELECT * FROM messages WHERE NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=messages.user AND e.session=messages.session AND e.turn_id=messages.turn_id) AND user=? AND session=? AND turn_id=? ORDER BY id LIMIT 1").get(USER,session,row.turn_id) : null);
   if(!session) return json(res,200,{kind:"none",messages:[]});
   const turn = anchor?.turn_id;
   const direction = u.searchParams.get("direction") || "turn";

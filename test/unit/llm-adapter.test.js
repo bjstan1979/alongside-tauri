@@ -43,11 +43,15 @@ test('resolveModel: 兼容接口与 ChatGPT OAuth 固定当前模型，旧 Gemin
 
 test('normalizeMessages: 去掉历史 Google 签名，保留 Responses/工具调用契约', () => {
   const out = normalizeMessages([
-    { role: 'assistant', content: 'x', extra_content: { google: {} }, tool_calls: [{ id: 'c1', type: 'function', function: { name: 'read_note', arguments: '{"a":1}' }, extra_content: { google: {} } }] },
+    { role: 'assistant', content: 'x', reasoning_content: '思考过程', extra_content: { google: {} }, tool_calls: [{ id: 'c1', type: 'function', function: { name: 'read_note', arguments: '{"a":1}' }, extra_content: { google: {} } }] },
     { role: 'tool', tool_call_id: 'c1', content: 'ok' },
   ]);
-  assert.deepEqual(out[0], { role: 'assistant', content: 'x', tool_calls: [{ id: 'c1', type: 'function', function: { name: 'read_note', arguments: '{"a":1}' } }] });
+  assert.deepEqual(out[0], { role: 'assistant', content: 'x', reasoning_content: '思考过程', tool_calls: [{ id: 'c1', type: 'function', function: { name: 'read_note', arguments: '{"a":1}' } }] });
   assert.deepEqual(out[1], { role: 'tool', content: 'ok', tool_call_id: 'c1' });
+  const stripped = normalizeMessages([
+    { role: 'assistant', content: 'x', reasoning_content: '思考过程', tool_calls: [{ id: 'c1', type: 'function', function: { name: 'read_note', arguments: '{"a":1}' } }] },
+  ], { preserveReasoning: false });
+  assert.equal(stripped[0].reasoning_content, undefined);
 });
 
 test('非流式：解析 content/reasoning/tool_calls，并按模型选择 max_tokens 字段', async () => {
@@ -207,10 +211,37 @@ test('非流式响应体卡住时按超时失败，而不是让外层看门狗�
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const base = 'http://127.0.0.1:' + server.address().port + '/v1';
   try {
+    const started = Date.now();
     await assert.rejects(
       () => openaiGenerate({ provider: 'openai', base, key: 'k', model: 'm', timeoutMs: 300 }, { model: 'm', messages: [] }),
-      e => e.status === 504 || e.status === 502,
+      e => e.status === 504,
     );
+    assert.ok(Date.now() - started < 5000, 'non-stream body deadline should follow config.timeoutMs');
+  } finally {
+    for (const res of sockets) { try { res.destroy(); } catch {} }
+    server.closeAllConnections?.();
+    server.close();
+  }
+});
+
+test('流式响应体空闲卡住时按 config.timeoutMs 超时失败 (504)', async () => {
+  const http = require('node:http');
+  const sockets = [];
+  const server = http.createServer((req, res) => {
+    req.resume();
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    res.write(': connected\n\n');
+    sockets.push(res);
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const base = 'http://127.0.0.1:' + server.address().port + '/v1';
+  try {
+    const started = Date.now();
+    await assert.rejects(
+      () => openaiGenerate({ provider: 'openai', base, key: 'k', model: 'm', timeoutMs: 300 }, { model: 'm', stream: true, messages: [] }),
+      e => e.status === 504,
+    );
+    assert.ok(Date.now() - started < 5000, 'stream idle timeout should follow config.timeoutMs');
   } finally {
     for (const res of sockets) { try { res.destroy(); } catch {} }
     server.closeAllConnections?.();
@@ -245,4 +276,86 @@ test('createLLM：未选择或未知 provider 明确返回 400，不偷偷落到
     await assert.rejects(async () => llm.generate('u', { model: 'gpt-5.5', messages: [] }), error =>
       error instanceof ProviderError && error.status === 400 && /选择聊天模型接入方式/.test(error.message));
   }
+});
+
+test('deepseek-flash 工具续轮：保留原文 reasoning_content，合成 tool_calls 补齐思考占位与空字符串正文', async () => {
+  const seen = [];
+  const { server, base } = await startServer((req, res) => {
+    let body = ''; req.on('data', c => body += c); req.on('end', () => {
+      seen.push(JSON.parse(body));
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' }] }));
+    });
+  });
+  try {
+    const cfg = { provider: 'openai', base, key: 'k', model: 'deepseek-flash' };
+    const toolCall = { id: 'resume-1', type: 'function', function: { name: 'read_workspace', arguments: '{}' } };
+
+    // 1. 合成工具调用（无 reasoning_content 且 content: null）在默认/低思考下自动补齐非空 reasoning_content 和 content:''
+    await openaiGenerate(cfg, {
+      model: 'deepseek-flash',
+      messages: [
+        { role: 'user', content: '听听自己的声音' },
+        { role: 'assistant', content: null, tool_calls: [toolCall] },
+        { role: 'tool', tool_call_id: 'resume-1', content: '{"ok":true}' },
+      ],
+    });
+    assert.equal(seen[0].messages[1].content, '');
+    assert.ok(typeof seen[0].messages[1].reasoning_content === 'string' && seen[0].messages[1].reasoning_content.trim().length > 0);
+
+    // 2. 真实模型工具调用带 reasoning_content 时必须原样保留
+    await openaiGenerate(cfg, {
+      model: 'deepseek-flash',
+      reasoning_effort: 'low',
+      messages: [
+        { role: 'user', content: 'hi' },
+        { role: 'assistant', content: null, reasoning_content: '原样保留这段推理', tool_calls: [toolCall] },
+        { role: 'tool', tool_call_id: 'resume-1', content: '{"ok":true}' },
+      ],
+    });
+    assert.equal(seen[1].messages[1].reasoning_content, '原样保留这段推理');
+
+    // 3. 明确关闭思考时（no_thinking / reasoning_effort:'none'）不注入合成 reasoning_content
+    await openaiGenerate(cfg, {
+      model: 'deepseek-flash',
+      no_thinking: true,
+      messages: [
+        { role: 'user', content: 'hi' },
+        { role: 'assistant', content: null, tool_calls: [toolCall] },
+        { role: 'tool', tool_call_id: 'resume-1', content: '{"ok":true}' },
+      ],
+    });
+    assert.equal(seen[2].messages[1].reasoning_content, undefined);
+
+    await openaiGenerate(cfg, {
+      model: 'deepseek-flash',
+      reasoning_effort: 'none',
+      messages: [
+        { role: 'user', content: 'hi' },
+        { role: 'assistant', content: null, tool_calls: [toolCall] },
+        { role: 'tool', tool_call_id: 'resume-1', content: '{"ok":true}' },
+      ],
+    });
+    assert.equal(seen[3].messages[1].reasoning_content, undefined);
+
+    // 4. 原生 OpenAI api.openai.com 不发送也不注入 reasoning_content
+    let nativeSeen = null;
+    await openaiGenerate(
+      { provider: 'openai', base: 'https://api.openai.com/v1', key: 'k', model: 'deepseek-flash' },
+      {
+        model: 'deepseek-flash',
+        messages: [
+          { role: 'user', content: 'hi' },
+          { role: 'assistant', content: null, reasoning_content: '不应发给官方OpenAI', tool_calls: [toolCall] },
+          { role: 'tool', tool_call_id: 'resume-1', content: '{"ok":true}' },
+        ],
+      },
+      {},
+      async (_url, init) => {
+        nativeSeen = JSON.parse(init.body);
+        return new Response(JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      },
+    );
+    assert.equal(nativeSeen.messages[1].reasoning_content, undefined);
+  } finally { server.close(); }
 });

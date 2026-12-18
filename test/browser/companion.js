@@ -1,14 +1,12 @@
 "use strict";
-/* 浏览器回归 · 陪伴者、记忆、发酵与检索（7 个套件）
+/* 浏览器回归 · 陪伴者、记忆、折叠与检索（5 个套件）
    用法：node test/browser/companion.js [--suite 名称,名称] [--list]   （说明见 test/_domain.js）
    每个套件在独立子进程里执行，函数体即原独立脚本；本域共享一个浏览器进程。
    套件 ← 原文件：
      companion             ← test/regression-companion.js
-     semantic-index        ← test/regression-semantic-index.js
      companion-memory      ← test/regression-companion-memory.js
-     insights              ← test/regression-insights.js
+     heading-fold          ← test/regression-insights.js
      inbox                 ← test/regression-inbox.js
-     ferment               ← test/regression-ferment.js
      search-load-chain     ← test/regression-search-load-chain.js */
 const { defineDomain } = require("../_domain");
 
@@ -145,6 +143,59 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
     check("discussion exposes only read tools across continuation",requests.length===2 && requests.every(r=>r.tools.every(t=>["get_current_time","list_command_tools","command_status","recall_command_runs","list_skills","read_skill","check_skill","skill_command_status","recall_skill_runs","recall_companion","recall_semantic_companion","read_workspace","note_history","read_note","search_notes","read_reference","search_references","read_context","read_page","task_status"].includes(t.function.name))));
     check("execution layer refuses hallucinated write",requests[1].messages.some(m=>m.role==="tool" && JSON.parse(m.content).ok===false) && await page.evaluate(()=>workspaceHTML())===selectionBefore);
     check("model receives current agreement and reader guidance",requests.every(r=>r.messages[0].content.includes("那盏没有打开的灯") && r.messages[0].content.includes("读者感受")));
+    // Return to a draft. Two explicit snapshots make selection and provenance unambiguous.
+    const saved=await api(query);
+    await page.locator('#agreementBtn').click();
+    await page.locator('[name=next_step]').fill('为什么我没有开灯？');
+    await page.locator('#agreementSave').click();
+    await page.waitForFunction(()=>document.querySelector('#agreementStatus').textContent.includes('已保存'));
+    await page.keyboard.press('Escape');
+    check("return point is an explicit agreement", (await api(query)).data.agreement.next_step==='为什么我没有开灯？');
+    for(const after of ['我没有开灯。','我也没有收起来。']){
+      const result=await api('/api/note-revisions',{note_uid:uid,origin:'user',content_md:after,blocks:{增:[{type:'paragraph',id:'fixture',after}]}});
+      check('saved return source',result.status===200);
+    }
+    const count=requests.length;
+    await page.locator('#resumeThink').click();
+    await page.locator('.resume-choice').nth(1).click();
+    check('local preview without model',requests.length===count && (await page.locator('#resumePanel').innerText()).includes('为什么我没有开灯？'));
+    const selected=await page.locator('.resume-choice[aria-pressed=true] small').innerText();
+    await page.locator('#bubble').screenshot({path:path.join(tmp,'return.png')});
+    await page.locator('#bInput').fill('还没发的话');
+    await page.locator('.resume-actions button').first().click();
+    check('draft kept',await page.locator('#bInput').inputValue()==='还没发的话' && requests.length===count);
+    await page.locator('#bInput').fill('');
+    await page.locator('.resume-actions button').nth(1).click();
+    await page.waitForFunction(()=>!state.generating && document.querySelector('#bThread .resume-source'));
+    check('selected revision and voice safeguards in actual read-only request',requests.length===count+1 &&
+      requests.at(-1).messages.findLast(m=>m.role==='user').content.includes(selected.split(' ')[0]) &&
+      requests.at(-1).messages.findLast(m=>m.role==='user').content.includes('区分措辞变化与观点变化') &&
+      requests.at(-1).messages.slice(-2).every(m=>m.role==='tool' && JSON.parse(m.content).ok) &&
+      requests.at(-1).messages.at(-1).content.includes('我没有开灯。') &&
+      requests.at(-1).tools.every(tool=>!['edit_workspace','update_note_agreement','write_memory'].includes(tool.function.name)));
+    await page.reload({waitUntil:'domcontentloaded'});
+    await tb.waitSettled(page);
+    await page.locator('#bThread .resume-source').click({timeout:5000});
+    await page.waitForFunction(()=>document.querySelector('#revisionDetail .revision-preview')?.innerText.includes('我没有开灯。'));
+    await page.keyboard.press('Escape');
+    check('resume preserves text and agreement',await page.evaluate(()=>workspaceHTML())===selectionBefore && (await api(query)).data.agreement.version===saved.data.agreement.version+1);
+    await page.setViewportSize({width:390,height:844});
+    await page.locator('[data-workspace-view=chat]').click();
+    await page.locator('#resumeThink').click();
+    await page.locator('.resume-actions').waitFor();
+    await page.screenshot({path:path.join(tmp,'return-mobile.png')});
+    check('mobile return panel fits',await page.locator('#resumePanel').evaluate(e=>e.scrollWidth<=e.clientWidth));
+    await page.locator('#resumeThink').click();
+    await page.setViewportSize({width:1440,height:960});
+    for(const [index,focus] of [[0,'尚未解决的分歧'],[2,'不给润色稿']]){
+      const n=requests.length;
+      await page.locator('#resumeThink').click();
+      await page.locator('.resume-actions button').nth(index).click();
+      await page.waitForFunction(()=>!state.generating);
+      check('read-only reflection '+index,requests.length===n+1 &&
+        requests.at(-1).messages.findLast(m=>m.role==='user').content.includes(focus) &&
+        await page.evaluate(()=>workspaceHTML())===selectionBefore);
+    }
     await page.unrouteAll({behavior:"wait"});
     // Genuine model smoke test, never a deterministic quality score.
     if(process.env.ALONGSIDE_REAL_COMPANION==="1"){
@@ -185,224 +236,6 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = "1";
     console.log("PASS: no browser errors; screenshots: "+tmp);
   }finally{if(browser)await browser.close();child.kill();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
-}},
-
-/* ═══ semantic-index ══════════════════════════════════════════════ */
-"semantic-index": { origin: "regression-semantic-index.js", run: (require, __dirname, __filename) => {
-'use strict';
-// Deterministic browser edge coverage. Real embedding-provider acceptance is separate.
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const os = require('node:os');
-const net = require('node:net');
-const {spawn} = require('node:child_process');
-const tb = require('./_tb');
-
-const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return {promise, resolve}; };
-const within = async promise => {
-  let timer;
-  try { return await Promise.race([promise, new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error('timed out waiting for intercepted batch')), 6000);
-  })]); } finally { clearTimeout(timer); }
-};
-const batch = remaining => ({enabled:true, indexing:{partial:remaining !== 0, remaining}});
-(async () => {
-  const harness = require('./_harness');
-  const tmp = harness.fixtureDir({ kind:'full', prefix:'alongside-semantic-index-' });
-  const token = 'semantic-index-isolated-test';
-  const bridge = await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'] });
-  const base = bridge.base, child = bridge.child;
-  const log = fs.createWriteStream(path.join(tmp, 'bridge.log'));
-  child.stdout.pipe(log); child.stderr.pipe(log);
-  const api = async (url, body) => {
-    const res = await fetch(base + url, {method:body === undefined ? 'GET' : 'POST',
-      headers:{'X-Alongside-Token':token, 'Content-Type':'application/json'},
-      ...(body === undefined ? {} : {body:JSON.stringify(body)})});
-    assert.ok(res.ok, url + ': HTTP ' + res.status);
-    return res.json();
-  };
-  let browser;
-  const failures = [];
-  try {
-    let ready = false;
-    for (let i = 0; i < 100; i++) {
-      if (await fetch(base + '/alongside-notes.html').then(r => r.ok).catch(() => false)) { ready = true; break; }
-      await new Promise(r => setTimeout(r, 100));
-    }
-    assert.ok(ready, 'isolated bridge started; logs: ' + tmp);
-    browser = await harness.launchBrowser();
-    // Each case gets fresh browser state, independent route queues and a hard request cap.
-    const run = async (name, steps, exercise) => {
-      const context = await browser.newContext({viewport:{width:1440,height:960}});
-      const page = await context.newPage();
-      page.setDefaultTimeout(6000);
-      const errors = [], requests = [], preferences = [], gates = [];
-      let unexpected = 0;
-      page.on('pageerror', e => errors.push(e.message));
-      try {
-        await tb(page, token);
-        await page.addInitScript(() => localStorage.setItem('alongside.mode', 'quiet'));
-        await page.route('**/api/companion-history/semantic/preferences**', async route => {
-          preferences.push({method:route.request().method(), url:route.request().url()});
-          await route.fulfill({json:{enabled:true, provider_enabled:true}});
-        });
-        await page.route('**/api/companion-history/semantic/reindex', async route => {
-          const body = route.request().postDataJSON();
-          requests.push(body);
-          const step = steps[requests.length - 1];
-          if (!step) { unexpected++; return route.fulfill({status:500,json:{error:'unexpected extra batch'}}); }
-          if (step.entered) step.entered.resolve();
-          if (step.gate) { gates.push(step.gate); await step.gate.promise; }
-          await route.fulfill({status:step.status || 200, json:step.data || batch(0)});
-        });
-        await page.goto(base + '/alongside-notes.html', {waitUntil:'domcontentloaded'});
-        await tb.waitSettled(page);
-        await page.evaluate(async () => {
-          await toolNewNote('语义索引回归');
-          await setEditorHTML('<h1>语义索引回归</h1><p>仅合成数据。</p>');
-          await toolSaveNote(null, true);
-        });
-        const open = async () => {
-          await page.locator('#settingsBtn').click();
-          await page.locator('#settingsHome [data-settings-view="memory"]').click();
-          await page.waitForFunction(() => !document.querySelector('#semanticReindex').disabled, null, {timeout:6000});
-          assert.ok(preferences.length, 'preferences are intercepted');
-        };
-        const click = () => page.locator('#semanticReindex').click();
-        const idle = async text => {
-          await page.waitForFunction(expected => {
-            const b = document.querySelector('#semanticReindex');
-            return !b.disabled && document.querySelector('#semanticStatus').textContent.includes(expected);
-          }, text, {timeout:6000});
-          assert.equal(await page.locator('#semanticStop').isVisible(), false, 'stop is hidden when idle');
-          // A bounded negative-observation window catches timer-driven accidental retries.
-          const count = requests.length;
-          await page.waitForTimeout(150);
-          assert.equal(requests.length, count, 'paused/completed operation sends no more batches');
-        };
-        await exercise({page, requests, preferences, open, click, idle});
-        assert.equal(unexpected, 0, 'no requests beyond the scripted batches');
-        assert.deepEqual(errors, [], 'no uncaught browser errors');
-        console.log('PASS: ' + name);
-      } catch (e) {
-        failures.push(name + ': ' + e.message + (errors.length ? '\nBrowser errors: ' + errors.join('; ') : ''));
-        console.error('FAIL: ' + failures.at(-1));
-      } finally {
-        // Release intercepted in-flight responses even after a failed assertion.
-        for (const step of steps) if (step.gate) step.gate.resolve();
-        for (const gate of gates) gate.resolve();
-        await context.close();
-      }
-    };
-    await run('one click drains three batches; completed rebuild starts fresh',
-      [{data:batch(4)}, {data:batch(2)}, {data:batch(0)}, {data:batch(0)}],
-      async ({requests, open, click, idle}) => {
-        await open(); await click(); await idle('已完成');
-        assert.deepEqual(requests.map(r => r.continue), [false,true,true]);
-        assert.ok(requests.every(r => r.note_uid === requests[0].note_uid));
-        await click(); await idle('已完成');
-        assert.deepEqual(requests.map(r => r.continue), [false,true,true,false]);
-      });
-    const stopped = deferred(), stopGate = deferred();
-    await run('stop waits for current batch; resume preserves completed work',
-      [{data:batch(4)}, {data:batch(2), entered:stopped, gate:stopGate}, {data:batch(0)}],
-      async ({page, requests, open, click, idle}) => {
-        await open(); await click(); await within(stopped.promise);
-        assert.equal(await page.locator('#semanticReindex').isDisabled(), true);
-        await page.locator('#semanticStop').click();
-        assert.equal(await page.locator('#semanticStop').isDisabled(), true);
-        assert.match(await page.locator('#semanticStatus').innerText(), /当前批次/);
-        assert.equal(requests.length, 2, 'stop does not cancel the current batch or start another');
-        stopGate.resolve(); await idle('已停止');
-        assert.match(await page.locator('#semanticReindex').innerText(), /继续/);
-        await click(); await idle('已完成');
-        assert.deepEqual(requests.map(r => r.continue), [false,true,true]);
-      });
-    for (const [name, response, text] of [
-      ['HTTP failure', {status:503,data:{error:'synthetic provider unavailable'}}, '操作失败'],
-      ['provider failure', {data:{enabled:true,reason:'embedding_failed',indexing:{partial:true,remaining:2}}}, '嵌入失败'],
-      ['malformed response', {data:{indexing:{partial:true,remaining:2}}}, '操作失败'],
-      ['missing partial flag', {data:{enabled:true,indexing:{remaining:2}}}, '操作失败']
-    ]) {
-      await run(name + ' pauses and retries with continue', [response, {data:batch(0)}],
-        async ({page, requests, open, click, idle}) => {
-          await open(); await click(); await idle(text);
-          assert.equal(requests.length, 1);
-          assert.match(await page.locator('#semanticReindex').innerText(), /继续/);
-          assert.equal(await page.locator('#semanticEnabled').isChecked(), true);
-          await click(); await idle('已完成');
-          assert.deepEqual(requests.map(r => r.continue), [false,true]);
-        });
-    }
-    for (const [name, values] of [
-      ['unchanged remaining', [3,3]], ['increasing remaining', [3,4]],
-      ['missing remaining', [undefined]], ['string remaining', ['2']],
-      ['negative remaining', [-1]], ['fractional remaining', [1.5]],
-      ['unsafe remaining', [Number.MAX_SAFE_INTEGER + 1]]
-    ]) {
-      await run(name + ' pauses without looping', [...values.map(n => ({data:batch(n)})), {data:batch(0)}],
-        async ({page, requests, open, click, idle}) => {
-          await open(); await click(); await idle('未取得进展');
-          assert.equal(requests.length, values.length);
-          assert.match(await page.locator('#semanticReindex').innerText(), /继续/);
-          await click(); await idle('已完成');
-          assert.equal(requests.at(-1).continue, true);
-        });
-    }
-    const entered = deferred(), switchGate = deferred();
-    await run('bookshelf switch during response prevents next old-scope request',
-      [{data:batch(3), entered, gate:switchGate}],
-      async ({page, requests, preferences, open, click}) => {
-        const shelf = (await api('/api/bookshelves', {title:'语义回归另一书架'})).bookshelf;
-        await page.evaluate(() => document.dispatchEvent(new Event('alongside:bookshelf-changed')));
-        await page.waitForFunction(uid => [...document.querySelector('#bookshelfSelect').options].some(o => o.value === uid), shelf.bookshelf_uid);
-        await open(); await click(); await within(entered.promise);
-        const originalNote = requests[0].note_uid;
-        // Close only the settings overlay, then use the real bookshelf selector.
-        await page.locator('#settingsBtn').click();
-        await page.locator('#bookshelfBtn').click();
-        await page.locator('#bookshelfSelect').selectOption(shelf.bookshelf_uid);
-        await page.locator('#bookshelfNewNote').click();
-        await page.locator('.ask-input-field').fill('另一书架中的合成笔记');
-        await page.locator('.ask-confirm-yes').click();
-        await page.waitForFunction(uid => state.bookshelfUid === uid && !state.switchingWorkspace, shelf.bookshelf_uid);
-        switchGate.resolve();
-        await page.waitForFunction(() => document.querySelector('#semanticStop').hidden, null, {timeout:6000});
-        await page.waitForTimeout(150);
-        assert.equal(requests.length, 1, 'late old-scope response cannot schedule another batch');
-        assert.equal(requests[0].note_uid, originalNote);
-        assert.ok(preferences.length >= 1);
-        assert.doesNotMatch(await page.locator('#semanticStatus').textContent(), /剩余消息数： 3/);
-      });
-    await run('care form and prompt omit legacy next_step', [], async ({page, open}) => {
-      const uid = await page.evaluate(() => state.noteUid);
-      const existing = await api('/api/companion-cares?note_uid=' + encodeURIComponent(uid));
-      await api('/api/companion-cares', {note_uid:uid,expected_version:existing.version,action:'upsert',
-        title:'合成牵挂',description:'只保留说明',status:'active',confirmed:true});
-      // Simulate an older persisted record returned by the server.
-      await page.route('**/api/companion-cares?**', async route => {
-        const response = await route.fetch();
-        const data = await response.json();
-        await route.fulfill({response,json:{...data,cares:data.cares.map(c => ({...c,next_step:'LEGACY_NEXT_STEP_MUST_NOT_LEAK'}))}});
-      });
-      await open();
-      await page.locator('#caresRows button').filter({hasText:'编辑牵挂'}).first().click();
-      assert.equal(await page.locator('#careTitle').inputValue(), '合成牵挂');
-      assert.equal(await page.locator('#careNextStep').count(), 0);
-      assert.doesNotMatch(await page.locator('#caresForm').innerText(), /下一步/);
-      const prompt = await page.evaluate(() => buildSystemPrompt());
-      assert.match(prompt, /合成牵挂/);
-      assert.doesNotMatch(prompt, /LEGACY_NEXT_STEP_MUST_NOT_LEAK|next_step/);
-    });
-    assert.deepEqual(failures, [], 'browser regression failures; isolated logs: ' + tmp);
-    console.log('PASS: semantic index browser regression; isolated logs: ' + tmp);
-  } finally {
-    if (browser) await browser.close();
-    child.kill();
-    log.end();
-  }
-})().catch(e => { console.error(e); process.exitCode = 1; });
 }},
 
 /* ═══ companion-memory ════════════════════════════════════════════ */
@@ -525,13 +358,6 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
     assert.equal(history.current_version,3);assert.equal(history.revisions[0].summary,'恢复记忆版本 1');
     check('memory history separates browsing, preserves unsaved draft and user restore appends provenance');
     await page.locator('#memoryHistoryBack').click();
-    await page.evaluate(()=>document.querySelector('#settings').classList.add('open'));
-    await page.locator('.legacy-memory:not(.memory-history) summary').click();await page.locator('#legacyMemoryLoad').click();
-    await page.waitForFunction(()=>document.querySelector('#legacyMemoryEditor').value.includes('旧全局'));
-    await page.locator('#legacyMemoryEditor').evaluate(n=>n.setSelectionRange(4,9));
-    await page.locator('#legacyMemoryCopy').click();assert.match(await page.locator('#memoryEditor').inputValue(),/喜欢安静/);
-    await page.locator('#memorySave').click();await page.waitForFunction(()=>document.querySelector('#memoryStatus').textContent==='已保存');
-    assert.match((await get('/api/memory')).content,/老周/);
     await ensureSettings(page);await page.evaluate(()=>showSettingsView('persona'));await page.waitForFunction(()=>document.querySelector('#personaStatus').textContent==='已读取');
     await page.locator('#companionName').fill('小晴');await page.locator('#personaEditor').fill('活泼直接，温柔关心生活。');await page.locator('#personaSave').click();
     await page.waitForFunction(()=>document.querySelector('#personaStatus').textContent==='已同步');
@@ -543,7 +369,7 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
     assert.match(await page.evaluate(()=>buildSystemPrompt()),/先听我说/);
     const recalled=await page.evaluate(()=>TOOL_REGISTRY.recall_companion.run({q:'面试'}));
     assert.ok(recalled.messages.some(m=>m.id===source));
-    check('real UI selected legacy import, rename/persona continuity, same memory and source across pages');
+    check('rename/persona continuity, same memory and source across pages');
     await page.locator('.document-actions > summary').click();await page.locator('.document-actions-menu #historyBtn').click();await page.locator('#historyConversations').click();
     await page.locator('#companionHistoryQuery').fill('面试');await page.locator('#companionHistorySearch button').click();
     await page.waitForFunction(()=>document.querySelector('#companionHistoryRows').textContent.includes('先听我说'));
@@ -574,7 +400,6 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
     /* 异步 loadCares/loadSemanticRecall 完成可能把视图切回 home；恢复模态 + memory 视图
        （preserveDraft 保持当前空记忆状态，不重新拉取）。 */
     await page.evaluate(()=>{document.querySelector('#settings').classList.add('open');showSettingsView('memory',{preserveDraft:true});});
-    assert.ok(await page.locator('#memoryEmptyHint').isVisible());
     await page.screenshot({path:path.join(tmp,'memory-empty.png')});
     await page.route('**/api/companion-memory?*',r=>r.fulfill({status:503,json:{error:'fixture failure'}}));
     await page.locator('#memoryReload').click();await page.waitForFunction(()=>document.querySelector('#memoryStatus').textContent==='读取失败');
@@ -640,166 +465,59 @@ async function until(fn){const end=Date.now()+20000;while(!await fn()){assert.ok
 })().catch(e=>{console.error(e);process.exitCode=1;});
 }},
 
-/* ═══ insights ════════════════════════════════════════════════════ */
-"insights": { origin: "regression-insights.js", run: (require, __dirname, __filename) => {
+/* ═══ heading-fold ════════════════════════════════════════════════ */
+"heading-fold": { origin: "regression-insights.js", run: (require) => {
 'use strict';
-// 本页洞察回归：大纲渲染与跳块、相关段落按钮（停用提示 / mock 结果点击跳块）。
-const { chromium } = require('playwright'),tb=require('./_tb');
-const { spawn } = require('node:child_process');
-const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
+// 标题箭头折叠回归：真点击折叠/展开、不改文档、无脚本报错。
 const assert = require('node:assert/strict');
-const net = require('node:net');
+const harness = require('./_harness');
+const tb = require('./_tb');
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
 (async () => {
-  const harness = require('./_harness');
-  const tmp = harness.fixtureDir({ kind:'full', prefix:'alongside-insights-' });
-  const token = 'insights-isolated-owner';
-  const bridge = await harness.startBridge({ cwd:tmp, token, stdio:['ignore','pipe','pipe'] });
-  const base = bridge.base, port = bridge.port, child = bridge.child;
+  const h = await harness.create({ token: 'heading-fold-isolated-owner' });
   let browser;
-  try{
-    await new Promise((resolve,reject)=>{const end=Date.now()+15000;const t=setInterval(async()=>{try{if((await fetch(base+'/api/embed/status')).status===401){clearInterval(t);resolve();}}catch{}if(Date.now()>end){clearInterval(t);reject(new Error('fixture timeout'));}},50);});
+  try {
     browser = await harness.launchBrowser();
-    const page = await browser.newPage({ viewport:{width:1440,height:960}, reducedMotion:'reduce' });
-    const errors = []; page.on('pageerror', e=>{ errors.push(e.message); console.error('PAGEERROR', e.stack); });
-    page.on('console', m=>{ if(m.text().includes('[ins-dbg]')) console.log('PAGE:',m.text()); });
-    await require('./_tb')(page, token);
-    await page.addInitScript(()=>{localStorage.setItem('alongside.mode','quiet');localStorage.setItem('alongside.cfg',JSON.stringify({base:location.origin+'/digest-model',key:'fixture',model:'fixture'}));});
-    await page.goto(base+'/alongside-notes.html',{waitUntil:'commit'});
-    await require('./_tb').waitSettled(page);
-    /* 绑定时机不依赖宿主脚本同步执行的巧合：等编辑器就绪再点开关（与其余回归一致） */
-    await page.waitForFunction(()=>window.pmView&&window.__alongsideBN?.ready(),null,{timeout:20000});
-    await tb.toggleTail(page);
-    assert.equal(await page.locator('#pageInsights .ins-trigger').count(),0,'左上角不再显示大纲浮层入口');
-    await page.evaluate(async()=>{ await toolNewNote('洞察测试'); await revisionChain; });
-    /* 造正文：两个标题 + 一段足长正文（≥24 字符，可作相关段落查询源） */
-    const paraId = await page.evaluate(()=>{
+    const page = await browser.newPage({ viewport: { width: 1440, height: 960 }, reducedMotion: 'reduce' });
+    const errors = [];
+    page.on('pageerror', e => { errors.push(e.message); console.error('PAGEERROR', e.stack); });
+    await tb(page, h.token);
+    await page.addInitScript(() => { localStorage.setItem('alongside.mode', 'quiet'); });
+    await page.goto(h.base + '/alongside-notes.html', { waitUntil: 'commit' });
+    await tb.waitSettled(page);
+    await page.waitForFunction(() => window.pmView && window.__alongsideBN?.ready(), null, { timeout: 20000 });
+    await page.evaluate(async () => { await toolNewNote('标题折叠测试'); await revisionChain; });
+    const paraId = await page.evaluate(() => {
       const doc = window.__alongsideBN.getDocument();
-      const ref = doc[doc.length-1];
+      const ref = doc[doc.length - 1];
       const made = window.__alongsideBN.insertBlocks([
-        { type:'heading', props:{ level:1 }, content:[{ type:'text', text:'第一章 初见', styles:{} }] },
-        { type:'paragraph', content:[{ type:'text', text:'贾宝玉初见林黛玉，说这个妹妹我曾见过的，两人都有似曾相识之感。', styles:{} }] },
-        { type:'heading', props:{ level:2 }, content:[{ type:'text', text:'第二章 起社', styles:{} }] },
+        { type: 'heading', props: { level: 1 }, content: [{ type: 'text', text: '第一章 初见', styles: {} }] },
+        { type: 'paragraph', content: [{ type: 'text', text: '贾宝玉初见林黛玉，说这个妹妹我曾见过的，两人都有似曾相识之感。', styles: {} }] },
+        { type: 'heading', props: { level: 2 }, content: [{ type: 'text', text: '第二章 起社', styles: {} }] },
       ], ref, 'after');
-      updateWatch(); toolSaveNote(null,true);
+      updateWatch(); toolSaveNote(null, true);
       return made?.[1]?.id || null;
     });
-    assert.ok(paraId,'插入的正文块要能取回块 id');
-    await page.waitForFunction(()=>document.querySelector('#insRelated .ins-related-btn'));
-    const targetId = await page.evaluate(()=>window.__alongsideBN.getDocument().find(b=>b.type==='heading' && b.content?.[0]?.text!=='未命名笔记')?.id);
-    await page.waitForFunction(()=>document.querySelectorAll('#pmHost .alongside-heading-toggle').length>=2);
-
-    const docBeforeWidget = await page.evaluate(()=>JSON.stringify(window.__alongsideBN.getDocument()));
-    const widget = page.locator('#pmHost .alongside-heading-toggle[data-heading-id="'+targetId+'"]');
-    if(await widget.getAttribute('aria-expanded') === 'false') await widget.click();
+    assert.ok(paraId, '插入的正文块要能取回块 id');
+    const targetId = await page.evaluate(() => window.__alongsideBN.getDocument().find(b => b.type === 'heading' && b.content?.[0]?.text !== '未命名笔记')?.id);
+    await page.waitForFunction(() => document.querySelectorAll('#pmHost .alongside-heading-toggle').length >= 2);
+    const docBeforeWidget = await page.evaluate(() => JSON.stringify(window.__alongsideBN.getDocument()));
+    const widget = page.locator('#pmHost .alongside-heading-toggle[data-heading-id="' + targetId + '"]');
+    if (await widget.getAttribute('aria-expanded') === 'false') await widget.click();
     await widget.click();
-    await page.waitForFunction(id=>getComputedStyle(document.querySelector('#pmHost [data-id="'+id+'"]')).display==='none', paraId);
-    assert.equal(await page.evaluate(()=>JSON.stringify(window.__alongsideBN.getDocument())),docBeforeWidget,'正文箭头折叠不得改变文档');
-
-    assert.equal(await page.evaluate(id=>{
-      const store=JSON.parse(localStorage.getItem('alongside.headingCollapse.v1.'+state.noteUid));
-      return store[state.pageId].includes(id);
-    },targetId),true,'正文箭头保存当前页折叠偏好');
+    await page.waitForFunction(id => getComputedStyle(document.querySelector('#pmHost [data-id="' + id + '"]')).display === 'none', paraId);
+    assert.equal(await widget.getAttribute('aria-expanded'), 'false', '折叠后 aria-expanded 应为 false');
+    assert.equal(await page.evaluate(() => JSON.stringify(window.__alongsideBN.getDocument())), docBeforeWidget, '正文箭头折叠不得改变文档');
     await widget.click();
-    await page.waitForFunction(id=>getComputedStyle(document.querySelector('#pmHost [data-id="'+id+'"]')).display!=='none', paraId);
-    console.log('PASS: real heading arrow clicks fold/unfold, persist preferences and leave document unchanged');
-    await page.waitForFunction(id=>{
-      const n=document.querySelector('#pmHost [data-id="'+id+'"]');
-      if(!n) return false;
-      const r=n.getBoundingClientRect();
-      return r.top>=0 && r.bottom<=innerHeight;
-    },targetId,{polling:100,timeout:5000});
-    console.log('PASS: heading arrow remains visible after folding');
-    /* 布局可达性：面板必须在 .page 滚动容器内，滚到正文底部后对用户可见
-       （body overflow hidden，面板在 .page 外=视口外折叠区，人类永远看不到） */
-    const placement = await page.evaluate(()=>{
-      const panel=document.querySelector('#pageInsights'), pageEl=document.querySelector('.page'), paper=document.querySelector('#pmHost');
-      return {inPage:panel?.parentElement===pageEl, afterPaper:!!(panel&&paper&&(paper.compareDocumentPosition(panel)&Node.DOCUMENT_POSITION_FOLLOWING)), afterBacklinks:panel.previousElementSibling?.id==='backlinks'};
-    });
-    assert.ok(placement.inPage&&placement.afterPaper&&placement.afterBacklinks,'相关段落和回顾应位于正文及反向链接之后：'+JSON.stringify(placement));
-    const blPlace = await page.evaluate(async()=>{
-      const panel=document.querySelector('#backlinks'), pageEl=document.querySelector('.page');
-      if(!panel) return {missing:true};
-      pageEl.scrollTop=pageEl.scrollHeight;
-      await new Promise(r=>setTimeout(r,120));
-      const b=panel.getBoundingClientRect();
-      return {inPage:panel.parentElement===pageEl,reachable:b.bottom<=innerHeight+1};
-    });
-    assert.ok(blPlace.missing||blPlace.inPage,'反向链接面板也应随正文滚动：'+JSON.stringify(blPlace));
-    await tb.toggleTail(page);
-    assert.equal(await page.locator('#pageInsights').isVisible(),false,'工具栏开关收起页尾洞察');
-    assert.equal(await widget.isVisible(),true,'页尾开关不隐藏正文箭头');
-    await tb.toggleTail(page);
-    assert.equal(await page.locator('#pageInsights').isVisible(),true);
-    console.log('PASS: page-tail controls share the backlinks toggle; heading arrows stay independent');
-    /* 相关段落：夹具无 embedding.json → 服务端 enabled:false → 明确提示而非静默 */
-    await page.locator('#insRelated .ins-related-btn').click();
-    await page.waitForFunction(()=>document.querySelector('#insRelated').textContent.includes('语义检索未启用'));
-    /* mock 相关段落：返回同笔记另一块 → 点击应滚动+flash */
-    await page.route('**/api/related', async route=>{
-      const req=route.request().postDataJSON();
-      assert.ok(req.texts.length>=1 && req.texts.every(x=>x.id&&x.text),'related 请求须带块 id 与文本');
-      await route.fulfill({ json:{ enabled:true, results:[{ note_uid: req.note_uid, page_id: req.page_id, block_id: paraId, score: 0.93, snippet: '贾宝玉初见林黛玉', note_title: '洞察测试', page: 1 }] } });
-    });
-    await tb.toggleTail(page);
-    await tb.toggleTail(page); // 重建页尾面板
-    await page.locator('#insRelated .ins-related-btn').click();
-    await page.waitForFunction(()=>document.querySelector('#insRelated .ins-item'));
-    assert.ok((await page.locator('#insRelated .ins-item').innerText()).includes('0.93'));
-    await page.locator('#insRelated .ins-item').first().click();
-    await page.waitForFunction(id=>{
-      const n=document.querySelector('#pmHost [data-id="'+id+'"]');
-      if(!n) return false;
-      const r=n.getBoundingClientRect();
-      return r.top>=0 && r.bottom<=innerHeight;
-    },paraId,{polling:100,timeout:5000});
-    assert.equal(await page.evaluate(()=>window.__alongsideBN.getDocument().some(b=>b.type==='heading')),true);
-    assert.deepEqual(errors,[],'页面无脚本报错');
-    console.log('PASS: related result click loads same-note block with flash highlight');
-    /* 失败恢复：请求 500 后按钮必须复活（曾因重建发生在清忙标志前而永久灰死） */
-    await page.route('**/api/related', route=>route.fulfill({status:500,json:{error:'fixture fail'}}));
-    await tb.toggleTail(page);
-    await tb.toggleTail(page); // 重建页尾面板
-    await page.locator('#insRelated .ins-related-btn').click();
-    await page.waitForFunction(()=>{const b=document.querySelector('#insRelated .ins-related-btn');return b&&b.disabled===false&&b.textContent.includes('找相关段落');},null,{polling:100,timeout:10000});
-    await page.unroute('**/api/related');
-    console.log('PASS: related button recovers after failure (no permanent disable)');
-    /* 口语版回顾：单发模型调用（不进会话）+ TTS 播放，文本留在面板可读 */
-    await page.route('**/api/chat/completions*', async route=>{
-      const req=route.request().postDataJSON();
-      assert.equal(req.stream,false,'回顾请求必须非流式');
-      assert.ok(req.messages[0].content.includes('口语版回顾'),'须带口语回顾系统提示');
-      assert.ok(!req.messages[0].content.includes('COMPANION'),'回顾不携带陪伴人格底座');
-      await route.fulfill({ json:{ choices:[{ message:{ role:'assistant', content:'这是这一页的口语版回顾：宝玉初见黛玉，两人都有似曾相识之感。' } }] } });
-    });
-    await page.route('**/api/voice/tts', async route=>{
-      await route.fulfill({ json:{ b64:'//uQxAAAAAAA=', mime:'audio/mpeg' } });
-    });
-    await page.locator('#pageInsights .ins-digest-btn').click();
-    await page.waitForFunction(()=>document.querySelector('#pageInsights .ins-digest-text')?.textContent.includes('口语版回顾：'),null,{polling:100,timeout:15000});
-    assert.ok((await page.locator('#pageInsights .ins-digest-btn').innerText()).includes('重播'),'完成后按钮变重播');
-    console.log('PASS: spoken digest generates one-shot, stays readable in panel, button flips to replay');
-    await tb.openMaterials(page);
-    await page.locator('#materialsPanel').waitFor({state:'visible'});
-    assert.equal(await page.locator('#pageInsights').isVisible(),true,'资料库打开时页尾面板仍可见');
-    await page.screenshot({ path: path.join(tmp,'outline-with-library.png') });
-    await page.locator('#materialsClose').click();
-    await page.setViewportSize({width:390,height:844});
-    /* 手机上是分页：先切到「笔记正文」再量页尾浮层。 */
-    await page.locator('[data-workspace-view="note"]').click();
-    await page.locator('#pageInsights').scrollIntoViewIfNeeded();
-    const mobile = await page.locator('#pageInsights').boundingBox();
-    assert.ok(mobile && mobile.x >= 0 && mobile.x + mobile.width <= 391,'窄屏浮层不得溢出屏幕：'+JSON.stringify(mobile));
-    await page.screenshot({ path: path.join(tmp,'outline-mobile.png') });
-    console.log('PASS: page-tail insights and reference library coexist; narrow-screen panel stays within viewport');
-    console.log('Evidence:', tmp);
-  }finally{
-    try{ if(browser) await browser.close(); }catch{}
-    try{ if(child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await done;} }catch{}
-    try{ fs.rmSync(tmp,{recursive:true,force:true}); }catch{}
+    await page.waitForFunction(id => getComputedStyle(document.querySelector('#pmHost [data-id="' + id + '"]')).display !== 'none', paraId);
+    assert.equal(await widget.getAttribute('aria-expanded'), 'true', '展开后 aria-expanded 应恢复为 true');
+    assert.deepEqual(errors, [], '页面无脚本报错');
+    console.log('PASS: real heading arrow clicks fold/unfold and leave document unchanged');
+  } finally {
+    await browser?.close();
+    await h.close();
   }
-  console.log('ALL PASS');
-})().catch(e=>{ console.error('FAIL', e); process.exit(1); });
+})().catch(e => { console.error('FAIL', e); process.exit(1); });
 }},
 
 /* ═══ inbox ═══════════════════════════════════════════════════════ */
@@ -856,91 +574,6 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
   }
   console.log('ALL PASS');
 })().catch(e=>{ console.error('FAIL', e); process.exit(1); });
-}},
-
-/* ═══ ferment ═════════════════════════════════════════════════════ */
-"ferment": { origin: "regression-ferment.js", run: (require, __dirname, __filename) => {
-'use strict';
-// Isolated bridge database and real Chrome. Synthetic outcomes; no model calls.
-const fs=require('node:fs'),path=require('node:path');
-const {DatabaseSync}=require('node:sqlite');
-const assert=require('node:assert/strict'),tb=require('./_tb');
-const harness=require('./_harness');
-(async()=>{
-  /* 夹具/桥接/清理走 harness；ferment 还要直读 db（finally 里 db?.close()），从句柄取路径。 */
-  const h=await harness.create({ token:'ferment-test-only', stdio:'ignore' });
-  const tmp=h.dir, base=h.base, token=h.token, child=h.child;
-  let db=null;   /* 桥接就绪后才打开（测试体内重新赋值） */
-  let browser;const errors=[];
-  try{
-    browser=await harness.launchBrowser();
-    const page=await browser.newPage({viewport:{width:1200,height:950}});page.on('pageerror',e=>errors.push(e.message));
-    await tb(page,token);await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());await page.goto(base);await tb.waitSettled(page);
-    await page.evaluate(()=>setEditorHTML('<p>发酵界面测试</p>'));await page.evaluate(()=>toolSaveNote(null,true));
-    const uid=await page.evaluate(()=>state.noteUid);
-    db=new DatabaseSync(path.join(tmp,'alongside.db'));db.exec('PRAGMA busy_timeout=5000');
-    const {user}=db.prepare('SELECT user FROM notes WHERE note_uid=?').get(uid);
-    const at=Date.now();
-    db.prepare('INSERT INTO note_ferment_config(user,note_uid,enabled,last_cycle_at,cycles_count) VALUES(?,?,1,?,1)').run(user,uid,at);
-    await tb.openMaterials(page);await page.locator('#tasksTab').click();
-    const section=page.locator('details').filter({has:page.locator('summary').filter({hasText:'后台发酵（离线认知循环）'})}).first();
-    await section.locator('summary').first().click();
-    await section.getByText('上次结果：已运行，结果原因未记录（旧版本记录）',{exact:true}).waitFor();
-    for(const [outcome,label] of [['attribution_rejected','归属核对未通过'],['session_changed','会话已变化'],['generated','生成了联想'],['no_new_evidence','暂无新证据'],['duplicate_candidate','候选重复'],['no_association','暂无联想'], ['quote_rejected','引用校验未通过'],['invalid_output','模型返回格式不完整'],['failed','本次未能完成']]){
-      db.prepare('INSERT INTO note_ferment_runs(user,note_uid,started_at,finished_at,outcome) VALUES(?,?,?,?,?)').run(user,uid,at,at,outcome);
-      await section.getByRole('button',{name:'刷新状态',exact:true}).click();
-      await section.locator('p').filter({hasText:'上次结果：'}).filter({hasText:label}).waitFor();
-    }
-    assert.match(await section.innerText(),/等待配置聊天模型/);
-    await section.getByText('运行记录（最近 20 次）',{exact:true}).click();
-    assert.equal(await section.locator('details p').count(),9);
-    for(const [i,role,label]of [[1,'human','人类消息（转述不等于认同）'],[2,'agent','agent 的表达（不代表用户认同）'],[3,'unknown','笔记正文，作者不明'],[4,'','旧记录，作者未核实']]){
-      db.prepare('INSERT INTO note_ferment(id,user,note_uid,created_at,title,body,old_quote,source_role) VALUES(?,?,?,?,?,?,?,?)').run('attribution-'+i,user,uid,at,'来源示例'+i,'一次联想','原文引用'+i,role);
-      await section.getByRole('button',{name:'刷新状态',exact:true}).click();
-      await section.getByText('原文来源：'+label+'\n原文引用'+i,{exact:true}).waitFor();
-      const card=section.locator('section.task-item').filter({hasText:'来源示例'+i});
-      await card.locator('h3').waitFor({state:'visible'});
-      assert.match(await card.locator('h3').innerText(),new RegExp('来源示例'+i));
-      await card.getByText('一次联想',{exact:true}).waitFor({state:'visible'});
-      await card.getByRole('button',{name:'引用到对话',exact:true}).waitFor({state:'visible'});
-      assert.ok(await card.evaluate(e=>e.getBoundingClientRect().height>80),'发酵联想卡片不可压成边框线');
-    }
-    const beforeMemory=db.prepare('SELECT m.content FROM notes n LEFT JOIN bookshelf_memories m ON m.user=n.user AND m.bookshelf_uid=n.bookshelf_uid WHERE n.user=? AND n.note_uid=?').get(user,uid)?.content||'';
-    assert.equal(beforeMemory,'');
-    await section.locator('.task-item').filter({hasText:'来源示例1'}).getByRole('button',{name:'引用到对话'}).click();
-    /* 1.5.1 资料栏打开时会隐藏右侧对话列：先收起资料栏再看引用条。 */
-    if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();
-    await page.locator('#bRef.show').waitFor();
-    const refText=await page.locator('#bRefText').innerText();
-    assert.match(refText,/后台发酵 · 来源示例1/);assert.match(refText,/ferment_id=attribution-1/);
-    assert.equal(await page.locator('#bInput').inputValue(),'');
-    await page.locator('#bInput').fill('我想继续讨论这条观察。');
-    await page.locator('#bSend').click();
-    await page.waitForFunction(()=>document.querySelector('#bInput').value==='');
-    let quotedMessage,quotedMeta;
-    for(let i=0;i<100;i++){
-      const latest=db.prepare("SELECT meta FROM messages WHERE user=? AND role='user' ORDER BY id DESC LIMIT 1").get(user);
-      if(latest){try{const meta=JSON.parse(latest.meta||'{}');if(meta.reference_kind==='ferment'){quotedMessage=latest;quotedMeta=meta;break;}}catch{}}
-      await new Promise(r=>setTimeout(r,50));
-    }
-    assert.ok(quotedMessage,'引用后的讨论应作为普通用户消息落库');
-    assert.equal(quotedMeta.reference_kind,'ferment');assert.equal(quotedMeta.ferment_id,'attribution-1');
-    const afterMemory=db.prepare('SELECT m.content FROM notes n LEFT JOIN bookshelf_memories m ON m.user=n.user AND m.bookshelf_uid=n.bookshelf_uid WHERE n.user=? AND n.note_uid=?').get(user,uid)?.content||'';
-    assert.equal(afterMemory,'','引用发酵候选不应写入长期记忆');
-    // 重新打开资料栏继续检查发酵状态（前面为了看引用条收起了它）。
-    await tb.openMaterials(page);await page.locator('#tasksTab').click();
-    if(await section.getByRole('button',{name:'刷新状态',exact:true}).isHidden())await section.locator('summary').first().click();
-    // API fixture only for connected scheduling display; real backend outcomes verified above.
-    await page.route('**/api/ferment?*',async route=>{const response=await route.fetch(),data=await response.json();data.config.connected=true;await route.fulfill({response,json:data});});
-    await section.getByRole('button',{name:'刷新状态',exact:true}).click();
-    await section.getByText(/下次最早运行：/).waitFor();
-    await page.screenshot({path:path.join(tmp,'ferment-paper.png'),fullPage:true});
-    await page.evaluate(()=>document.body.dataset.theme='night');await page.setViewportSize({width:390,height:844});
-    await harness.assertNoHorizontalOverflow(page,{label:'no horizontal overflow'});
-    await page.screenshot({path:path.join(tmp,'ferment-night-mobile.png'),fullPage:true});
-    assert.deepEqual(errors,[]);console.log('PASS: legacy unknown, nine outcomes, four attribution labels, refresh, history, offline account, next time, quote-to-chat without memory write and mobile layout; '+tmp);
-  }finally{db?.close();await browser?.close();await h.close();}
-})().catch(e=>{console.error(e);process.exitCode=1;});
 }},
 
 /* ═══ search-load-chain ═══════════════════════════════════════════ */

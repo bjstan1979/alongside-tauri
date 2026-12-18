@@ -98,7 +98,7 @@ export default [
   },
   {
     // 这些单测是 ESM（Node 22 语法检测自动识别）；其余测试仍是 CJS
-    files: ['test/unit/advanced-blocks.test.js', 'test/unit/diagram-theme.test.js', 'test/unit/persistence-core.test.js', 'test/unit/block-id-hint.test.js', 'test/unit/context-params.test.js'],
+    files: ['test/unit/advanced-blocks.test.js', 'test/unit/ai-protocol.test.js', 'test/unit/diagram-theme.test.js', 'test/unit/persistence-core.test.js', 'test/unit/block-id-hint.test.js', 'test/unit/context-params.test.js'],
     languageOptions: { sourceType: 'module' },
   },
 ];

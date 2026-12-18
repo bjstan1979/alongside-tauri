@@ -1,3 +1,4 @@
+import { appendResumeSource } from './resume.js';
 import * as editorAdapter from './editor-adapter.js';
 import {addTurnControl} from './turn-controls.js';
 import { appendChatNode, compactToolRecord } from './chat-turns.js';
@@ -193,6 +194,8 @@ function addUserMsg(text, quote, skipLog,meta={},turn={}){
   }
   const message=el('div','b-msg user');
   setChatBody(message, text);
+  appendResumeSource(message,meta.earlierSource);
+  appendResumeSource(message,meta.resumeSource);
   addSourceButtons(message,[...(meta.sources||[]),...(meta.attachments||[]).map(a=>({...a,chapter:0,block:0}))]);
   const row=userRow(message);
   chatMetadata(row,meta,!skipLog);

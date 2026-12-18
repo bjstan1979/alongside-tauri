@@ -104,3 +104,91 @@ test('model proxy keeps keys server-side and forwards stream/non-stream', async 
   assert.equal(requests.at(-1).auth, 'Bearer sk-main-proxy');
   assert.equal(requests.at(-1).body.model, 'proxy-main-2');
 });
+
+test('deepseek-flash 思考模型：合成及真实工具续轮保留/补齐 reasoning_content，上游 400 透传 upstream_status', async t => {
+  const harness = require('../_harness');
+  const tmp = harness.fixtureDir({ kind: 'full', prefix: 'alongside-deepseek-proxy-' });
+  const upstreamPort = await freePort();
+  const requests = [];
+  let force400 = false;
+  const upstream = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', chunk => { body += chunk; });
+    req.on('end', () => {
+      const parsed = JSON.parse(body || '{}');
+      requests.push(parsed);
+      if (force400) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: { message: 'forced invalid request' } }));
+        return;
+      }
+      const missingReasoning = parsed.messages?.find(m => m.role === 'assistant' && m.tool_calls?.length && (typeof m.reasoning_content !== 'string' || !m.reasoning_content.trim()));
+      if (missingReasoning) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: { message: 'Missing reasoning_content field in the assistant message' } }));
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ choices: [{ index: 0, message: { role: 'assistant', content: '读取完成，共两句原文。' }, finish_reason: 'stop' }] }));
+    });
+  });
+  await new Promise(resolve => upstream.listen(upstreamPort, '127.0.0.1', resolve));
+  const token = 'deepseek-proxy-fixture';
+  const bridge = await harness.startBridge({ cwd: tmp, token, stdio: 'ignore' });
+  t.after(() => {
+    upstream.close();
+    try { bridge.child.kill('SIGKILL'); } catch {}
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
+  const api = (route, body) => fetch(bridge.base + route, {
+    method: 'POST',
+    headers: { 'X-Alongside-Token': token, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+  let response = await api('/api/model-config', {
+    expected_version: 0,
+    config: { provider: 'openai', base: 'http://127.0.0.1:' + upstreamPort + '/v1', key: 'sk-deepseek', model: 'deepseek-flash' },
+  });
+  assert.equal(response.status, 200);
+
+  // 合成 resume 工具调用续轮（无 reasoning_content，content: null）→ 自动补齐后上游返回 200
+  response = await api('/api/chat/completions', {
+    model: 'deepseek-flash',
+    stream: false,
+    messages: [
+      { role: 'user', content: '听听自己的声音' },
+      { role: 'assistant', content: null, tool_calls: [{ id: 'resume-1', type: 'function', function: { name: 'read_workspace', arguments: '{}' } }] },
+      { role: 'tool', tool_call_id: 'resume-1', content: '{"ok":true}' },
+    ],
+  });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).choices[0].message.content, '读取完成，共两句原文。');
+  assert.equal(requests.at(-1).messages[1].content, '');
+  assert.ok(requests.at(-1).messages[1].reasoning_content.trim().length > 0);
+
+  // 真实工具调用带 reasoning_content → 原样透传给上游
+  response = await api('/api/chat/completions', {
+    model: 'deepseek-flash',
+    stream: false,
+    messages: [
+      { role: 'user', content: '再看一次' },
+      { role: 'assistant', content: null, reasoning_content: '需要先读历史版本', tool_calls: [{ id: 'call_real', type: 'function', function: { name: 'note_history', arguments: '{}' } }] },
+      { role: 'tool', tool_call_id: 'call_real', content: '{"ok":true}' },
+    ],
+  });
+  assert.equal(response.status, 200);
+  assert.equal(requests.at(-1).messages[1].reasoning_content, '需要先读历史版本');
+
+  // 上游明确返回 400 → 代理响应包含 upstream_status:400 与 HTTP 400 文案
+  force400 = true;
+  response = await api('/api/chat/completions', {
+    model: 'deepseek-flash',
+    stream: false,
+    messages: [{ role: 'user', content: '触发400' }],
+  });
+  assert.equal(response.status, 502);
+  const errPayload = await response.json();
+  assert.equal(errPayload.upstream_status, 400);
+  assert.match(errPayload.error, /HTTP 400/);
+});

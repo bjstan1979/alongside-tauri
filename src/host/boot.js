@@ -13,7 +13,7 @@ import { dlogErr } from './logging.js';
 import { addAIMsg } from './messages.js';
 import { activeProposal, enforceProposalGuard, hydrateCurrentProposal } from './proposals.js';
 import {fetchNoteProposals} from './proposal-store.js';
-import { loadAgentReadSeq, onPossibleUserEdit, refreshRevisionSeq } from './revisions.js';
+import { loadAgentReadSeq, onPossibleUserEdit, refreshRevisionSeq, syncLastBlocks } from './revisions.js';
 import { bindDragSelecting } from './selection.js';
 import { restoreHistory, setSession } from './sessions.js';
 import { loadMemory } from './settings.js';
@@ -263,6 +263,7 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
         { document:editorDocumentSeed, onReplaced: (replacedHtml) => {
             setEditorSeed(replacedHtml ?? workspaceHTML());
             state.workspaceRevision++;
+            if(!activeProposal) syncLastBlocks();
             // 初始播种/全量替换不触发 onTransaction；等真实文档落地后再同步名称。
             updateWatch();
             window.dispatchEvent(new Event('alongside:ready'));
@@ -299,6 +300,9 @@ else { bubble.style.display = "flex"; orb.style.display = "none"; }
             }
           } }
       ));
+      editorAdapter.settle().then(ok => {
+        if(ok && !activeProposal && state.lastBlocks == null) syncLastBlocks();
+      }).catch(() => {});
       editorAdapter.getPM().ensurePMBlockIds(editorAdapter.getView());   // 启动数据去重
       try{ applyTheme(currentTheme()); }catch(e){}
       try{ applyFocusPref(); }catch(e){}

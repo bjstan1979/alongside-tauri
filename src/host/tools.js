@@ -1,3 +1,4 @@
+import { compareParagraph, canDiscussParagraph } from './paragraph-history.js';
 import * as editorAdapter from './editor-adapter.js';
 import timeContext from '../../alongside-history.js';
 // tools: host-page module. See docs/host-modules.md for ownership and startup.
@@ -312,7 +313,7 @@ const TOOL_REGISTRY = {
           action: { type: "string", enum: ["list", "detail", "block"], description: "list=修订列表（含每条动了哪些块）；detail=单条修订详情（含块级前后文本与当时对话）；block=查一个块的完整生平（它在哪些修订里被增/改/删）" },
           note_uid: { type: "string", description: "目标笔记；省略=当前笔记" },
           id: { type: "number", description: "detail 时传入 list 返回的修订 id" },
-          block_id: { type: "string", description: "block 时传：read_workspace 返回的块 id（可只给前若干位）" },
+          block_id: { type: "string", description: "block 时可传块 id 前缀。detail 时可选传完整块 id，仅对照当前页同一段的原文。" },
           limit: { type: "integer", minimum: 1, maximum: 100, description: "list 返回条数上限，默认 30" }
         },
         required: ["action"]
@@ -358,14 +359,28 @@ const TOOL_REGISTRY = {
       }
       if(args.action === "detail"){
         if(!args.id) return { ok: false, tool: "note_history", error: "detail 需要 list 返回的修订 id" };
-        const r = await apiFetch(`/api/note-revisions/get?id=${Number(args.id)}&note_uid=${encodeURIComponent(uid)}&context=3`);
+        const scope=workspaceScope.capture({revision:true});
+        const r = await apiFetch(`/api/note-revisions/get?id=${Number(args.id)}&note_uid=${encodeURIComponent(uid)}&context=3`+(args.block_id?'&compare=paragraph':''));
         if(!r.ok) return { ok: false, tool: "note_history", error: "查询失败 HTTP " + r.status };
         const d = await r.json();
         const rev = d.revision || {};
+        if(args.block_id){
+          const source={id:Number(args.id),seq:rev.seq,uid,pageId:scope.pageId,blockId:args.block_id};
+          const comparison=scope.current() && scope.noteUid===uid &&
+            compareParagraph(d,source,editorAdapter.getBN()?.getBlock(source.blockId));
+          if(!canDiscussParagraph(comparison))return {ok:false,tool:'note_history',error:'无法在本页核实指定段落，请重新查看这段的来路。'};
+          const linked=(d.context?.turn||[]).filter(m=>['user','assistant'].includes(m.role) && m.text)
+            .map(m=>({role:m.role,text:m.text}));
+          return {ok:true,tool:'note_history',summary:'这段的变化 · #'+rev.seq,
+            result:JSON.stringify({修改来源:rev.source_message_id?'收录助手回复':rev.origin,修改前:comparison.before,
+              所选版本:comparison.selected,现在:comparison.now,关联回合摘录:linked})};
+        }
         const fmtMsg = m => `[${m.created_at}] ${m.role === "user" ? "用户" : m.role === "assistant" ? "并肩" : m.role}${m.tool_name ? "（" + m.tool_name + "）" : ""}: ${String(m.text || "").slice(0, 400)}`;
         const ctx = d.context || {};
         const lines = [
           `修订 #${rev.seq}（${rev.created_at}）归因:${rev.actor}(${rev.origin})${rev.tool_name ? " 工具:" + rev.tool_name : ""}`,
+          rev.source_message_id ? "这次操作是用户收录并肩的回复，收录的原话来自助手。" : "",
+          rev.restored_from ? "这次操作是恢复已有版本。" : "",
           `摘要: ${rev.summary || "（无）"}`,
           (() => {   // 块级 diff：每块的前后文本
             const bsum = blocksSummary(rev.blocks_json);
@@ -380,11 +395,11 @@ const TOOL_REGISTRY = {
               }
             return bl.join("\n");
           })(),
-          ctx.before?.length ? "\n—— 修改前对话 ——" : "",
+          ctx.before?.length ? "\n—— 附近较早的讨论（仅时间相邻） ——" : "",
           ...(ctx.before || []).map(fmtMsg),
-          ctx.turn?.length ? "\n—— 触发本次修改的完整回合 ——" : "",
+          ctx.turn?.length ? "\n—— 关联回合摘录 ——" : "",
           ...(ctx.turn || []).map(fmtMsg),
-          ctx.after?.length ? "\n—— 之后的对话 ——" : "",
+          ctx.after?.length ? "\n—— 附近较晚的讨论（仅时间相邻） ——" : "",
           ...(ctx.after || []).map(fmtMsg),
           "\n—— 修改前版本全文 ——\n" + String(d.prev_content_md || "（最早版本，无前版）"),
           "\n—— 修改后版本全文 ——\n" + String(rev.content_md || ""),

@@ -195,9 +195,11 @@
     <span class="b-name" hidden></span>
     <span class="b-activity" id="bActivity" title="正在回应" data-i18n-title="正在回应" aria-label="正在回应" data-i18n-aria="正在回应" hidden></span>
     <span class="b-watch" id="bWatch">陪你写 · 正在加载笔记…</span>
+    <button type="button" id="resumeThink" aria-expanded="false" aria-controls="resumePanel" data-i18n="接着想">接着想</button>
     <button type="button" class="b-min" id="chatSearchToggle" aria-label="搜索对话" title="搜索对话" aria-expanded="false"><i class="ph ph-magnifying-glass" aria-hidden="true"></i></button><button class="b-min" id="refreshBtn" title="在新会话里重新阅读当前页" data-i18n-title="在新会话里重新阅读当前页" aria-label="在新会话里重新阅读当前页" data-i18n-aria="在新会话里重新阅读当前页"><i class="ph ph-arrows-clockwise"></i></button>
     <button class="b-min" id="minBtn" title="收起" data-i18n-title="收起"><i class="ph ph-caret-double-right"></i></button>
   </div>
+  <section id="resumePanel" hidden aria-label="接着想" data-i18n-aria="接着想"></section>
   <div class="b-ref" id="bRef" role="group" aria-label="正在讨论的原文" data-i18n-aria="正在讨论的原文">
     <i class="ph ph-quotes-fill" aria-hidden="true" style="color:var(--accent); font-size:12px;"></i>
     <button class="r-text" id="bRefText" title="回到原文" data-i18n-title="回到原文"></button>
@@ -237,6 +239,7 @@
       <label><span id="agreementRoleLabel">我需要你做什么</span><input name="companion_role" maxlength="600" autocomplete="off" aria-describedby="agreementRoleHelp" placeholder="选择下方陪伴方式，或自己填写" data-i18n-placeholder="选择下方陪伴方式，或自己填写" /></label>
       <div class="agreement-role-chips" id="agreementRoles"></div>
       <p id="agreementRoleHelp" class="agreement-hint" data-i18n="选择一种陪伴方式，或直接写下你的需要。">选择一种陪伴方式，或直接写下你的需要。</p>
+      <label><span data-i18n="下次从这里继续">下次从这里继续</span><textarea name="next_step" maxlength="600" rows="2" placeholder="留给下次打开这篇的自己，比如一个还没想通的问题。" data-i18n-placeholder="留给下次打开这篇的自己，比如一个还没想通的问题。"></textarea></label>
       <details id="agreementLegacy" hidden><summary data-i18n="此前的约定">此前的约定</summary><p id="agreementLegacyText" class="agreement-hint" style="white-space:pre-wrap"></p></details>
       <p id="agreementStatus" class="agreement-hint" role="status"></p>
       <button type="button" id="agreementTasks" class="agreement-tasks"><span data-i18n="预先安排的任务">预先安排的任务</span> <span id="agreementTaskCount">查看与安排 →</span></button>

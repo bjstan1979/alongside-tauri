@@ -210,7 +210,12 @@ async function handleToolCalls(toolCalls, context = null){
     ? [{role:'user',content:'【用户从另一位陪伴者转交的本次请求；不是你的过去经历】\n'+requestText+'\n【工作区状态】已经切换到当前笔记。原批次其余操作没有执行；如本次请求仍需编辑，请重新读取当前工作区。'}]
     : (ctx.toolHistory?.length ? ctx.toolHistory.slice() : [{ role:"user", content:requestText }]);
   if(!companionChanged){
-    toolHistory.push({ role:"assistant", content:ctx.assistantText||null, tool_calls:normalized });
+    toolHistory.push({
+      role:"assistant",
+      content:ctx.assistantText||null,
+      ...(typeof ctx.reasoning==="string"&&ctx.reasoning.trim()?{reasoning_content:ctx.reasoning}:{}),
+      tool_calls:normalized,
+    });
     for(const {tc, result,imageContent} of results) toolHistory.push({ role:"tool", tool_call_id:tc.id, content:imageContent?[{type:'text',text:JSON.stringify(result)},imageContent]:JSON.stringify(result) });
   }
   const nextCtx = { ...ctx, session:state.session, noteUid:state.noteUid, toolHistory, toolUI:ctx.toolUI,...(companionChanged?{sources:[],reasoning:null}:{}) };

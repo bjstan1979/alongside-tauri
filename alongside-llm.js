@@ -50,9 +50,31 @@ function endpointOf(base) {
   return b + '/chat/completions';
 }
 
-/* 请求侧只保留 OpenAI 兼容字段：去掉历史 Google extra_content/thought 签名，
-   以及内部上下文标记；tool_calls 只留 id/type/function。 */
-function normalizeMessages(messages) {
+const SYNTHETIC_TOOL_REASONING = '先调用工具获取所需资料。';
+
+function isDeepSeekTarget(config, model) {
+  return /deepseek/i.test(String(config?.base || '')) || /deepseek/i.test(String(model || ''));
+}
+
+function isThinkingToolModel(config, model, body) {
+  if (isNativeOpenAIBase(config?.base) || body?.no_thinking === true || body?.reasoning_effort === 'none') return false;
+  if (isDeepSeekTarget(config, model)) return true;
+  const base = String(config?.base || '');
+  const name = String(model || '');
+  return (/moonshot/i.test(base) && /kimi-k2/i.test(name)) || /kimi-k2(?:\.5|-thinking)/i.test(name);
+}
+
+function isNativeOpenAIBase(base) {
+  try {
+    return new URL(String(base || '')).hostname.toLowerCase() === 'api.openai.com';
+  } catch {
+    return false;
+  }
+}
+
+/* 请求侧保留 OpenAI 兼容字段，去掉历史 Google extra_content/thought 签名与内部标记；
+   思维/工具续轮时（如 DeepSeek thinking mode）按目标接口需要保留或补齐 reasoning_content。 */
+function normalizeMessages(messages, { preserveReasoning = true, requireToolReasoning = false } = {}) {
   if (!Array.isArray(messages)) return [];
   return messages.map(message => {
     if (!message || typeof message !== 'object') return message;
@@ -68,6 +90,12 @@ function normalizeMessages(messages) {
           arguments: typeof call?.function?.arguments === 'string' ? call.function.arguments : JSON.stringify(call?.function?.arguments || {}),
         },
       }));
+    }
+    if (message.role === 'assistant') {
+      const reasoning = typeof message.reasoning_content === 'string' ? message.reasoning_content : '';
+      if (preserveReasoning && reasoning.trim()) out.reasoning_content = reasoning;
+      else if (preserveReasoning && requireToolReasoning && out.tool_calls?.length) out.reasoning_content = SYNTHETIC_TOOL_REASONING;
+      if (preserveReasoning && requireToolReasoning && out.tool_calls?.length && out.content === null) out.content = '';
     }
     return out;
   });
@@ -98,7 +126,7 @@ function providerErrorFor(status, detail) {
   return error;
 }
 
-function readWithIdleTimeout(reader, signal) {
+function readWithIdleTimeout(reader, signal, idleMs = IDLE_TIMEOUT_MS) {
   return new Promise((resolve, reject) => {
     let settled = false;
     const finish = (settle, value) => {
@@ -108,7 +136,7 @@ function readWithIdleTimeout(reader, signal) {
       signal?.removeEventListener('abort', onAbort);
       settle(value);
     };
-    const timer = setTimeout(() => finish(reject, new ProviderError('兼容接口响应超时，请重试。', 504)), IDLE_TIMEOUT_MS);
+    const timer = setTimeout(() => finish(reject, new ProviderError('兼容接口响应超时，请重试。', 504)), idleMs);
     const onAbort = () => finish(reject, signal?.reason || new Error('aborted'));
     signal?.addEventListener('abort', onAbort, { once: true });
     reader.read().then(value => finish(resolve, value), error => finish(reject, error));
@@ -148,7 +176,9 @@ async function openaiGenerate(config, body, { signal, onChunk } = {}, fetchImpl 
   if (!config?.base || !config?.key || !model) throw new ProviderError('兼容接口尚未配置完整（Base URL、Key、模型名）。', 400);
   const url = endpointOf(config.base);
   const stream = body?.stream === true;
-  const payload = { model, messages: normalizeMessages(body?.messages), stream };
+  const requireToolReasoning = isThinkingToolModel(config, model, body);
+  const preserveReasoning = !isNativeOpenAIBase(config.base);
+  const payload = { model, messages: normalizeMessages(body?.messages, { preserveReasoning, requireToolReasoning }), stream };
   const temperature = Number(body?.temperature);
   if (Number.isFinite(temperature)) payload.temperature = temperature;
   const maxTokens = Number(body?.max_tokens);
@@ -158,19 +188,19 @@ async function openaiGenerate(config, body, { signal, onChunk } = {}, fetchImpl 
      只影响本次请求，不改用户的思考等级设置。 */
   if (body?.no_thinking === true) {
     payload.reasoning_effort = 'none';
-    const bareBase = String(config.base || '').toLowerCase();
-    if (/deepseek/.test(bareBase) || /deepseek/i.test(model)) payload.thinking = { type: 'disabled' };
+    if (isDeepSeekTarget(config, model)) payload.thinking = { type: 'disabled' };
   } else if (body?.reasoning_effort === 'none') {
     /* 「关闭思考」：摘要是纯整理任务，思考只会吃掉同一个 max_tokens 额度。
        DeepSeek 用 thinking 字段，其它兼容接口用 reasoning_effort:'none'。 */
     payload.reasoning_effort = 'none';
-    if (/deepseek/i.test(String(config.base || '')) || /deepseek/i.test(model)) payload.thinking = { type: 'disabled' };
+    if (isDeepSeekTarget(config, model)) payload.thinking = { type: 'disabled' };
   } else if (['low', 'medium', 'high'].includes(body?.reasoning_effort)) payload.reasoning_effort = body.reasoning_effort;
   if (Array.isArray(body?.tools) && body.tools.length) payload.tools = body.tools;
   if (body?.tool_choice !== undefined) payload.tool_choice = body.tool_choice;
 
   const controller = new AbortController();
   const timeoutMs = Number(config.timeoutMs) > 0 ? Number(config.timeoutMs) : HEADER_TIMEOUT_MS;
+  const bodyTimeoutMs = Number(config.timeoutMs) > 0 ? Number(config.timeoutMs) : IDLE_TIMEOUT_MS;
   const headerTimer = setTimeout(() => controller.abort(new Error('header timeout')), timeoutMs);
   const forwardAbort = () => controller.abort(signal?.reason);
   signal?.addEventListener('abort', forwardAbort, { once: true });
@@ -200,7 +230,7 @@ async function openaiGenerate(config, body, { signal, onChunk } = {}, fetchImpl 
     /* 非流式（压缩摘要走这里）必须自己管 body 超时：上面只清掉了「等响应头」的定时器，
        body 一卡就会一直挂着，最后由外层 60 秒摘要看门狗抛出一个与上游无关的 502，
        用户只看到「阅读记忆整理失败（HTTP 502）」，无从判断是限流、超时还是断连。 */
-    const text = await readBodyWithDeadline(response, IDLE_TIMEOUT_MS, '兼容接口响应超时，请重试。');
+    const text = await readBodyWithDeadline(response, bodyTimeoutMs, '兼容接口响应超时，请重试。');
     if (text.length > MAX_RESPONSE_BYTES) throw new ProviderError('兼容接口响应超出大小限制。', 502);
     let data;
     try { data = JSON.parse(text); } catch { throw new ProviderError('兼容接口返回了无法解析的 JSON。', 502); }
@@ -264,7 +294,7 @@ async function openaiGenerate(config, body, { signal, onChunk } = {}, fetchImpl 
   try {
     for (;;) {
       if (signal?.aborted) signal.throwIfAborted();
-      const packet = await readWithIdleTimeout(reader, signal);
+      const packet = await readWithIdleTimeout(reader, signal, bodyTimeoutMs);
       if (packet.done) { buffer += decoder.decode(); if (buffer.trim()) await frame(buffer); break; }
       total += packet.value.length;
       if (total > MAX_RESPONSE_BYTES) throw new ProviderError('兼容接口响应超出大小限制。', 502);

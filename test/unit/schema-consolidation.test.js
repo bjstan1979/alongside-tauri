@@ -15,7 +15,7 @@ const MODULES = [
   'alongside-task-session.js', 'alongside-tasks.js',
 ];
 const EXPECTED_TABLES = [
-  'messages', 'events', 'state', 'notes', 'note_revisions', 'memories', 'companion_profiles',
+  'messages', 'events', 'state', 'notes', 'note_revisions', 'revision_reasons', 'memories', 'companion_profiles',
   'companion_memories', 'note_agreements', 'model_configs', 'users', 'image_owners', 'image_migrations',
   'bookshelves', 'bookshelf_profiles', 'bookshelf_memories', 'bookshelf_memory_revisions',
   'bookshelf_session_owners', 'bookshelf_title_markers',

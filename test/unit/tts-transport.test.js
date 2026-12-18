@@ -94,3 +94,18 @@ test('input validation rejects before opening socket', async () => {
   for (const timeoutMs of [0, -1, Infinity, NaN]) await assert.rejects(h.run('你好', undefined, { timeoutMs }), e => e.status === 400);
   assert.equal(h.socket, undefined);
 });
+test('module loads without ws installed and synthesize fails cleanly with 503', () => {
+  const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+  const { execFileSync } = require('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'alongside-tts-nows-'));
+  try {
+    fs.copyFileSync(path.join(__dirname, '../../alongside-tts.js'), path.join(dir, 'alongside-tts.js'));
+    const out = execFileSync(process.execPath, [
+      '-e',
+      "const { synthesize } = require('./alongside-tts.js'); synthesize('你好').then(() => process.exit(1), e => { console.log(e.status); });"
+    ], { cwd: dir, encoding: 'utf8' });
+    assert.equal(out.trim(), '503');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

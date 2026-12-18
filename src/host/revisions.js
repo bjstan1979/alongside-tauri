@@ -57,10 +57,16 @@ function writeRevision({ origin, summary, tool_name, turn_id, request_id, noteUi
   return next;
 }
 
+function syncLastBlocks(){
+  if(activeProposal || !editorAdapter.ready()) return;
+  try{ state.lastBlocks = blocksSignature(); }catch(e){}
+}
+
 /* 刷新当前笔记的修订号（微状态 N）：启动与切换笔记后调用 */
 async function refreshRevisionSeq(){
   if(location.protocol === "file:" || !state.noteUid) return;
   const uid = state.noteUid;
+  const rev0 = state.workspaceRevision;
   const scope = workspaceScope.capture({lane:'revision-read'});
   try{
     const res = await apiFetch("/api/note-revisions?note_uid=" + encodeURIComponent(uid) + "&limit=1");
@@ -88,7 +94,8 @@ async function refreshRevisionSeq(){
       }
     }catch(e){}
   }
-  if(scope.current()) try{ state.lastBlocks = blocksSignature(); }catch(e){}
+  if(scope.current() && !activeProposal && (state.lastBlocks == null || state.workspaceRevision === rev0))
+    syncLastBlocks();
 }
 
 /* agent 读取号 M：随 note_uid 持久化（跨刷新保持"未读修改数"正确） */
@@ -138,7 +145,7 @@ function onPossibleUserEdit(snapshot){
   userEditTimer = setTimeout(flushPendingUserRevision, 800);
 }
 
-export { flushPendingUserRevision, loadAgentReadSeq, onPossibleUserEdit, refreshRevisionSeq, revisionChain, saveAgentReadSeq, writeRevision };
+export { flushPendingUserRevision, loadAgentReadSeq, onPossibleUserEdit, refreshRevisionSeq, revisionChain, saveAgentReadSeq, syncLastBlocks, writeRevision };
 
 export function clearPendingUserEdit(){ clearTimeout(userEditTimer); userEditTimer = null; userEditCtx = null; }
 

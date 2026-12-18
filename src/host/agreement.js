@@ -9,6 +9,8 @@ import { deriveNoteName, toolSaveNote } from './workspace.js';
 const AGREEMENT_FIELDS = {writing_now:"此刻想写点什么", writing_intent:"写这篇笔记的意图", companion_role:"我需要你做什么"};
 const LEGACY_FIELDS = {audience:"写给谁", intent:"想写什么", preserve:"想保留什么", next_step:"下次从这里继续"};
 const {WRITING_ROLES, writingIntentPrompt} = AlongsideCore;
+// Only the author edits the return point. Keep the model tool allowlist unchanged.
+const FORM_KEYS = [...Object.keys(AGREEMENT_FIELDS), 'next_step'];
 const NOTE_AGREEMENT_URL = "/api/note-agreement";
 
 function renderRoleHelp(){
@@ -92,16 +94,16 @@ async function openAgreement(){
   $("#agreementNote").textContent = deriveNoteName();
   $("#agreementStatus").textContent = t("正在读取这篇的约定…");
   $("#agreementSave").disabled = true;
-  for(const key of Object.keys(AGREEMENT_FIELDS)){ form.elements[key].value = ""; form.elements[key].disabled = true; }
+  for(const key of FORM_KEYS){ form.elements[key].value = ""; form.elements[key].disabled = true; }
   if(!dialog.open) dialog.showModal();
   const a = await readNoteAgreement(uid);
   if(request !== agreementFormRequest || !dialog.open) return;
   if(!scope.current()){ $("#agreementStatus").textContent = t("笔记已切换，请重新打开约定。"); return; }
   if(a.unavailable){ $("#agreementStatus").textContent = "读取失败（" + a.error + "）。请确认桥接已更新并运行，再重新读取。"; return; }
   agreementFormState = {uid, version:a.version, scope};
-  for(const key of Object.keys(AGREEMENT_FIELDS)){ form.elements[key].value = a[key] || ""; form.elements[key].disabled = false; }
+  for(const key of FORM_KEYS){ form.elements[key].value = a[key] || ""; form.elements[key].disabled = false; }
   renderRoleHelp();
-  const legacy=Object.entries(LEGACY_FIELDS).filter(([k])=>a[k]).map(([k,label])=>label+'：'+a[k]);
+  const legacy=Object.entries(LEGACY_FIELDS).filter(([k])=>k!=='next_step' && a[k]).map(([k,label])=>label+'：'+a[k]);
   $('#agreementLegacy').hidden=!legacy.length;
   $('#agreementLegacyText').textContent=legacy.join('\n');
   $("#agreementSave").disabled = false;
@@ -128,11 +130,11 @@ export function bindAgreement(){
     e.preventDefault();
     if(!agreementFormState || $("#agreementSave").disabled) return;
     const {uid,version,scope} = agreementFormState, request = agreementFormRequest;
-    const changes = Object.fromEntries(Object.keys(AGREEMENT_FIELDS).map(k => [k, e.target.elements[k].value]));
+    const changes = Object.fromEntries(FORM_KEYS.map(k => [k, e.target.elements[k].value]));
     if(!scope.current()){ $("#agreementStatus").textContent = t("笔记已切换，请重新打开约定。"); return; }
     $("#agreementSave").disabled = true;
     $("#agreementReload").disabled = true;
-    for(const key of Object.keys(AGREEMENT_FIELDS)) e.target.elements[key].disabled = true;
+    for(const key of FORM_KEYS) e.target.elements[key].disabled = true;
     $("#agreementStatus").textContent = t("正在保存…");
     try{
       if(state.noteId === null){
@@ -155,7 +157,7 @@ export function bindAgreement(){
       $("#agreementReload").disabled = false;
       if(request === agreementFormRequest){
         $("#agreementSave").disabled = false;
-        for(const key of Object.keys(AGREEMENT_FIELDS)) e.target.elements[key].disabled = false;
+        for(const key of FORM_KEYS) e.target.elements[key].disabled = false;
       }
     }
   });

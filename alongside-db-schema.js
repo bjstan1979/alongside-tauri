@@ -64,6 +64,18 @@ const TABLES = {
       created_at TEXT DEFAULT (datetime('now','localtime')),
       UNIQUE(user, note_uid, seq)
     );
+    CREATE TABLE IF NOT EXISTS revision_reasons (
+      revision_id INTEGER NOT NULL,
+      block_id TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      version TEXT NOT NULL,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+      PRIMARY KEY(revision_id,block_id)
+    );
+    CREATE TRIGGER IF NOT EXISTS cleanup_revision_reasons AFTER DELETE ON note_revisions
+    BEGIN
+      DELETE FROM revision_reasons WHERE revision_id=OLD.id;
+    END;
     CREATE TABLE IF NOT EXISTS memories (
       user TEXT PRIMARY KEY,
       content TEXT NOT NULL DEFAULT '',

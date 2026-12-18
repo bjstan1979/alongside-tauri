@@ -117,7 +117,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     const last = history[history.length - 1];
     if(last?.role === "user" && typeof last.content==='string' && (last.content === userText || last.content.startsWith(userText+'\n【'))) poppedLast = history.pop();
   }
-  const contextMsg = (quote ? "【本轮选区，仅供本轮请求】" + quote + "\n" : "") + "【当前用户请求，优先于全部历史】" + userText;
+  const contextMsg = (quote ? "【本轮选区，仅供本轮请求】" + quote + "\n" : "") + "【当前用户请求，优先于全部历史】" + userText + (options.resume ? "\n" + options.resume.guidance : "");
   const contextText=contextMsg+(options.attachments?.length?'\n【本轮附带资料】'+JSON.stringify(options.attachments):'')+(options.sourceQuote?'\n【选区来自参考资料，不是笔记正文】'+JSON.stringify(options.sourceQuote):'');
   const userContent=options.referenceContent?.length?[{type:'text',text:contextText},...options.referenceContent]:contextText;
   /* 初始请求的对话基座（fetchHistory 结果 + 本轮请求消息）。工具续轮的 historyOverride
@@ -136,6 +136,21 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     }
   }
   const baseHistory=prepared.messages.slice(1);
+  // Fetch the selected evidence through the visible, read-only tool loop before answering.
+  if(options.resume && options.readOnly && !options.continuation && !options.noTools){
+    const call=(name,args)=>({id:'resume-'+createClientId(),type:'function',function:{name,arguments:JSON.stringify(args)}});
+    const source=options.resume.source;
+    const toolCalls=[call('read_workspace',{})];
+    if(source){
+      if(source.uid!==state.noteUid || (source.blockId && source.pageId!==state.pageId))throw new Error('笔记已切换，请重新打开接着想。');
+      const earlier=options.resume.earlier;
+      if(earlier && earlier.uid===source.uid && earlier.pageId===source.pageId && earlier.blockId===source.blockId)
+        toolCalls.push(call('note_history',{action:'detail',id:earlier.id,note_uid:source.uid,block_id:source.blockId}));
+      toolCalls.push(call('note_history',{action:'detail',id:source.id,note_uid:source.uid,...(source.blockId?{block_id:source.blockId}:{})}));
+    }
+    releaseRequest();
+    return {toolCalls,body:'',baseHistory,reasoning:''};
+  }
   // Exact-time requests deterministically enter the ordinary audited tool loop.
   // No provider-specific tool_choice support or guessed model arithmetic needed.
   if(!options.continuation&&!options.noTools&&historyProjection.isCurrentTimeQuestion(userText)){
@@ -183,8 +198,13 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
       throw err;
     }
     dlogErr("callRealAPI", "HTTP " + res.status + " body: " + errBody.slice(0, 300));
-    const err = new Error("HTTP " + res.status);
-    err.status=res.status;err.retrySafe=res.status===429; /* 429 限流可安全重试 */
+    let parsed = null;
+    try { parsed = JSON.parse(errBody); } catch {}
+    const msg = typeof parsed?.error === 'string' && parsed.error ? parsed.error : "HTTP " + res.status;
+    const err = new Error(msg);
+    err.status=res.status;
+    if(Number.isInteger(parsed?.upstream_status)) err.upstreamStatus = parsed.upstream_status;
+    err.retrySafe=res.status===429 || parsed?.upstream_status===429; /* 429 限流可安全重试 */
     throw err;
   }
   if(!onDelta){

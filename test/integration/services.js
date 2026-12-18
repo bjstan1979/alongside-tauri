@@ -318,8 +318,50 @@ const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'
     const ids=[];
     for(let i=0;i<37;i++)ids.push((await api('/api/messages',{session:'history-api',turn_id:'same-turn',role:i%2?'assistant':'user',text:'完整消息'+i+'。'.repeat(1300)})).data.id);
     await api('/api/messages',{session:'different-session',turn_id:'same-turn',role:'assistant',text:'另一个会话不能混进来'});
-    await addRev({origin:'agent',session:'history-api',turn_id:'same-turn',content_md:'# 历史测试\n修改后'});
+    await addRev({origin:'agent',session:'history-api',turn_id:'same-turn',content_md:'# 历史测试\n修改后',blocks:{changed:[{id:'p1'},{id:'p2'}]}});
     const rev=(await api('/api/note-revisions?note_uid='+uid)).data.revisions[0];
+    const detail='/api/note-revisions/get?id='+rev.id+'&note_uid='+uid;
+    const scoped=(await api(detail)).data, comparison=(await api(detail+'&compare=paragraph')).data;
+    check('ordinary details only read the bound turn, without duplicating part of it as later context',
+      scoped.context.turn.length===37 && !scoped.context.after.length && !('prev_revision' in scoped));
+    check('paragraph comparison includes same-page predecessor and only the explicitly bound conversation',
+      comparison.prev_revision.id===first.id && comparison.prev_revision.page_id===rev.page_id && comparison.context.turn.length===37 &&
+      comparison.context.turn.every(m=>m.text.startsWith('完整消息')) && comparison.context.before.length===0 && comparison.context.after.length===0);
+    check('paragraph comparison enforces auth, note and page scope',(await api(detail+'&compare=paragraph',undefined,other)).status===401 &&
+      (await api(detail.replace(uid,'missing')+'&compare=paragraph')).status===404 &&
+      (await api('/api/note-revisions?note_uid='+uid+'&page_id=missing')).data.revisions.length===0);
+    const reasonRoute='/api/revision-reasons', readReasons=reasonRoute+'?note_uid='+uid;
+    const annotation={id:rev.id,note_uid:uid,page_id:'page-1',block_id:'p1',reason:'仅我可见的理由',expected_version:''};
+    const writeReason=patch=>api(reasonRoute,{...annotation,...patch});
+    check('reason endpoints enforce authentication and exact note, page, revision and block',
+      (await api(readReasons,undefined,other)).status===401 && (await api(reasonRoute,annotation,other)).status===401 &&
+      (await writeReason({note_uid:'missing'})).status===404 && (await writeReason({page_id:'page-2'})).status===404 &&
+      (await writeReason({id:first.id})).status===404 && (await writeReason({block_id:'p'})).status===404);
+    check('reject blank, oversized or unversioned reasons',(await writeReason({reason:'   '})).status===400 &&
+      (await writeReason({reason:'x'.repeat(1001)})).status===400 && (await writeReason({expected_version:null})).status===400);
+    const writes=await Promise.all([writeReason({}),writeReason({})]);
+    check('concurrent reason creation has one winner',writes.filter(r=>r.status===200).length===1 && writes.some(r=>r.status===409));
+    const version=writes.find(r=>r.status===200).data.saved.version;
+    check('private annotation stays out of revision data and tool evidence',
+      !JSON.stringify((await api(detail+'&compare=paragraph')).data).includes(annotation.reason) &&
+      !JSON.stringify((await api(detail)).data).includes(annotation.reason) &&
+      (await api('/api/note-revisions?note_uid='+uid)).data.revisions[0].id===rev.id);
+    const changed=(await writeReason({reason:'新的理由',expected_version:version})).data.saved;
+    check('stale changes cannot overwrite or erase the current reason',changed.reason==='新的理由' &&
+      (await writeReason({reason:'',expected_version:version})).status===409);
+    await writeReason({block_id:'p2',reason:'第二段'});
+    check('two blocks on one revision stay separate',(await api(readReasons)).data.reasons.length===2 &&
+      (await api(readReasons+'&page_id=page-1&block_id=p2')).data.reasons[0].reason==='第二段' &&
+      !(await api(readReasons+'&page_id=page-2&block_id=p2')).data.reasons.length);
+    check('deletion removes only the chosen reason',(await writeReason({reason:'',expected_version:changed.version})).status===200 &&
+      (await api(readReasons)).data.reasons.length===1);
+    await writeReason({});
+    check('delete and recreate invalidates previous version',(await writeReason({expected_version:changed.version})).status===409);
+    const separate=(await api('/api/notes',{title:'另一书架',session:'isolated-reasons',content_md:'独立内容'})).data;
+    const scopeRoute=reasonRoute+'/notes?note_uid=';
+    const titles=(await api(scopeRoute+uid)).data.notes;
+    check('review picker shows counts only on the selected shelf',titles.length===1 && titles[0].total===2 &&
+      !JSON.stringify(titles).includes(annotation.reason) && (await api(scopeRoute+separate.note_uid)).data.notes.length===0);
     const query='/api/note-revisions/conversation?id='+rev.id+'&note_uid='+uid;
     const page1=(await api(query)).data,page2=(await api(query+'&cursor='+page1.next_cursor)).data;
     check('complete turn paginates without lost or duplicate messages',page1.more && !page2.more && JSON.stringify([...page1.messages,...page2.messages].map(m=>m.id))===JSON.stringify(ids));
@@ -328,15 +370,31 @@ const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'
     await addRev({content_md:'# 历史测试\n收录',source_message_id:ids[1]});
     const sourceRev=(await api('/api/note-revisions?note_uid='+uid)).data.revisions[0];
     check('collection remains user-owned and derives original session and turn',sourceRev.origin==='user' && sourceRev.source_message_id===ids[1] && sourceRev.session==='history-api' && sourceRev.turn_id==='same-turn');
+    const collected=(await api('/api/note-revisions/get?id='+sourceRev.id+'&note_uid='+uid+'&compare=paragraph')).data;
+    check('a collected reply brings only the exact request and reply',collected.context.turn.length===2 &&
+      collected.context.turn[0].text.startsWith('完整消息0。') && collected.context.turn[1].text.startsWith('完整消息1。'));
+    await addRev({origin:'agent',turn_id:'same-turn',content_md:'缺少会话的旧版本'});
+    const legacy=(await api('/api/note-revisions?note_uid='+uid)).data.revisions[0];
+    check('a legacy turn ID shared across sessions is ambiguous',
+      (await api('/api/note-revisions/get?id='+legacy.id+'&note_uid='+uid)).data.context.turn===null &&
+      (await api('/api/note-revisions/conversation?id='+legacy.id+'&note_uid='+uid)).data.kind==='none');
     await addRev({content_md:'# 历史测试\n手写',session:'history-api'});
     const manual=(await api('/api/note-revisions?note_uid='+uid)).data.revisions[0];
     const near=(await api('/api/note-revisions/conversation?id='+manual.id+'&note_uid='+uid)).data;
+    const manualComparison=(await api('/api/note-revisions/get?id='+manual.id+'&note_uid='+uid+'&compare=paragraph')).data;
+    check('manual paragraph comparison does not imply nearby messages motivated the change',
+      manualComparison.context.turn===null && !manualComparison.context.before.length && !manualComparison.context.after.length);
     check('manual edits label temporal context as nearby not causal',near.kind==='nearby');
     check('legacy manual edit without captured session does not guess association',(await api('/api/note-revisions/conversation?id='+first.id+'&note_uid='+uid)).data.kind==='none');
     const payload={id:first.id,note_uid:uid,expected_version:note.version};
     check('restore refuses missing version and mismatched note',(await api('/api/note-revisions/restore',{...payload,expected_version:null})).status===409 && (await api('/api/note-revisions/restore',{...payload,note_uid:'missing'})).status===404);
     // A failing note write must roll back both added revisions, not leave a false restore event.
     db=new DatabaseSync(path.join(tmp,'alongside.db'));
+    db.prepare('INSERT INTO context_excluded_turns SELECT user,note_uid,session,turn_id,? FROM note_revisions WHERE id=?').run(Date.now(),rev.id);
+    const hidden=(await api(detail+'&compare=paragraph')).data;
+    const hiddenSource=(await api('/api/note-revisions/get?id='+sourceRev.id+'&note_uid='+uid+'&compare=paragraph')).data;
+    check('an excluded turn is absent from the comparison, including collected reply context',
+      !hidden.context.turn?.length && !hiddenSource.context.turn?.length && !(await api(detail)).data.context.turn?.length);
     db.exec("CREATE TRIGGER fail_restore BEFORE UPDATE ON notes BEGIN SELECT RAISE(ABORT,'fixture restore failure'); END");
     const ledgerBefore=(await api('/api/note-revisions?note_uid='+uid)).data.revisions;
     check('failed restore returns an error',(await api('/api/note-revisions/restore',payload)).status===500);
@@ -354,6 +412,10 @@ const {spawn}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'
     await new Promise(resolve=>{child.once('exit',resolve);child.kill();});await start();
     const persisted=(await api('/api/notes/get',{note_uid:uid})).data.note;
     check('schema migration is restart-safe and restore survives restart',persisted.content_md==='# 历史测试\n旧版本' && (await api('/api/note-revisions?note_uid='+uid)).data.revisions[0].restored_from===first.id);
+    check('reasons survive bridge restart',(await api(readReasons)).data.reasons.length===2);
+    db=new DatabaseSync(path.join(tmp,'alongside.db'));
+    db.prepare('DELETE FROM note_revisions WHERE id=?').run(rev.id);
+    check('removing a revision cleans up its private annotations',db.prepare('SELECT count(*) AS n FROM revision_reasons WHERE revision_id=?').get(rev.id).n===0);
     console.log(`${count} history API checks passed`);
   }finally{db?.close();child?.kill();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

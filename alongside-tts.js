@@ -2,7 +2,14 @@
 /* Microsoft's public Edge read-aloud endpoint migrated in October 2026.
    Own the socket lifecycle: an HTTP rejection must not become a 30s hang. */
 const { createHash, randomBytes } = require('crypto');
-const WebSocket = require('ws');
+let cachedWebSocket = null;
+function loadWebSocket() {
+  if (!cachedWebSocket) {
+    try { cachedWebSocket = require('ws'); }
+    catch { throw failure(503, 'TTS 运行依赖（ws）未安装'); }
+  }
+  return cachedWebSocket;
+}
 const TOKEN = '6A5AA1D4EAFF4E9FB37E23D68491D6F4'; // public Edge client token, not a user credential
 const VERSION = '143.0.3650.75';
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -24,7 +31,7 @@ function headers(buffer) {
   }
   return result;
 }
-async function synthesize(text, voice = DEFAULT_VOICE, { timeoutMs = 30000, socketConstructor = WebSocket } = {}) {
+async function synthesize(text, voice = DEFAULT_VOICE, { timeoutMs = 30000, socketConstructor } = {}) {
   if (typeof text !== 'string' || !text.trim()) throw failure(400, 'text 不能为空');
   if (text.length > 5000) throw failure(413, '单次播报最长 5000 字');
   // Short Microsoft voice identifiers only; callers cannot inject SSML markup.
@@ -33,6 +40,7 @@ async function synthesize(text, voice = DEFAULT_VOICE, { timeoutMs = 30000, sock
   timeoutMs = Math.min(timeoutMs, 30000);
   text = text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ' ');
   if (!text.trim()) throw failure(400, 'text 不能为空');
+  const SocketCtor = socketConstructor || loadWebSocket();
   const url = `wss://api.msedgeservices.com/tts/cognitiveservices/websocket/v1?Ocp-Apim-Subscription-Key=${TOKEN}&Sec-MS-GEC=${gec()}&Sec-MS-GEC-Version=1-${VERSION}&ConnectionId=${id()}`;
   return new Promise((resolve, reject) => {
     let socket, timer, settled = false, receivedBytes = 0;
@@ -45,7 +53,7 @@ async function synthesize(text, voice = DEFAULT_VOICE, { timeoutMs = 30000, sock
         for (const [event, listener] of Object.entries(listeners)) socket.removeListener(event, listener);
         // terminate() on CONNECTING emits an asynchronous error; consume only
         // teardown events, removing these guards on the eventual close.
-        if (socket.readyState !== WebSocket.CLOSED) {
+        if (socket.readyState !== (SocketCtor.CLOSED ?? 3)) {
           const ignoreError = () => {};
           const release = () => socket.removeListener('error', ignoreError);
           socket.on('error', ignoreError);
@@ -117,7 +125,7 @@ async function synthesize(text, voice = DEFAULT_VOICE, { timeoutMs = 30000, sock
     };
     timer = setTimeout(() => finish(failure(504, 'TTS 合成超时')), timeoutMs);
     try {
-      socket = new socketConstructor(url, {
+      socket = new SocketCtor(url, {
         handshakeTimeout: Math.min(10000, timeoutMs), maxPayload: MAX_BYTES,
         headers: {
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0',

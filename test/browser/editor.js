@@ -1,5 +1,5 @@
 "use strict";
-/* 浏览器回归 · 编辑器、格式与往返（8 个套件）
+/* 浏览器回归 · 编辑器、格式与往返（9 个套件）
    用法：node test/browser/editor.js [--suite 名称,名称] [--list]   （说明见 test/_domain.js）
    每个套件在独立子进程里执行，函数体即原独立脚本；本域共享一个浏览器进程。
    套件 ← 原文件：
@@ -10,6 +10,7 @@
      note-hand             ← test/regression-note-hand.js
      host-modules          ← test/regression-host-modules.js
      editor-adapter        ← test/regression-editor-adapter.js
+     paragraph-history     ← paragraph-history.js
      history-ui            ← test/regression-history-ui.js */
 const { defineDomain } = require("../_domain");
 
@@ -872,7 +873,7 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
 const host = path.join(root, 'src', 'host');
-const migrated = ['workspace','workspace-editor','workspace-draft','workspace-persistence','workspace-controller','notes','note-pages','selection','word','export','formatting','proposals','appearance','insights','tools','generation','prompts','guide','revisions','backlinks','boot','messages'];
+const migrated = ['workspace','workspace-editor','workspace-draft','workspace-persistence','workspace-controller','notes','note-pages','selection','word','export','formatting','proposals','appearance','tools','generation','prompts','guide','revisions','backlinks','boot','messages'];
 const globalAccess = /window\.(?:__alongsidePM|__alongsideBN|pmView)\b/;
 for (const name of migrated) {
   const file = path.join(host, name + '.js');
@@ -889,6 +890,257 @@ const island = fs.readFileSync(path.join(root, 'src', 'bn', 'island.jsx'), 'utf8
 assert.match(island, /window\.__alongsidePM/);
 assert.match(island, /window\.__alongsideBN/);
 console.log('PASS: editor globals are confined to the adapter and island publishing contract');
+}},
+
+"paragraph-history": { origin: "paragraph-history.js", run: (require) => {
+  const assert=require('node:assert/strict');
+  const path=require('node:path');
+  const harness=require('./_harness'),tb=require('./_tb');
+  (async()=>{
+    const token='paragraph-history-test';
+    const fixture=await harness.create({token});
+    try{
+      const browser=await fixture.getBrowser(), out=fixture.artifacts('alongside-paragraph-');
+      const page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'});
+      page.setDefaultTimeout(10000);
+      const errors=[],requests=[];
+      page.on('pageerror',e=>errors.push(e.message));
+      await tb(page,token);
+      await page.route('**/api/chat/completions*',route=>{
+        requests.push(route.request().postDataJSON());
+        return route.fulfill({json:{choices:[{message:{role:'assistant',content:'这里保留了你的疑问。'},finish_reason:'stop'}]}});
+      });
+      await page.goto(fixture.base,{waitUntil:'domcontentloaded'});
+      await tb.waitSettled(page);
+      const first='我总以为，选择越多就越自由。', second='选项多了，我就更自由了吗？', last='谁替我决定了有哪些选项？';
+      const {uid,blockId}=await page.evaluate(async text=>{
+        await toolNewNote('关于自由');
+        await setEditorHTML('<h1>关于自由</h1><p>'+text+'</p><p>另一段不应该混进来。</p>','开始写');
+        await toolSaveNote(null,true);
+        await revisionChain;
+        await refreshRevisionSeq();
+        await saveModelConfig({base:location.origin+'/fixture',key:'fake',model:'fixture'});
+        return {uid:state.noteUid,blockId:__alongsideBN.getDocument()[1].id};
+      },first);
+      const edit=async(id,text)=>{
+        await page.evaluate(({id,text})=>__alongsideBN.updateBlock(id,{content:text}),{id,text});
+        await page.locator('#pmHost [data-id="'+id+'"]').getByText(text,{exact:true}).first().waitFor();
+        await page.evaluate(async()=>{await flushPendingUserRevision();await revisionChain;});
+      };
+      await edit(blockId,second);
+      await edit(blockId,last);
+      // Move this paragraph out of the three most recent edits.
+      const otherId=await page.evaluate(()=>__alongsideBN.getDocument()[2].id);
+      for(const text of ['另一个话题。','另一个话题，先放一放。','下一节再说。',last])await edit(otherId,text);
+      await page.evaluate(async()=>{await toolSaveNote(null,true);await revisionChain;});
+      const rows=(await fixture.api('note-revisions?note_uid='+uid+'&block_id='+blockId+'&page_id=page-1')).revisions;
+      assert.ok(rows.length>=2,'actual edits must produce stable block history');
+      const before=await page.evaluate(()=>workspaceHTML());
+      const focus=()=>page.evaluate(id=>{
+        const editor=__alongsideBN._editor;
+        editor.setTextCursorPosition(id,'start');
+        const v=window.pmView;
+        v.focus();
+        const pos=v.state.selection.from;
+        v.dispatch(v.state.tr.setSelection(v.state.selection.constructor.create(v.state.doc,pos,pos+6)));
+        document.dispatchEvent(new Event('selectionchange'));
+      },blockId);
+      await focus();
+      await page.locator('#selHistoryBtn').click();
+      const comparison=page.locator('.paragraph-comparison');
+      await comparison.waitFor();
+      assert.equal(await page.locator('#revisionList [aria-current] strong').innerText(),'修改了这段 · #'+rows[0].seq);
+      assert.equal(await page.locator('#revisionList [aria-current] .paragraph-excerpt').innerText(),last);
+      assert.match(await page.locator('.revision-foot').innerText(),/整页/);
+      const texts=()=>comparison.locator('.paragraph-text').allTextContents();
+      assert.deepEqual(await texts(),[second,last]);
+      assert.equal(await page.evaluate(()=>state.selection),null);
+      await page.locator('#revisionList .revision-row strong').nth(1).click();
+      await page.waitForFunction(t=>document.querySelector('.paragraph-text')?.textContent===t,first);
+      assert.deepEqual(await texts(),[first,second,last]);
+      assert.equal(requests.length,0);
+      const reason='我把结论改成问题，想先弄清谁在决定选项。';
+      const reasonBox=page.locator('.paragraph-reason');
+      const reasonEditor=page.locator('.reason-editor');
+      await reasonBox.getByText('我为什么这样改').click();
+      await reasonEditor.locator('textarea').fill('还没写完');
+      await page.keyboard.press('Escape');
+      await reasonEditor.getByText('放弃未保存的理由').waitFor();
+      assert.equal(await reasonEditor.locator('textarea').inputValue(),'还没写完');
+      await reasonEditor.locator('textarea').fill('我还没有想清楚。');
+      await reasonEditor.getByText('保存理由').click();
+      await reasonBox.getByText('我还没有想清楚。').waitFor();
+      await reasonBox.getByText('编辑理由').click();
+      await reasonEditor.locator('textarea').fill(reason);
+      await reasonEditor.getByText('保存理由').click();
+      await reasonBox.getByText(reason).waitFor();
+      assert.equal(await page.locator('#revisionList .reason-mark').count(),1);
+      assert.equal(requests.length,0);
+      await page.screenshot({path:path.join(out,'desktop.png')});
+      await page.setViewportSize({width:390,height:844});
+      await comparison.waitFor();
+      assert.ok(await page.locator('#revisionDetail').evaluate(n=>n.scrollWidth<=n.clientWidth));
+      await page.screenshot({path:path.join(out,'mobile.png')});
+      await page.getByRole('button',{name:'从这段接着想'}).click();
+      await page.locator('.resume-preview').waitFor();
+      assert.equal(await page.locator('.resume-preview').innerText(),second);
+      assert.equal(requests.length,0);
+      await page.locator('#bInput').fill('没写完');
+      await page.getByRole('button',{name:'看看变化',exact:true}).click();
+      assert.equal(await page.locator('#bInput').inputValue(),'没写完');
+      assert.equal(requests.length,0);
+      await page.locator('#bInput').fill('');
+      await page.getByRole('button',{name:'看看变化',exact:true}).click();
+      await page.waitForFunction(()=>!state.generating&&document.querySelector('#bThread').textContent.includes('保留了你的疑问'));
+      assert.equal(requests.length,1);
+      assert.ok(!JSON.stringify(requests).includes(reason),'private reasons never enter the model request');
+      const req=requests[0];
+      const evidence=JSON.parse(JSON.parse(req.messages.filter(m=>m.role==='tool').at(-1).content).result);
+      assert.deepEqual([evidence.修改前.text,evidence.所选版本.text,evidence.现在.text],[first,second,last]);
+      assert.equal(evidence.所选版本.seq,rows[1].seq);
+      assert.deepEqual(evidence.关联回合摘录,[]);
+      assert.ok(!req.tools.some(x=>['edit_workspace','update_memory','update_note_agreement'].includes(x.function.name)));
+      assert.equal(await page.evaluate(()=>workspaceHTML()),before);
+      await page.setViewportSize({width:1440,height:960});
+      await page.reload({waitUntil:'domcontentloaded'});
+      await tb.waitSettled(page);
+      const shelf=await page.evaluate(()=>state.bookshelfUid);
+      const otherNote=await fixture.api('notes',{title:'另一种选择',content_md:'我也可以停下。',bookshelf_uid:shelf});
+      const otherReason='我想把停下来的权利也算进去。';
+      const doc={schema:1,format:'alongside-blocknote',blocks:[{id:blockId,type:'paragraph',props:{},children:[],
+        content:[{type:'text',text:'我也可以停下。',styles:{}}]}]};
+      await fixture.api('note-revisions',{note_uid:otherNote.note_uid,origin:'user',content_md:'我也可以停下。',content_json:doc,
+        blocks:{added:[{id:blockId,type:'paragraph',after:'我也可以停下。'}]}});
+      const otherRow=(await fixture.api('note-revisions?note_uid='+otherNote.note_uid)).revisions[0];
+      await fixture.api('revision-reasons',{id:otherRow.id,note_uid:otherNote.note_uid,page_id:'page-1',block_id:blockId,
+        reason:otherReason,expected_version:''});
+      await page.locator('#resumeThink').click();
+      await page.getByText('回看我的理由',{exact:true}).click();
+      const review=page.locator('.reason-review');
+      await review.getByText(reason).waitFor();
+      assert.equal(await review.locator('article').count(),1);
+      await review.getByText('另一种选择',{exact:false}).first().click();
+      await review.getByText(otherReason).waitFor();
+      await review.locator('article').filter({hasText:reason}).getByText('对照原文').click();
+      await review.getByText(first,{exact:true}).waitFor();
+      await review.getByText(second,{exact:true}).waitFor();
+      await page.screenshot({path:path.join(out,'review.png')});
+      await page.setViewportSize({width:390,height:844});
+      assert.ok(await review.evaluate(n=>n.scrollWidth<=n.clientWidth));
+      await page.screenshot({path:path.join(out,'review-mobile.png')});
+      await page.setViewportSize({width:1440,height:960});
+      await review.locator('input[type=search]').fill('停下来');
+      assert.equal(await review.locator('article').count(),1);
+      await review.getByText(otherReason).waitFor();
+      await review.getByText('编辑理由').click();
+      await reasonEditor.locator('textarea').fill('想先停下来，再想想。');
+      await reasonEditor.getByText('保存理由').click();
+      await review.getByText('想先停下来，再想想。').waitFor();
+      await review.getByText('删除理由').click();
+      await reasonEditor.getByText('确认删除理由').click();
+      await review.getByText('没有匹配的理由。').waitFor();
+      assert.equal((await fixture.api('revision-reasons?note_uid='+otherNote.note_uid)).reasons.length,0);
+      await review.getByText('关闭').click();
+      await page.locator('#resumeThink').click();
+      assert.equal(await page.evaluate(()=>state.noteUid),uid);
+      assert.equal(requests.length,1);
+      await page.locator('#bThread .resume-source').click();
+      await comparison.waitFor();
+      assert.deepEqual(await texts(),[first,second,last]);
+      await reasonBox.getByText(reason).waitFor();
+      await reasonBox.getByText('编辑理由').click();
+      await reasonEditor.locator('textarea').fill('未保存的本地修改');
+      const serverReason=(await fixture.api('revision-reasons?note_uid='+uid)).reasons[0];
+      await fixture.api('revision-reasons',{id:serverReason.id,note_uid:uid,page_id:'page-1',block_id:blockId,
+        reason:'另一窗口已保存',expected_version:serverReason.version});
+      await reasonEditor.getByText('保存理由').click();
+      await reasonEditor.getByText(/其他窗口已经改过/).waitFor();
+      assert.equal(await reasonEditor.locator('textarea').inputValue(),'未保存的本地修改');
+      await reasonEditor.getByText('取消').click();
+      await reasonEditor.getByText('放弃未保存的理由').click();
+      await page.locator('#revisionClose').click();
+      await page.locator('#bThread .resume-source').click();
+      await reasonBox.getByText('另一窗口已保存').waitFor();
+      await reasonBox.getByText('删除理由').click();
+      await reasonEditor.getByText('取消').click();
+      await reasonBox.getByText('另一窗口已保存').waitFor();
+      await reasonBox.getByText('删除理由').click();
+      await reasonEditor.getByText('确认删除理由').click();
+      await reasonBox.getByText('我为什么这样改').waitFor();
+      assert.equal(await page.locator('#revisionList .reason-mark').count(),0);
+      await page.keyboard.press('Escape');
+      await focus();
+      const ticket=await page.evaluate(id=>{
+        const rect=document.querySelector('#pmHost [data-id="'+id+'"] .bn-inline-content').getBoundingClientRect();
+        return __alongsidePageLinksMenu.capture(rect.left+5,rect.top+8);
+      },blockId);
+      assert.ok(ticket);
+      await page.evaluate(token=>__alongsidePageLinksMenu.run(token,'history'),ticket);
+      await comparison.waitFor();
+      assert.deepEqual(await texts(),[second,last]);
+      await page.keyboard.press('Escape');
+      await page.evaluate(token=>__alongsidePageLinksMenu.run(token,'history'),ticket);
+      assert.equal(await page.locator('#revisionDialog').isVisible(),false,'one-shot ticket');
+      const editorLine=page.locator('#pmHost [data-id="'+blockId+'"] .bn-inline-content').first();
+      await editorLine.click({button:'right',position:{x:4,y:9}});
+      await page.getByRole('menuitem',{name:'查看这段的来路'}).click();
+      await comparison.waitFor();
+      assert.deepEqual(await texts(),[second,last]);
+      await page.keyboard.press('Escape');
+      await page.setViewportSize({width:390,height:844});
+      await page.locator('[data-workspace-view="note"]').click();
+      await editorLine.click({position:{x:4,y:9}});
+      await page.locator('.document-actions > summary').click();
+      await page.locator('#historyBtn').click();
+      await page.locator('#revisionDetail .revision-choose').click();
+      await page.getByRole('button',{name:'查看光标所在段落的来路'}).click();
+      await comparison.waitFor();
+      assert.deepEqual(await texts(),[second,last]);
+      await page.locator('#revisionClose').click();
+      await page.setViewportSize({width:1440,height:960});
+      await page.locator('#resumeThink').click();
+      await page.locator('#resumePanel').getByRole('button',{name:'查看更早的修改'}).click();
+      await page.locator('#revisionList .revision-row').nth(4).click();
+      await page.getByRole('button',{name:'从这版接着想'}).click();
+      await page.locator('.resume-preview').waitFor();
+      assert.ok((await page.locator('#resumePanel').innerText()).includes('选中的版本 · #'+rows[0].seq));
+      assert.equal(requests.length,1);
+      await page.locator('#resumeThink').click();
+      await edit(blockId,'我可以任意挑选，但谁定了这些选项？');
+      await edit(blockId,last);
+      await page.locator('#resumeThink').click();
+      const trace=page.locator('.voice-trace');
+      await trace.getByText(last,{exact:true}).waitFor();
+      assert.match(await trace.innerText(),/又用回了这句/);
+      assert.equal(requests.length,1);
+      await page.screenshot({path:path.join(out,'voice.png')});
+      await trace.locator('button').filter({hasText:/^查看来路 #/}).last().click();
+      await comparison.waitFor();
+      assert.deepEqual(await texts(),['我可以任意挑选，但谁定了这些选项？',last]);
+      await page.keyboard.press('Escape');
+      await page.setViewportSize({width:390,height:844});
+      await trace.getByText(last,{exact:true}).waitFor();
+      assert.ok(await page.locator('#resumePanel').evaluate(n=>n.scrollWidth<=n.clientWidth),'mobile voice trace fits');
+      await page.setViewportSize({width:1440,height:960});
+      await trace.getByText('从这句接着想').click();
+      await page.locator('.resume-preview').waitFor();
+      assert.equal(requests.length,1);
+      await page.getByRole('button',{name:'听听自己的声音',exact:true}).click();
+      await page.waitForFunction(()=>!state.generating && document.querySelectorAll('#bThread .resume-source').length===3);
+      assert.equal(requests.length,2);
+      const pair=requests.at(-1).messages.slice(-2).map(m=>JSON.parse(JSON.parse(m.content).result));
+      assert.equal(pair[0].修改前.text,last);
+      assert.equal(pair[1].所选版本.text,last);
+      assert.ok(!JSON.stringify(requests.at(-1)).includes(reason));
+      await page.locator('#resumeThink').click();
+      await trace.waitFor();
+      await page.evaluate(()=>toolNewNote('另一篇笔记'));
+      assert.equal(await page.locator('#resumePanel').isVisible(),false,'voice trace cannot cross notes');
+      assert.equal(requests.length,2);
+      assert.deepEqual(errors,[]);
+      console.log('PASS: paragraph comparison, exact revisions beyond the recent list, local preview, read-only tools, reload, mobile and desktop entry');
+    }finally{await fixture.close();}
+  })().catch(e=>{console.error(e);process.exitCode=1;});
 }},
 
 /* ═══ history-ui ══════════════════════════════════════════════════ */
