@@ -98,7 +98,7 @@ function safeCallId(id){
 function text(content){
   if(typeof content==='string')return content;
   if(content==null)return '';
-  if(Array.isArray(content)&&content.every(p=>p.type==='text'&&typeof p.text==='string'))return content.map(p=>p.text).join('\n');
+  if(Array.isArray(content)&&content.every(p=>p&&p.type==='text'&&typeof p.text==='string'))return content.map(p=>p.text).join('\n');
   throw new ProviderError('无效的文字消息。',400);
 }
 function imagePart(url){
@@ -131,6 +131,7 @@ function buildRequest(body,model){
     return parts;
   };
   for(const m of body.messages){
+    if(!m||typeof m!=='object')throw new ProviderError('无效的模型消息。',400);
     if(m.role==='system'||m.role==='developer'){
       input.push({role:model.reasoning?'developer':'system',content:[{type:'input_text',text:text(m.content)}]});continue;
     }
@@ -151,6 +152,7 @@ function buildRequest(body,model){
       if(m.tool_calls){
         if(!Array.isArray(m.tool_calls))throw new ProviderError('无效的工具调用。',400);
         for(const tc of m.tool_calls){
+          if(!tc||typeof tc!=='object')throw new ProviderError('无效的工具调用。',400);
           const name=tc.function?.name,id=String(tc.id||'');
           let args=tc.function?.arguments||'{}';if(typeof args!=='string')args=JSON.stringify(args);
           try{JSON.parse(args);}catch{throw new ProviderError('无效的工具参数。',400);}
@@ -291,7 +293,7 @@ async function collectResponses(response,{signal,onChunk}={}){
     return emitCall(index,slot.call,delta);
   };
   const event=async frame=>{
-    const d=dataOf(frame);if(!d)return;
+    const d=dataOf(frame);if(!d)return false;
     if(d.type==='error'||d.type==='response.failed'||d.type==='response.incomplete'&&d.response?.error)throw parseErrorEvent(d.type==='error'?d:d.response?.error||d);
     if(d.type==='response.output_item.added'){itemAdded(d.output_index,d.item);return;}
     if(d.type==='response.output_text.delta'||d.type==='response.refusal.delta'){
@@ -350,7 +352,7 @@ async function collectResponses(response,{signal,onChunk}={}){
           const call={id:item.call_id||'call_'+crypto.randomBytes(8).toString('hex'),type:'function',function:{name:item.name||'',arguments:String(item.arguments||'{}')}};
           const duplicate=[...calls.values()].some(existing=>existing.id===call.id||existing.function.name===call.function.name&&existing.function.arguments===call.function.arguments);
           if(!duplicate){
-            const index=r.output.indexOf(item);
+            const index=Math.max(-1,...calls.keys(),...slots.keys())+1;
             calls.set(index,call);slots.set(index,{kind:'call',started:true,call});
             await emitCall(index,call);
           }
@@ -373,7 +375,7 @@ async function collectResponses(response,{signal,onChunk}={}){
       let match;
       while((match=/\r?\n\r?\n/.exec(buf))){
         const frame=buf.slice(0,match.index);buf=buf.slice(match.index+match[0].length);
-        await event(frame);lastMeaningfulAt=Date.now();
+        if((await event(frame))!==false)lastMeaningfulAt=Date.now();
       }
       if(Date.now()-lastMeaningfulAt>=120000)throw new ProviderError('OpenAI 响应超时，请重试。',504);
     }
@@ -403,7 +405,7 @@ async function collectImage(response,signal){
   if(!response.body)throw new ProviderError('OpenAI 没有返回图片响应流。');
   const reader=response.body.getReader(),decoder=new TextDecoder();let buf='',total=0,dataUrl=null,terminal=false,lastMeaningfulAt=Date.now();
   const event=frame=>{
-    const d=dataOf(frame);if(!d)return;
+    const d=dataOf(frame);if(!d)return false;
     if(d.type==='error'||d.type==='response.failed')throw parseErrorEvent(d.type==='error'?d:d.response?.error||d);
     if(d.type==='response.output_item.done'||d.type==='response.image_generation_call.completed'){
       const item=d.item;if(item?.type==='image_generation_call'){
@@ -424,7 +426,7 @@ async function collectImage(response,signal){
       if(packet.done){buf+=decoder.decode();if(buf.trim())event(buf);break;}
       total+=packet.value.length;if(total>MAX_RESPONSE_BYTES)throw new ProviderError('OpenAI 图片响应超出大小限制。');
       buf+=decoder.decode(packet.value,{stream:true});
-      let match;while((match=/\r?\n\r?\n/.exec(buf))){event(buf.slice(0,match.index));buf=buf.slice(match.index+match[0].length);lastMeaningfulAt=Date.now();}
+      let match;while((match=/\r?\n\r?\n/.exec(buf))){if(event(buf.slice(0,match.index))!==false)lastMeaningfulAt=Date.now();buf=buf.slice(match.index+match[0].length);}
       if(Date.now()-lastMeaningfulAt>=120000)throw new ProviderError('OpenAI 图片生成超时，请稍后重试。',504);
     }
   }finally{await reader.cancel().catch(()=>{});}

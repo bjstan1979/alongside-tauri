@@ -261,8 +261,15 @@ export async function zipDocument(bytes,name,{onProgress}={}){
       for(const b of c.blocks)chars+=b.text.length;
       if(chars>MAX_CHARS)throw new Error('压缩包文字总量超过阅读容量（约 300 万字符），请拆分后上传。');
       c.epubPath=path;
-      if(chapters.length>=MAX_CHAPTERS)chapters[chapters.length-1].blocks.push(...c.blocks);
-      else chapters.push(c);
+      if(chapters.length>=MAX_CHAPTERS){
+        const last=chapters[chapters.length-1];
+        const offset=last.blocks.length;
+        last.blocks.push(...c.blocks);
+        if(c.images?.length){
+          last.images=last.images||[];
+          for(const x of c.images)last.images.push({...x,block:x.block+offset});
+        }
+      }else chapters.push(c);
     }
   }
   if(!chapters.some(c=>c.blocks.length))throw new Error('压缩包里没有可阅读的文字。');

@@ -38,7 +38,7 @@ function bnBlockToProto(b, includeData = true) {
   else if (b.type === "table")
     out.data = {
       rows: (b.content && b.content.rows ? b.content.rows : []).map((r) =>
-        r.cells.map((c) => (Array.isArray(c.content) ? c.content.map((x) => x.text || "").join("") : ""))
+        r.cells.map((c) => { const parts = Array.isArray(c) ? c : c?.content; return Array.isArray(parts) ? parts.map((x) => x.text || "").join("") : ""; })
       ),
     };
   else if (b.type === "quote") out.data = { text: plain(b.content) };
@@ -83,6 +83,7 @@ function protoBlockToBN(p, keepId) {
     };
   }
   else if (p.type === "divider") out = { type: "divider" };
+  else if (p.type === "todo") out = { type: "checkListItem", props: { checked: !!data.checked }, content: data.text || "" };
   else if (p.type === "paragraph" || !p.type) out = { type: "paragraph", content: data.text || "" };
   else if (hasBlock(p.type)) throw new Error("protoBlockToBN: 未实现反投影的块类型：" + p.type);
   else out = { type: "paragraph", content: data.text || data.source || "" };

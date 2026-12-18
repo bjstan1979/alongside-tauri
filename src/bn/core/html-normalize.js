@@ -100,17 +100,24 @@ export async function htmlToBlocks(editor, html){
     const text = holder.textContent.trim();
     if(text) segs.push({ type: "paragraph", content: text });
   };
-  for(const node of [...tpl.content.childNodes]){
-    if(node.nodeType === 1 && node.tagName === "PRE" && (node.classList.contains("alongside-mermaid") || node.classList.contains("alongside-mindmap"))){
-      await flush();
-      const src = node.textContent.trim();
-      if(node.classList.contains("alongside-mermaid")){
-        const block = { type: "diagram", props: { engine: "mermaid" }, content: src };
-        block.props.layout = node.getAttribute("data-layout") === "radial" ? "radial" : "tree";
-        segs.push(block);
-      } else segs.push({ type: "mindmap", content: src });
-    } else buf.push(node.cloneNode(true));
-  }
+  const isCustomPre = n => n.nodeType === 1 && n.tagName === "PRE" && (n.classList.contains("alongside-mermaid") || n.classList.contains("alongside-mindmap"));
+  const walk = async nodes => {
+    for(const node of nodes){
+      if(isCustomPre(node)){
+        await flush();
+        const src = node.textContent.trim();
+        if(node.classList.contains("alongside-mermaid")){
+          const block = { type: "diagram", props: { engine: "mermaid" }, content: src };
+          block.props.layout = node.getAttribute("data-layout") === "radial" ? "radial" : "tree";
+          segs.push(block);
+        } else segs.push({ type: "mindmap", content: src });
+      } else if(node.nodeType === 1 && node.querySelector && node.querySelector("pre.alongside-mermaid, pre.alongside-mindmap")){
+        await flush();
+        await walk([...node.childNodes]);
+      } else buf.push(node.cloneNode(true));
+    }
+  };
+  await walk([...tpl.content.childNodes]);
   await flush();
   return segs.length ? segs : [{ type: "paragraph" }];
 }

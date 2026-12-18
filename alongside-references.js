@@ -91,7 +91,7 @@ function installReferences({db,route,readBody,json,semanticReferences=null,root=
             indexReference(row.id,row.user,doc);indexed.push(row.id);
           }
           db.exec('COMMIT');
-        }catch(e){ db.exec('ROLLBACK');throw e; }
+        }catch(e){ try{db.exec('ROLLBACK');}catch{}throw e; }
         db.prepare("INSERT OR REPLACE INTO state(key,value) VALUES('reference_search_v1','1')").run();
         console.log('[references] 资料索引回填完成：'+indexed.length+' 份，'+(Date.now()-started)+'ms');
       }
@@ -145,7 +145,7 @@ function installReferences({db,route,readBody,json,semanticReferences=null,root=
           indexReference(row.id,row.user,doc);fixed++;
         }
         db.exec('COMMIT');
-      }catch(e){db.exec('ROLLBACK');throw e;}
+      }catch(e){try{db.exec('ROLLBACK');}catch{}throw e;}
       if(fixed)console.log('[references] 资料索引补录完成：'+fixed+' 份');
     }catch(e){console.warn('[references] 资料索引对账失败（搜索仍可回落扫描）：'+(e.message||e));}
   }
@@ -214,7 +214,7 @@ function installReferences({db,route,readBody,json,semanticReferences=null,root=
       db.prepare('INSERT INTO reference_assets(id,user,name,kind,mime,size,original,document,source_url,original_path) VALUES(?,?,?,?,?,?,?,?,?,?)').run(id,USER,b.name,b.kind,mime,bytes.length,external?Buffer.alloc(0):bytes,document,sourceUrl,external?id:null);
       indexReference(id,USER,parsedDocument);
       db.prepare('INSERT INTO note_references(user,note_uid,bookshelf_uid,reference_id) VALUES(?,?,?,?)').run(USER,b.note_uid,shelf,id);db.exec('COMMIT');
-    }catch(e){db.exec('ROLLBACK');if(external)removeOriginal(root,id);throw e;}
+    }catch(e){try{db.exec('ROLLBACK');}catch{}if(external)removeOriginal(root,id);throw e;}
     return {reference:metadata(getAsset(USER,id))};
   });
   register('POST','/share',async({USER,req})=>{
@@ -222,7 +222,7 @@ function installReferences({db,route,readBody,json,semanticReferences=null,root=
     if(!Array.isArray(b.ids)||b.ids.length>40)fail('资料清单无效。');
     for(const id of b.ids)if(!getLink(USER,b.note_uid,id))fail('资料已移除，请重新选择。',404);
     const shelf=scope(USER,b.note_uid),update=db.prepare('UPDATE note_references SET shared=1 WHERE user=? AND bookshelf_uid=? AND reference_id=?');
-    db.exec('BEGIN');try{for(const id of b.ids)update.run(USER,shelf,id);db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}
+    db.exec('BEGIN');try{for(const id of b.ids)update.run(USER,shelf,id);db.exec('COMMIT');}catch(e){try{db.exec('ROLLBACK');}catch{}throw e;}
     return {ok:true};
   });
   register('DELETE','',async({USER,req})=>{

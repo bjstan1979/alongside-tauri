@@ -10,7 +10,7 @@ import { workspaceDocument } from './workspace.js';
 let revisionChain = Promise.resolve();
 
 /* 块级差异也随调用冻结（与 md 同时刻取，切笔记不串账） */
-function writeRevision({ origin, summary, tool_name, turn_id, request_id, noteUid, pageId, contentMd, contentDocument, source_message_id, session:revisionSession }){
+function writeRevision({ origin, summary, tool_name, turn_id, request_id, noteUid, pageId, contentMd, contentDocument, blocksSig, source_message_id, session:revisionSession }){
   if(location.protocol === "file:") return;   // file:// 降级：账本不可达
   const uid = noteUid || state.noteUid;
   const session = revisionSession || state.session;
@@ -28,8 +28,8 @@ function writeRevision({ origin, summary, tool_name, turn_id, request_id, noteUi
     return Promise.resolve(null);
   }
   /* 块签名同刻冻结；system=全量替换（代际切换）无块级意义记 null */
-  let sig = null;
-  try{ sig = blocksSignature(); }catch(e){}
+  let sig = blocksSig !== undefined ? blocksSig : null;
+  if(blocksSig === undefined) try{ sig = blocksSignature(); }catch(e){}
   const blocks = origin === "system" ? null : diffBlocks(state.lastBlocks, sig);
   const run = async () => {
     try{
@@ -130,7 +130,7 @@ function flushPendingUserRevision(){
   clearTimeout(userEditTimer); userEditTimer = null;
   const ctx = userEditCtx; userEditCtx = null;
   if(!ctx || !ctx.note_uid) return Promise.resolve(null);
-  return writeRevision({ origin: "user", summary: "手动编辑", noteUid: ctx.note_uid,pageId:ctx.page_id, contentMd: ctx.content_md, contentDocument:ctx.document, session:ctx.session });
+  return writeRevision({ origin: "user", summary: "手动编辑", noteUid: ctx.note_uid,pageId:ctx.page_id, contentMd: ctx.content_md, contentDocument:ctx.document, blocksSig: ctx.blocksSig, session:ctx.session });
 }
 
 function onPossibleUserEdit(snapshot){
@@ -140,7 +140,9 @@ function onPossibleUserEdit(snapshot){
   const content_md = current ? current.md : editorAdapter.getPM().docToMarkdown(editorAdapter.getView());
   if(userEditCtx && (userEditCtx.note_uid !== state.noteUid || userEditCtx.page_id !== state.pageId || userEditCtx.session !== state.session))
     flushPendingUserRevision();
-  userEditCtx = { note_uid: state.noteUid,page_id:state.pageId, session: state.session, content_md, document:current ? current.document : workspaceDocument() };
+  let sig = null;
+  try{ sig = blocksSignature(); }catch(e){}
+  userEditCtx = { note_uid: state.noteUid,page_id:state.pageId, session: state.session, content_md, document:current ? current.document : workspaceDocument(), blocksSig: sig };
   clearTimeout(userEditTimer);
   userEditTimer = setTimeout(flushPendingUserRevision, 800);
 }

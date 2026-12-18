@@ -465,16 +465,28 @@ function validateDocument(value){
 /* BlockNote 0.58+ 的 blocksToMarkdownLossy 会把 [[标题]] 转义成 \[\[标题\]\]；
    仅在非围栏代码块、非行内代码片段中还原成对转义，保留手写转义与代码原样。 */
 const unescapeWikiLinks = md => {
-  let fenced = null;
-  return String(md || "").split("\n").map(line => {
-    const f = /^ {0,3}(`{3,}|~{3,})/.exec(line);
-    if (f) { if (!fenced) fenced = f[1]; else if (f[1][0] === fenced[0] && f[1].length >= fenced.length) fenced = null; return line; }
-    if (fenced) return line;
-    return line.replace(/(`+)([\s\S]*?)\1|(?<!\\)\\\[\\\[([^\]\n]+?)\\\]\\\]/g, (m, tick, _code, inner) => {
+  const src = String(md || "");
+  const parts = [];
+  let buf = [], fenced = null;
+  const flush = isCode => {
+    if (!buf.length) return;
+    const text = buf.join("\n");
+    buf = [];
+    parts.push(isCode ? text : text.replace(/(?<!\\)(`+)([\s\S]*?)(?<!\\)\1|(?<!\\)\\\[\\\[([^\]\n]+?)\\\]\\\]/g, (m, tick, _code, inner) => {
       if (tick) return m;
       return "[[" + inner.replace(/\\\|/g, "|") + "]]";
-    });
-  }).join("\n");
+    }));
+  };
+  for (const line of src.split("\n")) {
+    const f = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+    if (f) {
+      if (!fenced) { flush(false); fenced = f[1]; buf.push(line); }
+      else if (f[1][0] === fenced[0] && f[1].length >= fenced.length) { buf.push(line); flush(true); fenced = null; }
+      else buf.push(line);
+    } else buf.push(line);
+  }
+  flush(!!fenced);
+  return parts.join("\n");
 };
 
 const api = {

@@ -10965,8 +10965,15 @@
         for (const b of c.blocks) chars += b.text.length;
         if (chars > MAX_CHARS) throw new Error("\u538B\u7F29\u5305\u6587\u5B57\u603B\u91CF\u8D85\u8FC7\u9605\u8BFB\u5BB9\u91CF\uFF08\u7EA6 300 \u4E07\u5B57\u7B26\uFF09\uFF0C\u8BF7\u62C6\u5206\u540E\u4E0A\u4F20\u3002");
         c.epubPath = path;
-        if (chapters.length >= MAX_CHAPTERS) chapters[chapters.length - 1].blocks.push(...c.blocks);
-        else chapters.push(c);
+        if (chapters.length >= MAX_CHAPTERS) {
+          const last = chapters[chapters.length - 1];
+          const offset = last.blocks.length;
+          last.blocks.push(...c.blocks);
+          if (c.images?.length) {
+            last.images = last.images || [];
+            for (const x of c.images) last.images.push({ ...x, block: x.block + offset });
+          }
+        } else chapters.push(c);
       }
     }
     if (!chapters.some((c) => c.blocks.length)) throw new Error("\u538B\u7F29\u5305\u91CC\u6CA1\u6709\u53EF\u9605\u8BFB\u7684\u6587\u5B57\u3002");
@@ -11411,7 +11418,7 @@
     if (doc.getElementsByTagName("parsererror").length) throw new Error("EPUB XML \u65E0\u6CD5\u89E3\u6790\u3002");
     return doc;
   }
-  async function collectMarkdownImages(text2) {
+  async function collectMarkdownImages(text2, { keepTokens = false } = {}) {
     let fetcher = null;
     if (typeof window !== "undefined" && typeof window.__alongsideFetchImage === "function") fetcher = window.__alongsideFetchImage;
     else if (typeof window !== "undefined" && typeof window.fetch === "function") fetcher = (src) => window.fetch(src, { mode: "cors" }).then((r) => r.ok ? r.arrayBuffer().then((b) => {
@@ -11439,7 +11446,10 @@
       let zipPath = null;
       if (total < MD_IMAGE_LIMITS.total) {
         if (/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/i.test(p.src)) {
-          if (p.src.length <= MD_IMAGE_LIMITS.perImage && total + p.src.length <= MD_IMAGE_LIMITS.total) zipPath = p.src;
+          if (p.src.length <= MD_IMAGE_LIMITS.perImage && total + p.src.length <= MD_IMAGE_LIMITS.total) {
+            zipPath = p.src;
+            total += p.src.length;
+          }
         } else if (/^https?:\/\//i.test(p.src)) {
           try {
             const d = await fetcher(p.src);
@@ -11452,14 +11462,17 @@
         }
       }
       n++;
-      const token2 = "\0MDIMG" + n + "\0";
+      let tokPrefix = "ALONGSIDE_MDIMG_";
+      while (text2.includes(tokPrefix)) tokPrefix += "X";
+      const token2 = keepTokens ? tokPrefix + n + "_TOKEN" : "\0MDIMG" + n + "\0";
       refs.push({ token: token2, alt: p.alt, zipPath, placeholder: zipPath ? "\u3014\u56FE\u7247\uFF1A" + p.alt + "\uFF1B\u6587\u5B57\u7248\u5360\u4F4D\uFF0C\u7528 image_index \u770B\u539F\u56FE\u3015" : null });
     }
     let i = 0;
-    const collected = text2.replace(re, (whole) => {
+    const rawCollected = text2.replace(re, (whole) => {
       const r = refs[i++];
       return r && r.placeholder ? r.token : whole;
-    }).replace(/\u0000MDIMG\d+\u0000/g, (m2) => {
+    });
+    const collected = keepTokens ? rawCollected : rawCollected.replace(/\u0000MDIMG\d+\u0000/g, (m2) => {
       const r = refs.find((x) => x.token === m2);
       return r && r.placeholder ? r.placeholder : m2;
     });
@@ -11636,23 +11649,20 @@
     if (/\.(md|markdown)$/i.test(name50)) {
       kind = "md";
       if (file.size > 4 * 1024 * 1024) throw new Error("Markdown \u6587\u4EF6\u6700\u591A 4 MB\u3002");
-      const { refs, collected } = await collectMarkdownImages(decoder.decode(bytes));
+      const { refs, collected } = await collectMarkdownImages(decoder.decode(bytes), { keepTokens: true });
       document2 = markdownDocument(collected, name50);
       const placedRefs = refs.filter((r) => r.placeholder);
       if (placedRefs.length) {
-        let cur = 0;
         for (const c of document2.chapters) {
           let n = 0;
           c.images = [];
           for (let bi = 0; bi < c.blocks.length; bi++) {
             const b = c.blocks[bi];
-            let at = b.text.indexOf("\u3014\u56FE\u7247\uFF1A");
-            while (at >= 0 && cur < placedRefs.length) {
-              const hit = placedRefs[cur++];
-              const end = b.text.indexOf("\u3015", at);
-              b.text = b.text.slice(0, at) + hit.placeholder + b.text.slice(end + 1);
+            for (const hit of placedRefs) {
+              const at = b.text.indexOf(hit.token);
+              if (at < 0) continue;
+              b.text = b.text.slice(0, at) + hit.placeholder + b.text.slice(at + hit.token.length);
               if (hit.zipPath) c.images.push({ index: n++, alt: hit.alt, block: bi, zipPath: hit.zipPath, placeholder: hit.placeholder });
-              at = b.text.indexOf("\u3014\u56FE\u7247\uFF1A", at + hit.placeholder.length);
             }
           }
         }
@@ -27591,7 +27601,7 @@ ${d.content || ""}` };
         add(t("\u8BF4\u4E0D\u6E05\u8FD9\u91CC"), () => window.__alongsideSelectionMenu.run(info.ticket, "unclear"));
       }
       const snapshot2 = menuSnapshot?.snapshot || null;
-      const originEl = document.activeElement;
+      const originEl = e?.target?.closest?.("input,textarea") || document.activeElement;
       const isField = !!(originEl && /^(INPUT|TEXTAREA)$/i.test(originEl.tagName) && !originEl.disabled);
       const runEdit = async (command) => {
         if (!isField && snapshot2 && !current3(snapshot2)) {
@@ -28749,7 +28759,7 @@ ${d.content || ""}` };
   });
 
   // src/host/revisions.js
-  function writeRevision({ origin, summary, tool_name, turn_id, request_id, noteUid, pageId, contentMd, contentDocument, source_message_id, session: revisionSession }) {
+  function writeRevision({ origin, summary, tool_name, turn_id, request_id, noteUid, pageId, contentMd, contentDocument, blocksSig, source_message_id, session: revisionSession }) {
     if (location.protocol === "file:") return;
     const uid = noteUid || state.noteUid;
     const session = revisionSession || state.session;
@@ -28768,8 +28778,8 @@ ${d.content || ""}` };
       dlogErr("revisions", "\u4FEE\u8BA2\u5FEB\u7167\u5931\u8D25: \u7F16\u8F91\u5668\u5C1A\u672A\u5C31\u7EEA");
       return Promise.resolve(null);
     }
-    let sig = null;
-    try {
+    let sig = blocksSig !== void 0 ? blocksSig : null;
+    if (blocksSig === void 0) try {
       sig = blocksSignature();
     } catch (e) {
     }
@@ -28873,7 +28883,7 @@ ${d.content || ""}` };
     const ctx = userEditCtx;
     userEditCtx = null;
     if (!ctx || !ctx.note_uid) return Promise.resolve(null);
-    return writeRevision({ origin: "user", summary: "\u624B\u52A8\u7F16\u8F91", noteUid: ctx.note_uid, pageId: ctx.page_id, contentMd: ctx.content_md, contentDocument: ctx.document, session: ctx.session });
+    return writeRevision({ origin: "user", summary: "\u624B\u52A8\u7F16\u8F91", noteUid: ctx.note_uid, pageId: ctx.page_id, contentMd: ctx.content_md, contentDocument: ctx.document, blocksSig: ctx.blocksSig, session: ctx.session });
   }
   function onPossibleUserEdit(snapshot2) {
     if (!state.booted || state.toolExecuting || state.systemReplacing || activeProposal) return;
@@ -28881,7 +28891,12 @@ ${d.content || ""}` };
     const content_md = current5 ? current5.md : getPM().docToMarkdown(getView());
     if (userEditCtx && (userEditCtx.note_uid !== state.noteUid || userEditCtx.page_id !== state.pageId || userEditCtx.session !== state.session))
       flushPendingUserRevision();
-    userEditCtx = { note_uid: state.noteUid, page_id: state.pageId, session: state.session, content_md, document: current5 ? current5.document : workspaceDocument() };
+    let sig = null;
+    try {
+      sig = blocksSignature();
+    } catch (e) {
+    }
+    userEditCtx = { note_uid: state.noteUid, page_id: state.pageId, session: state.session, content_md, document: current5 ? current5.document : workspaceDocument(), blocksSig: sig };
     clearTimeout(userEditTimer);
     userEditTimer = setTimeout(flushPendingUserRevision, 800);
   }

@@ -70,7 +70,7 @@ function createTaskSession({db,now=Date.now}){
          授权限制，也不占下面的定时唤醒额度。需要授权的是"陪伴者在本篇自主定时醒来"。 */
       if(t.callback!==true&&(r.dispatch_actor||t.wake_by||t.created_by)==='agent'&&!this.allowed(t.user,t.note_uid))bad('本篇AI唤醒授权已关闭；此安排未执行。',403);
       const count=db.prepare("SELECT count(*) n FROM task_runs WHERE user=? AND note_uid=? AND started_at>=? AND json_extract(task_config,'$.execution_mode')='wake' AND coalesce(json_extract(task_config,'$.callback'),0)=0").get(t.user,t.note_uid,now()-86400000).n;
-      if(count>=6)bad('本篇24小时内已唤醒6次，请明天再安排。');
+      if(t.callback!==true&&count>=6)bad('本篇24小时内已唤醒6次，请明天再安排。');
       wakes.set(key(t.user,t.note_uid),{id:r.id,ctrl,until:now()+WAKE_TTL});return true;
     },
     unlock(t){wakes.delete(key(t.user,t.note_uid));},

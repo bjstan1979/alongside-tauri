@@ -23,9 +23,13 @@ function installMCP({route,readBody,json,db,embed,authUser,pages}){
      run:async(USER,a)=>{
        const q=String(a?.q||'').trim();if(!q)throw bad('q 必填');if(q.length>200)throw bad('q 过长（最多 200 字符）');
        const like='%'+q.replace(/[\\%_]/g,'\\$&')+'%',limit=clamp(a?.limit,1,20,10);
+       const hasPage1Title=db.prepare('PRAGMA table_info(notes)').all().some(c=>c.name==='page1_title');
+       const titleMatch=hasPage1Title?"(n.title LIKE ? ESCAPE '\\' OR coalesce(n.page1_title,'') LIKE ? ESCAPE '\\' OR n.content_md LIKE ? ESCAPE '\\')":"(n.title LIKE ? ESCAPE '\\' OR n.content_md LIKE ? ESCAPE '\\')";
+       const titleMatchSimple=hasPage1Title?"(title LIKE ? ESCAPE '\\' OR coalesce(page1_title,'') LIKE ? ESCAPE '\\' OR content_md LIKE ? ESCAPE '\\')":"(title LIKE ? ESCAPE '\\' OR content_md LIKE ? ESCAPE '\\')";
+       const params=hasPage1Title?[USER,like,like,like,limit]:[USER,like,like,limit];
        const notes=db.prepare(pgs
-         ? "SELECT n.note_uid,n.title,n.words+coalesce((SELECT sum(p.words) FROM note_pages p WHERE p.user=n.user AND p.note_uid=n.note_uid),0) AS words,substr(n.content_md,1,300) AS snippet,n.updated_at FROM notes n WHERE n.user=? AND (n.title LIKE ? ESCAPE '\\' OR n.content_md LIKE ? ESCAPE '\\') ORDER BY n.updated_at DESC LIMIT ?"
-         : "SELECT note_uid,title,words,substr(content_md,1,300) AS snippet,updated_at FROM notes WHERE user=? AND (title LIKE ? ESCAPE '\\' OR content_md LIKE ? ESCAPE '\\') ORDER BY updated_at DESC LIMIT ?").all(USER,like,like,limit);
+         ? `SELECT n.note_uid,n.title,n.words+coalesce((SELECT sum(p.words) FROM note_pages p WHERE p.user=n.user AND p.note_uid=n.note_uid),0) AS words,substr(n.content_md,1,300) AS snippet,n.updated_at FROM notes n WHERE n.user=? AND ${titleMatch} ORDER BY n.updated_at DESC LIMIT ?`
+         : `SELECT note_uid,title,words,substr(content_md,1,300) AS snippet,updated_at FROM notes WHERE user=? AND ${titleMatchSimple} ORDER BY updated_at DESC LIMIT ?`).all(...params);
        /* 第 2..N 页不在 notes 表里：不联查就会「搜不到、读不全」（1.5.1 真实缺陷）。 */
        const pageHits=[];
        if(pgs){
@@ -42,7 +46,7 @@ function installMCP({route,readBody,json,db,embed,authUser,pages}){
      run:(USER,a)=>{
        const n=db.prepare('SELECT * FROM notes WHERE user=? AND note_uid=?').get(USER,String(a?.note_uid||''));
        if(!n)throw bad('笔记不存在',404);
-       let md=String(n.content_md||''),index=[{page_id:'page-1',position:1,title:n.title,words:n.words}];
+       let md=String(n.content_md||''),index=[{page_id:'page-1',position:1,title:n.page1_title??n.title,words:n.words}];
        if(pgs){
          index=pgs.list(n);
          if(a?.page_id){

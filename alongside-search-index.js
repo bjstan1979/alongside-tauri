@@ -62,7 +62,7 @@ function createNoteSearch({ db, log = () => {}, workerPath = path.join(__dirname
   })();
   const rows = () => db.prepare('SELECT count(*) n FROM note_search').get().n;
   const expected = () => (db.prepare('SELECT count(*) n FROM notes').get().n) + (tables.has('note_pages') ? db.prepare('SELECT count(*) n FROM note_pages').get().n : 0);
-  const setMarker = () => db.prepare("INSERT OR REPLACE INTO state(key,value) VALUES('note_search_v1','1')").run();
+  const setMarker = () => db.prepare("INSERT OR REPLACE INTO state(key,value) VALUES('note_search_v2','1')").run();
   const syncBackfill = () => {
     const started = Date.now();
     db.exec('DELETE FROM note_search;');
@@ -72,7 +72,7 @@ function createNoteSearch({ db, log = () => {}, workerPath = path.join(__dirname
     log('[search] 笔记索引回填完成：' + rows() + ' 行，' + (Date.now() - started) + 'ms');
   };
   try {
-    const marker = db.prepare("SELECT value FROM state WHERE key='note_search_v1'").get();
+    const marker = db.prepare("SELECT value FROM state WHERE key='note_search_v2'").get();
     if (!marker || rows() !== expected()) {
       if (!dbPath) {
         syncBackfill();

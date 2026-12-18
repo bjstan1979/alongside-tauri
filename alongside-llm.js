@@ -281,7 +281,7 @@ async function openaiGenerate(config, body, { signal, onChunk } = {}, fetchImpl 
     if (Array.isArray(delta.tool_calls)) {
       out.tool_calls = [];
       for (const part of delta.tool_calls) {
-        const index = Number.isInteger(part?.index) ? part.index : calls.length;
+        const index = Number.isInteger(part?.index) && part.index >= 0 && part.index < 1000 ? part.index : calls.length;
         const call = calls[index] || (calls[index] = { id: '', type: 'function', function: { name: '', arguments: '' } });
         if (part?.id) call.id = part.id;
         if (part?.function?.name && !call.function.name) call.function.name = part.function.name;

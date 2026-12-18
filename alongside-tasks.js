@@ -130,7 +130,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
       try{db.exec('BEGIN');const rid=enqueue(t,t.next_due,t.next_due,late?(s.missed==='skip'?'missed':s.missed==='ask'?'awaiting_confirmation':'queued'):'queued');
         if(late)db.prepare('UPDATE task_runs SET error=?,finished_at=? WHERE id=?').run(s.missed==='skip'?'已跳过离线期间的周期':s.missed==='ask'?'错过执行时间，等待确认':'离线期间只补执行一次',s.missed==='skip'?at:null,rid);
         db.prepare('UPDATE planned_tasks SET next_due=? WHERE id=?').run(nextOccurrence(s,at),t.id);db.exec('COMMIT');
-      }catch(e){db.exec('ROLLBACK');db.prepare('UPDATE planned_tasks SET paused=1,pause_reason=?,version=version+1 WHERE id=?').run(e.status?e.message:'调度失败，已暂停；请检查服务后恢复。',t.id);}
+      }catch(e){try{db.exec('ROLLBACK');}catch{}db.prepare('UPDATE planned_tasks SET paused=1,pause_reason=?,version=version+1 WHERE id=?').run(e.status?e.message:'调度失败，已暂停；请检查服务后恢复。',t.id);}
     }
   }
   /* 原件已外置到 <data>/references/<id>；数据库 original 仅兼容未迁移旧行。 */
@@ -283,7 +283,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
               companion.complete(t,r,report,cp.wakeLog||[]);
             }else companion.notify(t,r,report,ref);
             db.prepare("UPDATE task_runs SET status='completed',report=?,reference_id=?,finished_at=?,elapsed_ms=?,snapshot=NULL,checkpoint=NULL,phase='' WHERE id=?").run(report,ref,now(),elapsed(),r.id);db.exec('COMMIT');
-          }catch(e){db.exec('ROLLBACK');throw e;}return;
+          }catch(e){try{db.exec('ROLLBACK');}catch{}throw e;}return;
         }
         for(;cp.cursor<cp.pending.length;cp.cursor++){
           const tc=cp.pending[cp.cursor];
@@ -442,7 +442,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
   reg('POST','',async({USER,req})=>{
     const b=await readTaskBody(req,32768),t=validate(USER,b);
     if(db.prepare('SELECT count(*) n FROM planned_tasks WHERE user=? AND note_uid=?').get(USER,t.note_uid).n>=100)bad('这篇笔记最多100个任务。',413);
-    db.exec('BEGIN');try{db.prepare('INSERT INTO planned_tasks('+Object.keys(t).join(',')+') VALUES('+Object.keys(t).map(()=>'?').join(',')+')').run(...Object.values(t));for(const rid of parse(t.reference_ids))db.prepare('UPDATE reference_assets SET retained=1 WHERE user=? AND id=?').run(USER,rid);const rid=b.due_at===null||parse(t.schedule).kind!=='once'?null:enqueue(t,b.due_at);db.exec('COMMIT');/* 回报策略回给调用方：模型据此才能对用户说清"完成后会不会有人回话" */return {id:t.id,run_id:rid,execution_mode:t.execution_mode,notify:+!!t.notify};}catch(e){db.exec('ROLLBACK');throw e;}
+    db.exec('BEGIN');try{db.prepare('INSERT INTO planned_tasks('+Object.keys(t).join(',')+') VALUES('+Object.keys(t).map(()=>'?').join(',')+')').run(...Object.values(t));for(const rid of parse(t.reference_ids))db.prepare('UPDATE reference_assets SET retained=1 WHERE user=? AND id=?').run(USER,rid);const rid=b.due_at===null||parse(t.schedule).kind!=='once'?null:enqueue(t,b.due_at);db.exec('COMMIT');/* 回报策略回给调用方：模型据此才能对用户说清"完成后会不会有人回话" */return {id:t.id,run_id:rid,execution_mode:t.execution_mode,notify:+!!t.notify};}catch(e){try{db.exec('ROLLBACK');}catch{}throw e;}
   });
   reg('POST','/edit',async({USER,req})=>{
     const b=await readTaskBody(req,32768),old=task(USER,b.id);if(old.version!==b.expected_version)bad('任务已在其他页面变化，请重新打开编辑。',409);
@@ -453,7 +453,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
       db.prepare("UPDATE task_runs SET status='cancelled',error='任务修改，原安排已取消',finished_at=? WHERE task_id=? AND status IN ('queued','scheduled') AND started_at IS NULL AND checkpoint IS NULL").run(now(),t.id);
       for(const rid of parse(t.reference_ids))db.prepare('UPDATE reference_assets SET retained=1 WHERE user=? AND id=?').run(USER,rid);
       const rid=b.due_at===null||parse(t.schedule).kind!=='once'||t.paused||busy(t.id)?null:enqueue(t,b.due_at);db.exec('COMMIT');return {id:t.id,run_id:rid,execution_mode:t.execution_mode,notify:+!!t.notify};
-    }catch(e){db.exec('ROLLBACK');throw e;}
+    }catch(e){try{db.exec('ROLLBACK');}catch{}throw e;}
   });
   reg('POST','/run',async({USER,req})=>{const b=await readTaskBody(req,4096),t=task(USER,b.id);if(t.paused)bad('任务已暂停，请先恢复任务。',409);if(!connected(USER))bad('模型连接不可用，请到设置检查模型配置后重试。');return {run_id:enqueue({...t,wake_by:b.created_by==='agent'?'agent':'user'},b.due_at)};});
   reg('POST','/cancel',async({USER,req})=>{const b=await readTaskBody(req,4096),r=run(USER,b.id);if(r.status!=='completed'){db.prepare("UPDATE task_runs SET status='cancelled',snapshot=NULL,checkpoint=NULL,phase='',error='用户已停止，不会自动恢复',finished_at=? WHERE id=?").run(now(),r.id);if(parse(task(USER,r.task_id).schedule).kind!=='once')db.prepare('UPDATE planned_tasks SET paused=1,version=version+1 WHERE id=?').run(r.task_id);if(active?.id===r.id)active.ctrl.abort(new Error('用户已停止'));}return {ok:true};});

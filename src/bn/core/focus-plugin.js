@@ -20,9 +20,9 @@ export const focusPlugin = new Plugin({
       if(!v || !v.on || !v.curId) return null;
       const decos = [];
       const doc = state.doc;
-      doc.forEach(group => {
+      doc.forEach((group, groupOffset) => {
         if(group.type.name !== "blockGroup") return;
-        let pos = 1;
+        let pos = groupOffset + 1;
         group.forEach(bc => {
           if(bc.type.name === "blockContainer"){
             const id = bc.attrs && bc.attrs.id;

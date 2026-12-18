@@ -16,6 +16,7 @@ function installVoice({ route, readBody, json }){
   route('POST', '/api/voice/tts', async ({ req, res }) => {
     try {
       const body = JSON.parse(await readBody(req, 64 * 1024) || '{}');
+      if (!body || typeof body !== 'object' || Array.isArray(body)) throw new VoiceError(400, '请求体必须是 JSON 对象');
       const text = String(body.text || '').trim();
       if(!text) throw new VoiceError(400, 'text 不能为空');
       if(text.length > TTS_MAX_CHARS) throw new VoiceError(413, '单次播报最长 ' + TTS_MAX_CHARS + ' 字');

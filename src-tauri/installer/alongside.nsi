@@ -35,9 +35,9 @@ UninstallIcon "${ICON_FILE}"
 !insertmacro MUI_LANGUAGE "English"
 
 Section "Install"
-  nsExec::ExecToStack 'cmd /c tasklist /FI "IMAGENAME eq ${APP_EXE}" /NH | find /I "${APP_EXE}" >nul'
+  nsExec::Exec 'cmd /c tasklist /FI "IMAGENAME eq ${APP_EXE}" /NH | find /I "${APP_EXE}" >nul'
   Pop $0
-  IntCmp $0 0 0 +2 +2
+  IntCmp $0 0 0 +3 +3
     MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "检测到「${APP_DISPLAY}」正在运行，请先退出托盘图标后再继续安装。" IDOK +2
     Abort
   SetOutPath "$INSTDIR"

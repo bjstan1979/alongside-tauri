@@ -74,6 +74,7 @@ function installProtection({db,route,readBody,json,root,workerFile,now=Date.now,
   route('POST','/api/backups/run',ctx=>{if(admin(ctx))json(ctx.res,202,{started:run(true),running:true});});
   route('POST','/api/backups/config',async ctx=>{
     if(!admin(ctx))return;const b=JSON.parse(await readBody(ctx.req,2048));
+    if(!b||typeof b!=='object'||Array.isArray(b))return json(ctx.res,400,{error:'请求体必须是 JSON 对象'});
     if(typeof b.enabled!=='boolean')return json(ctx.res,400,{error:'enabled 必须是布尔值'});
     const clean=v=>{if(v===undefined)return undefined;const s=String(v).trim().slice(0,240);return /[\x00-\x1f\x7f]/.test(s)?undefined:s;};
     const next={enabled:b.enabled};
@@ -93,6 +94,7 @@ function installProtection({db,route,readBody,json,root,workerFile,now=Date.now,
   });
   route('POST','/api/guide',async({USER,req,res})=>{
     const b=JSON.parse(await readBody(req,4096));
+    if(!b||typeof b!=='object'||Array.isArray(b))return json(res,400,{error:'请求体必须是 JSON 对象'});
     const old=db.prepare('SELECT * FROM user_guides WHERE user=?').get(USER)||{welcomed:0,practice_uid:null,step:0};
     const uid=b.practice_uid===undefined?old.practice_uid:b.practice_uid;
     const step=b.step===undefined?old.step:b.step;

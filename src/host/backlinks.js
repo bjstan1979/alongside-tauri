@@ -249,7 +249,7 @@ export function bindBacklinks(){
       add(t('说不清这里'),()=>window.__alongsideSelectionMenu.run(info.ticket,'unclear'));
     }
     const snapshot=menuSnapshot?.snapshot||null;
-    const originEl=document.activeElement;
+    const originEl=e?.target?.closest?.('input,textarea')||document.activeElement;
     const isField=!!(originEl&&/^(INPUT|TEXTAREA)$/i.test(originEl.tagName)&&!originEl.disabled);
     const runEdit=async(command)=>{
       if(!isField&&snapshot&&!current(snapshot)){showToast(t('正文已变化，请重新右键操作。'));return;}

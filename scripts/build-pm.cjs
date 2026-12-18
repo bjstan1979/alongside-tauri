@@ -44,6 +44,7 @@ esbuild.build({
   assetNames: 'bn-assets/[name]-[hash]',
   alias: {
     '@blocknote/react/style.css': path.join(ROOT, 'src', 'bn', 'empty.css'),
+    'docx': path.join(ROOT, 'node_modules', '@blocknote', 'xl-docx-exporter', 'node_modules', 'docx'),
   },
   logLevel: 'info',
 }).catch(() => process.exit(1));

@@ -70,7 +70,7 @@ const blocksFrom=(type,text)=>{
    images 索引（与 EPUB/ZIP 同一 images 契约），正文落图片占位块。
    预算：24 张/张 2MB/总 24MB——与 mammoth docx 默认转换行为对齐，超限降级为占位文字不中断导入。 */
 const MD_IMAGE_LIMITS={count:24,perImage:2*1024*1024,total:24*1024*1024};
-export async function collectMarkdownImages(text){
+export async function collectMarkdownImages(text,{keepTokens=false}={}){
   /* OCR#27：Electron 走 preload 注入的 ipc fetcher（主进程 net.fetch，无 CORS）；
      纯浏览器退到裸 fetch——CORS 放行的源能抓到，其余降级占位（与旧行为一致）。 */
   let fetcher=null;
@@ -92,24 +92,25 @@ export async function collectMarkdownImages(text){
     let zipPath=null;
     if(total<MD_IMAGE_LIMITS.total){   /* 预算耗尽后不再发起抓取（OCR#26） */
       if(/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/i.test(p.src)){
-        if(p.src.length<=MD_IMAGE_LIMITS.perImage&&total+p.src.length<=MD_IMAGE_LIMITS.total)zipPath=p.src;
+        if(p.src.length<=MD_IMAGE_LIMITS.perImage&&total+p.src.length<=MD_IMAGE_LIMITS.total){zipPath=p.src;total+=p.src.length;}
       }else if(/^https?:\/\//i.test(p.src)){
         try{const d=await fetcher(p.src);if(d&&d.length<=MD_IMAGE_LIMITS.perImage&&total+d.length<=MD_IMAGE_LIMITS.total){zipPath=d;total+=d.length;}}catch{}
       }
     }
     n++;
-    const token='\u0000MDIMG'+n+'\u0000';   // 先用不可碰撞 token 占住原文位置，序列化后换占位文字
+    let tokPrefix='ALONGSIDE_MDIMG_';while(text.includes(tokPrefix))tokPrefix+='X';
+    const token=keepTokens?(tokPrefix+n+'_TOKEN'):('\u0000MDIMG'+n+'\u0000');   // 先用不可碰撞 token 占住原文位置，序列化后换占位文字
     /* OCR#27 收尾：抓取失败/超预算的 https 图**保持原文语法**（阅读器 inlineMD 行内路径
        兜底渲染为 <img>），不再吞成"未能抓取"占位文字——那是把唯一信息抹掉。 */
     refs.push({token,alt:p.alt,zipPath,placeholder:zipPath?('〔图片：'+p.alt+'；文字版占位，用 image_index 看原图〕'):null});
   }
   /* 按出现序 token 化（只换前 refs.length 个图；第 25 张起保持原文，阅读器兜底渲染） */
   let i=0;
-  const collected=text.replace(re,(whole)=>{
+  const rawCollected=text.replace(re,(whole)=>{
     const r=refs[i++];
     return r&&r.placeholder?r.token:whole;   // 无占位（未收录）：原文原样保留
-  })
-    .replace(/\u0000MDIMG\d+\u0000/g,m=>{const r=refs.find(x=>x.token===m);return r&&r.placeholder?r.placeholder:m;});
+  });
+  const collected=keepTokens?rawCollected:rawCollected.replace(/\u0000MDIMG\d+\u0000/g,m=>{const r=refs.find(x=>x.token===m);return r&&r.placeholder?r.placeholder:m;});
   return {refs,collected};
 }
 export function markdownDocument(text,name){
@@ -224,24 +225,21 @@ export async function parseReference(file,options={}){
     kind='md';if(file.size>4*1024*1024)throw new Error('Markdown 文件最多 4 MB。');
     /* md 图片抓取（2026-10-06）：![](https://…/data:) 抓为 data URL 入 images 索引，
        正文换图片占位块——AI 可 image_index 读图、阅读器可原位渲染。失败降级为纯占位。 */
-    const {refs,collected}=await collectMarkdownImages(decoder.decode(bytes));
+    const {refs,collected}=await collectMarkdownImages(decoder.decode(bytes),{keepTokens:true});
     document=markdownDocument(collected,name);
     const placedRefs=refs.filter(r=>r.placeholder);
     if(placedRefs.length){
-      /* 占位与 placedRefs 按出现序一一对应（仅实际生成占位符的图片，跳过相对路径/抓取失败项）。 */
-      let cur=0;
+      /* 使用唯一 token 精确匹配（避免正文里字面的「〔图片：」碰撞或截断复制）。 */
       for(const c of document.chapters){
         let n=0;
         c.images=[];
         for(let bi=0;bi<c.blocks.length;bi++){
           const b=c.blocks[bi];
-          let at=b.text.indexOf('〔图片：');
-          while(at>=0&&cur<placedRefs.length){
-            const hit=placedRefs[cur++];
-            const end=b.text.indexOf('〕',at);
-            b.text=b.text.slice(0,at)+hit.placeholder+b.text.slice(end+1);
+          for(const hit of placedRefs){
+            const at=b.text.indexOf(hit.token);
+            if(at<0)continue;
+            b.text=b.text.slice(0,at)+hit.placeholder+b.text.slice(at+hit.token.length);
             if(hit.zipPath)c.images.push({index:n++,alt:hit.alt,block:bi,zipPath:hit.zipPath,placeholder:hit.placeholder});
-            at=b.text.indexOf('〔图片：',at+hit.placeholder.length);
           }
         }
         /* 空数组保留：与 zip 契约一致（服务端归一化后统一带 index）——上方 c.images=[] 已保证无图章节也带空数组 */
