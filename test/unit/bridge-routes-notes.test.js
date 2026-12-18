@@ -376,3 +376,17 @@ test("DELETE /api/notes 按数字 id 删除正常生效且校验租户", async (
   assert.equal(del.status, 200);
   assert.equal(db.prepare("SELECT 1 FROM notes WHERE note_uid=?").get(n1.data.note_uid), undefined);
 });
+
+test("GET /api/companion-history 对长消息按大小写不敏感词定位摘要窗口", async () => {
+  const { call, db } = createEnv();
+  const n1 = await call("POST", "/api/notes", { body: { title: "A", content_md: "a1" } });
+  db.prepare("INSERT INTO messages(user,session,role,text) VALUES('owner',?,'assistant',?)").run(
+    n1.data.session,
+    "A".repeat(1200) + " DeepSeek reasoning details " + "B".repeat(200),
+  );
+  const res = await call("GET", "/api/companion-history", { query: "?note_uid=" + encodeURIComponent(n1.data.note_uid) + "&q=deepseek" });
+  assert.equal(res.status, 200);
+  assert.equal(res.data.messages.length, 1);
+  assert.ok(res.data.messages[0].text.toLowerCase().includes("deepseek"));
+  assert.ok(res.data.messages[0].offset > 0);
+});

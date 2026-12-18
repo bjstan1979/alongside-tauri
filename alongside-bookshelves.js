@@ -134,15 +134,13 @@ function ensureBookshelfSessions(db,log=()=>{}){
     try{
       if(hasTable(db,'context_scope_bindings'))db.prepare('INSERT OR IGNORE INTO context_scope_bindings(user,session,bookshelf_uid) VALUES(?,?,?)').run(shelf.user,canonical,shelf.bookshelf_uid);
       if(shelf.session!==canonical)db.prepare('UPDATE bookshelves SET session=?,updated_at=updated_at WHERE user=? AND bookshelf_uid=?').run(canonical,shelf.user,shelf.bookshelf_uid);
+      // Query legacy note sessions BEFORE overwriting notes.session so secondary-session messages are migrated.
+      const legacySessions=(!recorded&&hasTable(db,'messages'))
+        ? db.prepare(`SELECT DISTINCT session FROM notes
+            WHERE user=? AND bookshelf_uid=? AND session IS NOT NULL AND session<>?`).all(shelf.user,shelf.bookshelf_uid,canonical)
+        : [];
       const changed=db.prepare("UPDATE notes SET session=?,version=version+1 WHERE user=? AND bookshelf_uid=? AND (session IS NULL OR session<>?)").run(canonical,shelf.user,shelf.bookshelf_uid,canonical);
-      // Messages written while the bad convergence was live belong to the same
-      // agent thread. Preserve ids/content while restoring their shelf session.
       if(!recorded&&hasTable(db,'messages')){
-        /* Before the owner row existed, only sessions explicitly attached to
-           this shelf's notes are eligible for migration; do not rewrite every
-           message whose session merely happens to be present in the database. */
-        const legacySessions=db.prepare(`SELECT DISTINCT session FROM notes
-          WHERE user=? AND bookshelf_uid=? AND session IS NOT NULL AND session<>?`).all(shelf.user,shelf.bookshelf_uid,canonical);
         if(shelf.session&&shelf.session!==canonical)legacySessions.push({session:shelf.session});
         for(const row of legacySessions)db.prepare('UPDATE messages SET session=? WHERE user=? AND session=?').run(canonical,shelf.user,row.session);
       }
@@ -373,7 +371,7 @@ function installBookshelves({db,route,readBody,json,root=null}){
     try{
       return json(res,200,{ok:true,...deleteShelfSession(db,USER,uid,session,b.expected_version)});
     }catch(e){
-      return bad(res,e.status||500,e.status?e.message:'删除会话失败，请重试');
+      return json(res,e.status||500,{error:e.status?e.message:'删除会话失败，请重试',...(e.bookshelf?{bookshelf:e.bookshelf}:{})});
     }
   });
 

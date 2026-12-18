@@ -131,7 +131,8 @@ route('GET','/api/companion-history',({res,USER,u})=>{
   const rows=db.prepare(sql).all(...args),more=rows.length>limit;
   const messages=rows.slice(0,limit).map(r=>{
     let meta={};try{meta=JSON.parse(r.meta||'{}');}catch{}
-    const start=id?offset:Math.max(0,q?r.text.indexOf(q)-100:0),size=id?12000:700;
+    const at=q?r.text.toLocaleLowerCase().indexOf(q.toLocaleLowerCase()):-1;
+    const start=id?offset:Math.max(0,at>=0?at-100:0),size=id?12000:700;
     return {id:r.id,role:r.role,turn_id:r.turn_id,created_at:r.created_at,page_id:meta.page_id||null,companion_name:meta.companion_name||null,text:r.text.slice(start,start+size),total:r.text.length,offset:start,next:start+size<r.text.length?start+size:null};
   });
   return json(res,200,{note_uid:uid,messages,more,next_cursor:more?messages.at(-1).id:null});

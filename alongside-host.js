@@ -2216,6 +2216,8 @@
       if (!r.ok) throw Object.assign(Error("\u5BF9\u8BDD\u8BB0\u5F55\u672A\u4FDD\u5B58\uFF08HTTP " + r.status + "\uFF09\uFF0C\u4FDD\u7559\u5F85\u540C\u6B65\u8BB0\u5F55\uFF0C\u8FDE\u63A5\u6062\u590D\u540E\u91CD\u8BD5\u3002"), { retryable: r.status >= 500 || r.status === 429 });
       const result = await r.json();
       results.set(item.body.client_id, result);
+      delivered.set(item.body.client_id, result);
+      if (delivered.size > 200) delivered.delete(delivered.keys().next().value);
       localStorage.removeItem(key);
       volatile.delete(key);
     }
@@ -2258,7 +2260,9 @@
       } catch {
       }
       const results = await deliver(who, body2.session);
-      return results.get(body2.client_id) || null;
+      const res = results.get(body2.client_id) || delivered.get(body2.client_id) || null;
+      delivered.delete(body2.client_id);
+      return res;
     }).catch((e) => {
       notice(e);
       return null;
@@ -2277,13 +2281,14 @@
       return true;
     }
   }
-  var prefix, volatile, chain, identity, lastTime, retry;
+  var prefix, volatile, delivered, chain, identity, lastTime, retry;
   var init_message_outbox = __esm({
     "src/host/message-outbox.js"() {
       init_bridge();
       init_dom();
       prefix = "alongside.message-outbox.v1.";
       volatile = /* @__PURE__ */ new Map();
+      delivered = /* @__PURE__ */ new Map();
       chain = Promise.resolve();
       identity = null;
       lastTime = 0;
@@ -12178,15 +12183,17 @@
       if (file.size > 4 * 1024 * 1024) throw new Error("Markdown \u6587\u4EF6\u6700\u591A 4 MB\u3002");
       const { refs, collected } = await collectMarkdownImages(decoder.decode(bytes));
       document2 = markdownDocument(collected, name50);
-      if (refs.length) {
-        let n = 0, cur = 0;
+      const placedRefs = refs.filter((r) => r.placeholder);
+      if (placedRefs.length) {
+        let cur = 0;
         for (const c of document2.chapters) {
+          let n = 0;
           c.images = [];
           for (let bi = 0; bi < c.blocks.length; bi++) {
             const b = c.blocks[bi];
             let at = b.text.indexOf("\u3014\u56FE\u7247\uFF1A");
-            while (at >= 0 && cur < refs.length) {
-              const hit = refs[cur++];
+            while (at >= 0 && cur < placedRefs.length) {
+              const hit = placedRefs[cur++];
               const end = b.text.indexOf("\u3015", at);
               b.text = b.text.slice(0, at) + hit.placeholder + b.text.slice(end + 1);
               if (hit.zipPath) c.images.push({ index: n++, alt: hit.alt, block: bi, zipPath: hit.zipPath, placeholder: hit.placeholder });
@@ -20521,7 +20528,7 @@
     }
     if (data.reference.kind === "zip") {
       const images = data.images || [];
-      result.images = images.slice(0, 100);
+      result.images = images.slice(0, 100).map(({ index, alt, block: block2 }) => ({ index, alt, block: block2 }));
       result.image_count = images.length;
       result.notice = "\u6587\u5B57\u7D22\u5F15\u4E0D\u4EE3\u8868\u770B\u8FC7\u56FE\u3002ZIP\u8D44\u6599\u63D2\u56FE\u7528chapter\u548Cimage_index\uFF08\u4ECE0\u8D77\uFF09\u6309\u5F20\u8BFB\u53D6\uFF1B\u6B64\u76EE\u5F55\u6700\u591A\u5217\u524D100\u5F20\u3002";
       if (args.image_index !== void 0) {
@@ -20961,28 +20968,30 @@
                 pic2.dataset.refId = data.reference.id;
                 pic2.dataset.chapter = ci;
                 pic2.dataset.imgIndex = imgEntry.index;
-                if (imgEntry.zipPath && imgEntry.zipPath.startsWith("data:")) pic2.src = imgEntry.zipPath;
-                else {
-                  pic2.dataset.lazySrc = "1";
-                  pic2.hidden = true;
-                  const ph = el("span", "reader-img-placeholder", "\u3014\u56FE\u7247\u52A0\u8F7D\u4E2D\u2026\u3015");
-                  pic2.after(ph);
-                  pic2.addEventListener("load", () => {
-                    ph.remove();
-                    pic2.hidden = false;
-                  }, { once: true });
-                  pic2.addEventListener("error", () => {
-                    ph.remove();
-                    pic2.hidden = false;
-                  }, { once: true });
-                  window.__observeReaderImage?.(pic2);
-                }
                 pic2.addEventListener("error", () => {
                   const f = el("span", "reader-img-failed", "\u3014\u56FE\u7247\u52A0\u8F7D\u5931\u8D25\u3015");
                   pic2.replaceWith(f);
                 }, { once: true });
                 pic2.addEventListener("click", () => window.__openReaderLightbox?.(pic2.src, pic2.alt));
-                return pic2;
+                if (imgEntry.zipPath && imgEntry.zipPath.startsWith("data:")) {
+                  pic2.src = imgEntry.zipPath;
+                  return pic2;
+                }
+                pic2.dataset.lazySrc = "1";
+                pic2.hidden = true;
+                const ph = el("span", "reader-img-placeholder", "\u3014\u56FE\u7247\u52A0\u8F7D\u4E2D\u2026\u3015");
+                ph._lazyImg = pic2;
+                pic2.addEventListener("load", () => {
+                  ph.remove();
+                  pic2.hidden = false;
+                }, { once: true });
+                pic2.addEventListener("error", () => {
+                  ph.remove();
+                }, { once: true });
+                const frag = document.createDocumentFragment();
+                frag.append(pic2, ph);
+                window.__observeReaderImage?.(ph);
+                return frag;
               };
               const text2 = typeof b.text === "string" ? b.text : "";
               const re2 = /〔图片：[^〕]*〕/g;
@@ -21020,10 +21029,10 @@
                 pic.loading = "lazy";
                 pic.decoding = "async";
                 pic.src = src;
-                pic.addEventListener("click", () => window.__openReaderLightbox?.(pic.src, pic.alt));
                 return pic.outerHTML;
               });
               node.innerHTML = html;
+              for (const pic of node.querySelectorAll("img.reader-inline-img")) pic.addEventListener("click", () => window.__openReaderLightbox?.(pic.src, pic.alt));
             }
             node.dataset.chapter = ci;
             node.dataset.block = bi;
@@ -21243,18 +21252,22 @@
     const lazyImgs = new IntersectionObserver((entries2) => {
       for (const en of entries2) {
         if (!en.isIntersecting) continue;
-        const pic = en.target;
-        lazyImgs.unobserve(pic);
+        const target = en.target;
+        lazyImgs.unobserve(target);
+        const pic = target._lazyImg || target;
         const scope2 = currentScope2();
         request2("/image-index?" + params({ id: pic.dataset.refId, note_uid: scope2.noteUid, chapter: pic.dataset.chapter, index: pic.dataset.imgIndex }), { signal: readerController?.signal }).then((r) => {
           pic.src = r.dataUrl;
         }).catch(() => {
+          if (target._lazyImg) {
+            target.replaceWith(el("span", "reader-img-failed", "\u3014\u56FE\u7247\u52A0\u8F7D\u5931\u8D25\u3015"));
+            pic.remove();
+          }
         });
       }
     }, { root: content2, rootMargin: "200px" });
-    window.__observeReaderImage = (img) => {
-      if (img.dataset.lazySrc && !img.hidden) lazyImgs.observe(img);
-      else if (img.dataset.lazySrc) lazyImgs.observe(img);
+    window.__observeReaderImage = (target) => {
+      if (target && (target._lazyImg || target.dataset?.lazySrc)) lazyImgs.observe(target);
     };
     content2.addEventListener("load", (e) => {
       const t2 = e.target;
@@ -21435,6 +21448,7 @@
       const previousSession = state.session;
       if (!await commitWorkspace({ ...note, version: note.version || 1, reason: "\u52A0\u8F7D\u7B14\u8BB0\u300A" + note.title + "\u300B" }, html))
         return { ok: false, text: "\u52A0\u8F7D\u5931\u8D25\uFF1A\u76EE\u6807\u7B14\u8BB0\u65E0\u6CD5\u89E3\u6790\uFF0C\u5F53\u524D\u5DE5\u4F5C\u533A\u548C\u8EAB\u4EFD\u5747\u672A\u5207\u6362\u3002" };
+      if (state.generating) state.generatingWorkspaceEpoch = state.workspaceGeneration;
       syncSessionPointer();
       resetReferences();
       if (state.session !== previousSession) {
@@ -21505,6 +21519,7 @@
     if (!await commitWorkspace({ session: newSession, note_uid: plannedUid, bookshelf_uid: activeShelfUid || void 0, icon: noteIcon, id: null, version: null, reason: "\u65B0\u5EFA\u7B14\u8BB0\u300A" + NOTE_NAME + "\u300B" }, newHtml)) {
       return { ok: false, text: "\u65B0\u5EFA\u5931\u8D25\uFF1A\u7F16\u8F91\u5668\u65E0\u6CD5\u5EFA\u7ACB\u65B0\u5DE5\u4F5C\u533A\uFF0C\u539F\u7B14\u8BB0\u548C\u8EAB\u4EFD\u5747\u4FDD\u6301\u4E0D\u53D8\u3002" };
     }
+    if (state.generating) state.generatingWorkspaceEpoch = state.workspaceGeneration;
     resetReferences();
     if (newSession !== previousSession) clearBubbleThread("<b>\u65B0\u7684\u966A\u4F34\u8005\u548C\u4E3B\u9898\u7B14\u8BB0\uFF0C\u4ECE\u8FD9\u91CC\u5F00\u59CB\u3002</b><br>\u5173\u4E8E\u300A" + esc(title) + "\u300B\u60F3\u804A\u4EC0\u4E48\uFF0C\u76F4\u63A5\u8BF4\u3002");
     updateWatch();
@@ -21742,7 +21757,8 @@
       lockPageTransition();
       $("#pmHost").inert = true;
       const { note } = await request3(null, { note_uid: state.noteUid, expected_version: state.noteVersion, action: action2, page_id: pageId });
-      if (!scope2.current() && !adoptedFirstNote) throw new Error("\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u7FFB\u9875\u7ED3\u679C\u672A\u8F7D\u5165\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\u3002");
+      const stillSameSurface = state.noteUid === scope2.noteUid && state.pageId === scope2.pageId && state.docEpoch === scope2.docEpoch && state.workspaceGeneration === scope2.workspaceGeneration && state.workspaceRevision === scope2.workspaceRevision;
+      if (!scope2.current() && !stillSameSurface && !adoptedFirstNote) throw new Error("\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u7FFB\u9875\u7ED3\u679C\u672A\u8F7D\u5165\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u6838\u5BF9\u3002");
       if (!await commitWorkspace({ ...note, skipRevision: true }, note.content_html || mdToNoteHTMLSafe(note.content_md))) throw new Error("\u8BE5\u9875\u5DF2\u4FDD\u7559\u5728\u6570\u636E\u5E93\uFF0C\u7F16\u8F91\u5668\u672A\u80FD\u8F7D\u5165\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u7B14\u8BB0\u3002");
       if (action2 === "create") await writeRevision({ origin: agent ? "agent" : "user", summary: "\u65B0\u5F00\u7B2C " + note.position + " \u9875", tool_name: agent ? "new_page" : void 0, turn_id: agent ? state.activeTurn : void 0 });
       {
@@ -25789,6 +25805,7 @@ ${d.content || ""}` };
         if (!response.ok) throw new Error(result.error || "\u65B0\u4F1A\u8BDD\u521B\u5EFA\u5931\u8D25");
         if (!scope2.current() || who !== bridgeToken()) throw new Error("\u7B14\u8BB0\u5DF2\u5207\u6362\uFF0C\u65B0\u4F1A\u8BDD\u7559\u5728\u539F\u7B14\u8BB0\u3002");
         state.workspaceGeneration++;
+        state.generatingWorkspaceEpoch = state.workspaceGeneration;
         setSession(result.session);
         state.noteVersion = result.version;
         persistCurrentWorkspace();
@@ -29872,7 +29889,7 @@ ${d.content || ""}` };
   function htmlToMarkdownConverter() {
     if (_td) return _td;
     const td = new window.TurndownService({ headingStyle: "atx", codeBlockStyle: "fenced", bulletListMarker: "-", emDelimiter: "*" });
-    td.addRule("dropPageBreak", { filter: (node) => node.type === "element" && (node.getAttribute?.("style") || "").includes("page-break"), replacement: () => "" });
+    td.addRule("dropPageBreak", { filter: (node) => node.nodeType === 1 && (node.getAttribute?.("style") || "").includes("page-break"), replacement: () => "" });
     td.addRule("keepDataImage", { filter: (node) => node.nodeName === "IMG", replacement: (content, node) => "![" + (node.getAttribute("alt") || "") + "](" + (node.getAttribute("src") || "") + ")" });
     td.addRule("tableCell", {
       filter: ["th", "td"],
@@ -29894,7 +29911,7 @@ ${d.content || ""}` };
         rows.forEach((row, i) => {
           out.push(row);
           if (i === 0 && rows.length > 1 && !row.includes("---")) {
-            const cols = (row.match(/\|/g) || []).length - 1;
+            const cols = (row.match(/(?<!\\)\|/g) || []).length - 1;
             if (cols > 0) out.push("|" + " --- |".repeat(cols));
           }
         });

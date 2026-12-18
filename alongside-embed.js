@@ -371,6 +371,10 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
       }catch(e){db.exec('ROLLBACK');throw e;}
       chunks=chunks.concat(fresh);
     }
+    if(pages.length){
+      const keep=pages.map(p=>p.page_id);
+      db.prepare(`DELETE FROM note_embed_chunks WHERE user=? AND note_uid=? AND page_id NOT IN (${keep.map(()=>'?').join(',')})`).run(user,uid,...keep);
+    }
     db.prepare(`INSERT INTO note_embed_meta(user,note_uid,indexed_at,model,chunks,error,last_seq,updated_mark) VALUES(?,?,?,?,?,'',?,?)
       ON CONFLICT(user,note_uid) DO UPDATE SET indexed_at=excluded.indexed_at,model=excluded.model,chunks=excluded.chunks,error='',last_seq=excluded.last_seq,updated_mark=excluded.updated_mark`)
       .run(user,uid,now(),cfg.model,chunks.length,headSeq(user,uid),db.prepare('SELECT updated_at FROM notes WHERE user=? AND note_uid=?').get(user,uid)?.updated_at||'');
@@ -425,7 +429,7 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
     }
     scored.sort((a,b)=>b.score-a.score);
     return scored.slice(0,limit).map(hit=>{
-      const row=db.prepare('SELECT c.text,n.title AS note_title,p.title AS page_title,p.position AS page_position FROM note_embed_chunks c JOIN notes n ON n.user=c.user AND n.note_uid=c.note_uid LEFT JOIN note_pages p ON p.user=c.user AND p.note_uid=c.note_uid AND p.page_id=c.page_id WHERE c.user=? AND c.note_uid=? AND c.page_id=? AND c.block_id=? AND c.ord=?').get(user,hit.note_uid,hit.page_id,hit.block_id,hit.ord);
+      const row=db.prepare('SELECT c.text,n.title AS note_title,p.title AS page_title,p.position AS page_position FROM note_embed_chunks c JOIN notes n ON n.user=c.user AND n.note_uid=c.note_uid LEFT JOIN note_pages p ON p.user=c.user AND p.note_uid=c.note_uid AND p.page_id=c.page_id WHERE c.user=? AND c.note_uid=? AND c.page_id=? AND c.block_id=? AND c.ord=? AND (c.page_id=\'page-1\' OR p.page_id IS NOT NULL)').get(user,hit.note_uid,hit.page_id,hit.block_id,hit.ord);
       return row?{note_uid:hit.note_uid,page_id:hit.page_id,block_id:hit.block_id,
         score:Number(hit.score.toFixed(4)),snippet:String(row.text||'').slice(0,300),
         note_title:row.note_title||'',page_title:row.page_title||'',page:row.page_position||1}:null;
@@ -518,6 +522,10 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
      work or transaction survives an await; one gate covers indexing and rebuilds. */
   const hasMessageTable=name=>probe.hasTable(name);
   const columnsOf=name=>probe.columnsOf(name);
+  if(hasMessageTable('note_pages')&&['user','note_uid','page_id'].every(c=>columnsOf('note_pages').has(c)))
+    db.exec(`CREATE TRIGGER IF NOT EXISTS note_pages_embed_delete AFTER DELETE ON note_pages BEGIN
+      DELETE FROM note_embed_chunks WHERE user=OLD.user AND note_uid=OLD.note_uid AND page_id=OLD.page_id;
+    END;`);
   if(hasMessageTable('messages')&&['id','user'].every(c=>columnsOf('messages').has(c)))
     db.exec(`CREATE TRIGGER IF NOT EXISTS messages_embed_delete AFTER DELETE ON messages BEGIN
       DELETE FROM message_embed_chunks WHERE user=OLD.user AND message_id=OLD.id;

@@ -222,7 +222,7 @@ export async function readReferenceTool(args={}){
   if(data.reference.kind==='zip'){
     /* ZIP 与 EPUB 同一插图契约：目录来自 document 章节索引，取图时才解压原件。 */
     const images=data.images||[];
-    result.images=images.slice(0,100);result.image_count=images.length;
+    result.images=images.slice(0,100).map(({index,alt,block})=>({index,alt,block}));result.image_count=images.length;
     result.notice='文字索引不代表看过图。ZIP资料插图用chapter和image_index（从0起）按张读取；此目录最多列前100张。';
     if(args.image_index!==undefined){
       const img=images[args.image_index];
@@ -491,11 +491,17 @@ export async function openReference(id,chapter,block,illustration){
             const pic=imgEntry=>{
               const pic=el('img','reader-inline-img');pic.alt=imgEntry.alt||'';pic.loading='lazy';pic.decoding='async';
               pic.dataset.refId=data.reference.id;pic.dataset.chapter=ci;pic.dataset.imgIndex=imgEntry.index;
-              if(imgEntry.zipPath&&imgEntry.zipPath.startsWith('data:'))pic.src=imgEntry.zipPath;
-              else{pic.dataset.lazySrc='1';pic.hidden=true;const ph=el('span','reader-img-placeholder','〔图片加载中…〕');pic.after(ph);pic.addEventListener('load',()=>{ph.remove();pic.hidden=false;},{once:true});pic.addEventListener('error',()=>{ph.remove();pic.hidden=false;},{once:true});window.__observeReaderImage?.(pic);}   /* OCR#39：创建即 observe，不依赖永不冒泡的 reader-open */
               pic.addEventListener('error',()=>{const f=el('span','reader-img-failed','〔图片加载失败〕');pic.replaceWith(f);},{once:true});
               pic.addEventListener('click',()=>window.__openReaderLightbox?.(pic.src,pic.alt));
-              return pic;
+              if(imgEntry.zipPath&&imgEntry.zipPath.startsWith('data:')){pic.src=imgEntry.zipPath;return pic;}
+              pic.dataset.lazySrc='1';pic.hidden=true;
+              const ph=el('span','reader-img-placeholder','〔图片加载中…〕');
+              ph._lazyImg=pic;
+              pic.addEventListener('load',()=>{ph.remove();pic.hidden=false;},{once:true});
+              pic.addEventListener('error',()=>{ph.remove();},{once:true});
+              const frag=document.createDocumentFragment();frag.append(pic,ph);
+              window.__observeReaderImage?.(ph);
+              return frag;
             };
             const text=typeof b.text==='string'?b.text:'';
             /* 文本与图穿插：占位符左侧文本（走同一行内渲染管线）与 <img> 顺序 append；
@@ -528,10 +534,10 @@ export async function openReference(id,chapter,block,illustration){
               const {alt,src}=mdImgs[Number(i)];
               const pic=document.createElement('img');
               pic.className='reader-inline-img';pic.alt=alt;pic.loading='lazy';pic.decoding='async';pic.src=src;
-              pic.addEventListener('click',()=>window.__openReaderLightbox?.(pic.src,pic.alt));
               return pic.outerHTML;
             });
             node.innerHTML=html;
+            for(const pic of node.querySelectorAll('img.reader-inline-img'))pic.addEventListener('click',()=>window.__openReaderLightbox?.(pic.src,pic.alt));
           }
           node.dataset.chapter=ci;node.dataset.block=bi;fragment.append(node);snapshot.nodes.push(node);
           if(++count%200===0){content.append(fragment);await new Promise(resolve=>setTimeout(resolve,0));if(!active())return;}
@@ -670,16 +676,14 @@ export function bindReferences(){
   const lazyImgs=new IntersectionObserver(entries=>{
     for(const en of entries){
       if(!en.isIntersecting)continue;
-      const pic=en.target;lazyImgs.unobserve(pic);
+      const target=en.target;lazyImgs.unobserve(target);
+      const pic=target._lazyImg||target;
       const scope=currentScope();
       request('/image-index?'+params({id:pic.dataset.refId,note_uid:scope.noteUid,chapter:pic.dataset.chapter,index:pic.dataset.imgIndex}),{signal:readerController?.signal})
-        .then(r=>{pic.src=r.dataUrl;}).catch(()=>{});
+        .then(r=>{pic.src=r.dataUrl;}).catch(()=>{if(target._lazyImg){target.replaceWith(el('span','reader-img-failed','〔图片加载失败〕'));pic.remove();}});
     }
   },{root:content2,rootMargin:'200px'});
-  /* OCR#39：渲染循环里已对每个 lazy 图直接 observe（见下方 img 创建处），这里保留
-     load 事件兜底（老资料行内语法图延迟 src）；window 上监听 alongside:reader-open
-     是死代码——document.dispatchEvent 不冒泡到 window，永不触发。 */
-  window.__observeReaderImage=img=>{if(img.dataset.lazySrc&&!img.hidden)lazyImgs.observe(img);else if(img.dataset.lazySrc)lazyImgs.observe(img);};
+  window.__observeReaderImage=target=>{if(target&&(target._lazyImg||target.dataset?.lazySrc))lazyImgs.observe(target);};
   content2.addEventListener('load',e=>{const t=e.target;if(t.classList?.contains('reader-inline-img')&&t.dataset.lazySrc)lazyImgs.observe(t);},true);
   $('#readerContent').addEventListener('scroll',()=>{
     if(!reader||reader.loading)return;

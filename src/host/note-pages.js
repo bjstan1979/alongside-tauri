@@ -62,7 +62,8 @@ export async function turnNotePage(action,pageId,{agent=false}={}){
     lockPageTransition();
     $('#pmHost').inert=true;
     const {note}=await request(null,{note_uid:state.noteUid,expected_version:state.noteVersion,action,page_id:pageId});
-    if(!scope.current()&&!adoptedFirstNote)throw new Error('笔记已变化，翻页结果未载入，请重新打开笔记核对。');
+    const stillSameSurface=state.noteUid===scope.noteUid&&state.pageId===scope.pageId&&state.docEpoch===scope.docEpoch&&state.workspaceGeneration===scope.workspaceGeneration&&state.workspaceRevision===scope.workspaceRevision;
+    if(!scope.current()&&!stillSameSurface&&!adoptedFirstNote)throw new Error('笔记已变化，翻页结果未载入，请重新打开笔记核对。');
     if(!await commitWorkspace({...note,skipRevision:true},note.content_html||mdToNoteHTMLSafe(note.content_md)))throw new Error('该页已保留在数据库，编辑器未能载入，请重新打开笔记。');
     if(action==='create')await writeRevision({origin:agent?'agent':'user',summary:'新开第 '+note.position+' 页',tool_name:agent?'new_page':undefined,turn_id:agent?state.activeTurn:undefined});
     /* 入场动画不得覆盖 #pmHost 的基准 transform（translateX(--paper-shift)）：

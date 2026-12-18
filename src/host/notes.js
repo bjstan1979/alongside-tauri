@@ -129,6 +129,7 @@ async function loadNoteResult(noteUid, pageId, { agent = false } = {}){
     const previousSession=state.session;
     if(!(await commitWorkspace({...note,version:note.version || 1,reason:"加载笔记《" + note.title + "》"}, html)))
       return {ok:false, text:"加载失败：目标笔记无法解析，当前工作区和身份均未切换。"};
+    if(state.generating)state.generatingWorkspaceEpoch=state.workspaceGeneration;
     syncSessionPointer();
     resetReferences();
     if(state.session!==previousSession){
@@ -194,6 +195,7 @@ async function newNoteResult(title,options={}){
   if(!(await commitWorkspace({session:newSession,note_uid:plannedUid,bookshelf_uid:activeShelfUid||undefined,icon:noteIcon,id:null,version:null,reason:"新建笔记《" + NOTE_NAME + "》"}, newHtml))){
     return {ok:false, text:"新建失败：编辑器无法建立新工作区，原笔记和身份均保持不变。"};
   }
+  if(state.generating)state.generatingWorkspaceEpoch=state.workspaceGeneration;
   resetReferences();
   if(newSession!==previousSession)clearBubbleThread('<b>新的陪伴者和主题笔记，从这里开始。</b><br>关于《' + esc(title) + '》想聊什么，直接说。');
   updateWatch();

@@ -610,3 +610,41 @@ test('production writeWake keeps stop re-checks at every await boundary (source 
   assert.match(src,/wakeStatus\(\)\s*!==\s*'running'/,'停止判据必须是 DB 权威 status');
   assert.match(src,/status:\s*409/,'中止错误应带 409 语义');
 });
+
+test('background task releases lease after 429 retry so another worker can pick it up', async () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec('CREATE TABLE notes(user TEXT,note_uid TEXT,bookshelf_uid TEXT,title TEXT,content_md TEXT,version INTEGER,session TEXT)');
+  db.exec('CREATE TABLE note_agreements(user TEXT,note_uid TEXT)');
+  db.exec('CREATE TABLE model_configs(user TEXT,config TEXT)');
+  db.prepare('INSERT INTO notes VALUES(?,?,?,?,?,?,?)').run('u1', 'n1', 's1', 'T', 'hello', 1, 'sess1');
+  let nowVal = 1_700_000_000_000;
+  const routes = new Map();
+  const route = (m, p, fn) => routes.set(m + ' ' + p, fn);
+  const json = (_res, status, data) => ({ status, data });
+  const readBody = async req => req._b;
+  const worker1 = installTasks({
+    db, route, json, readBody, now: () => nowVal, interval: 0, leaseOwner: 'pid-1001',
+    connected: () => true,
+    generate: async () => { const e = new Error('429'); e.status = 429; e.retrySafe = true; throw e; },
+  });
+  const created = await routes.get('POST /api/tasks')({
+    USER: 'u1',
+    req: { _b: JSON.stringify({ note_uid: 'n1', title: 't', instruction: 'do it', model: 'm1', web: false, reference_ids: [] }) },
+    res: { setHeader() {} },
+    u: new URL('http://x/api/tasks'),
+  });
+  await worker1.tick();
+  const mid = db.prepare('SELECT status,lease_owner,lease_until FROM task_runs WHERE id=?').get(created.data.run_id);
+  assert.equal(mid.status, 'retrying');
+  assert.equal(mid.lease_owner, null);
+  assert.equal(mid.lease_until, null);
+  nowVal += 10_000;
+  let worker2Calls = 0;
+  const worker2 = installTasks({
+    db, route: () => {}, json, readBody, now: () => nowVal, interval: 0, leaseOwner: 'pid-2002',
+    connected: () => true,
+    generate: async () => { worker2Calls++; return final('done'); },
+  });
+  await worker2.tick();
+  assert.equal(worker2Calls, 1, 'worker2 must immediately claim the retrying task after worker1 released lease');
+});

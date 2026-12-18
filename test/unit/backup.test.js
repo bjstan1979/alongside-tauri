@@ -146,3 +146,11 @@ test('stuck NAS cannot stall later local jobs; obsolete worker events cannot ove
     const status=await api('GET','/api/backups');assert.equal(status.local.name,'second');assert.equal(status.error,'');
   }finally{service.close();f.close();}
 });
+
+test('Windows NAS 挂载目录校验不区分盘符大小写', () => {
+  /* z:\ 与 Z:\alongside-backup 属于同一盘符，不应报“NAS 目录必须在挂载盘符内” */
+  assert.throws(
+    () => mounted({ nasMount: 'z:\\', nasDir: 'Z:\\alongside-backup', nasSource: '\\\\nas\\share', platform: 'win32' }),
+    err => !/必须在挂载盘符内/.test(err.message),
+  );
+});

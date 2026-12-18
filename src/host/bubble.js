@@ -262,7 +262,7 @@ export function bindBubble(){
       const result=await response.json();
       if(!response.ok)throw new Error(result.error||'新会话创建失败');
       if(!scope.current()||who!==bridgeToken())throw new Error('笔记已切换，新会话留在原笔记。');
-      state.workspaceGeneration++;
+      state.workspaceGeneration++;state.generatingWorkspaceEpoch=state.workspaceGeneration;
       setSession(result.session);state.noteVersion=result.version;
       persistCurrentWorkspace();
       clearBubbleThread(t('已开启新会话，正在重新阅读当前页。此前的相处记录仍可在“来路”回看。'));

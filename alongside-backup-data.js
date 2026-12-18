@@ -123,7 +123,7 @@ function mounted(cfg, mountInfo){
 function mountedWin(cfg){
   const w=path.win32, mount=w.resolve(cfg.nasMount), dest=w.resolve(cfg.nasDir);
   if(mount!==w.parse(mount).root)throw Error('Windows 的挂载点须为盘符根（如 Z:\\）');
-  if(!dest.startsWith(mount))throw Error('NAS 目录必须在挂载盘符内');
+  if(!dest.toLowerCase().startsWith(mount.toLowerCase()))throw Error('NAS 目录必须在挂载盘符内');
   let st;try{st=fs.statSync(mount);}catch{throw Error('NAS 未挂载：'+mount+'（请先映射网络驱动器）');}
   if(!st.isDirectory())throw Error('挂载点不是目录');
   let out='';try{out=String(execFileSync('net',['use',mount.slice(0,2)],{timeout:8000,stdio:['ignore','pipe','ignore']}));}

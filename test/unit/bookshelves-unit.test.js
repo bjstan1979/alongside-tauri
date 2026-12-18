@@ -233,3 +233,16 @@ test("normalizeBookshelfTitles：多笔记同名书架改名跟随角色名", ()
   bk.normalizeBookshelfTitles(db);
   assert.equal(db.prepare("SELECT title FROM bookshelves WHERE bookshelf_uid=?").get(shelfUid).title, "手动改名", "marker 防止重启后覆盖手动改名");
 });
+
+test("ensureBookshelfSessions 在覆写 notes.session 前先迁移旧书架次会话消息", () => {
+  const db = freshDb();
+  const shelfUid = bk.createBookshelfUid();
+  db.prepare("INSERT INTO bookshelves(user,bookshelf_uid,title,icon,session,created_at,updated_at,version) VALUES(?,?,?,'books','','1','1',1)").run(USER, shelfUid, "Shelf");
+  insertNote(db, { title: "A", bookshelfUid: shelfUid, session: "s-primary" });
+  insertNote(db, { title: "B", bookshelfUid: shelfUid, session: "s-secondary" });
+  db.prepare("INSERT INTO messages(user,session,role,text) VALUES(?,'s-primary','user','m1'),(?,'s-primary','user','m2')").run(USER, USER);
+  db.prepare("INSERT INTO messages(user,session,role,text) VALUES(?,'s-secondary','user','orphan')").run(USER);
+  bk.ensureBookshelfSessions(db);
+  const rows = db.prepare("SELECT session, count(*) AS n FROM messages WHERE user=? GROUP BY session").all(USER);
+  assert.deepEqual(rows.map(r => ({ session: r.session, n: r.n })), [{ session: "s-primary", n: 3 }]);
+});

@@ -226,18 +226,18 @@ export async function parseReference(file,options={}){
        正文换图片占位块——AI 可 image_index 读图、阅读器可原位渲染。失败降级为纯占位。 */
     const {refs,collected}=await collectMarkdownImages(decoder.decode(bytes));
     document=markdownDocument(collected,name);
-    if(refs.length){
-      /* 占位与 refs 按出现序一一对应（collect 顺序收集）。行内图（图文同段）同样支持：
-         占位符嵌在段文本中，不整块覆盖。块可能被 markdownDocument 拆分（6000 字/块），
-         用计数扫描（每块内占位符个数）而非单块单图假设。 */
-      let n=0,cur=0;
+    const placedRefs=refs.filter(r=>r.placeholder);
+    if(placedRefs.length){
+      /* 占位与 placedRefs 按出现序一一对应（仅实际生成占位符的图片，跳过相对路径/抓取失败项）。 */
+      let cur=0;
       for(const c of document.chapters){
+        let n=0;
         c.images=[];
         for(let bi=0;bi<c.blocks.length;bi++){
           const b=c.blocks[bi];
           let at=b.text.indexOf('〔图片：');
-          while(at>=0&&cur<refs.length){
-            const hit=refs[cur++];
+          while(at>=0&&cur<placedRefs.length){
+            const hit=placedRefs[cur++];
             const end=b.text.indexOf('〕',at);
             b.text=b.text.slice(0,at)+hit.placeholder+b.text.slice(end+1);
             if(hit.zipPath)c.images.push({index:n++,alt:hit.alt,block:bi,zipPath:hit.zipPath,placeholder:hit.placeholder});

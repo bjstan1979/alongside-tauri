@@ -545,9 +545,10 @@ function createOpenAIOAuth({root,fetchImpl=globalThis.fetch,now=Date.now,listen=
     return catalog();
   }
   async function generate(user,body,{signal,onChunk,headerTimeoutMs}={}){
+    signal?.throwIfAborted();
     const e=epoch(user),model=resolveThinkingModel(catalog(),body.model,body.reasoning_effort);
     if(!model)throw new ProviderError('此 OpenAI 模型不在可用列表，请刷新页面后重新选择。',400);
-    const a=await access(user);current(user,e);
+    const a=await access(user);current(user,e);signal?.throwIfAborted();
     const payload=buildRequest(body,model);payload.stream=true;
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(new Error('header timeout')),Number(headerTimeoutMs)||180000);
     const forward=()=>controller.abort(signal?.reason);signal?.addEventListener('abort',forward,{once:true});

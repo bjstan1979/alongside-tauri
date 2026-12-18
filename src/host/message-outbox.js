@@ -2,7 +2,7 @@
 import {apiFetch,bridgeToken} from './bridge.js';
 import {showToast} from './dom.js';
 const prefix='alongside.message-outbox.v1.';
-const volatile=new Map();let chain=Promise.resolve(),identity=null,lastTime=0,retry=null;
+const volatile=new Map(),delivered=new Map();let chain=Promise.resolve(),identity=null,lastTime=0,retry=null;
 async function owner(){
   const token=bridgeToken();
   if(identity?.token===token)return identity;
@@ -58,7 +58,7 @@ async function deliver(who,session){
       }
     }
     if(!r.ok)throw Object.assign(Error('对话记录未保存（HTTP '+r.status+'），保留待同步记录，连接恢复后重试。'),{retryable:r.status>=500||r.status===429});
-    const result=await r.json();results.set(item.body.client_id,result);localStorage.removeItem(key);volatile.delete(key);
+    const result=await r.json();results.set(item.body.client_id,result);delivered.set(item.body.client_id,result);if(delivered.size>200)delivered.delete(delivered.keys().next().value);localStorage.removeItem(key);volatile.delete(key);
   }
   if(!entries(who.user).length){clearTimeout(retry);notice(null);}return results;
 }
@@ -92,7 +92,7 @@ export function queueMessage(body){
        下轮 flush 多一次冗余 POST——服务端按 client_id 幂等不会重复入库，
        但一旦这次冗余请求闪断，notice 就误报“对话尚未同步”并暂停模型请求。 */
     if(localStorage.getItem(key)!=null)try{localStorage.setItem(key,JSON.stringify(item));}catch{}
-    const results=await deliver(who,body.session);return results.get(body.client_id)||null;
+    const results=await deliver(who,body.session);const res=results.get(body.client_id)||delivered.get(body.client_id)||null;delivered.delete(body.client_id);return res;
   }).catch(e=>{notice(e);return null;});
 }
 export function flushMessages(session){return serialize(async()=>deliver(await owner(),session)).catch(e=>{notice(e);throw e;});}

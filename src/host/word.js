@@ -27,7 +27,7 @@ let _td = null;
 function htmlToMarkdownConverter(){
   if(_td) return _td;
   const td = new window.TurndownService({ headingStyle:'atx', codeBlockStyle:'fenced', bulletListMarker:'-', emDelimiter:'*' });
-  td.addRule('dropPageBreak', { filter: node => node.type==='element' && (node.getAttribute?.('style')||'').includes('page-break'), replacement: () => '' });
+  td.addRule('dropPageBreak', { filter: node => node.nodeType===1 && (node.getAttribute?.('style')||'').includes('page-break'), replacement: () => '' });
   td.addRule('keepDataImage', { filter: node => node.nodeName==='IMG', replacement: (content, node) => '![' + (node.getAttribute('alt')||'') + '](' + (node.getAttribute('src')||'') + ')' });
   /* 表格：turndown 核心不带 GFM 表格，自加 pipe 规则（mammoth 输出 table>tr>td>p）。 */
   td.addRule('tableCell', {
@@ -49,7 +49,7 @@ function htmlToMarkdownConverter(){
       rows.forEach((row, i) => {
         out.push(row);
         if(i === 0 && rows.length > 1 && !row.includes('---')){
-          const cols = (row.match(/\|/g) || []).length - 1;
+          const cols = (row.match(/(?<!\\)\|/g) || []).length - 1;
           if(cols > 0) out.push('|' + ' --- |'.repeat(cols));
         }
       });

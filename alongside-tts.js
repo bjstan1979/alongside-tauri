@@ -139,4 +139,4 @@ async function synthesize(text, voice = DEFAULT_VOICE, { timeoutMs = 30000, sock
     } catch { finish(failure(502, 'TTS 上游连接失败')); }
   });
 }
-module.exports = { synthesize };
+module.exports = { synthesize, DEFAULT_VOICE };

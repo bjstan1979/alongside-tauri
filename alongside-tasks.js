@@ -119,7 +119,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
     for(const r of db.prepare("SELECT /* tenant:system */ * FROM task_runs WHERE (status='running' OR status='interrupted' AND checkpoint IS NOT NULL) AND (lease_owner IS NULL OR lease_until IS NULL OR lease_until<? OR lease_owner=?)").all(now(),leaseOwner)){
       if(!r.checkpoint){db.prepare("UPDATE /* tenant:system */ task_runs SET status='interrupted',snapshot=NULL,error='旧版任务没有可恢复检查点，请重新执行。',finished_at=?,lease_owner=NULL,lease_until=NULL WHERE id=?").run(now(),r.id);continue;}
       const uncertain=['model_pending','search_pending'].includes(r.phase),status=uncertain?'awaiting_confirmation':'queued';
-      db.prepare('UPDATE task_runs SET status=?,due_at=?,error=?,elapsed_ms=elapsed_ms+? WHERE id=?').run(status,now(),uncertain?'上次请求可能已经计费，确认后才会继续。':'服务恢复，将从已保存的阶段继续。',r.status==='running'?Math.min(180000,Math.max(0,now()-(r.checkpoint_at||now()))):0,r.id);
+      db.prepare('UPDATE /* tenant:system */ task_runs SET status=?,due_at=?,error=?,elapsed_ms=elapsed_ms+?,lease_owner=NULL,lease_until=NULL WHERE id=?').run(status,now(),uncertain?'上次请求可能已经计费，确认后才会继续。':'服务恢复，将从已保存的阶段继续。',r.status==='running'?Math.min(180000,Math.max(0,now()-(r.checkpoint_at||now()))):0,r.id);
     }
     for(const r of db.prepare("SELECT * FROM task_runs WHERE status IN ('queued','scheduled') AND checkpoint IS NULL AND due_at<=?").all(now()))missed(r);
   }
@@ -404,7 +404,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
     const leaseUntil=at+Math.max(maxMs,1800000)+300000;
     const changed=db.prepare("UPDATE /* tenant:system */ task_runs SET status='running',started_at=coalesce(started_at,?),finished_at=NULL,error='',lease_owner=?,lease_until=?,heartbeat_at=? WHERE id=? AND status IN ('queued','scheduled','retrying') AND (lease_owner IS NULL OR lease_until IS NULL OR lease_until<? OR lease_owner=?)").run(at,leaseOwner,leaseUntil,at,r.id,at,leaseOwner);if(!changed.changes){if(t.execution_mode==='wake')companion.unlock(t);return;}
     active={id:r.id,user:r.user,note_uid:r.note_uid,ctrl};
-    try{await execute(t,r,ctrl);}finally{if(t.execution_mode==='wake')companion.unlock(t);active=null;}
+    try{await execute(t,r,ctrl);}finally{try{db.prepare('UPDATE /* tenant:system */ task_runs SET lease_owner=NULL,lease_until=NULL WHERE id=? AND lease_owner=?').run(r.id,leaseOwner);}catch{}if(t.execution_mode==='wake')companion.unlock(t);active=null;}
   }
   const timer=interval?setInterval(()=>tick().catch(e=>console.error('[tasks] 调度异常',e?.stack||e)),interval):null;timer?.unref();
   const handlers=new Map(),internalBodies=new WeakMap();
@@ -464,7 +464,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
     for(const r of db.prepare('SELECT * FROM task_runs WHERE task_id=? AND status IN ('+busyStates+')').all(t.id)){
       if(!pause)db.prepare('UPDATE task_runs SET dispatch_actor=? WHERE id=?').run(b.created_by==='agent'?'agent':'user',r.id);
       if(pause){db.prepare("UPDATE task_runs SET status='paused',error='已暂停，保留已保存的进度' WHERE id=?").run(r.id);if(active?.id===r.id)active.ctrl.abort(new Error('用户已暂停'));}
-      else if(r.status==='paused'){if(r.started_at&&!r.checkpoint)db.prepare("UPDATE task_runs SET status='interrupted',error='检查点已过期，请重新执行。',finished_at=? WHERE id=?").run(now(),r.id);else if(['model_pending','search_pending'].includes(r.phase))db.prepare("UPDATE task_runs SET status='awaiting_confirmation',error='暂停时的请求结果不确定，需确认后继续' WHERE id=?").run(r.id);else if(!r.checkpoint&&r.due_at<now())missed(r);else db.prepare("UPDATE task_runs SET status='queued',error='' WHERE id=?").run(r.id);}
+      else if(r.status==='paused'){if(r.started_at&&!r.checkpoint)db.prepare("UPDATE task_runs SET status='interrupted',error='检查点已过期，请重新执行。',finished_at=? WHERE id=?").run(now(),r.id);else if(['model_pending','search_pending'].includes(r.phase))db.prepare("UPDATE task_runs SET status='awaiting_confirmation',error='暂停时的请求结果不确定，需确认后继续' WHERE id=?").run(r.id);else if(!r.checkpoint&&r.due_at<now())missed(r);else db.prepare("UPDATE task_runs SET status='queued',error='',lease_owner=NULL,lease_until=NULL WHERE id=? AND user=?").run(r.id,USER);}
     }return {ok:true};
   });
   reg('POST','/resume',async({USER,req})=>{
@@ -484,7 +484,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
       runEvents.push({kind:'resume',label:'用户手动续期：执行预算已重置（时限/轮数/工具调用），检查点保留',ok:true,at:now()});
       db.prepare('UPDATE task_runs SET elapsed_ms=0,tool_count=0,round_count=0,retry_count=0,events=? WHERE id=?').run(JSON.stringify(runEvents),r.id);
     }
-    db.prepare("UPDATE task_runs SET status='queued',due_at=?,error='',finished_at=NULL WHERE id=?").run(now(),r.id);return {ok:true};
+    db.prepare("UPDATE task_runs SET status='queued',due_at=?,error='',finished_at=NULL,lease_owner=NULL,lease_until=NULL WHERE id=? AND user=?").run(now(),r.id,USER);return {ok:true};
   });
   reg('POST','/archive',async({USER,req})=>{const b=await readTaskBody(req,4096),t=task(USER,b.id);if(busy(t.id))bad('请先停止任务再归档。',409);db.prepare('UPDATE planned_tasks SET archived=?,paused=CASE WHEN ? THEN 1 ELSE paused END,version=version+1 WHERE id=?').run(b.archived===false?0:1,parse(t.schedule).kind!=='once'?1:0,t.id);return {ok:true};});
   reg('GET','/run',({USER,u})=>{const r=run(USER,u.searchParams.get('id'));const {snapshot:raw,snapshot_meta,checkpoint,task_config,...rest}=r;const related=db.prepare("SELECT id,task_id,reference_id,status,created_at,task_config FROM task_runs WHERE user=? AND note_uid=? AND status='completed' ORDER BY created_at,rowid").all(USER,r.note_uid);return {...rest,recoverable:!!checkpoint,events:parse(r.events),task:config(parse(task_config)||task(USER,r.task_id)),snapshot:parse(snapshot_meta),related:related.map(x=>({...x,task_config:undefined,parent_run_id:parse(x.task_config)?.parent_run_id,title:parse(x.task_config)?.title||''})).filter(x=>x.id===r.previous_run_id||x.id===(parse(task_config)?.parent_run_id)||x.parent_run_id===r.id)};});

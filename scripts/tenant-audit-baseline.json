@@ -281,15 +281,6 @@
       "sql": "UPDATE task_runs SET status=?,due_at=?,error=?,finished_at=? WHERE id=?",
       "count": 1
     },
-    "a86586974b1eb52f72b7": {
-      "file": "alongside-tasks.js",
-      "line": 130,
-      "tables": [
-        "task_runs"
-      ],
-      "sql": "UPDATE task_runs SET status=?,due_at=?,error=?,elapsed_ms=elapsed_ms+? WHERE id=?",
-      "count": 1
-    },
     "946608cff1495479b3ff": {
       "file": "alongside-tasks.js",
       "line": 132,
@@ -615,15 +606,6 @@
       "sql": "UPDATE task_runs SET status='awaiting_confirmation',error='暂停时的请求结果不确定，需确认后继续' WHERE id=?",
       "count": 1
     },
-    "bb33244fbcbd8bcfd664": {
-      "file": "alongside-tasks.js",
-      "line": 475,
-      "tables": [
-        "task_runs"
-      ],
-      "sql": "UPDATE task_runs SET status='queued',error='' WHERE id=?",
-      "count": 1
-    },
     "e4b522d80ff559c644d3": {
       "file": "alongside-tasks.js",
       "line": 482,
@@ -640,15 +622,6 @@
         "task_runs"
       ],
       "sql": "UPDATE task_runs SET elapsed_ms=0,tool_count=0,round_count=0,retry_count=0,events=? WHERE id=?",
-      "count": 1
-    },
-    "1b158af822a92aae7cb6": {
-      "file": "alongside-tasks.js",
-      "line": 495,
-      "tables": [
-        "task_runs"
-      ],
-      "sql": "UPDATE task_runs SET status='queued',due_at=?,error='',finished_at=NULL WHERE id=?",
       "count": 1
     },
     "e9765e85c3ea683c4403": {
