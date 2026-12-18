@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>并肩 Alongside · 书架</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;family=Noto+Sans+SC:wght@400;500;600&amp;family=Noto+Serif+SC:wght@600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "secondary-fixed": "#c1edcf",
+            "surface": "#f9f9f6",
+            "on-tertiary-fixed-variant": "#8b1811",
+            "surface-container-highest": "#e2e3e0",
+            "outline": "#71787d",
+            "deep-graphite": "#23262b",
+            "botanical-sage": "#3f7358",
+            "secondary": "#3f6750",
+            "secondary-fixed-dim": "#a5d0b4",
+            "inverse-on-surface": "#f1f1ee",
+            "surface-container": "#eeeeeb",
+            "inverse-surface": "#2f312f",
+            "on-tertiary-container": "#ffbfb6",
+            "surface-variant": "#e2e3e0",
+            "surface-container-low": "#f4f4f1",
+            "surface-dim": "#dadad7",
+            "on-primary-fixed": "#001e2b",
+            "hairline-stone": "#e2e3dd",
+            "on-primary-container": "#a7d5ee",
+            "secondary-container": "#c1edcf",
+            "tertiary-fixed-dim": "#ffb4a9",
+            "on-primary-fixed-variant": "#1b4c61",
+            "on-primary": "#ffffff",
+            "surface-bright": "#f9f9f6",
+            "on-secondary-fixed": "#002111",
+            "on-tertiary": "#ffffff",
+            "error-container": "#ffdad6",
+            "on-secondary-container": "#456d55",
+            "tertiary": "#83110b",
+            "on-surface": "#1a1c1a",
+            "studio-ground": "#f4f4f1",
+            "on-background": "#1a1c1a",
+            "on-surface-variant": "#41484c",
+            "primary-fixed": "#c1e8ff",
+            "outline-variant": "#c1c7cc",
+            "quiet-margin": "#f7f7f4",
+            "background": "#f9f9f6",
+            "mist-wash": "#ebf1f4",
+            "cotton-paper": "#fbfbf9",
+            "on-tertiary-fixed": "#410000",
+            "inverse-primary": "#9fcde6",
+            "error": "#ba1a1a",
+            "surface-container-high": "#e8e8e5",
+            "tertiary-container": "#a42b20",
+            "surface-tint": "#36647a",
+            "primary": "#12455b",
+            "surface-container-lowest": "#ffffff",
+            "slate-charcoal": "#525860",
+            "on-error-container": "#93000a",
+            "on-secondary": "#ffffff",
+            "on-error": "#ffffff",
+            "tertiary-fixed": "#ffdad5",
+            "primary-container": "#2f5d73",
+            "on-secondary-fixed-variant": "#274e39",
+            "pure-sheet": "#ffffff",
+            "editorial-cinnabar": "#c44234",
+            "primary-fixed-dim": "#9fcde6"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "margin": "24px",
+            "space-sm": "8px",
+            "gutter": "16px",
+            "space-xs": "4px",
+            "space-md": "12px",
+            "space-xl": "24px",
+            "space-lg": "16px"
+          },
+          "fontFamily": {
+            "headline-md": [
+              "Noto Serif SC"
+            ],
+            "label-meta": [
+              "JetBrains Mono"
+            ],
+            "label-ui": [
+              "Noto Sans SC"
+            ],
+            "body-base": [
+              "Noto Sans SC"
+            ],
+            "body-companion": [
+              "Noto Sans SC"
+            ],
+            "display-lg": [
+              "Noto Serif SC"
+            ],
+            "title-sm": [
+              "Noto Sans SC"
+            ]
+          },
+          "fontSize": {
+            "headline-md": [
+              "20px",
+              {
+                "lineHeight": "1.42",
+                "letterSpacing": "-0.015em",
+                "fontWeight": "700"
+              }
+            ],
+            "label-meta": [
+              "11.5px",
+              {
+                "lineHeight": "1.5",
+                "letterSpacing": "0.01em",
+                "fontWeight": "500"
+              }
+            ],
+            "label-ui": [
+              "13px",
+              {
+                "lineHeight": "1.5",
+                "letterSpacing": "0",
+                "fontWeight": "500"
+              }
+            ],
+            "body-base": [
+              "15.5px",
+              {
+                "lineHeight": "1.82",
+                "letterSpacing": "0",
+                "fontWeight": "400"
+              }
+            ],
+            "body-companion": [
+              "15px",
+              {
+                "lineHeight": "1.72",
+                "letterSpacing": "0",
+                "fontWeight": "400"
+              }
+            ],
+            "display-lg": [
+              "28px",
+              {
+                "lineHeight": "1.35",
+                "letterSpacing": "-0.02em",
+                "fontWeight": "700"
+              }
+            ],
+            "title-sm": [
+              "14.5px",
+              {
+                "lineHeight": "1.4",
+                "letterSpacing": "0",
+                "fontWeight": "600"
+              }
+            ]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 19px;
+      line-height: 1;
+      user-select: none;
+    }
+  </style>
+</head>
+<body class="bg-studio-ground text-on-surface antialiased selection:bg-mist-wash selection:text-primary">
+<!-- Top Masthead -->
+<header class="sticky top-0 z-30 bg-cotton-paper border-b border-hairline-stone w-full">
+<div class="flex justify-between items-center w-full px-6 h-14">
+<!-- Left: Brand + Active Note + Sync Pill -->
+<div class="flex items-center min-w-0">
+<a class="font-title-sm text-title-sm text-on-surface font-semibold tracking-tight whitespace-nowrap" href="#">并肩 Alongside</a>
+<span aria-hidden="true" class="w-px h-4 bg-hairline-stone mx-3.5 shrink-0"></span>
+<span class="font-label-ui text-label-ui text-on-surface-variant truncate">深夜情感与长文草稿</span>
+<span class="ml-3 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-secondary-fixed/40 border border-secondary-fixed-dim/50 shrink-0">
+<span class="w-1.5 h-1.5 rounded-full bg-botanical-sage"></span>
+<span class="font-label-meta text-label-meta text-botanical-sage">已同步 · 本地保存</span>
+</span>
+</div>
+<!-- Right: Four Clean Icon Actions -->
+<nav aria-label="工作区工具" class="flex items-center gap-1.5">
+<button aria-current="page" class="w-9 h-9 rounded-xl flex items-center justify-center bg-mist-wash text-primary-container transition-all duration-150 active:scale-95" title="书架" type="button">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">shelves</span>
+</button>
+<button class="w-9 h-9 rounded-xl flex items-center justify-center text-on-surface-variant hover:bg-mist-wash hover:text-on-surface transition-all duration-150 active:scale-95" title="资料库" type="button">
+<span class="material-symbols-outlined">folder_open</span>
+</button>
+<button class="w-9 h-9 rounded-xl flex items-center justify-center text-on-surface-variant hover:bg-mist-wash hover:text-on-surface transition-all duration-150 active:scale-95" title="更多选项" type="button">
+<span class="material-symbols-outlined">more_horiz</span>
+</button>
+<button class="w-9 h-9 rounded-xl flex items-center justify-center text-on-surface-variant hover:bg-mist-wash hover:text-on-surface transition-all duration-150 active:scale-95" title="设置" type="button">
+<span class="material-symbols-outlined">tune</span>
+</button>
+</nav>
+</div>
+</header>
+<!-- Centered Editorial Bookshelf Gallery -->
+<main class="max-w-[1120px] mx-auto px-6 py-10">
+<!-- Gallery Header -->
+<div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b border-hairline-stone">
+<!-- Left: Back button + Eyebrow + Display Heading -->
+<div class="flex items-start gap-4">
+<button class="mt-1 w-9 h-9 rounded-xl border border-hairline-stone bg-cotton-paper flex items-center justify-center text-on-surface-variant hover:bg-mist-wash hover:text-on-surface transition-all duration-150 active:scale-95 shrink-0" title="返回" type="button">
+<span class="material-symbols-outlined">arrow_back</span>
+</button>
+<div>
+<p class="font-label-meta text-label-meta text-slate-charcoal tracking-wider">AGENT 书架</p>
+<h1 class="font-display-lg text-display-lg text-on-surface mt-0.5">深夜情感</h1>
+</div>
+</div>
+<!-- Right: Action Cluster -->
+<div class="flex flex-wrap items-center gap-2.5">
+<button class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-cotton-paper border border-hairline-stone font-label-ui text-label-ui text-on-surface hover:bg-mist-wash transition-all duration-150 active:scale-[0.98]" type="button">
+<span>角色 · 深夜情感</span>
+<span class="material-symbols-outlined text-slate-charcoal" style="font-size: 16px;">expand_more</span>
+</button>
+<button class="px-3.5 py-2 rounded-xl bg-cotton-paper border border-hairline-stone font-label-ui text-label-ui text-on-surface hover:bg-mist-wash transition-all duration-150 active:scale-[0.98]" type="button">
+          会话
+        </button>
+<button class="px-3.5 py-2 rounded-xl bg-cotton-paper border border-hairline-stone font-label-ui text-label-ui text-on-surface hover:bg-mist-wash transition-all duration-150 active:scale-[0.98]" type="button">
+          新建书架
+        </button>
+<button class="px-4 py-2 rounded-xl bg-primary-container text-cotton-paper font-label-ui text-label-ui hover:bg-primary transition-all duration-150 active:scale-[0.98]" type="button">
+          + 新建主题笔记
+        </button>
+<button class="px-3 py-2 rounded-xl font-label-ui text-label-ui text-slate-charcoal/50 cursor-not-allowed" disabled="" type="button">
+          删除空书架
+        </button>
+</div>
+</div>
+<!-- Subtitle & Search Toolbar -->
+<div class="mt-6 space-y-4">
+<p class="font-body-companion text-body-companion text-on-surface-variant">
+        每个书架都有独立的陪伴者；同架主题笔记共用名字、性格与长期记忆。
+      </p>
+<div class="relative">
+<div class="flex items-center w-full bg-pure-sheet border border-hairline-stone rounded-xl px-4 py-2.5 focus-within:ring-2 focus-within:ring-mist-wash focus-within:border-primary-container transition-all duration-150">
+<span class="material-symbols-outlined text-slate-charcoal mr-3">search</span>
+<input class="w-full bg-transparent border-0 p-0 font-label-ui text-label-ui text-on-surface placeholder:text-slate-charcoal/60 focus:ring-0" id="note-search" placeholder="输入笔记标题、图标或更新时间" type="text"/>
+</div>
+</div>
+<div class="flex items-center justify-between pt-1">
+<p class="font-label-meta text-label-meta text-slate-charcoal tabular-nums" id="note-count">
+          笔记 4 · 页面 9 · 3,420 字
+        </p>
+</div>
+</div>
+<!-- 3-Column Responsive Note Card Grid -->
+<section aria-label="主题笔记列表" class="mt-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" id="notes-grid">
+<!-- Card 1 (Active) -->
+<article class="note-card group flex flex-col justify-between bg-cotton-paper border border-hairline-stone rounded-xl p-5 shadow-[0_2px_8px_rgba(35,38,43,0.06)] hover:border-outline-variant transition-all duration-150" data-title="深夜情感与长文草稿 2026-12-18 15:10">
+<div class="flex items-start gap-3.5">
+<div class="w-10 h-10 rounded-xl bg-mist-wash text-primary-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined">edit_note</span>
+</div>
+<div class="min-w-0 flex-1">
+<div class="flex items-center gap-2 flex-wrap">
+<h2 class="font-title-sm text-title-sm text-on-surface truncate">深夜情感与长文草稿</h2>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-mist-wash text-primary-container font-label-meta text-label-meta shrink-0">当前</span>
+</div>
+<p class="mt-1.5 font-label-meta text-label-meta text-slate-charcoal tabular-nums">
+              2026-12-18 15:10 · 3 页 · 1,280 字
+            </p>
+</div>
+</div>
+<div class="mt-6 pt-3.5 border-t border-hairline-stone flex items-center justify-between">
+<a class="font-label-ui text-label-ui text-primary-container hover:text-primary transition-colors" href="#">打开笔记</a>
+<button class="w-7 h-7 rounded-lg flex items-center justify-center text-slate-charcoal hover:bg-mist-wash hover:text-on-surface transition-colors" title="更多操作" type="button">
+<span class="material-symbols-outlined" style="font-size: 18px;">more_horiz</span>
+</button>
+</div>
+</article>
+<!-- Card 2 -->
+<article class="note-card group flex flex-col justify-between bg-cotton-paper border border-hairline-stone rounded-xl p-5 shadow-[0_2px_8px_rgba(35,38,43,0.06)] hover:border-outline-variant transition-all duration-150" data-title="失眠夜的旧信与回声 2026-12-15 23:42">
+<div class="flex items-start gap-3.5">
+<div class="w-10 h-10 rounded-xl bg-secondary-fixed/50 text-botanical-sage flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined">menu_book</span>
+</div>
+<div class="min-w-0 flex-1">
+<h2 class="font-title-sm text-title-sm text-on-surface truncate">失眠夜的旧信与回声</h2>
+<p class="mt-1.5 font-label-meta text-label-meta text-slate-charcoal tabular-nums">
+              2026-12-15 23:42 · 2 页 · 860 字
+            </p>
+</div>
+</div>
+<div class="mt-6 pt-3.5 border-t border-hairline-stone flex items-center justify-between">
+<a class="font-label-ui text-label-ui text-on-surface-variant hover:text-primary-container transition-colors" href="#">打开笔记</a>
+<button class="w-7 h-7 rounded-lg flex items-center justify-center text-slate-charcoal hover:bg-mist-wash hover:text-on-surface transition-colors" title="更多操作" type="button">
+<span class="material-symbols-outlined" style="font-size: 18px;">more_horiz</span>
+</button>
+</div>
+</article>
+<!-- Card 3 -->
+<article class="note-card group flex flex-col justify-between bg-cotton-paper border border-hairline-stone rounded-xl p-5 shadow-[0_2px_8px_rgba(35,38,43,0.06)] hover:border-outline-variant transition-all duration-150" data-title="冬夜散步随笔集 2026-12-10 01:18">
+<div class="flex items-start gap-3.5">
+<div class="w-10 h-10 rounded-xl bg-surface-container text-slate-charcoal flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined">explore</span>
+</div>
+<div class="min-w-0 flex-1">
+<h2 class="font-title-sm text-title-sm text-on-surface truncate">冬夜散步随笔集</h2>
+<p class="mt-1.5 font-label-meta text-label-meta text-slate-charcoal tabular-nums">
+              2026-12-10 01:18 · 2 页 · 740 字
+            </p>
+</div>
+</div>
+<div class="mt-6 pt-3.5 border-t border-hairline-stone flex items-center justify-between">
+<a class="font-label-ui text-label-ui text-on-surface-variant hover:text-primary-container transition-colors" href="#">打开笔记</a>
+<button class="w-7 h-7 rounded-lg flex items-center justify-center text-slate-charcoal hover:bg-mist-wash hover:text-on-surface transition-colors" title="更多操作" type="button">
+<span class="material-symbols-outlined" style="font-size: 18px;">more_horiz</span>
+</button>
+</div>
+</article>
+<!-- Card 4 -->
+<article class="note-card group flex flex-col justify-between bg-cotton-paper border border-hairline-stone rounded-xl p-5 shadow-[0_2px_8px_rgba(35,38,43,0.06)] hover:border-outline-variant transition-all duration-150" data-title="关于克制表达的零散摘录 2026-12-04 22:05">
+<div class="flex items-start gap-3.5">
+<div class="w-10 h-10 rounded-xl bg-mist-wash text-primary-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined">bookmark</span>
+</div>
+<div class="min-w-0 flex-1">
+<h2 class="font-title-sm text-title-sm text-on-surface truncate">关于克制表达的零散摘录</h2>
+<p class="mt-1.5 font-label-meta text-label-meta text-slate-charcoal tabular-nums">
+              2026-12-04 22:05 · 2 页 · 540 字
+            </p>
+</div>
+</div>
+<div class="mt-6 pt-3.5 border-t border-hairline-stone flex items-center justify-between">
+<a class="font-label-ui text-label-ui text-on-surface-variant hover:text-primary-container transition-colors" href="#">打开笔记</a>
+<button class="w-7 h-7 rounded-lg flex items-center justify-center text-slate-charcoal hover:bg-mist-wash hover:text-on-surface transition-colors" title="更多操作" type="button">
+<span class="material-symbols-outlined" style="font-size: 18px;">more_horiz</span>
+</button>
+</div>
+</article>
+</section>
+</main>
+<script>
+    const searchInput = document.getElementById('note-search');
+    const noteCards = document.querySelectorAll('.note-card');
+
+    searchInput.addEventListener('input', (e) => {
+      const query = e.target.value.trim().toLowerCase();
+      noteCards.forEach((card) => {
+        const text = card.getAttribute('data-title').toLowerCase();
+        card.style.display = text.includes(query) ? 'flex' : 'none';
+      });
+    });
+  </script>
+</body></html>

@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>并肩 Alongside — 深夜情感与长文草稿</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;family=Noto+Serif+SC:wght@600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "secondary": "#3f6750",
+            "pure-sheet": "#ffffff",
+            "on-surface-variant": "#41484c",
+            "on-tertiary-fixed": "#410000",
+            "on-tertiary": "#ffffff",
+            "outline": "#71787d",
+            "on-tertiary-fixed-variant": "#8b1811",
+            "on-surface": "#1a1c1a",
+            "on-secondary-fixed-variant": "#274e39",
+            "error": "#ba1a1a",
+            "on-primary": "#ffffff",
+            "tertiary-fixed-dim": "#ffb4a9",
+            "slate-charcoal": "#525860",
+            "surface": "#f9f9f6",
+            "on-primary-container": "#a7d5ee",
+            "mist-wash": "#ebf1f4",
+            "surface-container-low": "#f4f4f1",
+            "primary-fixed": "#c1e8ff",
+            "inverse-primary": "#9fcde6",
+            "on-tertiary-container": "#ffbfb6",
+            "cotton-paper": "#fbfbf9",
+            "surface-variant": "#e2e3e0",
+            "tertiary-fixed": "#ffdad5",
+            "surface-dim": "#dadad7",
+            "tertiary": "#83110b",
+            "primary": "#12455b",
+            "on-primary-fixed": "#001e2b",
+            "on-primary-fixed-variant": "#1b4c61",
+            "tertiary-container": "#a42b20",
+            "on-error": "#ffffff",
+            "studio-ground": "#f4f4f1",
+            "deep-graphite": "#23262b",
+            "surface-container-lowest": "#ffffff",
+            "primary-fixed-dim": "#9fcde6",
+            "outline-variant": "#c1c7cc",
+            "quiet-margin": "#f7f7f4",
+            "botanical-sage": "#3f7358",
+            "surface-container-highest": "#e2e3e0",
+            "inverse-surface": "#2f312f",
+            "surface-container": "#eeeeeb",
+            "primary-container": "#2f5d73",
+            "inverse-on-surface": "#f1f1ee",
+            "background": "#f9f9f6",
+            "surface-tint": "#36647a",
+            "on-error-container": "#93000a",
+            "on-background": "#1a1c1a",
+            "secondary-container": "#c1edcf",
+            "error-container": "#ffdad6",
+            "editorial-cinnabar": "#c44234",
+            "hairline-stone": "#e2e3dd",
+            "on-secondary-container": "#456d55",
+            "surface-container-high": "#e8e8e5",
+            "on-secondary": "#ffffff",
+            "on-secondary-fixed": "#002111",
+            "surface-bright": "#f9f9f6",
+            "secondary-fixed": "#c1edcf",
+            "secondary-fixed-dim": "#a5d0b4"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "gutter": "16px",
+            "space-xs": "4px",
+            "margin": "24px",
+            "space-md": "12px",
+            "space-lg": "16px",
+            "space-sm": "8px",
+            "space-xl": "24px"
+          },
+          "fontFamily": {
+            "display-lg": ["Noto Serif SC"],
+            "headline-md": ["Noto Serif SC"],
+            "title-sm": ["Noto Sans SC"],
+            "body-base": ["Noto Sans SC"],
+            "body-companion": ["Noto Sans SC"],
+            "label-meta": ["JetBrains Mono"],
+            "label-ui": ["Noto Sans SC"]
+          },
+          "fontSize": {
+            "display-lg": ["28px", { "lineHeight": "1.35", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-md": ["20px", { "lineHeight": "1.42", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "title-sm": ["14.5px", { "lineHeight": "1.4", "letterSpacing": "0", "fontWeight": "600" }],
+            "body-base": ["15.5px", { "lineHeight": "1.82", "letterSpacing": "0", "fontWeight": "400" }],
+            "body-companion": ["15px", { "lineHeight": "1.72", "letterSpacing": "0", "fontWeight": "400" }],
+            "label-meta": ["11.5px", { "lineHeight": "1.5", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "label-ui": ["13px", { "lineHeight": "1.5", "letterSpacing": "0", "fontWeight": "500" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 19px;
+      line-height: 1;
+      user-select: none;
+    }
+    /* Subtle custom scrollbar for editorial calm */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #e2e3dd;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #c1c7cc;
+    }
+  </style>
+</head>
+<body class="bg-studio-ground text-deep-graphite font-body-base text-body-base antialiased h-screen w-screen overflow-hidden flex flex-col">
+<!-- 1. Two-Row Masthead Header -->
+<header class="w-full bg-cotton-paper dark:bg-inverse-surface flex-none z-20">
+<!-- Top Row -->
+<div class="flex justify-between items-center w-full px-6 h-12 border-b border-hairline-stone dark:border-outline-variant">
+<!-- Left: Brand + Note Title + Sync Status -->
+<div class="flex items-center gap-3 min-w-0">
+<span class="text-title-sm font-title-sm text-on-surface dark:text-inverse-on-surface tracking-tight shrink-0">并肩 Alongside</span>
+<span aria-hidden="true" class="h-3.5 w-px bg-hairline-stone shrink-0"></span>
+<h1 class="text-title-sm font-title-sm text-deep-graphite truncate">深夜情感与长文草稿</h1>
+<div class="flex items-center gap-1.5 ml-1 px-2 py-0.5 rounded-full bg-studio-ground border border-hairline-stone shrink-0">
+<span class="w-1.5 h-1.5 rounded-full bg-botanical-sage"></span>
+<span class="font-label-meta text-label-meta text-slate-charcoal">已同步 · 本地保存</span>
+</div>
+</div>
+<!-- Right: Four Clean Icon-Only Utility Buttons -->
+<nav aria-label="文档工具" class="flex items-center gap-1">
+<button class="p-2 rounded-xl text-on-surface-variant dark:text-surface-variant hover:bg-mist-wash dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-[0.98] transition-all duration-150" title="书架" type="button">
+<span class="material-symbols-outlined">history</span>
+</button>
+<button class="p-2 rounded-xl text-on-surface-variant dark:text-surface-variant hover:bg-mist-wash dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-[0.98] transition-all duration-150" title="素材与任务" type="button">
+<span class="material-symbols-outlined">share</span>
+</button>
+<button class="p-2 rounded-xl text-on-surface-variant dark:text-surface-variant hover:bg-mist-wash dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-[0.98] transition-all duration-150" title="设置" type="button">
+<span class="material-symbols-outlined">tune</span>
+</button>
+<button class="p-2 rounded-xl text-on-surface-variant dark:text-surface-variant hover:bg-mist-wash dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface active:scale-[0.98] transition-all duration-150" title="更多" type="button">
+<span class="material-symbols-outlined">more_horiz</span>
+</button>
+</nav>
+</div>
+<!-- Second Row: Centered Quiet Writing Toolbar -->
+<div class="flex items-center justify-center w-full px-6 h-10 bg-cotton-paper border-b border-hairline-stone">
+<div class="flex items-center gap-2">
+<!-- Highlighter Brush -->
+<button class="p-1.5 rounded-lg text-on-surface-variant hover:bg-mist-wash hover:text-on-surface active:scale-[0.98] transition-all duration-150" title="荧光笔标注" type="button">
+<span class="material-symbols-outlined">ink_highlighter</span>
+</button>
+<!-- Three Muted Circular Color Swatch Dots -->
+<div aria-label="标注颜色" class="flex items-center gap-1.5 px-1.5" role="group">
+<button class="w-3.5 h-3.5 rounded-full bg-primary-container ring-2 ring-offset-1 ring-primary-container/40 transition-transform active:scale-95" data-swatch="primary" title="靛青" type="button"></button>
+<button class="w-3.5 h-3.5 rounded-full bg-botanical-sage hover:ring-2 hover:ring-offset-1 hover:ring-botanical-sage/40 transition-transform active:scale-95" data-swatch="sage" title="松烟绿" type="button"></button>
+<button class="w-3.5 h-3.5 rounded-full bg-editorial-cinnabar hover:ring-2 hover:ring-offset-1 hover:ring-editorial-cinnabar/40 transition-transform active:scale-95" data-swatch="cinnabar" title="朱砂" type="button"></button>
+</div>
+<span aria-hidden="true" class="h-4 w-px bg-hairline-stone mx-1"></span>
+<!-- Undo Arrow -->
+<button class="p-1.5 rounded-lg text-on-surface-variant hover:bg-mist-wash hover:text-on-surface active:scale-[0.98] transition-all duration-150" title="撤销" type="button">
+<span class="material-symbols-outlined">undo</span>
+</button>
+<span aria-hidden="true" class="h-4 w-px bg-hairline-stone mx-1"></span>
+<!-- Compact Font-Size Stepper -->
+<div class="flex items-center rounded-lg border border-hairline-stone bg-pure-sheet px-1 py-0.5">
+<button class="px-1.5 text-slate-charcoal hover:text-deep-graphite font-label-meta text-label-meta select-none" id="font-dec" title="减小字号" type="button">-</button>
+<span class="px-1.5 font-label-meta text-label-meta text-deep-graphite tabular-nums" id="font-size-val">15.5</span>
+<button class="px-1.5 text-slate-charcoal hover:text-deep-graphite font-label-meta text-label-meta select-none" id="font-inc" title="增大字号" type="button">+</button>
+</div>
+<span aria-hidden="true" class="h-4 w-px bg-hairline-stone mx-1"></span>
+<!-- Bordered Page-Jump Dropdown Pill -->
+<button class="flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-hairline-stone bg-pure-sheet hover:bg-mist-wash text-deep-graphite font-label-ui text-label-ui transition-colors" type="button">
+<span>1 · 初稿正文</span>
+<span class="material-symbols-outlined !text-[15px] text-slate-charcoal">expand_more</span>
+</button>
+<!-- Discreet Delete-Page Trash Icon -->
+<button class="p-1.5 rounded-lg text-slate-charcoal hover:bg-error-container/40 hover:text-error active:scale-[0.98] transition-all duration-150 ml-1" title="删除当前页" type="button">
+<span class="material-symbols-outlined">delete</span>
+</button>
+</div>
+</div>
+</header>
+<!-- 2. Split Two-Column Workspace (Edge-to-Edge, ~50% / ~50%) -->
+<main class="flex-1 flex min-h-0 w-full relative">
+<!-- Left Column: Editorial Writing Canvas (#FBFBF9) -->
+<section class="w-1/2 h-full bg-cotton-paper overflow-y-auto px-12 py-10">
+<article class="max-w-[720px] mx-auto pb-24" id="writing-canvas">
+<!-- Document Title -->
+<header class="pb-5 mb-8 border-b border-hairline-stone">
+<h2 class="font-display-lg text-display-lg text-deep-graphite">深夜情感与长文草稿</h2>
+<div class="mt-2.5 flex items-center gap-3 font-label-meta text-label-meta text-slate-charcoal">
+<span>2025年2月 · 夜深</span>
+<span>·</span>
+<span>842 字</span>
+</div>
+</header>
+<!-- Body Paragraphs -->
+<div class="space-y-6 text-deep-graphite font-body-base text-body-base">
+<p>
+            凌晨一点半，窗外的车流声彻底退潮，只剩下书桌台灯在纸面上投下的一圈暖白。长文写作最迷人的时刻，往往不是灵感如泉涌的瞬间，而是你在极度的安静里，终于愿意面对那些白天被琐事掩盖的真实情绪。
+          </p>
+<p>
+            很多时候我们写不下去，并不是因为词汇匮乏，而是太想在第一句就给出一个漂亮的结论。可深夜的文字不需要讨好任何人，它更像是一场缓慢的显影——把模糊的感受摊开在纸上，让句子自己去寻找彼此之间的呼吸感。
+          </p>
+<!-- Serif Section Subheading -->
+<h3 class="font-headline-md text-headline-md text-deep-graphite pt-4 pb-1">
+            一、克制与留白
+          </h3>
+<p>
+            情绪越是浓烈，下笔越需要克制。如果把所有的委屈、遗憾或怀念都用感叹号堆砌出来，读者反而会感到疲惫。真正能留住人的段落，往往是在该停顿的地方留出一寸空白，让未尽之意在行距之间慢慢发酵。
+          </p>
+<!-- Calm Left-Bordered Blockquote -->
+<blockquote class="border-l-2 border-primary-container pl-5 py-1 my-6 text-slate-charcoal italic">
+            “好的长文不是把话说满，而是在字里行间留下一扇半掩的门，让读到它的人，恰好能看见自己心里的那盏灯。”
+          </blockquote>
+<p>
+            在整理这篇草稿的结构时，我试着把整篇文章拆成三个节奏段，确保每一部分都有清晰的落脚点，而不是一味地情绪滑行：
+          </p>
+<!-- Clean Bordered Data Table -->
+<div class="my-6 overflow-hidden rounded-xl border border-hairline-stone bg-pure-sheet">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b border-hairline-stone bg-studio-ground">
+<th class="py-2.5 px-4 font-label-ui text-label-ui text-slate-charcoal">章节段落</th>
+<th class="py-2.5 px-4 font-label-ui text-label-ui text-slate-charcoal">核心情绪</th>
+<th class="py-2.5 px-4 font-label-ui text-label-ui text-slate-charcoal text-right">篇幅节奏</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-hairline-stone font-label-ui text-label-ui text-deep-graphite">
+<tr>
+<td class="py-3 px-4 font-medium">一、夜色与起笔</td>
+<td class="py-3 px-4 text-slate-charcoal">沉静、剥离喧嚣</td>
+<td class="py-3 px-4 text-right font-label-meta text-label-meta text-slate-charcoal">~300 字</td>
+</tr>
+<tr>
+<td class="py-3 px-4 font-medium">二、克制与留白</td>
+<td class="py-3 px-4 text-slate-charcoal">内省、节制表达</td>
+<td class="py-3 px-4 text-right font-label-meta text-label-meta text-slate-charcoal">~450 字</td>
+</tr>
+<tr>
+<td class="py-3 px-4 font-medium">三、天亮前的收束</td>
+<td class="py-3 px-4 text-slate-charcoal">释然、微弱光亮</td>
+<td class="py-3 px-4 text-right font-label-meta text-label-meta text-slate-charcoal">~250 字</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</article>
+</section>
+<!-- Center Vertical Hairline & Drag-Grip Pill -->
+<div class="relative w-px h-full bg-hairline-stone flex-none z-10 flex items-center justify-center">
+<div class="w-3 h-10 rounded-full bg-pure-sheet border border-hairline-stone shadow-[0_2px_8px_rgba(35,38,43,0.06)] flex flex-col items-center justify-center gap-0.5 cursor-col-resize hover:border-outline transition-colors" title="拖拽调整分栏">
+<span class="w-0.5 h-0.5 rounded-full bg-outline"></span>
+<span class="w-0.5 h-0.5 rounded-full bg-outline"></span>
+<span class="w-0.5 h-0.5 rounded-full bg-outline"></span>
+</div>
+</div>
+<!-- Right Column: Companion Conversation Rail (#F7F7F4) -->
+<aside class="w-1/2 h-full bg-quiet-margin flex flex-col min-h-0">
+<!-- Compact Rail Header -->
+<div class="flex items-center justify-between px-6 h-11 border-b border-hairline-stone flex-none">
+<div class="flex items-center gap-2 min-w-0">
+<span class="font-label-ui text-label-ui text-deep-graphite truncate">陪你写 · 深夜情感与长文草稿</span>
+<span class="font-label-meta text-label-meta text-slate-charcoal shrink-0">· 842 字 6 段</span>
+</div>
+<div class="flex items-center gap-1.5 shrink-0">
+<button class="px-2.5 py-1 rounded-full border border-hairline-stone bg-pure-sheet hover:bg-mist-wash font-label-ui text-label-ui text-deep-graphite transition-colors" type="button">
+            接着想
+          </button>
+<button class="p-1.5 rounded-lg text-on-surface-variant hover:bg-mist-wash hover:text-on-surface transition-colors" title="搜索对话" type="button">
+<span class="material-symbols-outlined !text-[18px]">search</span>
+</button>
+<button class="p-1.5 rounded-lg text-on-surface-variant hover:bg-mist-wash hover:text-on-surface transition-colors" title="刷新上下文" type="button">
+<span class="material-symbols-outlined !text-[18px]">refresh</span>
+</button>
+</div>
+</div>
+<!-- Message Stream -->
+<div class="flex-1 overflow-y-auto px-8 py-6 space-y-6">
+<!-- User Message Bubble (Right-aligned) -->
+<div class="flex justify-end">
+<div class="max-w-[82%] bg-pure-sheet border border-hairline-stone rounded-xl px-4 py-3 shadow-[0_2px_8px_rgba(35,38,43,0.06)]">
+<p class="font-body-companion text-body-companion text-deep-graphite">
+              我觉得“克制与留白”这一段写得有点太理性了，像是在讲写作课，少了一点深夜写给自己看的那种私人温度。该怎么调整一下？
+            </p>
+</div>
+</div>
+<!-- Softly Bordered Quoted Text Reference Card -->
+<div class="bg-cotton-paper border border-hairline-stone rounded-xl px-4 py-3">
+<div class="flex items-center gap-1.5 mb-1.5">
+<span class="material-symbols-outlined !text-[15px] text-primary-container">format_quote</span>
+<span class="font-label-meta text-label-meta text-slate-charcoal">引用自 · 一、克制与留白</span>
+</div>
+<p class="font-label-ui text-label-ui text-slate-charcoal line-clamp-2">
+            情绪越是浓烈，下笔越需要克制。如果把所有的委屈、遗憾或怀念都用感叹号堆砌出来，读者反而会感到疲惫。
+          </p>
+</div>
+<!-- AI Companion Response (Directly on Canvas) -->
+<div class="group relative space-y-3">
+<!-- Collapsible Muted "工作记录" Tool Summary Pill -->
+<div>
+<button class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-studio-ground border border-hairline-stone hover:bg-mist-wash font-label-meta text-label-meta text-slate-charcoal transition-colors" id="worklog-toggle" type="button">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+<span>工作记录 · 已通读全文 842 字</span>
+<span class="material-symbols-outlined !text-[14px]" id="worklog-chevron">expand_more</span>
+</button>
+<div class="hidden mt-2 pl-3 border-l border-hairline-stone font-label-meta text-label-meta text-slate-charcoal space-y-1" id="worklog-detail">
+<p>1. 检索上下文：第一人称散文语境，基调沉静。</p>
+<p>2. 识别问题：议论性词汇（“读者”、“感叹号”）拉远了心理距离。</p>
+</div>
+</div>
+<!-- Markdown Typography Response -->
+<div class="font-body-companion text-body-companion text-deep-graphite space-y-3">
+<p>
+              你的直觉很准。原句里出现了“读者反而会感到疲惫”，视角突然抽离成了旁观者，把原本私密的深夜独白变成了写作建议。
+            </p>
+<p>
+              如果想保留克制，同时找回那种“写给自己”的温度，可以试着把抽象的道理换成具体的动作或记忆：
+            </p>
+<div class="pl-4 border-l-2 border-hairline-stone text-slate-charcoal space-y-2 py-0.5">
+<p>“越是心里翻涌的时候，落笔反而越轻。那些说不出口的遗憾，不必非要写成惊叹句，留在纸角的一点空白里，就足够了。”</p>
+</div>
+<p>
+              这样改过之后，语气依然是收着的，但视线始终留在你自己的书桌上。
+            </p>
+</div>
+<!-- Subtle Hover-Only "加入笔记" Icon Action -->
+<div class="flex items-center justify-end opacity-0 group-hover:opacity-100 transition-opacity duration-150 pt-1">
+<button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-hairline-stone bg-pure-sheet hover:bg-mist-wash font-label-ui text-label-ui text-primary-container transition-colors" type="button">
+<span class="material-symbols-outlined !text-[16px]">add_notes</span>
+<span>加入笔记</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Bottom Composer Dock -->
+<div class="flex-none px-6 pb-5 pt-2 bg-quiet-margin">
+<!-- Compact Inline Strip -->
+<div class="flex items-center justify-between px-2 pb-2">
+<div class="flex items-center gap-2 font-label-ui text-label-ui text-slate-charcoal">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+<span>这篇的约定 · 帮我理清思路，保留我的语气</span>
+</div>
+</div>
+<!-- Elevated Softly-Rounded Composer Card -->
+<div class="bg-pure-sheet border border-hairline-stone rounded-xl p-3 shadow-[0_2px_8px_rgba(35,38,43,0.06)] focus-within:ring-2 focus-within:ring-mist-wash transition-shadow">
+<textarea class="w-full resize-none border-0 bg-transparent p-0 font-body-companion text-body-companion text-deep-graphite placeholder:text-outline focus:ring-0" placeholder="说说你现在卡在哪里…" rows="2"></textarea>
+<div class="flex items-center justify-between pt-2 mt-1 border-t border-hairline-stone/60">
+<button class="p-1.5 rounded-lg text-on-surface-variant hover:bg-mist-wash hover:text-on-surface transition-colors" title="添加附件或参考" type="button">
+<span class="material-symbols-outlined !text-[19px]">attach_file</span>
+</button>
+<button class="w-8 h-8 rounded-lg bg-primary-container text-cotton-paper hover:bg-primary flex items-center justify-center active:scale-[0.98] transition-all duration-150" title="发送" type="button">
+<span class="material-symbols-outlined !text-[18px]">arrow_upward</span>
+</button>
+</div>
+</div>
+</div>
+</aside>
+</main>
+<script>
+    // Font-size stepper interaction
+    const decBtn = document.getElementById('font-dec');
+    const incBtn = document.getElementById('font-inc');
+    const sizeVal = document.getElementById('font-size-val');
+    const canvas = document.getElementById('writing-canvas');
+    let currentSize = 15.5;
+
+    function updateFontSize(next) {
+      currentSize = Math.min(20, Math.max(13, next));
+      sizeVal.textContent = currentSize.toFixed(1);
+      canvas.querySelectorAll('p').forEach(p => {
+        p.style.fontSize = currentSize + 'px';
+      });
+    }
+
+    decBtn?.addEventListener('click', () => updateFontSize(currentSize - 0.5));
+    incBtn?.addEventListener('click', () => updateFontSize(currentSize + 0.5));
+
+    // Collapsible worklog pill
+    const worklogToggle = document.getElementById('worklog-toggle');
+    const worklogDetail = document.getElementById('worklog-detail');
+    const worklogChevron = document.getElementById('worklog-chevron');
+
+    worklogToggle?.addEventListener('click', () => {
+      const isHidden = worklogDetail.classList.contains('hidden');
+      worklogDetail.classList.toggle('hidden');
+      worklogChevron.textContent = isHidden ? 'expand_less' : 'expand_more';
+    });
+
+    // Swatch active state
+    document.querySelectorAll('[data-swatch]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-swatch]').forEach(b => {
+          b.classList.remove('ring-2', 'ring-offset-1', 'ring-primary-container/40', 'ring-botanical-sage/40', 'ring-editorial-cinnabar/40');
+        });
+        btn.classList.add('ring-2', 'ring-offset-1', 'ring-primary-container/40');
+      });
+    });
+  </script>
+</body></html>

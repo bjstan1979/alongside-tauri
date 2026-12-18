@@ -8,10 +8,10 @@
   --chat-fs-ui: 13px;
   --chat-fs-meta: 12px;
   --chat-lh-body: 1.72;
-  --chat-surface: color-mix(in srgb, var(--bg) 28%, var(--paper));
+  --chat-surface: var(--surface-chat, color-mix(in srgb, var(--bg) 28%, var(--paper)));
   --chat-user-bg: color-mix(in srgb, var(--ink) 5.5%, var(--paper));
-  --chat-user-border: color-mix(in srgb, var(--line) 80%, transparent);
-  --chat-subtle-line: color-mix(in srgb, var(--line) 72%, transparent);
+  --chat-user-border: color-mix(in srgb, var(--line) 88%, transparent);
+  --chat-subtle-line: color-mix(in srgb, var(--line) 78%, transparent);
   --chat-hover-bg: color-mix(in srgb, var(--ink) 5.5%, transparent);
 }
 
@@ -30,11 +30,11 @@
   -webkit-font-smoothing: antialiased;
 }
 .workspace-shell > #bubble .b-head {
-  min-height: 46px;
+  min-height: 48px;
   padding: 8px 20px !important;
-  gap: 6px;
+  gap: 8px;
   border-bottom: 1px solid var(--chat-subtle-line) !important;
-  background: color-mix(in srgb, var(--paper) 82%, var(--chat-surface)) !important;
+  background: color-mix(in srgb, var(--paper) 75%, var(--chat-surface)) !important;
 }
 .workspace-shell > #bubble .b-watch {
   font-family: var(--chat-font);
@@ -79,18 +79,20 @@
 
 /* ---------- Empty Welcome State ---------- */
 .workspace-shell .b-empty {
-  margin: 12px 0; padding: 18px 20px;
-  border: 1px solid var(--chat-subtle-line); border-radius: 12px; background: var(--paper);
-  font-family: var(--chat-font); font-size: var(--chat-fs-ui); line-height: 1.7; color: var(--ink-2);
+  width: 100%; max-width: 440px;
+  margin: 28px auto 12px; padding: 24px 26px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--paper);
+  box-shadow: var(--shadow-xs, 0 1px 2px rgba(35,38,43,.05));
+  font-family: var(--chat-font); font-size: var(--chat-fs-ui); line-height: 1.75; color: var(--ink-2);
 }
 .workspace-shell .b-empty b {
-  display: block; margin-bottom: 6px;
-  font-family: var(--chat-font) !important; font-size: 15px !important;
-  font-weight: 600 !important; line-height: 1.45 !important; color: var(--ink) !important;
+  display: block; margin-bottom: 8px;
+  font-family: var(--font-serif) !important; font-size: 17px !important;
+  font-weight: 650 !important; line-height: 1.45 !important; color: var(--ink) !important;
 }
 .workspace-shell .b-empty span {
   font-family: var(--chat-font) !important; font-size: var(--chat-fs-ui) !important;
-  line-height: 1.7 !important; color: var(--ink-2) !important;
+  line-height: 1.75 !important; color: var(--ink-2) !important;
 }
 
 /* ---------- Messages: Unified 14.5px Scale ---------- */
@@ -244,13 +246,13 @@
   margin: 6px 20px 18px !important; padding: 8px 10px 8px 8px !important;
   border: 1px solid var(--line) !important; border-radius: 14px !important;
   background: var(--paper) !important;
-  box-shadow: 0 2px 10px color-mix(in srgb, var(--ink) 5%, transparent);
+  box-shadow: var(--shadow-sm, 0 2px 8px color-mix(in srgb, var(--ink) 5%, transparent));
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 .workspace-shell > #bubble .b-inputrow:focus-within {
   border-color: var(--accent) !important;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent),
-              0 2px 10px color-mix(in srgb, var(--ink) 6%, transparent);
+              var(--shadow-sm, 0 2px 10px color-mix(in srgb, var(--ink) 6%, transparent));
 }
 .workspace-shell > #bubble .b-inputrow textarea {
   flex: 1; min-width: 0; min-height: 36px !important; max-height: 140px;
@@ -269,35 +271,45 @@
 
 @media (max-width: 900px) {
   .workspace-shell > #bubble { border-left: 0 !important; }
-  .workspace-shell > #bubble .b-thread { padding: 16px 16px 12px !important; }
+  .workspace-shell > #bubble .b-thread { padding: 20px 16px 14px !important; }
+  .workspace-shell .b-empty { margin: 8px auto 14px; padding: 20px; }
   .workspace-shell > #bubble .b-inputrow { margin: 6px 12px 12px !important; padding: 6px 8px !important; }
   .agreement-strip, .workspace-shell .agreement-strip { margin: 4px 12px 2px !important; max-width: calc(100% - 24px) !important; }
 }
 
 /* Return to a draft without covering the editor or replacing the chat. */
 #resumeThink, #resumePanel button, #bubble .resume-source {
-  font: inherit; font-size: 13px; color: var(--ink-2); cursor: pointer;
-  background: transparent; border: 0; border-radius: 6px; padding: 6px 8px;
+  font: inherit; font-size: 12.5px; color: var(--ink-2); cursor: pointer;
+  background: transparent; border: 0; border-radius: 7px; padding: 5px 10px;
+  transition: background-color .14s ease, color .14s ease, border-color .14s ease;
 }
-#resumeThink, #bubble .resume-source { flex: none; color: var(--accent); white-space: nowrap; }
-#resumeThink[aria-expanded=true], #resumeThink:hover, #resumePanel button:hover,
+#resumeThink {
+  flex: none; color: var(--accent); font-weight: 550; white-space: nowrap;
+  border: 1px solid color-mix(in srgb, var(--accent-line) 75%, transparent);
+  background: color-mix(in srgb, var(--accent-soft) 55%, var(--paper));
+}
+#bubble .resume-source { flex: none; color: var(--accent); white-space: nowrap; }
+#resumeThink[aria-expanded=true], #resumeThink:hover {
+  background: var(--accent-soft); border-color: var(--accent);
+}
+#resumePanel button:hover,
 #resumePanel .resume-choice[aria-pressed=true] { background: var(--chat-hover-bg); }
 #resumePanel {
   flex: none; max-height: 52dvh; overflow: auto; overscroll-behavior: contain;
-  padding: 4px 18px 16px; border-bottom: 1px solid var(--line); background: var(--paper);
-  font-size: 14px; line-height: 1.55; color: var(--ink);
+  padding: 6px 20px 18px; border-bottom: 1px solid var(--line); background: var(--paper);
+  font-size: 13.5px; line-height: 1.6; color: var(--ink);
 }
 #resumePanel p { margin: 4px 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-#resumePanel .resume-intent { border-left: 2px solid var(--accent); padding-left: 10px; }
+#resumePanel .resume-intent { border-left: 2.5px solid var(--accent); padding-left: 11px; }
 .resume-heading,.resume-line,.resume-actions { display: flex; align-items: center; justify-content: space-between; }
-.resume-heading { margin: 12px 0 5px; color: var(--ink-2); font-size: 13px; }
+.resume-heading { margin: 14px 0 6px; color: var(--ink-2); font-size: 12.5px; font-weight: 600; }
 #resumePanel .resume-choice { flex: 1; min-width: 0; text-align: left; border-left: 2px solid transparent; }
-#resumePanel .resume-choice[aria-pressed=true] { border-color: var(--accent); color: var(--ink); }
+#resumePanel .resume-choice[aria-pressed=true] { border-color: var(--accent); color: var(--ink); background: var(--accent-soft); }
 .resume-choice small { color: var(--ink-2); font-size: 12px; }
 .resume-choice span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.resume-actions { gap: 6px; flex-wrap: wrap; justify-content: flex-start; }
-#resumePanel .resume-actions button { border: 1px solid var(--line); color: var(--ink); }
-#resumePanel .resume-actions button:first-child { color: var(--paper); background: var(--ink); }
+.resume-actions { gap: 8px; flex-wrap: wrap; justify-content: flex-start; margin-top: 8px; }
+#resumePanel .resume-actions button { border: 1px solid var(--line); color: var(--ink-2); background: var(--paper); }
+#resumePanel .resume-actions button:first-child { color: var(--paper); background: var(--accent); border-color: var(--accent); font-weight: 600; }
 #bubble .b-msg .resume-source { display: block; text-decoration: underline; color: inherit; }
 .resume-hint { display: block; margin: 0 0 9px; font-size: 12px; color: var(--ink-2); }
 #resumePanel .resume-preview { display: block; width: 100%; text-align: left; background: var(--chat-hover-bg); overflow-wrap: anywhere; font: 14px/1.6 var(--font); }

@@ -1,0 +1,48 @@
+{
+  "projectId": "3742937168226627348",
+  "title": "Alongside Commercial Studio",
+  "designSystem": "assets/595c90c8cdfe4ecab520f70095ceb014",
+  "lastSyncTime": "2026-12-18T07:24:57.758Z",
+  "screens": {
+    "workspace-desktop": {
+      "id": "2f40dd63bfb54674958684430d9d9813",
+      "title": "并肩 Alongside — 桌面端写作与陪伴工作台",
+      "deviceType": "DESKTOP",
+      "width": 2560,
+      "height": 2048,
+      "sourceScreen": "projects/3742937168226627348/screens/2f40dd63bfb54674958684430d9d9813",
+      "htmlPath": ".stitch/designs/workspace-desktop.html",
+      "screenshotPath": ".stitch/designs/workspace-desktop.png"
+    },
+    "bookshelf-desktop": {
+      "id": "0f194a54212d470ab20d893a3b09ba5a",
+      "title": "并肩 Alongside — 桌面端书架画廊视图",
+      "deviceType": "DESKTOP",
+      "width": 2560,
+      "height": 2048,
+      "sourceScreen": "projects/3742937168226627348/screens/0f194a54212d470ab20d893a3b09ba5a",
+      "htmlPath": ".stitch/designs/bookshelf-desktop.html",
+      "screenshotPath": ".stitch/designs/bookshelf-desktop.png"
+    },
+    "materials-desktop": {
+      "id": "33e52ae6d88242d1979fc21b7aede1f1",
+      "title": "并肩 Alongside — 桌面端资料库与任务抽屉视图",
+      "deviceType": "DESKTOP",
+      "width": 2560,
+      "height": 2180,
+      "sourceScreen": "projects/3742937168226627348/screens/33e52ae6d88242d1979fc21b7aede1f1",
+      "htmlPath": ".stitch/designs/materials-desktop.html",
+      "screenshotPath": ".stitch/designs/materials-desktop.png"
+    },
+    "workspace-mobile": {
+      "id": "2d1c353a5e5c4906a11e83731638111c",
+      "title": "并肩 Alongside — 移动端陪伴对话工作台",
+      "deviceType": "MOBILE",
+      "width": 780,
+      "height": 1768,
+      "sourceScreen": "projects/3742937168226627348/screens/2d1c353a5e5c4906a11e83731638111c",
+      "htmlPath": ".stitch/designs/workspace-mobile.html",
+      "screenshotPath": ".stitch/designs/workspace-mobile.png"
+    }
+  }
+}

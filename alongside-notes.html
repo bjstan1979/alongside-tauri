@@ -148,7 +148,7 @@
     <div class="bookshelf-actions">
       <label class="bookshelf-switch"><span data-i18n="角色">角色</span><select id="bookshelfSelect" aria-label="切换书架" data-i18n-aria="切换书架"></select></label>
       <button id="bookshelfSessionsBtn" class="secondary" type="button" aria-expanded="false" aria-controls="bookshelfSessions"><i class="ph ph-chats-circle" aria-hidden="true"></i><span data-i18n="会话">会话</span></button>
-      <button id="bookshelfCreate" type="button"><i class="ph ph-books" aria-hidden="true"></i><span data-i18n="新建书架">新建书架</span></button>
+      <button id="bookshelfCreate" class="secondary" type="button"><i class="ph ph-books" aria-hidden="true"></i><span data-i18n="新建书架">新建书架</span></button>
       <button id="bookshelfNewNote" type="button"><i class="ph ph-plus" aria-hidden="true"></i><span data-i18n="新建主题笔记">新建主题笔记</span></button>
       <button id="bookshelfDelete" class="secondary" type="button" title="删除没有笔记的空书架及其角色资料" data-i18n-title="删除没有笔记的空书架及其角色资料"><i class="ph ph-trash" aria-hidden="true"></i><span data-i18n="删除空书架">删除空书架</span></button>
     </div>
@@ -156,7 +156,7 @@
   <p class="bookshelf-meta" data-i18n="每个书架都有独立的陪伴者；新建后可在「名字与性格」设置，同架主题笔记共用。">每个书架都有独立的陪伴者；新建后可在「名字与性格」设置，同架主题笔记共用。</p>
   <div class="bookshelf-toolbar">
     <label for="bookshelfFilter" data-i18n="查找笔记">查找笔记</label>
-    <input id="bookshelfFilter" type="search" placeholder="输入笔记标题、图标或更新时间" data-i18n-placeholder="输入笔记标题、图标或更新时间" spellcheck="false" />
+    <span class="bookshelf-search-wrap"><i class="ph ph-magnifying-glass" aria-hidden="true"></i><input id="bookshelfFilter" type="search" placeholder="输入笔记标题、图标或更新时间" data-i18n-placeholder="输入笔记标题、图标或更新时间" spellcheck="false" /></span>
   </div>
   <div id="bookshelfMeta" class="bookshelf-meta" role="status"></div>
   <section id="bookshelfSessions" class="bookshelf-sessions" aria-labelledby="bookshelfSessionsHeading" hidden>
@@ -307,12 +307,12 @@
     </div>
     <div id="antigravitySettings" hidden>
       <p class="hint" id="agStatus" role="status" aria-live="polite" data-i18n="尚未连接 ChatGPT。">尚未连接 ChatGPT。</p>
-      <div class="row"><button id="agLogin" data-i18n="Sign in with ChatGPT">Sign in with ChatGPT</button><button id="agLogout" hidden data-i18n="断开连接">断开连接</button></div>
+      <div class="row"><button id="agLogin" class="primary" data-i18n="Sign in with ChatGPT">Sign in with ChatGPT</button><button id="agLogout" hidden data-i18n="断开连接">断开连接</button></div>
       <div id="agPending" hidden>
         <a id="agAuthLink" target="_blank" rel="noopener noreferrer" data-i18n="打开 OpenAI 授权页">打开 OpenAI 授权页</a>
         <div class="hint" data-i18n="授权完成后会自动识别。若 127.0.0.1:1455 被 Pi/Codex CLI 占用、显示校验失败，或此处仍在等待，请复制地址栏完整回调地址，粘贴到下方。回调含一次性授权码，请勿分享。">授权完成后会自动识别。若 127.0.0.1:1455 被 Pi/Codex CLI 占用、显示校验失败，或此处仍在等待，请复制地址栏完整回调地址，粘贴到下方。回调含一次性授权码，请勿分享。</div>
         <label for="agCallback" data-i18n="回调地址">回调地址</label><input id="agCallback" type="password" autocomplete="off" placeholder="http://127.0.0.1:1455/auth/callback?…">
-        <div class="row"><button id="agComplete" data-i18n="完成授权">完成授权</button></div>
+        <div class="row"><button id="agComplete" class="primary" data-i18n="完成授权">完成授权</button></div>
       </div>
       <label for="agModel" data-i18n="OpenAI 模型">OpenAI 模型</label><select id="agModel"><option value="" data-i18n="登录后读取可用模型">登录后读取可用模型</option></select>
       <div class="row"><button id="agRefresh" data-i18n="刷新模型列表">刷新模型列表</button></div>
@@ -348,7 +348,7 @@
     <div class="row"><button id="cfgSaveSearch" type="button" data-i18n="保存搜索 Key">保存搜索 Key</button></div>
     <div class="row"><button id="cfgCheckEnvironment" type="button" data-i18n="检查功能可用性">检查功能可用性</button></div>
     <p class="hint" id="cfgEnvironmentStatus" role="status" style="white-space:pre-line"></p>
-    <div class="row"><button id="cfgSave" data-i18n="保存模型参数">保存模型参数</button><button id="cfgReset" data-i18n="恢复示例笔记">恢复示例笔记</button></div>
+    <div class="row"><button id="cfgSave" class="primary" data-i18n="保存模型参数">保存模型参数</button><button id="cfgReset" data-i18n="恢复示例笔记">恢复示例笔记</button></div>
   </div>
   <div class="settings-view" id="settingsTheme">
     <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回" data-i18n-title="返回"><i class="ph ph-arrow-left"></i></button><h3 data-i18n="外观">外观</h3></div>
@@ -391,7 +391,7 @@
     <div class="hint">旧版设置保留在补充区，可整理到上方或直接修改；选择模板会替换整个表单，保存后才生效。总计不超过 6000 字（含存储标记）。经历与稳定约定放长期记忆，本篇写作安排放「这篇的约定」。恢复默认会重置风格，并将名字设为「并肩」，不删除记忆或聊天。</div>
     <p class="hint" data-i18n="名字、性格与长期记忆属于整个书架；同一书架下的主题笔记共用这位陪伴者。">名字、性格与长期记忆属于整个书架；同一书架下的主题笔记共用这位陪伴者。</p>
     <button id="createCompanionBtn" data-i18n="创建新书架角色">创建新书架角色</button>
-    <div class="row"><button id="personaSave" data-i18n="保存">保存</button><button id="personaReset" data-i18n="恢复默认语气">恢复默认语气</button><button id="personaReload" data-i18n="重新读取">重新读取</button></div>
+    <div class="row"><button id="personaSave" class="primary" data-i18n="保存">保存</button><button id="personaReset" data-i18n="恢复默认语气">恢复默认语气</button><button id="personaReload" data-i18n="重新读取">重新读取</button></div>
   </div>
   <div class="settings-view" id="settingsMemory">
     <div class="settings-head"><button class="settings-back" data-settings-view="home" title="返回" data-i18n-title="返回"><i class="ph ph-arrow-left"></i></button><h3 data-i18n="长期记忆">长期记忆</h3><span class="settings-status" id="memoryStatus" role="status"></span></div>
@@ -399,7 +399,7 @@
     <textarea id="memoryEditor" maxlength="16000" spellcheck="false" placeholder="还没有保存长期记忆。可以在这里填写，或让陪伴者记住重要的事。" data-i18n-placeholder="还没有保存长期记忆。可以在这里填写，或让陪伴者记住重要的事。" aria-busy="false"></textarea>
     <div class="hint" data-i18n="仅对当前书架生效，同架笔记共享；保存后下一轮对话生效。">仅对当前书架生效，同架笔记共享；保存后下一轮对话生效。</div>
     <p id="memoryUsage" class="hint" aria-live="polite"></p>
-    <div class="row"><button id="memorySave" data-i18n="保存长期记忆">保存长期记忆</button><button id="memoryReload" data-i18n="重新读取">重新读取</button></div>
+    <div class="row"><button id="memorySave" class="primary" data-i18n="保存长期记忆">保存长期记忆</button><button id="memoryReload" data-i18n="重新读取">重新读取</button></div>
     <button id="memoryHistory" type="button" class="memory-history-link" data-i18n="记忆修订历史">记忆修订历史</button>
   </div>
   <div id="settingsMemoryHistory" class="settings-view">

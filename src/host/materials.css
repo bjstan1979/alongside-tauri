@@ -10,17 +10,17 @@
   --mp-fg:var(--ink);
   --mp-fg-2:var(--ink-2);
   --mp-fg-3:var(--ink-3);
-  --mp-ink-line:color-mix(in srgb,var(--ink) 13%,transparent);
-  --mp-hair:color-mix(in srgb,var(--ink) 9%,transparent);
-  --mp-hair-soft:color-mix(in srgb,var(--ink) 6%,transparent);
-  --mp-surface:color-mix(in srgb,var(--paper) 96%,var(--bg));
+  --mp-ink-line:var(--line);
+  --mp-hair:var(--line);
+  --mp-hair-soft:var(--line-subtle, color-mix(in srgb,var(--ink) 6%,transparent));
+  --mp-surface:var(--surface-chat, color-mix(in srgb,var(--paper) 96%,var(--bg)));
   --mp-raised:var(--paper);
-  --mp-sunken:color-mix(in srgb,var(--bg) 55%,var(--paper));
-  --mp-accent:color-mix(in srgb,var(--riso-indigo,var(--accent)) 88%,var(--ink));
-  --mp-accent-tint:color-mix(in srgb,var(--riso-indigo,var(--accent)) 7%,transparent);
-  --mp-accent-line:color-mix(in srgb,var(--riso-indigo,var(--accent)) 34%,transparent);
-  --mp-r:10px;
-  --mp-r-sm:7px;
+  --mp-sunken:var(--bg);
+  --mp-accent:var(--accent);
+  --mp-accent-tint:var(--accent-soft);
+  --mp-accent-line:var(--accent-line);
+  --mp-r:12px;
+  --mp-r-sm:8px;
   position:fixed; right:0; top:var(--toolbar-height); bottom:0; width:var(--materials-width);
   z-index:10; display:flex; flex-direction:column; min-width:0;
   background:var(--mp-surface); border-left:1px solid var(--mp-hair); color:var(--mp-fg);
@@ -29,12 +29,13 @@
 .materials-panel [hidden],.materials-panel[hidden]{display:none!important;}
 .materials-reopen{
   position:fixed; right:0; top:calc(var(--toolbar-height) + 18px); z-index:11;
-  width:32px; height:52px; padding:0 0 2px; border:1px solid var(--mp-ink-line); border-right:0;
-  border-radius:8px 0 0 8px; background:var(--paper); color:var(--ink-2);
-  font:24px/1 var(--font); box-shadow:-3px 3px 12px rgba(0,0,0,.07); cursor:pointer;
+  width:26px; height:48px; padding:0 0 2px; border:1px solid var(--mp-ink-line); border-right:0;
+  border-radius:10px 0 0 10px; background:var(--paper); color:var(--ink-3);
+  font:20px/1 var(--font); box-shadow:var(--shadow-sm, -2px 2px 10px rgba(0,0,0,.06)); cursor:pointer;
+  opacity:.76; transition:opacity .15s ease, color .15s ease, background-color .15s ease;
 }
 .materials-reopen[hidden]{display:none!important;}
-.materials-reopen:hover{color:var(--accent);background:var(--accent-soft);}
+.materials-reopen:hover{opacity:1;color:var(--accent);background:var(--accent-soft);border-color:var(--accent-line);}
 .materials-reopen:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
 
 /* ---------- 面板头：眉题 + 标题 + 收起 ---------- */
@@ -128,14 +129,14 @@
 }
 .mp-search>input:focus,.materials-actions>input:focus{outline:none;border-color:var(--mp-accent-line);background:var(--mp-raised);}
 .mp-icon-btn{
-  flex:none;width:30px;height:30px;display:grid;place-items:center;
+  flex:none;width:32px;height:32px;display:grid;place-items:center;
   border:1px solid var(--mp-hair);border-radius:var(--mp-r-sm);background:var(--mp-raised);
   color:var(--mp-fg-2);font-size:14px;cursor:pointer;
   transition:background .14s ease,color .14s ease,border-color .14s ease;
 }
 .mp-icon-btn:hover{color:var(--mp-accent);border-color:var(--mp-accent-line);background:var(--mp-accent-tint);}
-.mp-icon-btn--accent{background:var(--mp-accent);border-color:var(--mp-accent);color:var(--paper);}
-.mp-icon-btn--accent:hover{background:color-mix(in srgb,var(--mp-accent) 84%,var(--ink));color:var(--paper);border-color:transparent;}
+.mp-icon-btn--accent,.materials-actions>.mp-icon-btn--accent{background:var(--mp-accent);border-color:var(--mp-accent);color:var(--paper);}
+.mp-icon-btn--accent:hover,.materials-actions>.mp-icon-btn--accent:hover{background:var(--accent-hover, color-mix(in srgb,var(--mp-accent) 84%,var(--ink)));color:var(--paper);border-color:transparent;}
 
 /* ---------- 按钮三级 ---------- */
 .materials-panel button{font-family:var(--font);cursor:pointer;}
@@ -155,24 +156,24 @@
 .mp-btn--quiet:hover:not(:disabled){color:var(--mp-accent);background:var(--mp-accent-tint);border-color:transparent;}
 
 /* 旧类名沿用三级按钮语言，避免每个模块各写一套 */
-.materials-actions>button,.task-actions button,.task-history button,#taskRunView>button,
+.materials-actions>button:not(.mp-icon-btn--accent),.task-actions button,.task-history button,#taskRunView>button,
 .revision-action,.inbox-send{
   min-height:29px;padding:5px 11px;
   border:1px solid var(--mp-ink-line);border-radius:var(--mp-r-sm);
   background:var(--mp-raised);color:var(--mp-fg-2);font:500 12.5px/1.5 var(--font);
   transition:background .14s ease,color .14s ease,border-color .14s ease;
 }
-.materials-actions>button:hover,.task-actions button:hover,.task-history button:hover,
+.materials-actions>button:not(.mp-icon-btn--accent):hover,.task-actions button:hover,.task-history button:hover,
 #taskRunView>button:hover,.revision-action:hover,.inbox-send:hover{
   color:var(--mp-accent);border-color:var(--mp-accent-line);background:var(--mp-accent-tint);
 }
 .materials-panel .mp-btn--primary,.materials-panel #taskSave,.materials-panel #skillSave,
-.materials-panel #commandSave,.materials-panel .mp-primary{
+.materials-panel #commandSave,.materials-panel .mp-primary,.materials-panel .inbox-send{
   border-color:var(--mp-accent);background:var(--mp-accent);color:var(--paper);font-weight:600;
 }
 .materials-panel .mp-btn--primary:hover,#materials-panel #taskSave:hover,#skillSave:hover,
-#commandSave:hover,.materials-panel .mp-primary:hover{
-  background:color-mix(in srgb,var(--mp-accent) 84%,var(--ink));color:var(--paper);border-color:transparent;
+#commandSave:hover,.materials-panel .mp-primary:hover,.materials-panel .inbox-send:hover{
+  background:var(--accent-hover, color-mix(in srgb,var(--mp-accent) 84%,var(--ink)));color:var(--paper);border-color:transparent;
 }
 .materials-panel button:focus-visible,.materials-panel :is(a,summary,input,select,textarea):focus-visible{
   outline:2px solid var(--mp-accent);outline-offset:2px;
@@ -260,17 +261,14 @@
 body[data-theme=night] .material-row-actions .material-delete:hover{color:#e7ae9e;background:#46302c;border-color:#5c3d36;}
 body[data-theme=night] .material-row-actions button.arm{background:#46302c;border-color:#6e4b43;color:#e7ae9e;}
 
-/* ---------- 空状态：图标 + 一句 + 可选行动 ---------- */
+/* ---------- 空状态：安静的卡片说明 + 可选行动 ---------- */
 .materials-empty{
-  display:flex;flex-direction:column;align-items:center;gap:6px;
-  margin:0;padding:34px 18px;text-align:center;
+  display:flex;flex-direction:column;align-items:center;gap:8px;
+  margin:0;padding:34px 20px;text-align:center;
   font:12.5px/1.75 var(--font);color:var(--mp-fg-3);
-  border:1px dashed var(--mp-hair);border-radius:var(--mp-r);
+  background:var(--mp-raised);border:1px solid var(--mp-hair);border-radius:var(--mp-r);
 }
-.materials-empty::before{
-  content:'✦';font-size:16px;color:var(--mp-accent);opacity:.55;line-height:1;
-}
-.materials-empty:has(button){padding-bottom:20px;}
+.materials-empty:has(button){padding-bottom:22px;}
 .materials-empty button{margin-top:4px;}
 
 /* ---------- 通用文字尺度 ---------- */

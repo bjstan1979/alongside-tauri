@@ -131,7 +131,9 @@
   font-size: calc(14.25px * var(--efs, 1));
   line-height: 1.65;
   background: var(--paper);
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--ink) 4%, transparent);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), 0 1px 3px color-mix(in srgb, var(--ink) 4%, transparent);
 }
 #pmHost .bn-editor [data-content-type="table"] th,
 #pmHost .bn-editor [data-content-type="table"] td {

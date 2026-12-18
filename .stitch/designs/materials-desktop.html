@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+
+<html class="light" lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>并肩 Alongside — 深夜情感与长文草稿</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;family=Noto+Sans+SC:wght@400;500;600;700&amp;family=Noto+Serif+SC:wght@600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-surface": "#1a1c1a",
+            "surface-tint": "#36647a",
+            "on-surface-variant": "#41484c",
+            "slate-charcoal": "#525860",
+            "on-background": "#1a1c1a",
+            "background": "#f9f9f6",
+            "surface": "#f9f9f6",
+            "on-primary": "#ffffff",
+            "on-primary-container": "#a7d5ee",
+            "primary-fixed-dim": "#9fcde6",
+            "inverse-primary": "#9fcde6",
+            "editorial-cinnabar": "#c44234",
+            "secondary-fixed-dim": "#a5d0b4",
+            "secondary": "#3f6750",
+            "on-secondary-fixed-variant": "#274e39",
+            "on-tertiary-fixed-variant": "#8b1811",
+            "on-tertiary-fixed": "#410000",
+            "on-primary-fixed": "#001e2b",
+            "tertiary": "#83110b",
+            "error-container": "#ffdad6",
+            "inverse-surface": "#2f312f",
+            "mist-wash": "#ebf1f4",
+            "on-error-container": "#93000a",
+            "on-error": "#ffffff",
+            "error": "#ba1a1a",
+            "on-tertiary-container": "#ffbfb6",
+            "on-secondary-container": "#456d55",
+            "primary-container": "#2f5d73",
+            "quiet-margin": "#f7f7f4",
+            "surface-container-lowest": "#ffffff",
+            "tertiary-container": "#a42b20",
+            "surface-dim": "#dadad7",
+            "surface-container-low": "#f4f4f1",
+            "surface-bright": "#f9f9f6",
+            "outline-variant": "#c1c7cc",
+            "tertiary-fixed": "#ffdad5",
+            "deep-graphite": "#23262b",
+            "on-tertiary": "#ffffff",
+            "secondary-container": "#c1edcf",
+            "secondary-fixed": "#c1edcf",
+            "surface-container": "#eeeeeb",
+            "outline": "#71787d",
+            "on-secondary-fixed": "#002111",
+            "surface-container-high": "#e8e8e5",
+            "primary-fixed": "#c1e8ff",
+            "on-secondary": "#ffffff",
+            "hairline-stone": "#e2e3dd",
+            "inverse-on-surface": "#f1f1ee",
+            "botanical-sage": "#3f7358",
+            "tertiary-fixed-dim": "#ffb4a9",
+            "primary": "#12455b",
+            "pure-sheet": "#ffffff",
+            "cotton-paper": "#fbfbf9",
+            "studio-ground": "#f4f4f1",
+            "surface-container-highest": "#e2e3e0",
+            "surface-variant": "#e2e3e0",
+            "on-primary-fixed-variant": "#1b4c61"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-xl": "24px",
+            "gutter": "16px",
+            "space-xs": "4px",
+            "space-lg": "16px",
+            "space-sm": "8px",
+            "space-md": "12px",
+            "margin": "24px"
+          },
+          "fontFamily": {
+            "headline-md": [
+              "Noto Serif SC"
+            ],
+            "title-sm": [
+              "Noto Sans SC"
+            ],
+            "label-meta": [
+              "JetBrains Mono"
+            ],
+            "display-lg": [
+              "Noto Serif SC"
+            ],
+            "body-base": [
+              "Noto Sans SC"
+            ],
+            "body-companion": [
+              "Noto Sans SC"
+            ],
+            "label-ui": [
+              "Noto Sans SC"
+            ]
+          },
+          "fontSize": {
+            "headline-md": [
+              "20px",
+              {
+                "lineHeight": "1.42",
+                "letterSpacing": "-0.015em",
+                "fontWeight": "700"
+              }
+            ],
+            "title-sm": [
+              "14.5px",
+              {
+                "lineHeight": "1.4",
+                "letterSpacing": "0",
+                "fontWeight": "600"
+              }
+            ],
+            "label-meta": [
+              "11.5px",
+              {
+                "lineHeight": "1.5",
+                "letterSpacing": "0.01em",
+                "fontWeight": "500"
+              }
+            ],
+            "display-lg": [
+              "28px",
+              {
+                "lineHeight": "1.35",
+                "letterSpacing": "-0.02em",
+                "fontWeight": "700"
+              }
+            ],
+            "body-base": [
+              "15.5px",
+              {
+                "lineHeight": "1.82",
+                "letterSpacing": "0",
+                "fontWeight": "400"
+              }
+            ],
+            "body-companion": [
+              "15px",
+              {
+                "lineHeight": "1.72",
+                "letterSpacing": "0",
+                "fontWeight": "400"
+              }
+            ],
+            "label-ui": [
+              "13px",
+              {
+                "lineHeight": "1.5",
+                "letterSpacing": "0",
+                "fontWeight": "500"
+              }
+            ]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 350, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+    }
+    .active-tab-tint {
+      background: linear-gradient(180deg, rgba(235, 241, 244, 0.25) 0%, rgba(235, 241, 244, 0.7) 100%);
+    }
+  </style>
+</head>
+<body class="bg-cotton-paper text-deep-graphite antialiased selection:bg-mist-wash selection:text-primary min-h-screen flex flex-col">
+<!-- Two-Row Masthead Header -->
+<header class="w-full bg-cotton-paper dark:bg-inverse-surface border-b border-hairline-stone dark:border-outline-variant sticky top-0 z-30">
+<!-- Row 1: TopNavBar -->
+<div class="flex justify-between items-center w-full px-6 h-12 border-b border-hairline-stone">
+<!-- Left: Brand, Divider, Document Title, Status Pill -->
+<div class="flex items-center gap-3.5">
+<a class="text-title-sm font-title-sm text-on-surface dark:text-inverse-on-surface tracking-tight flex items-center gap-2" href="#">
+<span class="w-2 h-2 rounded-full bg-primary-container inline-block"></span>
+<span>并肩 Alongside</span>
+</a>
+<span class="h-4 w-px bg-hairline-stone"></span>
+<span class="font-label-ui text-label-ui text-on-surface font-medium">深夜情感与长文草稿</span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-secondary-container/45 text-botanical-sage font-label-meta text-label-meta">
+<span class="w-1.5 h-1.5 rounded-full bg-botanical-sage"></span>
+<span>已同步 · 本地保存</span>
+</span>
+</div>
+<!-- Right: Quiet Icon Actions -->
+<div class="flex items-center gap-1">
+<button class="w-8 h-8 rounded-xl flex items-center justify-center text-on-surface-variant hover:bg-mist-wash hover:text-on-surface active:scale-[0.98] transition-all duration-150" title="历史版本" type="button">
+<span class="material-symbols-outlined text-[19px]">history</span>
+</button>
+<button class="w-8 h-8 rounded-xl flex items-center justify-center text-on-surface-variant hover:bg-mist-wash hover:text-on-surface active:scale-[0.98] transition-all duration-150" title="分享" type="button">
+<span class="material-symbols-outlined text-[19px]">share</span>
+</button>
+<button class="w-8 h-8 rounded-xl flex items-center justify-center bg-mist-wash text-primary-container active:scale-[0.98] transition-all duration-150" title="资料库与任务" type="button">
+<span class="material-symbols-outlined text-[19px]" style="font-variation-settings: 'FILL' 1, 'wght' 400;">folder_open</span>
+</button>
+<button class="w-8 h-8 rounded-xl flex items-center justify-center text-on-surface-variant hover:bg-mist-wash hover:text-on-surface active:scale-[0.98] transition-all duration-150" title="排版设置" type="button">
+<span class="material-symbols-outlined text-[19px]">tune</span>
+</button>
+<button class="w-8 h-8 rounded-xl flex items-center justify-center text-on-surface-variant hover:bg-mist-wash hover:text-on-surface active:scale-[0.98] transition-all duration-150" title="更多" type="button">
+<span class="material-symbols-outlined text-[19px]">more_horiz</span>
+</button>
+</div>
+</div>
+<!-- Row 2: Centered Quiet Formatting Toolbar -->
+<div class="flex justify-center items-center w-full h-10 bg-cotton-paper px-6">
+<div class="flex items-center gap-1.5 text-on-surface-variant">
+<!-- Pen / Edit -->
+<button class="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-mist-wash hover:text-on-surface transition-colors" title="批注模式" type="button">
+<span class="material-symbols-outlined text-[17px]">edit</span>
+</button>
+<span class="h-3.5 w-px bg-hairline-stone mx-1"></span>
+<!-- Color Dots -->
+<div class="flex items-center gap-1.5 px-1">
+<button class="w-3.5 h-3.5 rounded-full bg-deep-graphite ring-1 ring-offset-2 ring-hairline-stone" title="深石墨墨" type="button"></button>
+<button class="w-3.5 h-3.5 rounded-full bg-primary-container hover:scale-110 transition-transform" title="藏青墨" type="button"></button>
+<button class="w-3.5 h-3.5 rounded-full bg-editorial-cinnabar hover:scale-110 transition-transform" title="朱砂批注" type="button"></button>
+</div>
+<span class="h-3.5 w-px bg-hairline-stone mx-1"></span>
+<!-- Undo -->
+<button class="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-mist-wash hover:text-on-surface transition-colors" title="撤销" type="button">
+<span class="material-symbols-outlined text-[17px]">undo</span>
+</button>
+<span class="h-3.5 w-px bg-hairline-stone mx-1"></span>
+<!-- Font Size Stepper -->
+<div class="flex items-center gap-1 px-1 font-label-meta text-label-meta text-on-surface-variant">
+<button class="w-6 h-6 rounded-lg flex items-center justify-center hover:bg-mist-wash hover:text-on-surface transition-colors" type="button">−</button>
+<span class="px-1.5 text-deep-graphite">15.5</span>
+<button class="w-6 h-6 rounded-lg flex items-center justify-center hover:bg-mist-wash hover:text-on-surface transition-colors" type="button">+</button>
+</div>
+<span class="h-3.5 w-px bg-hairline-stone mx-1"></span>
+<!-- Chapter Dropdown -->
+<button class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg hover:bg-mist-wash text-on-surface font-label-ui text-label-ui transition-colors" type="button">
+<span>1 · 初稿正文</span>
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">keyboard_arrow_down</span>
+</button>
+<span class="h-3.5 w-px bg-hairline-stone mx-1"></span>
+<!-- Trash -->
+<button class="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-error-container/50 hover:text-error transition-colors" title="移至废纸篓" type="button">
+<span class="material-symbols-outlined text-[17px]">delete</span>
+</button>
+</div>
+</div>
+</header>
+<!-- Split Workspace (50% / 50% two-column grid) -->
+<main class="flex-1 grid grid-cols-1 lg:grid-cols-2 min-h-[calc(100vh-88px)]">
+<!-- Left Column: Editorial Writing Canvas (~50% width) -->
+<section class="bg-cotton-paper px-10 py-12 lg:px-16 lg:py-14 overflow-y-auto">
+<article class="max-w-[600px] mx-auto">
+<!-- Document Title -->
+<h1 class="font-display-lg text-display-lg text-deep-graphite mb-3">
+          深夜情感与长文草稿
+        </h1>
+<!-- Metadata -->
+<div class="font-label-meta text-label-meta text-slate-charcoal mb-9 flex items-center gap-2">
+<span>2025年2月</span>
+<span>·</span>
+<span>夜深</span>
+<span>·</span>
+<span>842 字</span>
+</div>
+<!-- Body Prose -->
+<p class="font-body-base text-body-base text-deep-graphite mb-6">
+          凌晨一点过后，城市的声响会退回到窗框之外。这时候打开台灯，纸面与屏幕之间只剩下一束柔和的光。很多白天写不下去的句子，往往在这个时刻自己浮现出来——不是因为灵感突然降临，而是因为白天的防备终于松懈。
+        </p>
+<p class="font-body-base text-body-base text-deep-graphite mb-8">
+          写长文最难的地方，从来不是把情绪铺满，而是在情绪最浓的时候停下来，给读者留出呼吸的缝隙。就像老式信笺上的天头与地脚，真正的重量往往藏在没有落墨的地方。
+        </p>
+<!-- Subheading -->
+<h2 class="font-headline-md text-headline-md text-deep-graphite mt-10 mb-4">
+          一、克制与留白
+        </h2>
+<p class="font-body-base text-body-base text-deep-graphite mb-6">
+          我们在整理旧信与随笔时常会发现，真正打动人的段落很少使用感叹号。它们只是平静地陈述一件小事：比如冬夜散步时路灯下的薄霜，或者桌上冷掉半杯的乌龙茶。
+        </p>
+<!-- Subtle Left-Bordered Blockquote -->
+<blockquote class="border-l-2 border-primary-container pl-5 py-1 my-7 text-on-surface-variant font-body-base text-body-base">
+          “所有的深情，最终都要落在具体的物象上。当叙述者学会克制自己的形容词，文字本身才开始拥有体温。”
+        </blockquote>
+<p class="font-body-base text-body-base text-deep-graphite mb-8">
+          为了控制整篇文章的呼吸感，我在右侧资料库里拆解了三段式节奏：起笔用环境定调，中段以具体细节推进，收束则回到一个未完的动作。
+        </p>
+<!-- Clean Minimal Table -->
+<div class="border border-hairline-stone rounded-xl overflow-hidden bg-pure-sheet my-6">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b border-hairline-stone bg-studio-ground/60">
+<th class="py-2.5 px-4 font-label-ui text-label-ui text-slate-charcoal">段落结构</th>
+<th class="py-2.5 px-4 font-label-ui text-label-ui text-slate-charcoal">情绪浓度</th>
+<th class="py-2.5 px-4 font-label-ui text-label-ui text-slate-charcoal text-right">预计篇幅</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-hairline-stone font-label-ui text-label-ui text-deep-graphite">
+<tr>
+<td class="py-2.5 px-4">一、夜色与环境定调</td>
+<td class="py-2.5 px-4 text-on-surface-variant">低 · 平静铺陈</td>
+<td class="py-2.5 px-4 text-right font-label-meta text-label-meta text-slate-charcoal">350 字</td>
+</tr>
+<tr>
+<td class="py-2.5 px-4">二、旧物与记忆切面</td>
+<td class="py-2.5 px-4 text-on-surface-variant">中 · 克制递进</td>
+<td class="py-2.5 px-4 text-right font-label-meta text-label-meta text-slate-charcoal">680 字</td>
+</tr>
+<tr>
+<td class="py-2.5 px-4">三、未完的动作收束</td>
+<td class="py-2.5 px-4 text-on-surface-variant">敛 · 余韵留白</td>
+<td class="py-2.5 px-4 text-right font-label-meta text-label-meta text-slate-charcoal">240 字</td>
+</tr>
+</tbody>
+</table>
+</div>
+</article>
+</section>
+<!-- Right Column: Materials & Tasks Supplement Drawer (~50% width) -->
+<aside class="bg-quiet-margin border-l border-hairline-stone flex flex-col">
+<!-- Panel Header -->
+<div class="px-6 pt-5 pb-3 flex items-start justify-between">
+<div>
+<div class="font-label-meta text-label-meta text-slate-charcoal mb-0.5">这本书架</div>
+<h2 class="font-headline-md text-headline-md text-deep-graphite">资料库</h2>
+</div>
+<button class="w-8 h-8 rounded-xl flex items-center justify-center text-on-surface-variant hover:bg-mist-wash hover:text-on-surface transition-colors" title="收起侧边栏" type="button">
+<span class="material-symbols-outlined text-[20px]">chevron_right</span>
+</button>
+</div>
+<!-- 3 Equal-Width Underline Tabs -->
+<div class="grid grid-cols-3 border-b border-hairline-stone px-6">
+<button class="active-tab-tint flex items-center justify-center gap-1.5 py-2.5 border-b-2 border-primary-container text-primary-container font-label-ui text-label-ui font-semibold" type="button">
+<span class="material-symbols-outlined text-[17px]">folder_open</span>
+<span>资料库</span>
+</button>
+<button class="flex items-center justify-center gap-1.5 py-2.5 border-b-2 border-transparent text-on-surface-variant hover:text-on-surface font-label-ui text-label-ui transition-colors" type="button">
+<span class="material-symbols-outlined text-[17px]">task_alt</span>
+<span>任务</span>
+<span class="px-1.5 py-0.2 rounded-full bg-surface-container-high text-slate-charcoal font-label-meta text-label-meta">2</span>
+</button>
+<button class="flex items-center justify-center gap-1.5 py-2.5 border-b-2 border-transparent text-on-surface-variant hover:text-on-surface font-label-ui text-label-ui transition-colors" type="button">
+<span class="material-symbols-outlined text-[17px]">inbox</span>
+<span>收件箱</span>
+</button>
+</div>
+<!-- Drawer Body -->
+<div class="p-6 space-y-6 overflow-y-auto flex-1">
+<!-- Action Toolbar -->
+<div class="flex items-center gap-2">
+<div class="relative flex-1">
+<span class="material-symbols-outlined text-[18px] text-slate-charcoal absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+<input class="w-full h-9 pl-9 pr-3 rounded-xl bg-cotton-paper border border-hairline-stone font-label-ui text-label-ui text-deep-graphite placeholder:text-slate-charcoal/70 focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-mist-wash transition-all" placeholder="搜索资料与成果…" type="text"/>
+</div>
+<button class="w-9 h-9 rounded-xl bg-cotton-paper border border-hairline-stone flex items-center justify-center text-on-surface-variant hover:bg-mist-wash hover:text-on-surface transition-colors" title="刷新" type="button">
+<span class="material-symbols-outlined text-[18px]">refresh</span>
+</button>
+<button class="w-9 h-9 rounded-xl bg-primary-container text-on-primary flex items-center justify-center hover:bg-primary active:scale-[0.98] transition-all" title="上传资料" type="button">
+<span class="material-symbols-outlined text-[19px]">add</span>
+</button>
+</div>
+<!-- Section 1: 任务成果 2 -->
+<div>
+<div class="flex items-center justify-between mb-2.5 px-1">
+<span class="font-label-ui text-label-ui text-slate-charcoal">任务成果 <span class="font-label-meta text-label-meta ml-1">2</span></span>
+</div>
+<div class="bg-cotton-paper border border-hairline-stone rounded-full overflow-hidden divide-y divide-hairline-stone shadow-[0_2px_8px_rgba(35,38,43,0.04)]">
+<!-- Row 1 (Shown in Hover State with 引用 / 删除 visible) -->
+<div class="flex items-center justify-between px-3.5 py-3 bg-mist-wash/60 transition-colors">
+<div class="flex items-center gap-3 min-w-0">
+<span class="w-7 h-7 rounded-lg bg-mist-wash text-primary-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[16px]">description</span>
+</span>
+<div class="min-w-0">
+<div class="font-label-ui text-label-ui text-deep-graphite truncate">深夜情绪表达与克制写法参考</div>
+<div class="font-label-meta text-label-meta text-slate-charcoal">今天 01:12</div>
+</div>
+</div>
+<div class="flex items-center border border-hairline-stone rounded-lg bg-cotton-paper overflow-hidden shrink-0 ml-3">
+<button class="px-2.5 py-1 font-label-ui text-label-ui text-primary-container hover:bg-mist-wash transition-colors" type="button">引用</button>
+<span class="w-px h-4 bg-hairline-stone"></span>
+<button class="px-2.5 py-1 font-label-ui text-label-ui text-editorial-cinnabar hover:bg-error-container/40 transition-colors" type="button">删除</button>
+</div>
+</div>
+<!-- Row 2 -->
+<div class="flex items-center justify-between px-3.5 py-3 hover:bg-mist-wash/40 transition-colors group">
+<div class="flex items-center gap-3 min-w-0">
+<span class="w-7 h-7 rounded-lg bg-mist-wash text-primary-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[16px]">description</span>
+</span>
+<div class="min-w-0">
+<div class="font-label-ui text-label-ui text-deep-graphite truncate">长文三段式节奏拆解笔记</div>
+<div class="font-label-meta text-label-meta text-slate-charcoal">昨天 23:40</div>
+</div>
+</div>
+<div class="opacity-0 group-hover:opacity-100 flex items-center border border-hairline-stone rounded-lg bg-cotton-paper overflow-hidden shrink-0 ml-3 transition-opacity">
+<button class="px-2.5 py-1 font-label-ui text-label-ui text-primary-container hover:bg-mist-wash" type="button">引用</button>
+<span class="w-px h-4 bg-hairline-stone"></span>
+<button class="px-2.5 py-1 font-label-ui text-label-ui text-editorial-cinnabar hover:bg-error-container/40" type="button">删除</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Section 2: 上传资料 3 -->
+<div>
+<div class="flex items-center justify-between mb-2.5 px-1">
+<span class="font-label-ui text-label-ui text-slate-charcoal">上传资料 <span class="font-label-meta text-label-meta ml-1">3</span></span>
+</div>
+<div class="bg-cotton-paper border border-hairline-stone rounded-full overflow-hidden divide-y divide-hairline-stone shadow-[0_2px_8px_rgba(35,38,43,0.04)]">
+<!-- Row 1 -->
+<div class="flex items-center justify-between px-3.5 py-3 hover:bg-mist-wash/40 transition-colors">
+<div class="flex items-center gap-3 min-w-0">
+<span class="w-7 h-7 rounded-lg bg-studio-ground text-slate-charcoal flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[16px]">description</span>
+</span>
+<div class="min-w-0">
+<div class="font-label-ui text-label-ui text-deep-graphite truncate">冬夜散步随笔集_摘录.md</div>
+<div class="font-label-meta text-label-meta text-slate-charcoal">2月18日</div>
+</div>
+</div>
+<span class="font-label-meta text-label-meta text-slate-charcoal shrink-0 ml-2">MD</span>
+</div>
+<!-- Row 2 -->
+<div class="flex items-center justify-between px-3.5 py-3 hover:bg-mist-wash/40 transition-colors">
+<div class="flex items-center gap-3 min-w-0">
+<span class="w-7 h-7 rounded-lg bg-tertiary-fixed/40 text-editorial-cinnabar flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[16px]">picture_as_pdf</span>
+</span>
+<div class="min-w-0">
+<div class="font-label-ui text-label-ui text-deep-graphite truncate">关于克制表达的旧信扫描.pdf</div>
+<div class="font-label-meta text-label-meta text-slate-charcoal">2月16日</div>
+</div>
+</div>
+<span class="font-label-meta text-label-meta text-slate-charcoal shrink-0 ml-2">PDF</span>
+</div>
+<!-- Row 3 -->
+<div class="flex items-center justify-between px-3.5 py-3 hover:bg-mist-wash/40 transition-colors">
+<div class="flex items-center gap-3 min-w-0">
+<span class="w-7 h-7 rounded-lg bg-secondary-container/45 text-botanical-sage flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[16px]">image</span>
+</span>
+<div class="min-w-0">
+<div class="font-label-ui text-label-ui text-deep-graphite truncate">台灯下的桌面速写.png</div>
+<div class="font-label-meta text-label-meta text-slate-charcoal">2月14日</div>
+</div>
+</div>
+<span class="font-label-meta text-label-meta text-slate-charcoal shrink-0 ml-2">PNG</span>
+</div>
+</div>
+</div>
+<!-- Section 3: Scheduled Task Accordion Card -->
+<div>
+<div class="flex items-center justify-between mb-2.5 px-1">
+<span class="font-label-ui text-label-ui text-slate-charcoal">定时任务</span>
+</div>
+<div class="bg-cotton-paper border border-hairline-stone rounded-full overflow-hidden divide-y divide-hairline-stone shadow-[0_2px_8px_rgba(35,38,43,0.04)]">
+<!-- Expanded Active Item -->
+<div class="p-3.5">
+<div class="flex items-center justify-between gap-2">
+<div class="flex items-center gap-2 min-w-0">
+<span class="material-symbols-outlined text-[18px] text-slate-charcoal">expand_more</span>
+<span class="font-label-ui text-label-ui text-deep-graphite truncate">定时整理：深夜长文结构脉络</span>
+</div>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-mist-wash text-primary-container font-label-meta text-label-meta shrink-0">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+<span>执行中</span>
+</span>
+</div>
+<p class="font-label-ui text-label-ui text-on-surface-variant mt-2 pl-6">
+                每晚 01:00 自动比对草稿与资料库摘录，生成结构批注并归档至任务成果。
+              </p>
+</div>
+<!-- Collapsed Completed Item -->
+<div class="px-3.5 py-3 flex items-center justify-between gap-2 hover:bg-mist-wash/30 transition-colors">
+<div class="flex items-center gap-2 min-w-0">
+<span class="material-symbols-outlined text-[18px] text-slate-charcoal">chevron_right</span>
+<span class="font-label-ui text-label-ui text-on-surface-variant truncate">定时归档：本周灵感碎片汇总</span>
+</div>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-container/50 text-botanical-sage font-label-meta text-label-meta shrink-0">
+<span class="w-1.5 h-1.5 rounded-full bg-botanical-sage"></span>
+<span>已完成</span>
+</span>
+</div>
+</div>
+</div>
+</div>
+</aside>
+</main>
+</body></html>
