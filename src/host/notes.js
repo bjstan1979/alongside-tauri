@@ -154,7 +154,9 @@ async function newNoteResult(title,options={}){
   const scope = workspaceScope.capture({lane:'workspace-navigation', revision:true});
   /* 同 toolLoadNote：agent 自己的 new_note 不得中止自己所在的回合 */
   if(state.generating && !options.agent) abortGeneration("工作区已切换，停止旧上下文回复");
-  title = cleanTitle(title) || "未命名笔记";
+  const isNewShelf = !!options.new_role;
+  const shelfTitle = isNewShelf ? (cleanTitle(title) || "未命名书架") : "";
+  title = isNewShelf ? (cleanTitle(options.note_title) || "未命名笔记") : (cleanTitle(title) || "未命名笔记");
   if(!NOTE_NAME || NOTE_NAME === NOTE_NAME_DEFAULT){
     const curTitle = editorAdapter.getView() ? editorAdapter.getPM().getTitleText(editorAdapter.getView()) : "";
     if(!curTitle || !curTitle.trim()) setDraftName(t("未命名草稿") + " " + new Date().toLocaleString(locale(), { month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit" }));
@@ -183,7 +185,7 @@ async function newNoteResult(title,options={}){
     /* 与上方 /api/session 块对称：桥接不可用时拒绝必须被接住返回工具字符串，不能逃逸成 unhandled rejection */
     let shelfResponse, shelfData={};
     try{
-      shelfResponse=await apiFetch('/api/bookshelves',{method:'POST',body:JSON.stringify({title})});
+      shelfResponse=await apiFetch('/api/bookshelves',{method:'POST',body:JSON.stringify({title:shelfTitle})});
       shelfData=await shelfResponse.json().catch(()=>({}));
     }catch(e){ return {ok:false, text:'新建失败：' + e.message + '。当前草稿未被覆盖。'}; }
     if(!scope.current()) return {ok:false, text:'新建已取消：工作区已变化，请重试。'};
@@ -228,7 +230,7 @@ async function newNoteResult(title,options={}){
      恒存在；旧回退引用 editorAdapter.getPM().TextSelection——island 从未导出，恒 null——
      是不可达死路径，交接单 P3 清理删除） */
   editorAdapter.getPM().pmMoveCursorToEnd();
-  return {ok:true, text:"新笔记《" + title + "》已创建（note_uid=" + state.noteUid + "），当前可见工作区与后续上下文已同步切换。"};
+  return {ok:true, text:(isNewShelf ? "新书架「" + shelfTitle + "」已创建，首篇笔记《" + title + "》" : "新笔记《" + title + "》已创建") + "（note_uid=" + state.noteUid + "），当前可见工作区与后续上下文已同步切换。"};
 }
 async function toolNewNote(title, options){ return (await newNoteResult(title, options)).text; }
 

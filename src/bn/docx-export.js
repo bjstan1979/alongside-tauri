@@ -9,9 +9,9 @@ import { renderMermaidSVGAsync, blockSourceText, mindmapOutlineToFlowchartLR } f
    加载字体 chunk 和 styles XML chunk，esbuild --format=iife 无法处理运行时
    import()（变成 fetch 不存在的 chunk 文件 → net::ERR_FAILED）。
    静态 import 让 esbuild 在 bundle 时将它们内联进主产物。 */
-import interFontChunk from "../../node_modules/@blocknote/xl-docx-exporter/dist/Inter_18pt-Regular-D4HWOPyX.js";
-import geistFontChunk from "../../node_modules/@blocknote/xl-docx-exporter/dist/GeistMono-Regular-CVvrdJG6.js";
-import stylesXmlChunk from "../../node_modules/@blocknote/xl-docx-exporter/dist/styles-B_Mmarxi.js";
+import interFontChunk from "../../node_modules/@blocknote/xl-docx-exporter/dist/Inter_18pt-Regular-CsMG7cTc.js";
+import geistFontChunk from "../../node_modules/@blocknote/xl-docx-exporter/dist/GeistMono-Regular-BRvQN3Nl.js";
+import stylesXmlChunk from "../../node_modules/@blocknote/xl-docx-exporter/dist/styles-CqMD30pb.js";
 
 /* SVG → PNG dataURL：mermaid 输出 SVG，Word 兼容性最稳的嵌入形态是位图。
    canvas 栅格化 2x 清晰度；返回真实 viewBox 尺寸供 Word 内按纵横比排版。

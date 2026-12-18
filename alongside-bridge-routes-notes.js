@@ -388,7 +388,7 @@ route("POST", "/api/notes", async ({ req, res, USER }) => {
     return json(res, 200, { ok:true, id:existing.id, note_uid:existing.note_uid, bookshelf_uid:existing.bookshelf_uid, icon:existing.icon, session:existing.session, version:existing.version + 1,
       // list() 只读 user/note_uid/title/words；本事务内可能变化的仅首页 title/words（pages.write），
       // 用请求值补齐即可，免为四字段重读整行大 blob。
-      pages:pages.list(pageId==='page-1'?{...existing,title,words}:existing), updated:true });
+      pages:pages.list(pageId==='page-1'?{...existing,page1_title:title,words}:existing), note_title:existing.title, updated:true });
   }
   if(requestedUid && db.prepare("SELECT 1 FROM notes WHERE note_uid=?").get(requestedUid))
     return json(res, 409, { error:"note_uid already exists" });
@@ -410,13 +410,15 @@ route("POST", "/api/notes", async ({ req, res, USER }) => {
     let shelfUid=createBookshelfUid();
     while(db.prepare('SELECT 1 FROM bookshelves WHERE bookshelf_uid=?').get(shelfUid))shelfUid=createBookshelfUid();
     noteSession=createSessionId();
-    db.prepare('INSERT INTO bookshelves(user,bookshelf_uid,title,icon,session) VALUES (?,?,?,?,?)').run(USER,shelfUid,title,'books',noteSession);
+    const fallbackShelfTitle=typeof b.bookshelf_title==='string'&&b.bookshelf_title.trim()?b.bookshelf_title.trim().slice(0,300):'未命名书架';
+    db.prepare('INSERT INTO bookshelves(user,bookshelf_uid,title,icon,session) VALUES (?,?,?,?,?)').run(USER,shelfUid,fallbackShelfTitle,'books',noteSession);
     recordShelfSession(db,USER,shelfUid,noteSession);
     shelf=db.prepare('SELECT * FROM bookshelves WHERE user=? AND bookshelf_uid=?').get(USER,shelfUid);
   }
   const icon=b.icon||'notebook';
-  const r = db.prepare("INSERT INTO notes (user, note_uid, bookshelf_uid, session, title, icon, content_md, content_html, content_json, words, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)")
-    .run(USER, uid, shelf.bookshelf_uid, noteSession, title, icon, contentMd, contentHtml, contentJson, words);
+  const initPage1Title=typeof b.page1_title==='string'?b.page1_title.trim().slice(0,300):title;
+  const r = db.prepare("INSERT INTO notes (user, note_uid, bookshelf_uid, session, title, page1_title, icon, content_md, content_html, content_json, words, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)")
+    .run(USER, uid, shelf.bookshelf_uid, noteSession, title, initPage1Title, icon, contentMd, contentHtml, contentJson, words);
   const foreignSessionShelf=requestedShelf?db.prepare(`
     SELECT bookshelf_uid FROM context_scope_bindings WHERE user=? AND session=? AND bookshelf_uid<>?
     UNION ALL SELECT bookshelf_uid FROM notes WHERE user=? AND session=? AND bookshelf_uid<>? LIMIT 1

@@ -13,7 +13,7 @@
     "desktop:package": "node scripts/stage-voice-runtime.cjs && electron-builder --win --config electron-builder.yml",
     "prepare": "git config core.hooksPath scripts/githooks",
     "build": "npm run build:pm && npm run build:md && npm run build:pdf && npm run build:host",
-    "build:pm": "esbuild src/entry-pm.js --bundle --minify --sourcemap=external --format=iife --outfile=alongside-pm.js --jsx=automatic --loader:.jsx=jsx --loader:.woff=file --loader:.woff2=file --asset-names=bn-assets/[name]-[hash] --alias:@blocknote/react/style.css=./src/bn/empty.css",
+    "build:pm": "node scripts/build-pm.cjs",
     "build:md": "esbuild src/entry-md.js --bundle --minify --sourcemap=external --format=iife --outfile=alongside-md.js",
     "build:pdf": "node scripts/build-pdf.cjs",
     "build:host": "esbuild src/entry-host.js --bundle --format=iife --outfile=alongside-host.js --loader:.woff2=file --asset-names=bn-assets/[name]-[hash] --preserve-symlinks",
@@ -39,10 +39,12 @@
     "node": ">=22.16"
   },
   "dependencies": {
-    "@blocknote/core": "0.54.2",
-    "@blocknote/mantine": "0.54.2",
-    "@blocknote/react": "0.54.2",
-    "@blocknote/xl-docx-exporter": "0.54.2",
+    "@blocknote/core": "^0.58.0",
+    "@blocknote/mantine": "^0.58.0",
+    "@blocknote/react": "^0.58.0",
+    "@blocknote/xl-docx-exporter": "^0.58.0",
+    "@mantine/core": "^8.3.18",
+    "@mantine/hooks": "^8.3.18",
     "css-tree": "3.2.1",
     "docx": "9.6.1",
     "edge-tts-universal": "^1.4.0",
@@ -62,12 +64,21 @@
     "esbuild": "0.28.2",
     "eslint": "^10.12.0",
     "playwright": "1.63.0",
-    "prosemirror-commands": "1.7.2",
-    "prosemirror-history": "1.5.0",
-    "prosemirror-inputrules": "1.5.1",
-    "prosemirror-keymap": "1.2.3",
-    "prosemirror-model": "1.25.11",
-    "prosemirror-state": "1.4.4",
-    "prosemirror-view": "1.42.3"
+    "prosemirror-commands": "^1.7.2",
+    "prosemirror-history": "^1.5.3",
+    "prosemirror-inputrules": "^1.7.0",
+    "prosemirror-keymap": "^1.2.3",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-view": "^1.44.4"
+  },
+  "overrides": {
+    "prosemirror-commands": "^1.7.2",
+    "prosemirror-history": "^1.5.3",
+    "prosemirror-inputrules": "^1.7.0",
+    "prosemirror-keymap": "^1.2.3",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-view": "^1.44.4"
   }
 }

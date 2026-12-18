@@ -320,7 +320,7 @@ const COLUMNS = {
   },
   pages: {
     notes: [
-      ['current_page_id', "TEXT NOT NULL DEFAULT 'page-1'"], ['wake_page_id', 'TEXT'],
+      ['current_page_id', "TEXT NOT NULL DEFAULT 'page-1'"], ['page1_title', 'TEXT'], ['wake_page_id', 'TEXT'],
       ['wake_base_version', 'INTEGER NOT NULL DEFAULT 0'], ['wake_version', 'INTEGER NOT NULL DEFAULT 0'],
     ],
     note_revisions: [['page_id', "TEXT NOT NULL DEFAULT 'page-1'"]],

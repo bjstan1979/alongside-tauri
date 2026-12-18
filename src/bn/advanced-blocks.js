@@ -1,3 +1,4 @@
+import { getTiptapEditor } from "./bn-adapter.js";
 /**
  * alongside Advanced BlockNote Blocks & Extended Schema
  * Reference: docs/BN_advanced.md
@@ -177,7 +178,7 @@ export function mindmapOutlineToFlowchartLR(code, tone = "light"){
 // Each mounted source block owns one reference to the shared view listener.
 const sourceEnterGuards = new WeakMap();
 export function attachSourceEnterGuard(editor){
-  const ed = (editor && editor._tiptapEditor) || editor;
+  const ed = getTiptapEditor(editor) || editor;
   const view = ed && ed.view;
   if(!view || !view.dom) return;
   let guard = sourceEnterGuards.get(view);

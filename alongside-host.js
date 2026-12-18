@@ -20920,7 +20920,9 @@
     if (state.switchingWorkspace || state.restoringRevision) return { ok: false, text: "\u65B0\u5EFA\u5931\u8D25\uFF1A\u5DE5\u4F5C\u533A\u6B63\u5728\u5207\u6362\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" };
     const scope2 = workspaceScope.capture({ lane: "workspace-navigation", revision: true });
     if (state.generating && !options.agent) abortGeneration("\u5DE5\u4F5C\u533A\u5DF2\u5207\u6362\uFF0C\u505C\u6B62\u65E7\u4E0A\u4E0B\u6587\u56DE\u590D");
-    title = cleanTitle(title) || "\u672A\u547D\u540D\u7B14\u8BB0";
+    const isNewShelf = !!options.new_role;
+    const shelfTitle = isNewShelf ? cleanTitle(title) || "\u672A\u547D\u540D\u4E66\u67B6" : "";
+    title = isNewShelf ? cleanTitle(options.note_title) || "\u672A\u547D\u540D\u7B14\u8BB0" : cleanTitle(title) || "\u672A\u547D\u540D\u7B14\u8BB0";
     if (!NOTE_NAME || NOTE_NAME === NOTE_NAME_DEFAULT) {
       const curTitle = getView() ? getPM().getTitleText(getView()) : "";
       if (!curTitle || !curTitle.trim()) setDraftName(t("\u672A\u547D\u540D\u8349\u7A3F") + " " + (/* @__PURE__ */ new Date()).toLocaleString(locale(), { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }));
@@ -20952,7 +20954,7 @@
     if (options.new_role) {
       let shelfResponse, shelfData = {};
       try {
-        shelfResponse = await apiFetch("/api/bookshelves", { method: "POST", body: JSON.stringify({ title }) });
+        shelfResponse = await apiFetch("/api/bookshelves", { method: "POST", body: JSON.stringify({ title: shelfTitle }) });
         shelfData = await shelfResponse.json().catch(() => ({}));
       } catch (e) {
         return { ok: false, text: "\u65B0\u5EFA\u5931\u8D25\uFF1A" + e.message + "\u3002\u5F53\u524D\u8349\u7A3F\u672A\u88AB\u8986\u76D6\u3002" };
@@ -20992,7 +20994,7 @@
     }
     document.dispatchEvent(new Event("alongside:bookshelf-changed"));
     getPM().pmMoveCursorToEnd();
-    return { ok: true, text: "\u65B0\u7B14\u8BB0\u300A" + title + "\u300B\u5DF2\u521B\u5EFA\uFF08note_uid=" + state.noteUid + "\uFF09\uFF0C\u5F53\u524D\u53EF\u89C1\u5DE5\u4F5C\u533A\u4E0E\u540E\u7EED\u4E0A\u4E0B\u6587\u5DF2\u540C\u6B65\u5207\u6362\u3002" };
+    return { ok: true, text: (isNewShelf ? "\u65B0\u4E66\u67B6\u300C" + shelfTitle + "\u300D\u5DF2\u521B\u5EFA\uFF0C\u9996\u7BC7\u7B14\u8BB0\u300A" + title + "\u300B" : "\u65B0\u7B14\u8BB0\u300A" + title + "\u300B\u5DF2\u521B\u5EFA") + "\uFF08note_uid=" + state.noteUid + "\uFF09\uFF0C\u5F53\u524D\u53EF\u89C1\u5DE5\u4F5C\u533A\u4E0E\u540E\u7EED\u4E0A\u4E0B\u6587\u5DF2\u540C\u6B65\u5207\u6362\u3002" };
   }
   async function toolNewNote(title, options) {
     return (await newNoteResult(title, options)).text;

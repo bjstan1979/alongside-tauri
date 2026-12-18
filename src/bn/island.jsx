@@ -1,3 +1,4 @@
+import { getTiptapEditor, getProseMirrorView, destroyBlockNoteEditor } from "./bn-adapter.js";
 import { MOBILE_SELECTION_QUERY, usesNativeTouchSelection } from '../selection-platform.js';
 /* BlockNote 编辑器岛：React 只活在 #pmHost 内，气泡/桥接/会话层保持原生。
    对外维持 window.__alongsidePM 契约（旧主文件渐进迁移），同时暴露 window.__alongsideBN（AI Block Protocol）。 */
@@ -5,7 +6,8 @@ import { createRoot } from "react-dom/client";
 import React, { useEffect, useRef, useState } from "react";
 import { useCreateBlockNote, SuggestionMenuController, FormattingToolbarController, SideMenuController, getDefaultReactSlashMenuItems } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/mantine";
-import { BlockNoteEditor, TrailingNodeExtension } from "@blocknote/core";
+import { BlockNoteEditor } from "@blocknote/core";
+import { TrailingNodeExtension } from "@blocknote/core/extensions";
 import Persistence from '../../alongside-core.js';
 import { toggleList } from './list-format.js';
 import { markdownToBlockNoteHTML } from "./md-import.js";
@@ -224,7 +226,7 @@ const collapsePlugin = new Plugin({
 /* 光标/开关变化 → dispatch meta 更新 decoration（无 doc 变化，不进撤销栈） */
 function refreshFocusDecorations(){
   if(!ctx.editor) return;
-  const view = ctx.editor._tiptapEditor && ctx.editor._tiptapEditor.view;
+  const view = getProseMirrorView(ctx.editor);
   if(!view || !view.state) return;
   let curId = null;
   try{ curId = ctx.editor.getTextCursorPosition().block.id; }catch(e){}
@@ -240,7 +242,7 @@ function refreshFocusDecorations(){
    避免"预览期用户改了别处"导致提案与应用边界混乱（用户需求：只允许改提案涉及的部分）。 */
 /* 锚点唯一写入口：先 dispatch 插件态（真相源），ctx 只作镜像同步 */
 function setAnchors(a, b){
-  const tt = ctx.editor && ctx.editor._tiptapEditor;
+  const tt = getTiptapEditor(ctx.editor);
   if(tt && tt.view){
     try{ tt.view.dispatch(tt.view.state.tr.setMeta(anchorPluginKey, { a: a || null, b: b || null }).setMeta("addToHistory", false)); }catch(e){}
   }
@@ -251,7 +253,7 @@ function setAnchors(a, b){
 }
 function refreshAnchorBadges(){
   if(!ctx.editor) return;
-  const tt = ctx.editor._tiptapEditor;
+  const tt = getTiptapEditor(ctx.editor);
   if(!tt || !tt.view) return;
   const prev = anchorPluginKey.getState(tt.view.state) || {};
   const sameAnchor = (x, y) => !x === !y && (!x || (x.id === y.id && x.pos === y.pos));
@@ -265,7 +267,7 @@ function anchorsChanged(){
    ctx 持旧 id，取消判定永不匹配），再清已删宿主块的锚 + 刷新徽章 */
 function ensureAnchorBadges(){
   if(!ctx.editor) return;
-  const tt = ctx.editor._tiptapEditor;
+  const tt = getTiptapEditor(ctx.editor);
   if(tt && tt.view){
     const live = anchorPluginKey.getState(tt.view.state) || {};
     let drifted = false;
@@ -326,7 +328,7 @@ function bindAnchorEvents(){
     }
     /* 先回灌插件态（与 click 处理器同源）：编辑后块 id/位置可能已映射变化 */
     try{
-      const tt = ctx.editor && ctx.editor._tiptapEditor;
+      const tt = getTiptapEditor(ctx.editor);
       if(tt && tt.view){
         const live = anchorPluginKey.getState(tt.view.state) || {};
         ctx.anchors.a = live.a || null;
@@ -363,7 +365,7 @@ function bindAnchorEvents(){
     }
     try{
       const editor = ctx.editor;
-      const tt = editor._tiptapEditor;
+      const tt = getTiptapEditor(editor);
       /* 先回灌插件态：编辑/打字后块 id 可能被重解析，判定必须用最新值 */
       {
         const live = anchorPluginKey.getState(tt.view.state) || {};
@@ -456,7 +458,7 @@ function validateDocument(value){
     if(!Persistence.equal(JSON.parse(JSON.stringify(probe.document)), doc.blocks))
       throw new Error('文档结构与当前编辑器不兼容，请更新编辑器后重试');
     return doc;
-  }finally{ probe._tiptapEditor.destroy(); }
+  }finally{ destroyBlockNoteEditor(probe); }
 }
 
 /* ---------- 对外 API：window.__alongsidePM 兼容面 ---------- */
@@ -779,7 +781,7 @@ const api = {
   pmGetAnchorsDetail: () => {
     const out = { a: null, b: null };
     try{
-      const tt = ctx.editor && ctx.editor._tiptapEditor;
+      const tt = getTiptapEditor(ctx.editor);
       if(!tt || !tt.view) return out;
       const v = anchorPluginKey.getState(tt.view.state) || {};
       const doc = tt.view.state.doc;
@@ -1090,13 +1092,13 @@ window.dispatchEvent(new CustomEvent('alongside:bn-ready'));
 window.__alongsideEditGuard = { active: false, allowedIds: null };
 try{
   Object.defineProperty(window.__alongsideEditGuard, "active", {
-    get(){ const st = ctx.editor && ctx.editor._tiptapEditor && ctx.editor._tiptapEditor.view ? editGuardKey.getState(ctx.editor._tiptapEditor.view.state) : null; return !!(st && st.active); },
-    set(v){ if(ctx.editor && ctx.editor._tiptapEditor && ctx.editor._tiptapEditor.view) ctx.editor._tiptapEditor.view.dispatch(ctx.editor._tiptapEditor.view.state.tr.setMeta(editGuardKey, { active: !!v, allowedIds: window.__alongsideEditGuard.__ids || null }).setMeta("addToHistory", false)); },
+    get(){ const v = getProseMirrorView(ctx.editor); const st = v ? editGuardKey.getState(v.state) : null; return !!(st && st.active); },
+    set(v){ const view = getProseMirrorView(ctx.editor); if(view) view.dispatch(view.state.tr.setMeta(editGuardKey, { active: !!v, allowedIds: window.__alongsideEditGuard.__ids || null }).setMeta("addToHistory", false)); },
   });
   Object.defineProperty(window.__alongsideEditGuard, "allowedIds", {
     set(v){
       window.__alongsideEditGuard.__ids = v;
-      const tt = ctx.editor && ctx.editor._tiptapEditor;
+      const tt = getTiptapEditor(ctx.editor);
       const st = tt && tt.view ? editGuardKey.getState(tt.view.state) : null;
       if(st && st.active)
         tt.view.dispatch(tt.view.state.tr.setMeta(editGuardKey, { active:true, allowedIds:v || null }).setMeta("addToHistory", false));
@@ -1541,7 +1543,7 @@ async function mdToBlocks(editor, md){
 const plainOf = b => Array.isArray(b.content) ? b.content.map(c => c.text || "").join("") : String(b.content || "");
 
 /* BN 0.54 的 PM EditorView 藏在 _tiptapEditor 下 */
-const viewOf = editor => (editor && editor._tiptapEditor && editor._tiptapEditor.view) || null;
+const viewOf = getProseMirrorView;
 
 const stubDoc = {
   childCount: 0,
@@ -1709,9 +1711,9 @@ function EditorIsland({ shell }){
     bindAnchorEvents();
     /* 表格末格 Tab 补行（structureKeymap BN 版）：BN 免费版不含此键位 */
     try{
-      editor._tiptapEditor.view.dom.addEventListener("keydown", ev => {
+      const _keyView = getProseMirrorView(editor); if(_keyView) _keyView.dom.addEventListener("keydown", ev => {
         if(ev.key !== "Tab" || ev.shiftKey) return;
-        const tt = editor._tiptapEditor;
+        const tt = getTiptapEditor(editor);
         const view = tt.view;
         const state = view.state;
         /* 当前选区是否在表格最后一行的最后一格 */
@@ -1761,9 +1763,9 @@ function EditorIsland({ shell }){
     /* 专注模式 decoration 插件：tiptap Editor.registerPlugin（view.registerPlugin 不存在于 tiptap 封装） */
     const gen = ctx.remountCounter;   // 重挂代际：播种完成前若有更新的重挂，本岛静默退出
     (async () => {
-      for(let i = 0; i < 50 && !(editor._tiptapEditor && editor._tiptapEditor.view); i++) await new Promise(r => setTimeout(r, 50));
+      for(let i = 0; i < 50 && !getProseMirrorView(editor); i++) await new Promise(r => setTimeout(r, 50));
       try{
-        const tt = editor._tiptapEditor;
+        const tt = getTiptapEditor(editor);
         if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === focusKey.key)) tt.registerPlugin(focusPlugin);
         if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === collapseKey.key)) tt.registerPlugin(collapsePlugin);
         if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === editGuardKey.key)) tt.registerPlugin(editGuardPlugin);

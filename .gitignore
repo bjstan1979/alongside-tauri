@@ -78,3 +78,9 @@ voice-models/
 /jfk.wav
 *.js.map
 *.css.map
+
+# Tauri 2 build & Windows packaging artifacts
+desktop-dist-tauri/
+src-tauri/target/
+src-tauri/resources/node/node.exe
+src-tauri/gen/

@@ -1,0 +1,62 @@
+/* 并肩 Tauri 2 初始化脚本（替代 electron/preload.js + context-menu.js 捕获端） */
+(function () {
+  'use strict';
+  const BASE_ORIGIN = __ALONGSIDE_BASE_JSON__;
+  const BRIDGE_TOKEN = __ALONGSIDE_TOKEN_JSON__;
+  if (location.origin !== BASE_ORIGIN) return;
+
+  try {
+    if (BRIDGE_TOKEN && localStorage.getItem('alongside_bridge_token') !== BRIDGE_TOKEN) {
+      localStorage.setItem('alongside_bridge_token', BRIDGE_TOKEN);
+    }
+  } catch (_) {}
+
+  const invoke = (cmd, args) => {
+    const t = window.__TAURI__;
+    if (t && t.core && typeof t.core.invoke === 'function') {
+      return t.core.invoke(cmd, args || {});
+    }
+    return Promise.reject(new Error('Tauri IPC unavailable'));
+  };
+
+  window.alongsideDesktop = {
+    selectionMenu: true,
+    pickFolder: (title) => invoke('pick_folder', { title: typeof title === 'string' ? title : null }),
+    openFolder: (dirPath) => invoke('open_folder', { dirPath: String(dirPath || '') }),
+    relaunch: () => invoke('relaunch_app'),
+  };
+
+  window.__alongsideFetchImage = (url) => invoke('fetch_image', { url: String(url || '') });
+
+  window.__alongsidePasteFromClipboard = async (plainOnly) => {
+    try {
+      if (plainOnly) {
+        const text = await navigator.clipboard.readText();
+        document.execCommand('insertText', false, text);
+      } else {
+        document.execCommand('paste');
+      }
+    } catch (_) {}
+  };
+
+  window.addEventListener('contextmenu', (e) => {
+    const x = e.clientX, y = e.clientY;
+    const el = document.elementFromPoint(x, y);
+    const editable = !!(
+      el && (el.isContentEditable || el.closest?.('[contenteditable="true"]') || /^(INPUT|TEXTAREA)$/i.test(el.tagName))
+    );
+    const readerSelectAll = !!el?.closest?.('#referenceReader');
+    let ticket = null, linkTicket = null, mediaTicket = null;
+    try { ticket = window.__alongsideSelectionMenu?.capture(x, y) || null; } catch (_) {}
+    try { linkTicket = window.__alongsidePageLinksMenu?.capture(x, y) || null; } catch (_) {}
+    try { mediaTicket = window.__alongsideMediaMenu?.capture(x, y) || null; } catch (_) {}
+    const hasSel = String(getSelection() || '').length > 0;
+    e.preventDefault();
+    invoke('show_context_menu', {
+      payload: {
+        ticket, linkTicket, mediaTicket, readerSelectAll, editable,
+        canCut: editable && hasSel, canCopy: hasSel, canPaste: editable, canSelectAll: true,
+      },
+    }).catch(() => {});
+  }, true);
+})();
