@@ -4,5 +4,5 @@
     { "id": "pb-apply", "label": "应用" },
     { "id": "pb-undo", "label": "撤销" }
   ],
-  "materialsTabs": ["资料库", "任务 ", "技能库", "命令工具", "收件箱"]
+  "materialsTabs": ["资料库", "任务 ", "收件箱"]
 }

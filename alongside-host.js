@@ -28128,7 +28128,7 @@ ${d.content || ""}` };
           { id: "pb-apply", label: "\u5E94\u7528" },
           { id: "pb-undo", label: "\u64A4\u9500" }
         ],
-        materialsTabs: ["\u8D44\u6599\u5E93", "\u4EFB\u52A1 ", "\u6280\u80FD\u5E93", "\u547D\u4EE4\u5DE5\u5177", "\u6536\u4EF6\u7BB1"]
+        materialsTabs: ["\u8D44\u6599\u5E93", "\u4EFB\u52A1 ", "\u6536\u4EF6\u7BB1"]
       };
     }
   });

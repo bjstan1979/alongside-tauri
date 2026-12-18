@@ -28,7 +28,6 @@ defineDomain(module, { browser: true }, {
    B. 结构化内容：表格（含缺分隔行容错）/清单/导图（两种词汇）/mermaid/提示块/列表/图片/行内格式
    C. 错误恢复：坏 id → 错误含块索引 → 用索引里的 id 重试成功；歧义 replace_text → 补上下文重试成功
    D. 链式真实场景：改表格、加清单、全文重排、连续多轮编辑 */
-const { firefox } = require("playwright");
 const { spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");
@@ -92,7 +91,7 @@ const waitPort = async (port, tries = 50) => {
      不会探到别人的实例；harness 的端口租约机制天然防端口复用冲突。 */
   console.log("[隔离桥接] 端口 " + port + "，令牌 " + TOKEN.slice(0, 8) + "…，目录 " + tmp);
 
-  const browser = await firefox.launch({ headless: true });
+  const browser = await harness.launchBrowser();
   const page = await (await browser.newContext()).newPage();
   await __tb(page, TOKEN);
   await page.goto(BASE, { waitUntil: "domcontentloaded" });

@@ -32,7 +32,7 @@ const SUITES = [
   { target: "browser/workspace:toolbar-toggles", why: "工具栏开关（开与收）",
     files: ["alongside-notes.html", "src/host/bookshelf.js", "src/host/materials.js", "src/host/references.js",
       "src/host/workspace-layout.js", "src/host/appearance.js", "src/host/chat-turns.js", "test/browser/workspace.js"] },
-  { target: "browser/tasks:tasks,wake-voice", why: "后台任务/唤醒/完成回报",
+  { target: "browser/tasks:tasks", why: "后台任务/唤醒/完成回报",
     files: ["alongside-tasks.js", "alongside-task-session.js", "alongside-task-tools.js", "alongside-task-schedule.js",
       "src/host/task-session.js", "src/host/task-form.js", "src/host/materials.js",
       "alongside-notes.html", "test/browser/tasks.js", "test/unit/tasks.test.js",

@@ -710,7 +710,7 @@ const harness=require('./_harness'),tb=require('./_tb');
       assert.ok(await nav.isVisible(),'页签必须常驻可见：'+label);
       await nav.click();
       await page.waitForFunction(id=>{
-        const map={materialsTab:'materialsListView',tasksTab:'tasksListView',skillsTab:'skillsListView',commandsTab:'commandsListView',inboxTab:'inboxListView'};
+        const map={materialsTab:'materialsListView',tasksTab:'tasksListView',inboxTab:'inboxListView'};
         return !document.querySelector('#'+map[id]).hidden;
       },id,{timeout:8000});
       await page.waitForTimeout(320);
@@ -719,9 +719,9 @@ const harness=require('./_harness'),tb=require('./_tb');
     await open('materialsTab','资料库');
     const materials=await read();
     report.views.materials=materials;
-    assert.equal(materials.tabCount,5,'侧栏有 5 个常驻页签');
-    assert.ok(materials.tabVisible,'五个页签全部可见');
-    assert.deepEqual(materials.tabLabels,['资料库','任务','技能库','命令工具','收件箱']);
+    assert.equal(materials.tabCount,3,'侧栏有 3 个常驻页签');
+    assert.ok(materials.tabVisible,'三个页签全部可见');
+    assert.deepEqual(materials.tabLabels,['资料库','任务','收件箱']);
     assert.ok(materials.tabHeights.every(h=>h>=40),'页签高度不小于 40px: '+materials.tabHeights);
     assert.ok(Math.max(...materials.tabWidths)-Math.min(...materials.tabWidths)<=4,'页签等宽: '+materials.tabWidths);
     assert.equal(materials.pressed.join(','),'materialsTab');
@@ -763,7 +763,7 @@ const harness=require('./_harness'),tb=require('./_tb');
     await page.waitForTimeout(220);
     await page.screenshot({path:path.join(tmp,'panel-tasks-open.png'),fullPage:false});
 
-    for(const [id,label,marker] of [['skillsTab','技能库','#skillsBody .skill-toggle'],['commandsTab','命令工具','#commandsBody'],['inboxTab','收件箱','#inboxBody .inbox-input']]){
+    for(const [id,label,marker] of [['inboxTab','收件箱','#inboxBody .inbox-input']]){
       await open(id,label);
       await page.waitForSelector(marker,{timeout:15000});
       await page.waitForTimeout(260);
@@ -779,12 +779,12 @@ const harness=require('./_harness'),tb=require('./_tb');
 
     /* 窄屏：面板占满视口，页签仍全部可用且可横向滚动而不溢出页面。 */
     await page.setViewportSize({width:390,height:844});
-    await open('skillsTab','窄屏技能库');
+    await open('inboxTab','窄屏收件箱');
     const mobile=await read();
     report.mobile=mobile;
     assert.ok(mobile.docOverflow<=0,'窄屏无页面横向溢出: '+mobile.docOverflow);
     assert.ok(mobile.panelOverflowX<=2,'窄屏面板内页签可滚动但不撑破容器: '+mobile.panelOverflowX);
-    await page.screenshot({path:path.join(tmp,'panel-mobile-skills.png'),fullPage:false});
+    await page.screenshot({path:path.join(tmp,'panel-mobile-inbox.png'),fullPage:false});
 
     await page.setViewportSize({width:1440,height:1000});
     await page.evaluate(()=>document.body.dataset.theme='night');
@@ -794,7 +794,7 @@ const harness=require('./_harness'),tb=require('./_tb');
 
     assert.deepEqual(errors,[]);
     fs.writeFileSync(path.join(tmp,'metrics.json'),JSON.stringify(report,null,2));
-    console.log('PASS 资料与任务侧栏：5 个常驻页签、统一尺度、无溢出、夜间与窄屏');
+    console.log('PASS 资料与任务侧栏：3 个常驻页签、统一尺度、无溢出、夜间与窄屏');
   }finally{
     await h.close();
   }
