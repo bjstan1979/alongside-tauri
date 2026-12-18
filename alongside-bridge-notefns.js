@@ -21,10 +21,10 @@ const createNoteFns=({ db, log, getTasks })=>{
    USER 必须由调用方显式传入：本函数在模块作用域，看不到请求回调内的 let USER。 */
 function deleteNote(USER, { note_uid, id }){
   if(!note_uid && !id) return { status: 400, body: { error: "note_uid required" } };
-  if(!note_uid) note_uid = db.prepare("SELECT note_uid FROM notes WHERE id=? AND user=?").pluck().get(Number(id)) || "";
+  if(!note_uid) note_uid = db.prepare("SELECT note_uid FROM notes WHERE id=? AND user=?").get(Number(id), USER)?.note_uid || "";
   db.exec('BEGIN IMMEDIATE');
   try{
-  if(getTasks().hasActiveNote(USER,String(note_uid)) || db.prepare("SELECT 1 FROM task_runs WHERE user=? AND note_uid=? AND status='running'").get(USER,String(note_uid))){db.exec('ROLLBACK');return {status:409,body:{error:'这篇笔记有任务正在运行或收尾，请先停止任务，稍后再删除。'}};}
+  if(getTasks()?.hasActiveNote(USER,String(note_uid)) || db.prepare("SELECT 1 FROM task_runs WHERE user=? AND note_uid=? AND status='running'").get(USER,String(note_uid))){db.exec('ROLLBACK');return {status:409,body:{error:'这篇笔记有任务正在运行或收尾，请先停止任务，稍后再删除。'}};}
   const r = note_uid
     ? db.prepare("DELETE FROM notes WHERE note_uid=? AND user=?").run(String(note_uid), USER)
     : db.prepare("DELETE FROM notes WHERE id=? AND user=?").run(Number(id), USER);
@@ -34,7 +34,7 @@ function deleteNote(USER, { note_uid, id }){
   db.prepare("DELETE FROM note_agreements WHERE note_uid=? AND user=?").run(String(note_uid), USER);
   db.prepare('DELETE FROM note_pages WHERE note_uid=? AND user=?').run(String(note_uid),USER);
   for(const table of ['task_runs','planned_tasks','task_notifications','task_preferences','context_views','context_bindings','context_excluded_turns'])db.prepare('DELETE FROM '+table+' WHERE user=? AND note_uid=?').run(USER,String(note_uid));
-  if(getTasks().hasActiveNote(USER,String(note_uid))){db.exec('ROLLBACK');return {status:409,body:{error:'这篇笔记有任务正在运行或收尾，请先停止任务，稍后再删除。'}};}
+  if(getTasks()?.hasActiveNote(USER,String(note_uid))){db.exec('ROLLBACK');return {status:409,body:{error:'这篇笔记有任务正在运行或收尾，请先停止任务，稍后再删除。'}};}
   db.exec('COMMIT');
   }catch(e){db.exec('ROLLBACK');throw e;}
   log("笔记删除 " + (note_uid || ("id=" + id)), "by", USER);

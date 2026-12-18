@@ -46,13 +46,17 @@ function contextClient(c,identity,session,signal){
          同一个 max_tokens，思考一旦吃满就会出现 finish_reason=length、摘要被截断。 */
       /* 三种情况：noThinking（本轮重试）→ 强制关；用户选了「关闭思考」→ 传 none；
          其余按设置（空 = 不传，跟随模型默认）。 */
-      const thinking=noThinking?{reasoning_effort:'none'}:modelThinkingParams(selected);
+      const isOAuthProvider=['openai-oauth','antigravity'].includes(selected.provider);
+      const effectiveModel=isOAuthProvider&&/^gemini[-.]/i.test(String(selected.model||''))?'gpt-5.5':selected.model;
+      /* OAuth 通道的 noThinking 重试只发 no_thinking:true，由服务端按模型能力决定是否下发 effort:'none'，
+         避免不支持关闭思考的模型（off:null）在重试时被 400 拒绝。 */
+      const thinking=noThinking?(isOAuthProvider?{}:{reasoning_effort:'none'}):modelThinkingParams(selected);
       /* apiFetch 的 timeout 只负责等响应头；压缩接口是 stream:false，服务端可能已经发出
          headers 却永远不结束 JSON body。必须把同一个截止时间绑定到整个 fetch/body 生命周期，
          否则 res.json() 会让“正在整理阅读记忆”永久占住生成状态。 */
       const deadline=summarySignal(signal);
       try{
-        const res=await apiFetch(modelEndpoint(selected,useCompression),{method:'POST',headers:modelHeaders(selected),signal:deadline.signal,timeoutMs:SUMMARY_RESPONSE_TIMEOUT_MS,body:JSON.stringify({model:selected.model,...thinking,...(noThinking?{no_thinking:true}:{}),messages:modelMessages(selected,messages),stream:false,max_tokens:maxTokens,temperature:0.2})});
+        const res=await apiFetch(modelEndpoint(selected,useCompression),{method:'POST',headers:modelHeaders(selected),signal:deadline.signal,timeoutMs:SUMMARY_RESPONSE_TIMEOUT_MS,body:JSON.stringify({model:effectiveModel,...thinking,...(noThinking?{no_thinking:true}:{}),messages:modelMessages(selected,messages),stream:false,max_tokens:maxTokens,temperature:0.2})});
         const data=await readSummaryResponse(res);await verify();return data;
       }catch(error){
         if(deadline.expired())throw Object.assign(new Error('compression timeout'),{code:'SUMMARY_TIMEOUT'});

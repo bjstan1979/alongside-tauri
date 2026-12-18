@@ -121,7 +121,7 @@ async function handleToolCalls(toolCalls, context = null){
      不给「继续完成」按钮——该批次整体未执行，"继续"没有合理动作（重放整批只会
      再次超限）；用户按提示重新分步下发即可。与 budget 暂停不同，那边的批次
      已执行到边界，继续是真语义。offerToolContinuation 自带按钮，故直接 addAIMsg。 */
-  const normalizeToolCalls=list=>list.map(tc => ({
+  const normalizeToolCalls=list=>list.filter(Boolean).map(tc => ({
     id: tc.id || newId("call"), type:"function",
     function:{ name:tc.function?.name || "unknown", arguments:tc.function?.arguments || "{}" },
     ...(tc.extra_content?.google ? {extra_content:{google:tc.extra_content.google}} : {}),
@@ -157,18 +157,23 @@ async function handleToolCalls(toolCalls, context = null){
        恰好一个旧上下文工具先作用于新笔记再叫停。现在：已切换即不再执行任何
        后续工具，按 companionChanged 处理（协议组仍完整，续轮重读新工作区）。 */
     if(ctx.noteUid && state.noteUid!==ctx.noteUid)companionChanged=true;
-    let args = {};
-    try{ args = JSON.parse(tc.function?.arguments || "{}"); }catch(e){}
+    let parsedArgs = null;
+    try{
+      const raw = JSON.parse(tc.function?.arguments || "{}");
+      if(raw && typeof raw === "object" && !Array.isArray(raw)) parsedArgs = raw;
+    }catch{}
     /* Continuation models occasionally retain chapter/offset but drop the
        reference id from the previous successful read_reference call. Reuse
        only the same tool-run's last verified reference, never guess across
        conversations or books. */
-    if(tc.function?.name==='read_reference'&&!args.id&&ctx.referenceId)
-      args={...args,id:ctx.referenceId};
-    const ln = ctx.toolUI?.line(toolCallLabel(tc.function.name, args),tc.function.name);
+    let runnable = tc;
+    if(parsedArgs && tc.function?.name==='read_reference' && !parsedArgs.id && ctx.referenceId){
+      parsedArgs = {...parsedArgs, id: ctx.referenceId};
+      runnable = {...tc, function:{...tc.function, arguments: JSON.stringify(parsedArgs)}};
+    }
+    const ln = ctx.toolUI?.line(toolCallLabel(tc.function.name, parsedArgs || {}),tc.function.name);
     let result;
     try{
-      const runnable={...tc,function:{...tc.function,arguments:JSON.stringify(args)}};
       result = companionChanged
         ? {ok:false,tool:tc.function.name,error:'已切换陪伴者，旧批次的其余操作未执行。请根据当前请求和新工作区重新判断。'}
         : ctx.webBlocked&&['web_search','web_extract'].includes(tc.function.name)

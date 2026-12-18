@@ -359,3 +359,30 @@ test('deepseek-flash 工具续轮：保留原文 reasoning_content，合成 tool
     assert.equal(nativeSeen.messages[1].reasoning_content, undefined);
   } finally { server.close(); }
 });
+
+test('openaiGenerate 非流式读取响应体时及时响应 signal 取消，且已取消 signal 不发起 fetch', async () => {
+  const cfg = { provider: 'openai', base: 'https://example.invalid/v1', key: 'sk-test', model: 'gpt-4o', timeoutMs: 2000 };
+  const pre = new AbortController();
+  pre.abort(new Error('already cancelled'));
+  let calls = 0;
+  await assert.rejects(
+    () => openaiGenerate(cfg, { stream: false, messages: [{ role: 'user', content: 'hi' }] }, { signal: pre.signal }, async () => { calls++; throw new Error('should not fetch'); }),
+    /already cancelled/,
+  );
+  assert.equal(calls, 0);
+
+  const ctrl = new AbortController();
+  let cancelled = false;
+  setTimeout(() => ctrl.abort(new Error('client disconnected')), 40);
+  const t0 = Date.now();
+  await assert.rejects(
+    () => openaiGenerate(cfg, { stream: false, messages: [{ role: 'user', content: 'hi' }] }, { signal: ctrl.signal }, async () => ({
+      ok: true,
+      status: 200,
+      body: { getReader: () => ({ read: () => new Promise(() => {}), cancel: async () => { cancelled = true; } }) },
+    })),
+    /client disconnected/,
+  );
+  assert.ok(Date.now() - t0 < 800, 'should abort promptly rather than waiting for body timeout');
+  assert.equal(cancelled, true);
+});

@@ -3,7 +3,7 @@ import {apiFetch,bridgeAvailable,bridgeToken} from './bridge.js';
 import {showToast} from './dom.js';
 const defaults={theme:'auto',fontsize:15.5,focus:false,review:true,epubMode:'original',materialsOpen:false,materialsWidth:380,bubblePos:{},locale:'zh-CN',voiceReadout:false,pageTail:false,readerFont:1,readerWide:false};   /* 资料阅读器：字号档/沉浸大窗/纸色（src/host/references.js bindReferences） */
 const legacyKeys={theme:'alongside.theme',fontsize:'alongside.fontsize',focus:'alongside.focus',review:'alongside.review',epubMode:'alongside.epub.mode',materialsOpen:'alongside.materials.open',materialsWidth:'alongside.materials.width',bubblePos:'alongside.bubblePos'};
-let values={...defaults},owner=null,pending=null,queue=Promise.resolve();
+let values={...defaults},committed={...defaults},owner=null,pending=null,queue=Promise.resolve();
 const latest=new Map();let sequence=0;
 export function preference(key){return structuredClone(owner===bridgeToken()?values[key]:defaults[key]);}
 function announce(keys=null){window.dispatchEvent(new CustomEvent('alongside:preferences',{detail:{keys}}));}
@@ -33,7 +33,7 @@ export async function loadPreferences(){
       if(Object.keys(patch).length)data=await request({patch,initialize:true});
     }
     if(token!==bridgeToken())throw Error('登录身份已变化');
-    values={...defaults,...data.preferences};owner=token;
+    values={...defaults,...data.preferences};committed={...values};owner=token;
     if(data.exists&&data.legacy_allowed)for(const key of Object.values(legacyKeys)){try{localStorage.removeItem(key);}catch{}}
     announce();
   })();
@@ -45,7 +45,6 @@ export async function loadPreferences(){
 //（若已有更新的同键保存则让位，不覆盖新值），原有 toast 提示与 rethrow 契约不变。
 export function savePreference(key,value){
   const token=bridgeToken(),ticket=++sequence;latest.set(key,ticket);
-  const previous=values[key];
   values={...values,[key]:value};
   if(latest.get(key)===ticket)announce([key]);
   const operation=queue.catch(()=>{}).then(async()=>{
@@ -55,14 +54,14 @@ export function savePreference(key,value){
     if(token!==bridgeToken())throw Error('登录身份已变化');
     const data=await request({patch:{[key]:value}});
     if(token!==bridgeToken())throw Error('登录身份已变化');
-    values={...defaults,...data.preferences};
+    values={...defaults,...data.preferences};committed={...values};
     if(latest.get(key)===ticket)announce([key]);
     if(data.legacy_allowed)for(const old of Object.values(legacyKeys)){try{localStorage.removeItem(old);}catch{}}
   });
   queue=operation;
   return operation.catch(e=>{
     if(token===bridgeToken()){
-      if(latest.get(key)===ticket){values={...values,[key]:previous};announce([key]);}
+      if(latest.get(key)===ticket){values={...values,[key]:structuredClone(committed[key])};announce([key]);}
       showToast(e.message);
     }
     throw e;

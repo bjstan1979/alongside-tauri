@@ -3,7 +3,7 @@ import { apiFetch, bridgeToken } from './bridge.js';
 import { $, askConfirm, showToast } from './dom.js';
 import { cfg } from './model-config.js';
 import { t } from './i18n.js';
-import { loadMemory, showSettingsView } from './settings.js';
+import { showSettingsView } from './settings.js';
 import { SEED, saveAll, setEditorHTML, updateWatch } from './workspace.js';
 
 // OAuth state belongs to this settings operation, not to the current note.
@@ -37,7 +37,7 @@ function stopAgPoll(){clearTimeout(agPoll);agPoll=null;}
 function renderAgStatus(data){
   agAccount=data;
   if(!data.connected||data.needsLogin){agModelCatalog=[];agCatalogToken=null;$('#cfgSummaryGoogleModel').replaceChildren(new Option(t('请先完成 ChatGPT 授权'),''));}
-  $('#cfgSummaryGoogleStatus').textContent=data.connected&&!data.needsLogin?t('已连接 ChatGPT，正在读取可用模型…'):t('请先通过上方 Sign in with ChatGPT 完成授权，再选择压缩模型。');
+  $('#cfgSummaryGoogleStatus').textContent=data.connected&&!data.needsLogin?(agModelCatalog.length?t('复用已授权的 ChatGPT 账号；列表中的型号可用于独立压缩。'):t('已连接 ChatGPT，正在读取可用模型…')):t('请先通过上方 Sign in with ChatGPT 完成授权，再选择压缩模型。');
   $("#agStatus").textContent=data.error || (data.pending?t("等待 ChatGPT 授权…"):data.needsLogin?t("ChatGPT 登录已失效，请重新授权。"):data.connected?t("已连接 ChatGPT")+(data.email?" · "+data.email:""):t("尚未连接 ChatGPT。"));
   $("#agLogout").hidden=!data.connected&&!data.pending;
   $("#agLogout").textContent=data.connected?t("断开连接"):t("取消授权");
@@ -138,7 +138,6 @@ export function bindOauth(){
       showToast(t("已恢复示例笔记"));
     }catch(err){ showToast(t("恢复失败：")+(err?.message||err)); }
   });
-  $("#memoryReload").addEventListener("click", loadMemory);
   document.addEventListener('alongside:locale',()=>{if(agAccount)renderAgStatus(agAccount);});
 }
 

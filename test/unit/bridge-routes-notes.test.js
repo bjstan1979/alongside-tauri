@@ -345,3 +345,34 @@ test("POST /api/upload_image：dataUrl 必填与落盘失败", async () => {
   assert.equal(fail.status, 500);
   assert.equal(fail.data.error, "磁盘满");
 });
+
+test("POST /api/session restart 同步同书架其余不同版本笔记，不滞留旧会话", async () => {
+  const { call, db } = createEnv();
+  const n1 = await call("POST", "/api/notes", { body: { title: "A", content_md: "a1" } });
+  const n2 = await call("POST", "/api/notes", { body: { title: "B", content_md: "b1", bookshelf_uid: n1.data.bookshelf_uid } });
+  const n1v2 = await call("POST", "/api/notes", { body: { note_uid: n1.data.note_uid, title: "A", content_md: "a2", expected_version: 1, session: n1.data.session } });
+  const nextSession = "s-20261218-nextsession0001";
+  const restarted = await call("POST", "/api/session", { body: { action: "restart", note_uid: n1.data.note_uid, session: n1.data.session, expected_version: n1v2.data.version, next_session: nextSession } });
+  assert.equal(restarted.status, 200);
+  const bRow = db.prepare("SELECT session, version FROM notes WHERE note_uid=?").get(n2.data.note_uid);
+  assert.equal(bRow.session, nextSession);
+  assert.equal(bRow.version, 2);
+});
+
+test("POST /api/note-revisions 对非 user origin 同样强制校验 origin 白名单与 content_md 类型", async () => {
+  const { call } = createEnv();
+  const n1 = await call("POST", "/api/notes", { body: { title: "A", content_md: "a1" } });
+  const badOrigin = await call("POST", "/api/note-revisions", { body: { note_uid: n1.data.note_uid, content_md: "x", origin: "hacked" } });
+  assert.equal(badOrigin.status, 400);
+  const badContent = await call("POST", "/api/note-revisions", { body: { note_uid: n1.data.note_uid, origin: "agent" } });
+  assert.equal(badContent.status, 400);
+});
+
+test("DELETE /api/notes 按数字 id 删除正常生效且校验租户", async () => {
+  const { call, db } = createEnv();
+  const n1 = await call("POST", "/api/notes", { body: { title: "DelById", content_md: "x" } });
+  const row = db.prepare("SELECT id FROM notes WHERE note_uid=?").get(n1.data.note_uid);
+  const del = await call("DELETE", "/api/notes", { body: { id: row.id } });
+  assert.equal(del.status, 200);
+  assert.equal(db.prepare("SELECT 1 FROM notes WHERE note_uid=?").get(n1.data.note_uid), undefined);
+});

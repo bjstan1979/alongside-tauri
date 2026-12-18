@@ -426,7 +426,10 @@ async function compact({messages,tools=[],maxOutput,window=WINDOW,maxMessages=MA
       throw Object.assign(new Error('阅读记忆未能缩小上下文，请缩小读取范围；原文已保留。'),{status:413});
     }
     current=next;changed=true;compactedOnce=true;
-    if(countLimited&&current.length<=targetMessages)return {messages:current,changed,calls};
+    if(countLimited&&current.length<=targetMessages){
+      const curTokens=current.reduce((n,m)=>n+wireEstimate(m),0)+estimateOnce(tools);
+      if(curTokens<=limit)return {messages:current,changed,calls};
+    }
   }
 }
 module.exports={WINDOW,MARGIN,MAX_MESSAGES,MESSAGE_MARGIN,MEMORY_RULE,SUMMARY_TOKENS,SUMMARY_RETRY_TOKENS,SUMMARY_CONCURRENCY,estimate,budget,targetRatio,targetMessageCap,groups,plan,compact,summaryText,wireMessages,summaryChunks,summaryBlockedError,sessionSummaryInput,readSummaryResponse,wireEstimate,residentSummaryBudget,pageSummaries,mapLimited,summaryCacheKey,clearSummaryCache};

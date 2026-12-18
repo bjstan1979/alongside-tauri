@@ -199,3 +199,22 @@ test("markdownToBlockNoteHTML 支持 CJK 粗体、高亮、任务列表与表格
   assert.ok(html.includes('style="background-color: green"'), html);
   assert.ok(html.includes("行1<br>行2"), html);
 });
+
+test("mdToNoteHTMLSafe 与 markdownToBlockNoteHTML 回归：&gt; 不死循环、高亮内行内代码、行内三反引号、data:image", async () => {
+  const gtHtml = mdToNoteHTMLSafe("&gt; hello");
+  assert.ok(gtHtml.includes("hello"), gtHtml);
+  const hlCode = markdownToBlockNoteHTML("==高亮里的 `code` 文本==");
+  assert.ok(!hlCode.includes("\u0003CODE"), hlCode);
+  assert.ok(hlCode.includes("<code>code</code>"), hlCode);
+  const inlineTicks = markdownToBlockNoteHTML("```foo``` 说明\n\n==重点==");
+  assert.ok(inlineTicks.includes('style="background-color: yellow"'), inlineTicks);
+  const refTicks = mdToNoteHTMLSafe("```foo``` 说明\n\n[链接][id]\n\n[id]: https://example.com");
+  assert.ok(refTicks.includes('<a href="https://example.com"'), refTicks);
+  const dataImg = markdownToBlockNoteHTML("![pic](data:image/png;base64,iVBORw0KGgo=)");
+  assert.ok(dataImg.includes('<img src="data:image/png;base64,iVBORw0KGgo="'), dataImg);
+  const dataLink = markdownToBlockNoteHTML("[click](data:image/png;base64,iVBORw0KGgo=)");
+  assert.ok(!dataLink.includes('href="data:'), dataLink);
+  const { rowsFromMarkdownTable } = await import("../../src/bn/core/table-paste.js");
+  assert.equal(rowsFromMarkdownTable("| A | B |\n| --- | --- |\n| 1 | 2 |\n\n## 后续段落\n不能丢"), null);
+  assert.deepEqual(rowsFromMarkdownTable("\n| A | B |\n| --- | --- |\n| 1 | 2 |\n"), [["A", "B"], ["1", "2"]]);
+});

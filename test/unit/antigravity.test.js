@@ -681,3 +681,12 @@ test('closing thinking follows the catalog: gpt-6-luna supports it, gpt-6.1-sol 
   assert.equal(catalog().find(m => m.id === 'gpt-6-luna').can_disable_thinking, true);
   assert.equal(catalog().find(m => m.id === 'gpt-6.1-sol').can_disable_thinking, false);
 });
+
+test('resolveThinkingModel 支持 reasoning_effort=none，且 no_thinking 重试不因 off=null 报 400', () => {
+  assert.equal(resolveThinkingModel(catalog(), 'gpt-5.5', 'none').id, 'gpt-5.5');
+  assert.equal(resolveThinkingModel(catalog(), 'gpt-4o', 'none').id, 'gpt-4o');
+  assert.throws(() => resolveThinkingModel(catalog(), 'gpt-6.1-sol', 'none'), /不支持关闭思考/);
+  /* 内部压缩重试传 no_thinking:true（不带 reasoning_effort:'none'）时，off:null 模型应退回不发 reasoning 而非抛 400 */
+  const retryReq = buildRequest({ messages: [{ role: 'user', content: 'x' }], no_thinking: true }, resolveThinkingModel(catalog(), 'gpt-6.1-sol', ''));
+  assert.equal(retryReq.reasoning, undefined);
+});

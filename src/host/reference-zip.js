@@ -90,8 +90,8 @@ function elementItems(root,ctx){
     const label=alt&&alt!=='memo image'?alt:baseName(src);
     const over=ctx.imageTotal>MAX_IMAGES;
     const placeholder={kind:'block',type:'p',text:'〔图片：'+(label||'图片 '+(ctx.imageTotal+1))+(over?'；超出收录上限〕':(zipPath?PLACEHOLDER:'；包内未找到，未收录〕'))};
-    items.push(placeholder);
     if(zipPath&&!over)items.push({kind:'image',alt:(label||'').slice(0,240),zipPath,placeholder});
+    else items.push(placeholder);
   };
   const walk=node=>{
     if(node.nodeType===3){if(node.textContent.trim())addBlock('p',node.textContent);return;}

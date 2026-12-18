@@ -58,9 +58,14 @@ const catalog = () => OPENAI_MODELS.map(m => ({
 }));
 function thinkingEfforts(_models, model){ return MODEL_BY_ID.get(model?.id)?.thinking || []; }
 function resolveThinkingModel(_models, id, effort){
-  if(effort && !['low','medium','high'].includes(effort))throw new ProviderError('无效的思考等级。',400);
+  if(effort && !['none','low','medium','high'].includes(effort))throw new ProviderError('无效的思考等级。',400);
   const selected=MODEL_BY_ID.get(id);
   if(!selected)return undefined;
+  if(effort==='none'){
+    if(selected.reasoning && (selected.off===undefined||selected.off===null))
+      throw new ProviderError('当前模型不支持关闭思考，请改用支持该选项的模型或选择默认等级。',400);
+    return selected;
+  }
   if(effort && !selected.thinking.includes(effort))throw new ProviderError('当前模型不支持所选思考等级，请在设置中改为默认或可用等级。',400);
   return selected;
 }
@@ -184,10 +189,15 @@ function buildRequest(body,model){
       params.include=['reasoning.encrypted_content'];
     }else if(wantsOff){
       /* 目录里 off 是模型的独立字段（thinkingLevelMap.off）：'none' 表示支持关闭，
-         null 表示该模型不能关（如 gpt-6.1-sol）。 */
-      if(model.off===undefined||model.off===null)
-        throw new ProviderError('当前模型不支持关闭思考，请改用支持该选项的模型或选择默认等级。',400);
-      params.reasoning={effort:model.off||'none'};
+         null 表示该模型不能关（如 gpt-6.1-sol）。
+         显式 reasoning_effort:'none' 且不支持时明确报 400；
+         仅由内部压缩重试降级传 no_thinking:true 且不支持关闭时，退回不发 reasoning 字段以允许重试继续。 */
+      if(model.off===undefined||model.off===null){
+        if(body.reasoning_effort==='none')
+          throw new ProviderError('当前模型不支持关闭思考，请改用支持该选项的模型或选择默认等级。',400);
+      }else{
+        params.reasoning={effort:model.off||'none'};
+      }
     }
     /* 默认（不传等级）：跟随模型，保持不发送 reasoning 字段。 */
   }
@@ -544,11 +554,12 @@ function createOpenAIOAuth({root,fetchImpl=globalThis.fetch,now=Date.now,listen=
     let response;
     try{
       response=await request(RESPONSES_URL,{method:'POST',headers:headers(a.access),body:JSON.stringify(payload),signal:controller.signal},Number(headerTimeoutMs)||180000);
+      clearTimeout(timer);
       if(signal?.aborted)throw signal.reason;
       if(controller.signal.aborted)throw new ProviderError('OpenAI 模型响应超时，请重试。',504);
       current(user,e);
       if(!response.ok){if(response.status===401)saveAccount(user,{...a,invalid:true});const detail=await response.text().catch(()=>'');if(isContentBlocked(detail))throw contentBlocked();const error=hiddenError(response.status,'OpenAI 模型服务');error.retrySafe=response.status===429;throw error;}
-      return await collectResponses(response,{signal:AbortSignal.any([controller.signal,...(signal?[signal]:[])]),onChunk});
+      return await collectResponses(response,{signal,onChunk});
     }catch(err){if(signal?.aborted)throw signal.reason;if(err?.name==='TimeoutError'||controller.signal.aborted)throw new ProviderError('OpenAI 模型响应超时，请重试。',504);throw err;}
     finally{clearTimeout(timer);signal?.removeEventListener('abort',forward);}
   }

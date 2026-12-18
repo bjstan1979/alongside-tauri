@@ -147,12 +147,19 @@ function extractLinkRefs(lines){
   const kept = [];
   let inFence = false, fenceChar = "", fenceLen = 0;
   for(const line of lines){
-    const fm = line.match(/^ {0,3}(`{3,}|~{3,})/);
+    const fm = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
     if(fm){
-      if(!inFence){ inFence = true; fenceChar = fm[1][0]; fenceLen = fm[1].length; }
-      else if(fm[1][0] === fenceChar && fm[1].length >= fenceLen && /^ {0,3}(?:`{3,}|~{3,})\s*$/.test(line)){ inFence = false; }
-      kept.push(line);
-      continue;
+      if(!inFence){
+        if(!(fm[1][0] === "`" && fm[2].includes("`"))){
+          inFence = true; fenceChar = fm[1][0]; fenceLen = fm[1].length;
+          kept.push(line);
+          continue;
+        }
+      }else{
+        if(fm[1][0] === fenceChar && fm[1].length >= fenceLen && /^\s*$/.test(fm[2])) inFence = false;
+        kept.push(line);
+        continue;
+      }
     }
     if(!inFence){
       const rm = line.match(/^ {0,3}\[([^\]]+)\]:\s*<?([^\s>]+)>?(?:\s+(?:"([^"]*)"|'([^']*)'|\(([^)]*)\)))?\s*$/);
@@ -331,7 +338,7 @@ function mdToNoteHTML(md){
       i++; continue;
     }
     if(/^ {0,3}(?:(-\s*){3,}|(\*\s*){3,}|(_\s*){3,})$/.test(L)){ out.push("<hr>"); i++; continue; }
-    if(/^\s*&gt;\s|^\s*>/.test(L)){
+    if(/^\s*>/.test(L)){
       if(/^\s*>\s*\[!(tip|warn|warning|note|info|important|caution)\]/i.test(L)){
         const toneRaw = L.match(/\[!(\w+)\]/i)[1].toLowerCase();
         const tone = (toneRaw === "warning" || toneRaw === "caution") ? "warn"
@@ -427,8 +434,17 @@ function mdToNoteHTMLSafe(md){
 
 const bnMdEngine = new MarkdownIt({ html: false, breaks: false, linkify: true, typographer: false });
 bnMdEngine.use(cjkFriendly);
-bnMdEngine.validateLink = url => defaultValidateLink(url) && isSafeLink(url);
-bnMdEngine.renderer.rules.link_open = mdEngine.renderer.rules.link_open;
+bnMdEngine.validateLink = url => defaultValidateLink(url) && (isSafeLink(url) || isSafeImage(url));
+bnMdEngine.renderer.rules.link_open = (tokens, idx, options, env, self) => {
+  const token = tokens[idx];
+  const href = token.attrGet("href") || "";
+  if(!isSafeLink(href)){
+    const hi = token.attrIndex("href");
+    if(hi >= 0) token.attrs.splice(hi, 1);
+    return self.renderToken(tokens, idx, options);
+  }
+  return mdEngine.renderer.rules.link_open(tokens, idx, options, env, self);
+};
 bnMdEngine.core.ruler.after("inline", "bn_task_lists", state => {
   for(let idx = 2; idx < state.tokens.length; idx++){
     const tok = state.tokens[idx], first = tok.children && tok.children[0];
@@ -447,9 +463,10 @@ function markdownToBlockNoteHTML(md){
   const text = String(md == null ? "" : md).replace(/\r\n?/g, "\n");
   const stripped = stripFrontmatter(text.split("\n")).join("\n");
   const hlTokens = [];
-  const stashHl = (inner, color) => {
+  const stashHl = (inner, color, codeTokens) => {
     const id = "\u0005HL" + hlTokens.length + "\u0005";
-    hlTokens.push('<span style="background-color: ' + (color || "yellow") + '">' + inlineMD(inner, { bnHighlightStyle: true }) + "</span>");
+    const restored = codeTokens ? unmaskInlineCode(inner, codeTokens) : inner;
+    hlTokens.push('<span style="background-color: ' + (color || "yellow") + '">' + inlineMD(restored, { bnHighlightStyle: true }) + "</span>");
     return id;
   };
   const brTokens = [];
@@ -461,17 +478,23 @@ function markdownToBlockNoteHTML(md){
   const lines = stripped.split("\n");
   let inFence = false, fenceChar = "", fenceLen = 0;
   const processed = lines.map(line => {
-    const fm = line.match(/^ {0,3}(`{3,}|~{3,})/);
+    const fm = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
     if(fm){
-      if(!inFence){ inFence = true; fenceChar = fm[1][0]; fenceLen = fm[1].length; }
-      else if(fm[1][0] === fenceChar && fm[1].length >= fenceLen && /^ {0,3}(?:`{3,}|~{3,})\s*$/.test(line)){ inFence = false; }
-      return line;
+      if(!inFence){
+        if(!(fm[1][0] === "`" && fm[2].includes("`"))){
+          inFence = true; fenceChar = fm[1][0]; fenceLen = fm[1].length;
+          return line;
+        }
+      }else{
+        if(fm[1][0] === fenceChar && fm[1].length >= fenceLen && /^\s*$/.test(fm[2])) inFence = false;
+        return line;
+      }
     }
     if(inFence) return line;
     const codeTokens = [];
     let s = maskInlineCode(line, codeTokens);
-    s = s.replace(/==([^=<>{}\n]+)==\{(yellow|green|blue|pink|red|orange|purple)\}/g, (_, t, c) => stashHl(t, c));
-    s = s.replace(/==([^=<>{}\n]+)==/g, (_, t) => stashHl(t, "yellow"));
+    s = s.replace(/==([^=<>{}\n]+)==\{(yellow|green|blue|pink|red|orange|purple)\}/g, (_, t, c) => stashHl(t, c, codeTokens));
+    s = s.replace(/==([^=<>{}\n]+)==/g, (_, t) => stashHl(t, "yellow", codeTokens));
     if(s.includes("|")) s = s.replace(/<br\s*\/?>/gi, stashBr);
     return unmaskInlineCode(s, codeTokens);
   }).join("\n");

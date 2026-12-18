@@ -353,7 +353,8 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     (toolCalls ? " | tool_calls=" + toolCalls.length : "") +
     (visible.length === 0 ? " | 可见内容为空! raw=" + JSON.stringify(raw.slice(0,150)) : ""));
   if(webContract.isContentBlocked(finishReason))throw blockedError();
-  if(toolCalls && toolCalls.length){ releaseRequest(); return { toolCalls, body: historyProjection.cleanAssistantTimeMetadata(visible), finishReason, baseHistory, reasoning }; }
+  const denseToolCalls = toolCalls ? toolCalls.filter(Boolean) : null;
+  if(denseToolCalls && denseToolCalls.length){ releaseRequest(); return { toolCalls: denseToolCalls, body: historyProjection.cleanAssistantTimeMetadata(visible), finishReason, baseHistory, reasoning }; }
   let body = (visible || raw).replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<think>[\s\S]*$/g, "").trim();
   body=historyProjection.cleanAssistantTimeMetadata(body);
   if(!body){

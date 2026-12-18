@@ -263,11 +263,12 @@ route("POST", "/api/session", async ({ req, res, USER }) => {
     db.exec('BEGIN IMMEDIATE');
     try{
       for(const value of [session,next_session])db.prepare('INSERT OR IGNORE INTO context_scope_bindings(user,session,bookshelf_uid) VALUES(?,?,?)').run(USER,value,note.bookshelf_uid);
-      const shelfChanged=db.prepare('UPDATE bookshelves SET session=?,updated_at=datetime(\'now\',\'localtime\') WHERE user=? AND bookshelf_uid=? AND session=?').run(next_session,USER,note.bookshelf_uid,session);
+      const shelfChanged=db.prepare('UPDATE bookshelves SET session=?,version=version+1,updated_at=datetime(\'now\',\'localtime\') WHERE user=? AND bookshelf_uid=? AND session=?').run(next_session,USER,note.bookshelf_uid,session);
       if(!shelfChanged.changes)throw Object.assign(new Error('书架会话已变化，请重新读取后再试。'),{status:409});
       recordShelfSession(db,USER,note.bookshelf_uid,next_session);
-      const notesChanged=db.prepare('UPDATE notes SET session=?,version=version+1 WHERE user=? AND bookshelf_uid=? AND session=? AND version=?').run(next_session,USER,note.bookshelf_uid,session,expected_version);
+      const notesChanged=db.prepare('UPDATE notes SET session=?,version=version+1 WHERE user=? AND note_uid=? AND bookshelf_uid=? AND session=? AND version=?').run(next_session,USER,note.note_uid,note.bookshelf_uid,session,expected_version);
       if(!notesChanged.changes)throw Object.assign(new Error('笔记或会话已变化，请重新读取后再试。'),{status:409});
+      db.prepare('UPDATE notes SET session=?,version=version+1,updated_at=updated_at WHERE user=? AND bookshelf_uid=? AND note_uid<>?').run(next_session,USER,note.bookshelf_uid,note.note_uid);
       putState('cur_session_',next_session);putState('cur_note_uid_',note_uid);
       db.exec('COMMIT');
     }catch(e){db.exec('ROLLBACK');throw e;}
@@ -494,7 +495,6 @@ route("POST", "/api/note-agreement", async ({ req, res, USER }) => {
 /* ---------- 修订账本：写入（seq 原子分配 / 内容去重 / 保留修剪） ---------- */
 route("POST", "/api/note-revisions", async ({ req, res, USER }) => {
   const b = JSON.parse(await readBody(req) || "{}");
-  if(b.origin === "user")
   if(!b.note_uid || typeof b.content_md !== "string" || !["user","agent","system"].includes(b.origin))
     return json(res, 400, { error: "note_uid, content_md, origin(user|agent|system) required" });
   let contentJson;

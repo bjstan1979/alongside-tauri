@@ -30,13 +30,46 @@ function publicAddress(ip) {
     if (p[0] === 203 && p[1] === 0 && p[2] === 113) return false;
     return p[0] < 224;                                          // 组播/保留
   }
-  const a = String(ip).toLowerCase().split('%')[0];
-  if (a === '::1' || a === '::') return false;
-  if (/^f[cd]/.test(a)) return false;                           // fc00::/7 唯一本地
-  if (/^fe[89ab]/.test(a)) return false;                        // fe80::/10 链路本地
-  if (/^ff/.test(a)) return false;                              // 组播
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(a);
-  return mapped ? publicAddress(mapped[1]) : true;
+  const raw = String(ip).toLowerCase().split('%')[0];
+  if (!nodeNet.isIPv6(raw)) return false;
+  // 展开为 8 组 16-bit 整数，统一拦截所有压缩/未压缩/十六进制映射写法
+  let norm = raw;
+  const v4Tail = raw.match(/:(\d+\.\d+\.\d+\.\d+)$/);
+  if (v4Tail) {
+    const octs = v4Tail[1].split('.').map(Number);
+    if (octs.length !== 4 || octs.some(n => !Number.isInteger(n) || n < 0 || n > 255)) return false;
+    norm = raw.slice(0, -v4Tail[1].length) + ((octs[0] << 8) | octs[1]).toString(16) + ':' + ((octs[2] << 8) | octs[3]).toString(16);
+  }
+  const halves = norm.split('::');
+  if (halves.length > 2) return false;
+  const left = halves[0] ? halves[0].split(':') : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
+  const fill = halves.length === 2 ? 8 - left.length - right.length : 0;
+  if (fill < 0 || (halves.length === 1 && left.length !== 8)) return false;
+  const groups = [...left, ...Array(fill).fill('0'), ...right].map(g => parseInt(g, 16));
+  if (groups.length !== 8 || groups.some(n => !Number.isInteger(n) || n < 0 || n > 0xffff)) return false;
+  const allZero6 = groups[0] === 0 && groups[1] === 0 && groups[2] === 0 && groups[3] === 0 && groups[4] === 0 && groups[5] === 0;
+  if (allZero6 && groups[6] === 0 && (groups[7] === 0 || groups[7] === 1)) return false; // :: / ::1
+  const mappedV4 = `${groups[6] >> 8}.${groups[6] & 0xff}.${groups[7] >> 8}.${groups[7] & 0xff}`;
+  // IPv4-mapped ::ffff:0:0/96 & IPv4-compatible ::/96
+  if (groups[0] === 0 && groups[1] === 0 && groups[2] === 0 && groups[3] === 0 && groups[4] === 0 && (groups[5] === 0xffff || groups[5] === 0)) {
+    return publicAddress(mappedV4);
+  }
+  // IPv4-translated (SIIT) ::ffff:0:0:0/96
+  if (groups[0] === 0 && groups[1] === 0 && groups[2] === 0 && groups[3] === 0 && groups[4] === 0xffff && groups[5] === 0) {
+    return publicAddress(mappedV4);
+  }
+  // NAT64 well-known prefix 64:ff9b::/96 & local 64:ff9b:1::/48
+  if (groups[0] === 0x0064 && groups[1] === 0xff9b) {
+    if (groups[2] === 0 && groups[3] === 0 && groups[4] === 0 && groups[5] === 0) return publicAddress(mappedV4);
+    if (groups[2] === 1) return false;
+  }
+  if ((groups[0] & 0xfe00) === 0xfc00) return false;            // fc00::/7 唯一本地
+  if ((groups[0] & 0xffc0) === 0xfe80) return false;            // fe80::/10 链路本地
+  if ((groups[0] & 0xffc0) === 0xfec0) return false;            // fec0::/10 废弃站点本地
+  if ((groups[0] & 0xff00) === 0xff00) return false;            // ff00::/8 组播
+  if (groups[0] === 0x2001 && groups[1] === 0x0db8) return false; // 2001:db8::/32 文档保留
+  return true;
 }
 
 async function vettedImageUrl(raw) {

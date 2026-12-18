@@ -145,29 +145,41 @@ function readWithIdleTimeout(reader, signal, idleMs = IDLE_TIMEOUT_MS) {
 
 /* 非流式响应体读取：上游可能在发完响应头后长期不发 body（或连接被重置）。
    给它一个明确的上限，失败时报 504 而不是让外层看门狗产生误导性的 502。 */
-async function readBodyWithDeadline(response, ms, message) {
+async function readBodyWithDeadline(response, ms, message, signal) {
+  signal?.throwIfAborted();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(new Error('body timeout')), ms);
+  let reader = null;
   try {
-    const reader = response.body?.getReader();
+    reader = response.body?.getReader();
     if (!reader) return await response.text();
     const decoder = new TextDecoder();
     let text = '', total = 0;
     for (;;) {
+      signal?.throwIfAborted();
       if (controller.signal.aborted) break;
+      let onTimeout, onSignal;
       const packet = await Promise.race([
         reader.read(),
         new Promise((_, reject) => {
-          const stop = () => reject(new ProviderError(message, 504));
-          controller.signal.addEventListener('abort', stop, { once: true });
+          onTimeout = () => reject(new ProviderError(message, 504));
+          onSignal = () => reject(signal.reason || Object.assign(new Error('aborted'), { name: 'AbortError' }));
+          controller.signal.addEventListener('abort', onTimeout, { once: true });
+          signal?.addEventListener('abort', onSignal, { once: true });
         }),
-      ]);
+      ]).finally(() => {
+        if (onTimeout) controller.signal.removeEventListener('abort', onTimeout);
+        if (onSignal) signal?.removeEventListener('abort', onSignal);
+      });
       if (packet.done) { text += decoder.decode(); return text; }
       total += packet.value.length;
       if (total > MAX_RESPONSE_BYTES) { try { await reader.cancel(); } catch {} throw new ProviderError('兼容接口响应超出大小限制。', 502); }
       text += decoder.decode(packet.value, { stream: true });
     }
     throw new ProviderError(message, 504);
+  } catch (err) {
+    try { await reader?.cancel(); } catch {}
+    throw err;
   } finally { clearTimeout(timer); }
 }
 
@@ -198,6 +210,7 @@ async function openaiGenerate(config, body, { signal, onChunk } = {}, fetchImpl 
   if (Array.isArray(body?.tools) && body.tools.length) payload.tools = body.tools;
   if (body?.tool_choice !== undefined) payload.tool_choice = body.tool_choice;
 
+  signal?.throwIfAborted();
   const controller = new AbortController();
   const timeoutMs = Number(config.timeoutMs) > 0 ? Number(config.timeoutMs) : HEADER_TIMEOUT_MS;
   const bodyTimeoutMs = Number(config.timeoutMs) > 0 ? Number(config.timeoutMs) : IDLE_TIMEOUT_MS;
@@ -230,7 +243,7 @@ async function openaiGenerate(config, body, { signal, onChunk } = {}, fetchImpl 
     /* 非流式（压缩摘要走这里）必须自己管 body 超时：上面只清掉了「等响应头」的定时器，
        body 一卡就会一直挂着，最后由外层 60 秒摘要看门狗抛出一个与上游无关的 502，
        用户只看到「阅读记忆整理失败（HTTP 502）」，无从判断是限流、超时还是断连。 */
-    const text = await readBodyWithDeadline(response, bodyTimeoutMs, '兼容接口响应超时，请重试。');
+    const text = await readBodyWithDeadline(response, bodyTimeoutMs, '兼容接口响应超时，请重试。', signal);
     if (text.length > MAX_RESPONSE_BYTES) throw new ProviderError('兼容接口响应超出大小限制。', 502);
     let data;
     try { data = JSON.parse(text); } catch { throw new ProviderError('兼容接口返回了无法解析的 JSON。', 502); }

@@ -4229,6 +4229,7 @@
       }
       if (token2 !== bridgeToken()) throw Error("\u767B\u5F55\u8EAB\u4EFD\u5DF2\u53D8\u5316");
       values = { ...defaults, ...data.preferences };
+      committed = { ...values };
       owner3 = token2;
       if (data.exists && data.legacy_allowed) for (const key of Object.values(legacyKeys)) {
         try {
@@ -4248,7 +4249,6 @@
   function savePreference(key, value) {
     const token2 = bridgeToken(), ticket = ++sequence2;
     latest.set(key, ticket);
-    const previous = values[key];
     values = { ...values, [key]: value };
     if (latest.get(key) === ticket) announce([key]);
     const operation = queue.catch(() => {
@@ -4260,6 +4260,7 @@
       const data = await request({ patch: { [key]: value } });
       if (token2 !== bridgeToken()) throw Error("\u767B\u5F55\u8EAB\u4EFD\u5DF2\u53D8\u5316");
       values = { ...defaults, ...data.preferences };
+      committed = { ...values };
       if (latest.get(key) === ticket) announce([key]);
       if (data.legacy_allowed) for (const old of Object.values(legacyKeys)) {
         try {
@@ -4272,7 +4273,7 @@
     return operation.catch((e) => {
       if (token2 === bridgeToken()) {
         if (latest.get(key) === ticket) {
-          values = { ...values, [key]: previous };
+          values = { ...values, [key]: structuredClone(committed[key]) };
           announce([key]);
         }
         showToast(e.message);
@@ -4284,7 +4285,7 @@
     savePreference(key, value).catch(() => {
     });
   }
-  var defaults, legacyKeys, values, owner3, pending2, queue, latest, sequence2;
+  var defaults, legacyKeys, values, committed, owner3, pending2, queue, latest, sequence2;
   var init_preferences = __esm({
     "src/host/preferences.js"() {
       init_bridge();
@@ -4292,6 +4293,7 @@
       defaults = { theme: "auto", fontsize: 15.5, focus: false, review: true, epubMode: "original", materialsOpen: false, materialsWidth: 380, bubblePos: {}, locale: "zh-CN", voiceReadout: false, pageTail: false, readerFont: 1, readerWide: false };
       legacyKeys = { theme: "alongside.theme", fontsize: "alongside.fontsize", focus: "alongside.focus", review: "alongside.review", epubMode: "alongside.epub.mode", materialsOpen: "alongside.materials.open", materialsWidth: "alongside.materials.width", bubblePos: "alongside.bubblePos" };
       values = { ...defaults };
+      committed = { ...defaults };
       owner3 = null;
       pending2 = null;
       queue = Promise.resolve();
@@ -11317,8 +11319,8 @@
       const label2 = alt && alt !== "memo image" ? alt : baseName(src);
       const over = ctx.imageTotal > MAX_IMAGES;
       const placeholder = { kind: "block", type: "p", text: "\u3014\u56FE\u7247\uFF1A" + (label2 || "\u56FE\u7247 " + (ctx.imageTotal + 1)) + (over ? "\uFF1B\u8D85\u51FA\u6536\u5F55\u4E0A\u9650\u3015" : zipPath ? PLACEHOLDER : "\uFF1B\u5305\u5185\u672A\u627E\u5230\uFF0C\u672A\u6536\u5F55\u3015") };
-      items.push(placeholder);
       if (zipPath && !over) items.push({ kind: "image", alt: (label2 || "").slice(0, 240), zipPath, placeholder });
+      else items.push(placeholder);
     };
     const walk = (node) => {
       if (node.nodeType === 3) {
@@ -22821,7 +22823,10 @@ ${md2}
           current5 = next;
           changed = true;
           compactedOnce = true;
-          if (countLimited && current5.length <= targetMessages) return { messages: current5, changed, calls };
+          if (countLimited && current5.length <= targetMessages) {
+            const curTokens = current5.reduce((n, m) => n + wireEstimate(m), 0) + estimateOnce(tools);
+            if (curTokens <= limit2) return { messages: current5, changed, calls };
+          }
         }
       }
       module.exports = { WINDOW, MARGIN, MAX_MESSAGES, MESSAGE_MARGIN, MEMORY_RULE: MEMORY_RULE2, SUMMARY_TOKENS: SUMMARY_TOKENS2, SUMMARY_RETRY_TOKENS, SUMMARY_CONCURRENCY, estimate, budget, targetRatio, targetMessageCap, groups: groups2, plan, compact: compact2, summaryText, wireMessages: wireMessages2, summaryChunks, summaryBlockedError, sessionSummaryInput, readSummaryResponse: readSummaryResponse2, wireEstimate, residentSummaryBudget, pageSummaries, mapLimited, summaryCacheKey, clearSummaryCache };
@@ -22886,10 +22891,12 @@ ${md2}
         const useCompression = !!c.compression?.enabled;
         const selected = compressionConfig(c);
         summaryModel = { model: selected.model, provider: selected.provider };
-        const thinking = noThinking ? { reasoning_effort: "none" } : modelThinkingParams(selected);
+        const isOAuthProvider = ["openai-oauth", "antigravity"].includes(selected.provider);
+        const effectiveModel = isOAuthProvider && /^gemini[-.]/i.test(String(selected.model || "")) ? "gpt-5.5" : selected.model;
+        const thinking = noThinking ? isOAuthProvider ? {} : { reasoning_effort: "none" } : modelThinkingParams(selected);
         const deadline = summarySignal(signal);
         try {
-          const res = await apiFetch(modelEndpoint(selected, useCompression), { method: "POST", headers: modelHeaders(selected), signal: deadline.signal, timeoutMs: SUMMARY_RESPONSE_TIMEOUT_MS, body: JSON.stringify({ model: selected.model, ...thinking, ...noThinking ? { no_thinking: true } : {}, messages: modelMessages(selected, messages), stream: false, max_tokens: maxTokens, temperature: 0.2 }) });
+          const res = await apiFetch(modelEndpoint(selected, useCompression), { method: "POST", headers: modelHeaders(selected), signal: deadline.signal, timeoutMs: SUMMARY_RESPONSE_TIMEOUT_MS, body: JSON.stringify({ model: effectiveModel, ...thinking, ...noThinking ? { no_thinking: true } : {}, messages: modelMessages(selected, messages), stream: false, max_tokens: maxTokens, temperature: 0.2 }) });
           const data = await readSummaryResponse(res);
           await verify();
           return data;
@@ -24480,7 +24487,7 @@ ${d.content || ""}` };
     };
     if (!ctx.referenceId) ctx.referenceId = latestReferenceId(ctx.toolHistory);
     ctx.signal?.throwIfAborted();
-    const normalizeToolCalls = (list2) => list2.map((tc) => ({
+    const normalizeToolCalls = (list2) => list2.filter(Boolean).map((tc) => ({
       id: tc.id || newId("call"),
       type: "function",
       function: { name: tc.function?.name || "unknown", arguments: tc.function?.arguments || "{}" },
@@ -24513,17 +24520,20 @@ ${d.content || ""}` };
         throw e;
       }
       if (ctx.noteUid && state.noteUid !== ctx.noteUid) companionChanged = true;
-      let args = {};
+      let parsedArgs = null;
       try {
-        args = JSON.parse(tc.function?.arguments || "{}");
-      } catch (e) {
+        const raw = JSON.parse(tc.function?.arguments || "{}");
+        if (raw && typeof raw === "object" && !Array.isArray(raw)) parsedArgs = raw;
+      } catch {
       }
-      if (tc.function?.name === "read_reference" && !args.id && ctx.referenceId)
-        args = { ...args, id: ctx.referenceId };
-      const ln = ctx.toolUI?.line(toolCallLabel(tc.function.name, args), tc.function.name);
+      let runnable = tc;
+      if (parsedArgs && tc.function?.name === "read_reference" && !parsedArgs.id && ctx.referenceId) {
+        parsedArgs = { ...parsedArgs, id: ctx.referenceId };
+        runnable = { ...tc, function: { ...tc.function, arguments: JSON.stringify(parsedArgs) } };
+      }
+      const ln = ctx.toolUI?.line(toolCallLabel(tc.function.name, parsedArgs || {}), tc.function.name);
       let result;
       try {
-        const runnable = { ...tc, function: { ...tc.function, arguments: JSON.stringify(args) } };
         result = companionChanged ? { ok: false, tool: tc.function.name, error: "\u5DF2\u5207\u6362\u966A\u4F34\u8005\uFF0C\u65E7\u6279\u6B21\u7684\u5176\u4F59\u64CD\u4F5C\u672A\u6267\u884C\u3002\u8BF7\u6839\u636E\u5F53\u524D\u8BF7\u6C42\u548C\u65B0\u5DE5\u4F5C\u533A\u91CD\u65B0\u5224\u65AD\u3002" } : ctx.webBlocked && ["web_search", "web_extract"].includes(tc.function.name) ? { ok: false, tool: tc.function.name, code: "CONTENT_BLOCKED", error: "\u672C\u8F6E\u641C\u7D22\u5DF2\u88AB\u670D\u52A1\u62E6\u622A\uFF0C\u4E0D\u91CD\u590D\u8BF7\u6C42\u6216\u7ED5\u8FC7\u8FC7\u6EE4\u3002\u8BF7\u7EE7\u7EED\u5176\u4ED6\u8BA8\u8BBA\u3002" } : await executeToolCall(runnable, { readOnly: !!ctx.readOnly });
         if (result.code === "CONTENT_BLOCKED") ctx.webBlocked = true;
       } catch (err) {
@@ -25127,9 +25137,10 @@ ${d.content || ""}` };
       }
       dlogRes("stream", "chunks=" + sseChunks + " | \u89E3\u6790\u5931\u8D25=" + sseParseFails + " | finish=" + finishReason + " | visible=" + visible2.length + "\u5B57 | raw=" + raw.length + "\u5B57" + (toolCalls ? " | tool_calls=" + toolCalls.length : "") + (visible2.length === 0 ? " | \u53EF\u89C1\u5185\u5BB9\u4E3A\u7A7A! raw=" + JSON.stringify(raw.slice(0, 150)) : ""));
       if (import_alongside_web2.default.isContentBlocked(finishReason)) throw blockedError();
-      if (toolCalls && toolCalls.length) {
+      const denseToolCalls = toolCalls ? toolCalls.filter(Boolean) : null;
+      if (denseToolCalls && denseToolCalls.length) {
         releaseRequest();
-        return { toolCalls, body: import_alongside_history4.default.cleanAssistantTimeMetadata(visible2), finishReason, baseHistory, reasoning };
+        return { toolCalls: denseToolCalls, body: import_alongside_history4.default.cleanAssistantTimeMetadata(visible2), finishReason, baseHistory, reasoning };
       }
       let body2 = (visible2 || raw).replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<think>[\s\S]*$/g, "").trim();
       body2 = import_alongside_history4.default.cleanAssistantTimeMetadata(body2);
@@ -30402,7 +30413,7 @@ ${d.content || ""}` };
       agCatalogToken = null;
       $("#cfgSummaryGoogleModel").replaceChildren(new Option(t("\u8BF7\u5148\u5B8C\u6210 ChatGPT \u6388\u6743"), ""));
     }
-    $("#cfgSummaryGoogleStatus").textContent = data.connected && !data.needsLogin ? t("\u5DF2\u8FDE\u63A5 ChatGPT\uFF0C\u6B63\u5728\u8BFB\u53D6\u53EF\u7528\u6A21\u578B\u2026") : t("\u8BF7\u5148\u901A\u8FC7\u4E0A\u65B9 Sign in with ChatGPT \u5B8C\u6210\u6388\u6743\uFF0C\u518D\u9009\u62E9\u538B\u7F29\u6A21\u578B\u3002");
+    $("#cfgSummaryGoogleStatus").textContent = data.connected && !data.needsLogin ? agModelCatalog.length ? t("\u590D\u7528\u5DF2\u6388\u6743\u7684 ChatGPT \u8D26\u53F7\uFF1B\u5217\u8868\u4E2D\u7684\u578B\u53F7\u53EF\u7528\u4E8E\u72EC\u7ACB\u538B\u7F29\u3002") : t("\u5DF2\u8FDE\u63A5 ChatGPT\uFF0C\u6B63\u5728\u8BFB\u53D6\u53EF\u7528\u6A21\u578B\u2026") : t("\u8BF7\u5148\u901A\u8FC7\u4E0A\u65B9 Sign in with ChatGPT \u5B8C\u6210\u6388\u6743\uFF0C\u518D\u9009\u62E9\u538B\u7F29\u6A21\u578B\u3002");
     $("#agStatus").textContent = data.error || (data.pending ? t("\u7B49\u5F85 ChatGPT \u6388\u6743\u2026") : data.needsLogin ? t("ChatGPT \u767B\u5F55\u5DF2\u5931\u6548\uFF0C\u8BF7\u91CD\u65B0\u6388\u6743\u3002") : data.connected ? t("\u5DF2\u8FDE\u63A5 ChatGPT") + (data.email ? " \xB7 " + data.email : "") : t("\u5C1A\u672A\u8FDE\u63A5 ChatGPT\u3002"));
     $("#agLogout").hidden = !data.connected && !data.pending;
     $("#agLogout").textContent = data.connected ? t("\u65AD\u5F00\u8FDE\u63A5") : t("\u53D6\u6D88\u6388\u6743");
@@ -30566,7 +30577,6 @@ ${d.content || ""}` };
         showToast(t("\u6062\u590D\u5931\u8D25\uFF1A") + (err?.message || err));
       }
     });
-    $("#memoryReload").addEventListener("click", loadMemory);
     document.addEventListener("alongside:locale", () => {
       if (agAccount) renderAgStatus(agAccount);
     });

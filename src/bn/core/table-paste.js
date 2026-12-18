@@ -40,11 +40,13 @@ export function rowsFromTsv(text){
 export function rowsFromMarkdownTable(text){
   if (!text) return null;
   const lines = text.replace(/\r\n?/g, "\n").split("\n").map(l => l.trim());
+  while (lines.length && !lines[0]) lines.shift();
+  while (lines.length && !lines[lines.length - 1]) lines.pop();
   if (lines.length < 2 || !lines[0].startsWith("|")) return null;
   if (!/^\|?[\s:-]+\|/.test(lines[1]) || !lines[1].includes("-")) return null;
   const parse = l => l.replace(/^\||\|$/g, "").split("|").map(s => s.trim());
   const rows = [parse(lines[0])];
-  for (let i = 2; i < lines.length; i++) { if (!lines[i].startsWith("|")) break; rows.push(parse(lines[i])); }
+  for (let i = 2; i < lines.length; i++) { if (!lines[i].startsWith("|")) return null; rows.push(parse(lines[i])); }
   const width = Math.max(...rows.map(r => r.length));
   for (const r of rows) while (r.length < width) r.push("");
   return rows.length >= 1 && rows[0].length >= 2 ? rows : null;

@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {DatabaseSync}=require('node:sqlite');
-const {estimate,budget,groups,plan,compact,summaryText,wireMessages,clearSummaryCache}=require('../../alongside-context.js');
+const {estimate,budget,groups,plan,compact,summaryText,wireMessages,wireEstimate,clearSummaryCache}=require('../../alongside-context.js');
 const {createContextStore,installContext}=require('../../alongside-context-store.js');
 const smallOutput=1000000-32768-100000;
 const result=text=>({choices:[{message:{content:text},finish_reason:'stop'}]});
@@ -539,4 +539,23 @@ test('small older tool calls do not starve token compaction under token pressure
   assert.ok(indices.includes(1),'earlier bulky prose turn must be included when olderTools is tiny');
   const out=await compact({messages:msgs,window:win,maxOutput:maxOut,ratio:0.9,budget:100000,archive:async()=>'ctx-fallthrough',summarize:async()=>result('精简记忆。')});
   assert.ok(estimate(wireMessages(out.messages))<=budget(maxOut,win)*0.75,'must compact down to healthy headroom');
+});
+
+test('compact 在条数与 token 同时超限时，条数达标但 token 仍超限不会提前返回', async () => {
+  const win = 50000, maxOut = 4096, lim = budget(maxOut, win);
+  const msgs = [{ role: 'system', content: 'sys' }];
+  for (let i = 0; i < 6; i++) msgs.push({ role: 'user', content: 'u' + i }, { role: 'assistant', content: 'a' + i });
+  msgs.push({ role: 'user', content: '大'.repeat(6000) }, { role: 'assistant', content: '答'.repeat(6000) });
+  msgs.push({ role: 'user', content: 'recent1' }, { role: 'assistant', content: 'recentA1' }, { role: 'user', content: 'latest' });
+  const res = await compact({
+    messages: msgs,
+    maxOutput: maxOut,
+    window: win,
+    maxMessages: 60,
+    summaryBudget: false,
+    archive: async () => 'ctx-count-and-token',
+    summarize: async () => result('short'),
+  });
+  const after = res.messages.reduce((n, m) => n + wireEstimate(m), 0);
+  assert.ok(after <= lim, 'after tokens should be within budget: ' + after + ' <= ' + lim);
 });

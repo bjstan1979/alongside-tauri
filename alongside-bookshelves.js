@@ -323,13 +323,13 @@ function installBookshelves({db,route,readBody,json,root=null}){
     if(!BOOKSHELF_UID.test(String(b?.bookshelf_uid||''))||!Number.isSafeInteger(b?.expected_version)||b.expected_version<1)return bad(res,400,'有效书架与版本号必填');
     const row=db.prepare('SELECT * FROM bookshelves WHERE user=? AND bookshelf_uid=?').get(USER,b.bookshelf_uid);
     if(!row)return bad(res,404,'书架不存在');
-    if(row.version!==b.expected_version)return bad(res,409,{error:'书架已在其他窗口更新，请重新读取',bookshelf:row});
+    if(row.version!==b.expected_version)return json(res,409,{error:'书架已在其他窗口更新，请重新读取',bookshelf:row});
     const next={title:b.title===undefined?row.title:String(b.title).trim().slice(0,300),icon:b.icon===undefined?row.icon:b.icon};
     if(!next.title)return bad(res,400,'书架标题不能为空');
     if(!ICONS.includes(next.icon))return bad(res,400,'无效的书架图标');
     if(next.title===row.title&&next.icon===row.icon)return json(res,200,{ok:true,bookshelf:row});
     const changed=db.prepare("UPDATE bookshelves SET title=?,icon=?,version=version+1,updated_at=datetime('now','localtime') WHERE user=? AND bookshelf_uid=? AND version=?").run(next.title,next.icon,USER,b.bookshelf_uid,b.expected_version);
-    if(!changed.changes)return bad(res,409,{error:'书架已在其他窗口更新，请重新读取',bookshelf:db.prepare('SELECT * FROM bookshelves WHERE user=? AND bookshelf_uid=?').get(USER,b.bookshelf_uid)});
+    if(!changed.changes)return json(res,409,{error:'书架已在其他窗口更新，请重新读取',bookshelf:db.prepare('SELECT * FROM bookshelves WHERE user=? AND bookshelf_uid=?').get(USER,b.bookshelf_uid)});
     if(next.title!==row.title)markBookshelfTitle(db,USER,b.bookshelf_uid);
     return json(res,200,{ok:true,bookshelf:db.prepare('SELECT * FROM bookshelves WHERE user=? AND bookshelf_uid=?').get(USER,b.bookshelf_uid)});
   });
@@ -349,7 +349,7 @@ function installBookshelves({db,route,readBody,json,root=null}){
     if(!BOOKSHELF_UID.test(uid)||!Number.isSafeInteger(b?.expected_version)||b.expected_version<1)return bad(res,400,'有效书架、会话与版本号必填');
     const shelf=db.prepare('SELECT * FROM bookshelves WHERE user=? AND bookshelf_uid=?').get(USER,uid);
     if(!shelf)return bad(res,404,'书架不存在');
-    if(shelf.version!==b.expected_version)return bad(res,409,{error:'书架已在其他窗口更新，请重新读取',bookshelf:shelf});
+    if(shelf.version!==b.expected_version)return json(res,409,{error:'书架已在其他窗口更新，请重新读取',bookshelf:shelf});
     const candidates=listShelfSessions(db,USER,uid);
     if(!candidates?.sessions.some(row=>row.session===session))return bad(res,409,'会话不属于这个书架');
     if(shelf.session===session)return json(res,200,{ok:true,unchanged:true,bookshelf:shelf,notes:db.prepare('SELECT note_uid,title,session,version FROM notes WHERE user=? AND bookshelf_uid=?').all(USER,uid)});
@@ -403,7 +403,7 @@ function installBookshelves({db,route,readBody,json,root=null}){
     const row=db.prepare('SELECT * FROM bookshelves WHERE user=? AND bookshelf_uid=?').get(USER,b.bookshelf_uid);
     if(!row)return bad(res,404,'书架不存在');
     if(db.prepare('SELECT 1 FROM notes WHERE user=? AND bookshelf_uid=? LIMIT 1').get(USER,b.bookshelf_uid))return bad(res,409,'书架下仍有笔记，先移动全部笔记');
-    if(row.version!==b.expected_version)return bad(res,409,{error:'书架已在其他窗口更新，请重新读取',bookshelf:row});
+    if(row.version!==b.expected_version)return json(res,409,{error:'书架已在其他窗口更新，请重新读取',bookshelf:row});
     db.exec('BEGIN IMMEDIATE');
     try{
       const disposable=db.prepare(`SELECT n.reference_id FROM note_references n
