@@ -1,45 +1,121 @@
 /* Markdown → 工作区 HTML 导入解析器（单一来源）。
-   由两条产物路径共享，禁止在任何一侧再写副本：
-   1. esbuild 打进 alongside-md.js（src/entry-md.js）：页面经典 <script> 同步加载，
-      因为页面启动期（编辑器岛加载前）就要用它升级旧版 Markdown 存档；
-   2. node:test 直接 require 本模块做单测（test/md-import.test.js）。
-   编辑器岛不需要它：岛的 markdown→blocks 链路（mdToBlocks）自包含。
-   安全约定：所有插值必经 escT/inlineMD 转义；链接与图片源走协议白名单；
+   由三条路径共享，禁止在任何一侧再写副本：
+   1. esbuild 打进 alongside-md.js（src/entry-md.js）：页面经典 <script> 同步加载；
+   2. 编辑器岛（src/bn/island.jsx）：AI 写入与剪贴板 Markdown 粘贴共用同一 CJK+GFM 解析内核；
+   3. node:test 直接 require 本模块做单测（test/unit/md-import.test.js）。
+   安全约定：markdown-it 关闭 html:false 防 XSS；链接与图片源走协议白名单；
    组件标签（> [!ALONGSIDE] 等）的 label 全转义防导入注入。 */
+
+const MarkdownIt = require("markdown-it");
+const cjkFriendlyMod = require("markdown-it-cjk-friendly");
+const cjkFriendly = cjkFriendlyMod.default || cjkFriendlyMod;
+
+const SAFE_LINK_RE = /^(?:https?:|mailto:|\/(?!\/)|#)/i;
+const SAFE_IMG_RE = /^(?:https?:\/\/|\/(?!\/)|data:image\/(?:png|jpe?g|gif|webp);base64,)/i;
+const UNSAFE_URL_CHARS_RE = /[\u0000-\u0020\\]|%(?:0[0-9a-f]|1[0-9a-f]|5c)/i;
+
+function isSafeLink(url){
+  const s = String(url || "").trim();
+  return !!s && SAFE_LINK_RE.test(s) && !UNSAFE_URL_CHARS_RE.test(s);
+}
+function isSafeImage(url){
+  const s = String(url || "").trim();
+  return !!s && SAFE_IMG_RE.test(s) && !UNSAFE_URL_CHARS_RE.test(s);
+}
+
+/* 共用 markdown-it + CJK 友好强调引擎：修复 CommonMark 在中文引号/括号/标点处
+   （如 **处理不可证伪的“未来灾变”与“存在性议题”：**、**高反刍（Rumination）：**）
+   无法识别加粗/斜体的顽疾，同时原生支持 GFM 删除线、转义、嵌套样式与行内代码保护。 */
+const mdEngine = new MarkdownIt({ html: false, breaks: false, linkify: true, typographer: false });
+mdEngine.use(cjkFriendly);
+const defaultValidateLink = mdEngine.validateLink.bind(mdEngine);
+mdEngine.validateLink = url => defaultValidateLink(url) && isSafeLink(url);
+mdEngine.renderer.rules.link_open = (tokens, idx, options, env, self) => {
+  const token = tokens[idx];
+  const href = token.attrGet("href") || "";
+  if(isSafeLink(href)){
+    token.attrSet("target", "_blank");
+    token.attrSet("rel", "noopener");
+  }
+  return self.renderToken(tokens, idx, options);
+};
 
 /* HTML 转义：本模块内部与页面导出路径共用（同名全局由 alongside-md.js 提供） */
 function escT(s){
-  return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 }
 function artWrap(cls, tag, inner){
   return '<div class="art ' + cls + '" contenteditable="false"><div class="art-tag">' + tag + ' · 并肩' +
     '<button class="art-del" title="删除这个块" contenteditable="false"><i class="ph ph-x"></i></button>' +
     '</div>' + inner + "</div>";
 }
-/* 行内 Markdown：**粗体** *斜体* `代码` [文字](链接)。
-   全部输出转义后的安全 HTML，写进 contenteditable 可直接显示和编辑。 */
-function inlineMD(s){
-  let t = escT(s);
-  t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
-  t = t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-  t = t.replace(/(^|[^*])\*([^*\s][^*]*)\*(?![*])/g, "$1<em>$2</em>");
-  /* 删除线：BN 导出 ~~文字~~；不识别会当字面量落进正文（样式无声丢失） */
-  t = t.replace(/~~([^~]+)~~/g, "<s>$1</s>");
-  /* 高亮 ==句子=={color}：输出 BN 原生背景样式 span（import 侧识别 data-style-type，
-     渲染走 ui-overrides 深色板）。旧版输出 <mark class="hl-*"> 会被 BN 导入丢弃
-     ——高亮落库后变纯文本，是"荧光笔消失/变淡"的根因之一 */
-  t = t.replace(/==([^=]+)==\{(yellow|green|blue|pink|red|orange|purple)\}/g, '<span data-style-type="backgroundColor" data-value="$2">$1</span>');   // 带色后缀
-  t = t.replace(/==([^=]+)==/g, '<span data-style-type="backgroundColor" data-value="yellow">$1</span>');
-  t = t.replace(/&lt;u&gt;([\s\S]*?)&lt;\/u&gt;/g, "<u>$1</u>");
-  // 链接协议白名单：仅 http(s)/mailto/相对路径 保留 <a>，其余只留文字（防 javascript: 等注入）
-  t = t.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+|mailto:[^)\s]+|\/[^)\s]*|#alongside\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
-  t = t.replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1（$2）");
-  return t;
+
+function maskInlineCode(src, codeTokens){
+  return src.replace(/(`+)([^\n]*?[^`])\1(?!`)/g, m => {
+    const id = "\u0003CODE" + codeTokens.length + "\u0003";
+    codeTokens.push(m);
+    return id;
+  });
 }
-/* 行尾反斜杠 = 硬换行（CommonMark；agent 生成常带，BN 导出硬换行也是此形态）。
-   导入端把 行尾\ 与下一行合并为 <br> 连接（剥一个 \ 作换行标记，其余保留字面量），
-   否则 \ 以文字形态落进正文，且导出再补一条 → 每刷新一次多一条（用户实测）。
-   \u0002 占位在 inlineMD 之后还原成 <br>（直接写 <br> 会被 escT 转义；不能用 \u0001——mdToNoteHTMLSafe 的字面量 \n 保护占位符 \u0001ALN_NL\u0001 会撞车）。 */
+function unmaskInlineCode(src, codeTokens){
+  let out = src;
+  for(let i = 0; i < codeTokens.length; i++){
+    out = out.split("\u0003CODE" + i + "\u0003").join(codeTokens[i]);
+  }
+  return out;
+}
+
+/* 行内 Markdown：**粗体** *斜体* ~~删除线~~ ==高亮== <u>下划线</u> `代码` [文字](链接)。 */
+function inlineMD(s, opts){
+  const allowBr = !!(opts && opts.allowBr);
+  const bnHighlightStyle = !!(opts && opts.bnHighlightStyle);
+  const env = (opts && opts.env) || {};
+  let raw = String(s == null ? "" : s);
+  if(!raw) return "";
+
+  const codeTokens = [];
+  raw = maskInlineCode(raw, codeTokens);
+
+  const htmlTokens = [];
+  const stashHtml = html => {
+    const id = "\u0004HTML" + htmlTokens.length + "\u0004";
+    htmlTokens.push(html);
+    return id;
+  };
+
+  const renderHl = (inner, color) => {
+    const innerHtml = inlineMD(unmaskInlineCode(inner, codeTokens), opts);
+    if(bnHighlightStyle) return stashHtml('<span style="background-color: ' + color + '">' + innerHtml + "</span>");
+    return stashHtml('<span data-style-type="backgroundColor" data-value="' + color + '">' + innerHtml + "</span>");
+  };
+  raw = raw.replace(/==([^=\n]+?)==\{(yellow|green|blue|pink|red|orange|purple)\}/g, (_, t, c) => renderHl(t, c));
+  raw = raw.replace(/==([^=\n]+?)==/g, (_, t) => renderHl(t, "yellow"));
+
+  raw = raw.replace(/<u>([\s\S]*?)<\/u>/gi, (_, inner) => {
+    return stashHtml("<u>" + inlineMD(unmaskInlineCode(inner, codeTokens), opts) + "</u>");
+  });
+
+  if(allowBr){
+    raw = raw.replace(/<br\s*\/?>/gi, () => stashHtml("<br>"));
+  }
+
+  raw = raw.replace(/(!?)\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, (full, bang, label, url) => {
+    if(bang){
+      if(isSafeImage(url)) return stashHtml('<img src="' + escT(url) + '" alt="' + escT(label) + '">');
+      return escT(label);
+    }
+    if(!isSafeLink(url)) return stashHtml(escT(label) + "（" + escT(url) + "）");
+    return full;
+  });
+
+  raw = unmaskInlineCode(raw, codeTokens);
+  let out = mdEngine.renderInline(raw, env);
+  for(let i = 0; i < htmlTokens.length; i++){
+    out = out.split("\u0004HTML" + i + "\u0004").join(htmlTokens[i]);
+  }
+  return out;
+}
+
 const HB = "\u0002";
 const hbJoin = (a, b) => a.replace(/\\+$/, m => "\\".repeat(m.length - 1)) + HB + b;
 const hbMerge = lines => {
@@ -50,18 +126,82 @@ const hbMerge = lines => {
   }
   return out;
 };
-const hbHtml = l => inlineMD(l).replace(/\u0002/g, "<br>");
+const hbHtml = (l, opts) => inlineMD(l, opts).replace(/\u0002/g, "<br>");
+
+function stripFrontmatter(lines){
+  if(lines.length < 3 || lines[0].trim() !== "---") return lines;
+  let close = -1;
+  let hasKey = false;
+  const limit = Math.min(lines.length, 60);
+  for(let k = 1; k < limit; k++){
+    const t = lines[k].trim();
+    if(t === "---" || t === "..."){ close = k; break; }
+    if(/^[A-Za-z0-9_\-\u4e00-\u9fff]+\s*:/.test(t)) hasKey = true;
+  }
+  if(close > 1 && hasKey) return lines.slice(close + 1);
+  return lines;
+}
+
+function extractLinkRefs(lines){
+  const refs = {};
+  const kept = [];
+  let inFence = false, fenceChar = "", fenceLen = 0;
+  for(const line of lines){
+    const fm = line.match(/^ {0,3}(`{3,}|~{3,})/);
+    if(fm){
+      if(!inFence){ inFence = true; fenceChar = fm[1][0]; fenceLen = fm[1].length; }
+      else if(fm[1][0] === fenceChar && fm[1].length >= fenceLen && /^ {0,3}(?:`{3,}|~{3,})\s*$/.test(line)){ inFence = false; }
+      kept.push(line);
+      continue;
+    }
+    if(!inFence){
+      const rm = line.match(/^ {0,3}\[([^\]]+)\]:\s*<?([^\s>]+)>?(?:\s+(?:"([^"]*)"|'([^']*)'|\(([^)]*)\)))?\s*$/);
+      if(rm && isSafeLink(rm[2])){
+        refs[rm[1].trim().toUpperCase()] = { href: rm[2], title: rm[3] || rm[4] || rm[5] || "" };
+        continue;
+      }
+    }
+    kept.push(line);
+  }
+  return { lines: kept, env: Object.keys(refs).length ? { references: refs } : {} };
+}
+
+function parseTableSep(line){
+  const trimmed = line.trim();
+  if(!trimmed || !trimmed.includes("-") || !/^\|?[\s:|-]+\|?$/.test(trimmed)) return null;
+  const cells = trimmed.replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.trim());
+  if(!cells.length || !cells.every(c => /^:?-{1,}:?$/.test(c))) return null;
+  return cells.map(c => {
+    const l = c.startsWith(":"), r = c.endsWith(":");
+    if(l && r) return "center";
+    if(r) return "right";
+    if(l) return "left";
+    return null;
+  });
+}
+
+function parseTableCells(r){
+  return r.trim()
+    .replace(/\\\|/g, "\u0005")
+    .replace(/^\|/, "").replace(/\|$/, "")
+    .split("|")
+    .map(c => c.replace(/\u0005/g, "|").trim());
+}
+
+function isTableRowCandidate(line){
+  return !!(line && line.trim() && (/^\s*\|/.test(line) || line.includes("|")));
+}
+
 function mdToNoteHTML(md){
   const out = [];
-  // 容忍模型把 JSON 的 note 值里的 \n 当真实换行转义后出现的残留转义。
-  // P2-7：loadMDFile/toolLoadNote 路径会先给真实反斜杠n打占位符（mdToNoteHTMLSafe），
-  // 避免用户本想写字面量 \n 时被强转为真实换行；只有 AI 修改路径才容错转换。
-  md = md.replace(/\\n/g, "\n");
-  const lines = md.split(/\n/);
+  md = String(md == null ? "" : md).replace(/\r\n?/g, "\n").replace(/\\n/g, "\n");
+  const rawLines = stripFrontmatter(md.split(/\n/));
+  const { lines, env } = extractLinkRefs(rawLines);
+  const inlineOpts = { env };
+  const cellOpts = { env, allowBr: true };
   let i = 0;
   while(i < lines.length){
     const L = lines[i];
-    // Parse fences before any heading/list/inline rule: code is literal text.
     if(/^<!-- alongside-diagram-layout: (tree|radial) -->$/.test(L.trim()) && /^```mermaid\s*$/.test((lines[i + 1] || "").trim())){ i++; continue; }
     const fence = L.match(/^ {0,3}(`{3,}|~{3,})([^`]*)$/);
     if(fence){
@@ -72,73 +212,62 @@ function mdToNoteHTML(md){
       const close = new RegExp("^ {0,3}" + marker + "{" + length + ",}\\s*$");
       while(i < lines.length && !close.test(lines[i])) code.push(lines[i++]);
       if(i < lines.length) i++;
-      if(info === "mermaid") out.push('<pre class="alongside-mermaid"' + (layout ? ' data-layout="' + layout + '"' : '') + '>' + escT(code.join("\n")) + '</pre>');
+      if(info === "mermaid") out.push('<pre class="alongside-mermaid"' + (layout ? ' data-layout="' + layout + '"' : "") + ">" + escT(code.join("\n")) + "</pre>");
       else{
-        const language = (info.match(/^[\w+-]+/) || [""])[0];
-        out.push('<pre><code' + (language ? ' class="language-' + escT(language) + '"' : '') + '>' + escT(code.join("\n")) + '</code></pre>');
+        const language = (info.match(/^[\w+#.-]+/) || [""])[0];
+        out.push("<pre><code" + (language ? ' class="language-' + escT(language) + '"' : "") + ">" + escT(code.join("\n")) + "</code></pre>");
       }
       continue;
     }
-    // 版本注释头：解析时丢弃，绝不能当成正文段落（曾泄漏为一条记录）
     if(/<!--\s*alongside-notes/.test(L)){ i++; continue; }
     if(L.startsWith("> [!ALONGSIDE]")){
-      const label = escT(L.replace("> [!ALONGSIDE]", "").trim()) || "组件";   // P1-3：label 全转义，防导入 MD 注入
+      const label = escT(L.replace("> [!ALONGSIDE]", "").trim()) || "组件";
       i++;
       const body = [];
-      let tableLines = [];
+      const tableLines = [];
       while(i < lines.length && !lines[i].startsWith("> [!ALONGSIDE]")){
         if(/^<!--\s*\/ALONGSIDE\s*-->$/.test(lines[i].trim())){ i++; break; }
-        // 新格式有显式结束标记；旧格式由首个空行终止，防止把组件后的普通正文吞入组件。
         if(!lines[i].trim()){ i++; break; }
-        const stripQ = lines[i].replace(/^\s*>\s?/, "");   // 引用前缀剥离：模型在 md 里用 > 包裹块内容
+        const stripQ = lines[i].replace(/^\s*>\s?/, "");
         if(/^\s*\|/.test(stripQ)) tableLines.push(stripQ);
         else if(stripQ.trim()) body.push(stripQ);
         i++;
       }
-      // P0-2：图片 art 块往返——导入端识别 ![](src) 行
       const imgLine = body.find(b => /^!\[[^\]]*\]\(([^)\s]+)\)$/.test(b));
       if(imgLine){
         const src = imgLine.match(/^!\[[^\]]*\]\(([^)\s]+)\)$/)[1];
-        // alt 注释只在本块 body 内找（docToMarkdown 把 alt 紧跟图片行导出），避免多图串扰
         const altM = body.find(l => /^<!-- alongside-img-alt: /.test(l));
         const alt = altM ? altM.replace(/^<!-- alongside-img-alt: /, "").replace(/ -->$/, "") : label;
-        if(/^(https?:\/\/|\/+|data:image\/(png|jpe?g|gif|webp);base64,)/i.test(src)){
-          const imgHtml = '<img src="' + escT(src) + '" alt="' + escT(alt) + '">' + (alt ? '<div class="art-caption">' + escT(alt) + '</div>' : "");
+        if(isSafeImage(src)){
+          const imgHtml = '<img src="' + escT(src) + '" alt="' + escT(alt) + '">' + (alt ? '<div class="art-caption">' + escT(alt) + "</div>" : "");
           out.push(artWrap("img", label, imgHtml));
         } else {
-          // 协议白名单外（含 javascript: 等）：降级为占位框，绝不渲染
           out.push(artWrap("img", label + "（图片源不可信，未加载）",
             '<div class="ph-box"><div><i class="ph ph-warning"></i><br>原 src 未加载（仅允许 http/本地 /images 路径）</div></div>'));
         }
-        // 图片块之后的正文不吞：渲染为普通段落（P0-1 同源问题在 img 分支的防御）
-        body.filter(b => b !== imgLine && !/^<!--/.test(b)).forEach(b => out.push("<p>" + inlineMD(b) + "</p>"));
-        // 注意：此处不再 i++ —— 内层 while 已把 i 停在下一个 `> [!ALONGSIDE]` 头部行，
-        // 多余的自增会吞掉下一块的标签头导致其内容被错误分支解析
+        body.filter(b => b !== imgLine && !/^<!--/.test(b)).forEach(b => out.push("<p>" + inlineMD(b, inlineOpts) + "</p>"));
         continue;
       }
       if(tableLines.length >= 2){
-        const rows = tableLines.filter(r => !/^\s*\|?[-\s|]+\|?\s*$/.test(r));
+        const rows = tableLines.filter((r, idx) => !(idx === 1 && parseTableSep(r)));
         const tr = (r, rowIndex) => {
-          let cells = r.trim().replace(/\\\|/g, "\u0000").replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.replace(/\u0000/g, "|").trim());
-          if(rowIndex === 0) cells = cells.map((c, i) => c || "列" + (i + 1));   /* 空表头自动起名 */
+          let cells = parseTableCells(r);
+          if(rowIndex === 0) cells = cells.map((c, idx) => c || "列" + (idx + 1));
           const tag = rowIndex === 0 ? "th" : "td";
-          /* 空数据行保留：用户点名要 N×M 表格时模型给空占位，用户自己填 */
-          return "<tr>" + cells.map(c=>"<"+tag+">"+escT(c)+"</"+tag+">").join("") + "</tr>";
+          return "<tr>" + cells.map(c => "<" + tag + ">" + inlineMD(c, cellOpts) + "</" + tag + ">").join("") + "</tr>";
         };
         const trs = rows.map(tr);
-        if(!rows.length){
-          /* 全部行都被空行过滤命中（如全空白占位表）：按 2 列空表降级，不再 rows[0].match 崩溃 */
-          trs.push("<tr><td>—</td><td>—</td></tr>");
-        } else if(rows.length < 2){
-          const nCols = Math.max(1, (rows[0].match(/\|/g) || []).length - 1);
-          trs.push("<tr>" + "<td>—</td>".repeat(nCols) + "</tr>");   /* 完全没有数据行时补占位 */
+        if(!rows.length) trs.push("<tr><td>—</td><td>—</td></tr>");
+        else if(rows.length < 2){
+          const nCols = Math.max(1, parseTableCells(rows[0]).length);
+          trs.push("<tr>" + "<td>—</td>".repeat(nCols) + "</tr>");
         }
         out.push(artWrap("tbl", label, '<table contenteditable="true">' + trs.filter(Boolean).join("") + "</table>"));
       } else if(body.length && body.every(b => /^\s*-\s*\[[ xX]\]\s+/.test(b))){
         const html = body.map(b => {
           const m = b.match(/^\s*-\s*\[([ xX])\]\s+(.*)$/);
           const done = m[1].toLowerCase() === "x";
-          return '<div class="todo-row' + (done ? " done" : "") + '"><span class="todo-box"></span><span class="todo-txt">' + escT(m[2]) + "</span></div>";
+          return '<div class="todo-row' + (done ? " done" : "") + '"><span class="todo-box"></span><span class="todo-txt">' + inlineMD(m[2], inlineOpts) + "</span></div>";
         }).join("");
         out.push(artWrap("todo", label, html));
       } else if(body.length && body.every(b => /^\s*-\s/.test(b))){
@@ -148,144 +277,129 @@ function mdToNoteHTML(md){
           const d = Math.floor(m[1].length / 2);
           while(depth < d){ html += "<ul>"; depth++; }
           while(depth > d){ html += "</ul>"; depth--; }
-          html += "<li>" + escT(m[2]) + "</li>";
+          html += "<li>" + inlineMD(m[2], inlineOpts) + "</li>";
         });
         while(depth-- > 0) html += "</ul>";
         html += "</ul>";
         out.push(artWrap("mm", label, html));
       } else {
-        out.push(artWrap("story", label, '<div contenteditable="true">' + body.map(b=>"<p>"+escT(b)+"</p>").join("") + "</div>"));
+        out.push(artWrap("story", label, '<div contenteditable="true">' + body.map(b => "<p>" + inlineMD(b, inlineOpts) + "</p>").join("") + "</div>"));
       }
       continue;
     }
-    // ---- 完整 Markdown 块级支持 ----
-    // 裸 Markdown 表格（| 开头的行）：收敛为表格块。
-    // 容错：模型常在表格行之间夹空行——只要后面还有 | 行就继续收集，不被空行拆散
-    if(/^\s*\|/.test(L)){
+    const startsWithPipe = /^\s*\|/.test(L);
+    const unprefixedGfmTable = !startsWithPipe && L.includes("|") && i + 1 < lines.length && !!parseTableSep(lines[i + 1]);
+    if(startsWithPipe || unprefixedGfmTable){
       const tblLines = [];
       while(i < lines.length){
-        if(/^\s*\|/.test(lines[i])){ tblLines.push(lines[i]); i++; continue; }
-        if(!lines[i].trim() && /^\s*\|/.test(lines[i+1] || "")){ i++; continue; }   // 行间空行：后面还是 | 行则跳过
+        if(startsWithPipe ? /^\s*\|/.test(lines[i]) : isTableRowCandidate(lines[i])){ tblLines.push(lines[i]); i++; continue; }
+        if(startsWithPipe && !lines[i].trim() && /^\s*\|/.test(lines[i + 1] || "")){ i++; continue; }
         break;
       }
       if(tblLines.length >= 2){
-        /* 分隔行只认紧跟表头的第 2 行：全空单元格的数据行（| | |）与分隔行同形，
-           不能把后面的行也当分隔行过滤掉（空表曾被整表滤空导致崩溃） */
-        const rows = tblLines.filter((r, idx) => !(idx === 1 && /^\s*\|?[\s:|-]+\|?\s*$/.test(r) && /[-:]/.test(r)));
-        // 单元格转义还原：\| 是字面竖线；首尾定界竖线可省略（CommonMark 兼容）
-        const parseRow = r => r.trim()
-          .replace(/\\\|/g, "\u0000")
-          .replace(/^\|/, "").replace(/\|$/, "")
-          .split("|").map(c => c.replace(/\u0000/g, "|").trim());
+        const aligns = parseTableSep(tblLines[1]);
+        const rows = tblLines.filter((r, idx) => !(idx === 1 && aligns));
         const headsRow = rows[0];
-        if(!headsRow){ out.push(artWrap("tbl", "表格 · 并肩插入", '<table contenteditable="true"><tr><td>—</td></tr></table>')); continue; }   // 全空占位表降级（ label 是组件分支作用域的变量，裸表格分支不存在——原写法一碰即 ReferenceError）
-        const heads = parseRow(headsRow).map((h, i) => h.trim() || "列" + (i + 1));   /* 空表头自动起名：人类友好 */
-        let inner = "<tr><th>" + heads.map(inlineMD).join("</th><th>") + "</th></tr>";
+        if(!headsRow){ out.push(artWrap("tbl", "表格 · 并肩插入", '<table contenteditable="true"><tr><td>—</td></tr></table>')); continue; }
+        const heads = parseTableCells(headsRow).map((h, idx) => h.trim() || "列" + (idx + 1));
+        const alignAttr = idx => (aligns && aligns[idx] ? ' style="text-align:' + aligns[idx] + '"' : "");
+        let inner = "<tr>" + heads.map((h, idx) => "<th" + alignAttr(idx) + ">" + inlineMD(h, cellOpts) + "</th>").join("") + "</tr>";
         rows.slice(1).forEach(r => {
-          let cells = parseRow(r);
-          while(cells.length < heads.length) cells.push("");   /* 列对齐：不足补空 */
-          cells = cells.slice(0, heads.length);                 /* 多余截断 */
-          /* 空数据行保留：用户点名要 N×M 表格时模型给的就是空占位，用户要自己填（表格可编辑） */
-          inner += "<tr><td>" + cells.map(c => inlineMD(c)).join("</td><td>") + "</td></tr>";
+          let cells = parseTableCells(r);
+          while(cells.length < heads.length) cells.push("");
+          cells = cells.slice(0, heads.length);
+          inner += "<tr>" + cells.map((c, idx) => "<td" + alignAttr(idx) + ">" + inlineMD(c, cellOpts) + "</td>").join("") + "</tr>";
         });
-        if(rows.length < 2) inner += "<tr>" + heads.map(() => "<td>—</td>").join("") + "</tr>";   /* 完全没有数据行时补占位，渲染不空洞 */
+        if(rows.length < 2) inner += "<tr>" + heads.map((_, idx) => "<td" + alignAttr(idx) + ">—</td>").join("") + "</tr>";
         out.push(artWrap("tbl", "表格 · 并肩插入", '<table contenteditable="true">' + inner + "</table>"));
       } else {
-        // 孤立的 | 行（凑不成表格）：保留为正文段落，不再静默丢弃
-        tblLines.forEach(l => out.push("<p>" + inlineMD(l) + "</p>"));
+        tblLines.forEach(l => out.push("<p>" + inlineMD(l, inlineOpts) + "</p>"));
       }
       continue;
     }
-    const hm = L.match(/^(#{1,6})(?:\s+(.*))?$/);
-    if(hm){
-      // 传输层与编辑器的标题等级一一对应，避免每次恢复都把标题提升一级。
-      // 孤立 #（无标题文字，模型清空笔记时常见）不产生任何块，避免 # 号泄漏为可见正文
+    if(L.trim() && i + 1 < lines.length && /^ {0,3}(=+|-+)\s*$/.test(lines[i + 1]) && !/^\s*(?:[-*+]|\d+[.)]|>|#)/.test(L)){
+      const cls = lines[i + 1].trim().startsWith("=") ? "h" : "h2";
+      out.push('<p class="' + cls + '">' + inlineMD(L.trim(), inlineOpts) + "</p>");
+      i += 2; continue;
+    }
+    const hm = L.match(/^ {0,3}(#{1,6})(?:\s+(.*?))?\s*#*\s*$/);
+    if(hm && /^ {0,3}#{1,6}(?:\s|$)/.test(L)){
       const text = (hm[2] || "").trim();
       if(!text){ i++; continue; }
       const cls = hm[1].length === 1 ? "h" : "h" + hm[1].length;
-      out.push('<p class="' + cls + '">' + inlineMD(text) + "</p>");
+      out.push('<p class="' + cls + '">' + inlineMD(text, inlineOpts) + "</p>");
       i++; continue;
     }
-    if(/^(-{3,}|\*{3,})\s*$/.test(L)){ out.push("<hr>"); i++; continue; }
-    if(/^\s*&gt;\s|^\s*>\s/.test(L)){
-      // 引用块：连续 > 行合并
-      // callout 提示块：> [!tip]/[!warn]/[!note] 标题 —— 收敛为带色调的 art 块
-      if(/^\s*>\s*\[!(tip|warn|warning|note|info)\]/i.test(L)){
+    if(/^ {0,3}(?:(-\s*){3,}|(\*\s*){3,}|(_\s*){3,})$/.test(L)){ out.push("<hr>"); i++; continue; }
+    if(/^\s*&gt;\s|^\s*>/.test(L)){
+      if(/^\s*>\s*\[!(tip|warn|warning|note|info|important|caution)\]/i.test(L)){
         const toneRaw = L.match(/\[!(\w+)\]/i)[1].toLowerCase();
-        const tone = toneRaw === "warning" ? "warn" : toneRaw === "info" ? "note" : toneRaw;
+        const tone = (toneRaw === "warning" || toneRaw === "caution") ? "warn"
+          : (toneRaw === "info" || toneRaw === "important") ? "note" : toneRaw;
         const cTitle = escT(L.replace(/^\s*>\s*\[!\w+\]\s*/i, "")) || ({ tip: "提示", warn: "注意", note: "备注" })[tone];
         const cLines = [];
         i++;
         while(i < lines.length && /^\s*>\s?/.test(lines[i])){ cLines.push(lines[i].replace(/^\s*>\s?/, "")); i++; }
-        if(!cLines.length){   // 容错：无 > 前缀的懒惰续行（空行或新块标记终止）
+        if(!cLines.length){
           while(i < lines.length && lines[i].trim() && !/^\s*[-*+#>|]/.test(lines[i])){ cLines.push(lines[i]); i++; }
         }
-        out.push(artWrap("callout " + tone, cTitle, hbMerge(cLines.filter(l => l.trim())).map(l => '<div class="callout-line">' + hbHtml(l) + "</div>").join("")));
+        out.push(artWrap("callout " + tone, cTitle, hbMerge(cLines.filter(l => l.trim())).map(l => '<div class="callout-line">' + hbHtml(l, inlineOpts) + "</div>").join("")));
         continue;
       }
       const quoteLines = [];
-      while(i < lines.length && /^\s*>\s?/.test(lines[i])){
+      while(i < lines.length && /^\s*>/.test(lines[i])){
         quoteLines.push(lines[i].replace(/^\s*>\s?/, ""));
         i++;
       }
-      out.push("<blockquote>" + hbMerge(quoteLines).map(q => "<p>" + hbHtml(q) + "</p>").join("") + "</blockquote>");
+      out.push("<blockquote>" + hbMerge(quoteLines.filter(l => l.trim() || quoteLines.length === 1)).map(q => "<p>" + hbHtml(q, inlineOpts) + "</p>").join("") + "</blockquote>");
       continue;
     }
-    // 裸 Markdown 行动清单（- [ ] / - [x] / ☐ / ☑ 开头的连续行）：收敛为 art.todo（保留完成态）
     if(/^\s*(?:[-*+]\s+\[[ xX]\]\s+|☐|☑)\s*/.test(L)){
       const todoLines = [];
       while(i < lines.length && /^\s*(?:[-*+]\s+\[[ xX]\]\s+|☐|☑)\s*/.test(lines[i])){
         const done = /^\s*(?:[-*+]\s+\[[xX]\]|☑)/.test(lines[i]);
-        todoLines.push((done ? "☑ " : "☐ ") + lines[i].replace(/^\s*(?:[-*+]\s+\[[ xX]\]\s+|☐|☑)\s*/, "").trim()); i++;
+        todoLines.push((done ? "☑ " : "☐ ") + lines[i].replace(/^\s*(?:[-*+]\s+\[[ xX]\]\s+|☐|☑)\s*/, "").trim());
+        i++;
       }
       if(todoLines.length){
         out.push(artWrap("todo", "行动清单 · 并肩插入", todoLines.map(t => {
           const done = t.startsWith("☑");
-          return '<div class="todo-row' + (done ? " done" : "") + '"><span class="todo-box"></span><span class="todo-txt">' + escT(t.replace(/^[☐☑]\s*/, "")) + "</span></div>";
+          return '<div class="todo-row' + (done ? " done" : "") + '"><span class="todo-box"></span><span class="todo-txt">' + inlineMD(t.replace(/^[☐☑]\s*/, ""), inlineOpts) + "</span></div>";
         }).join("")));
         continue;
       }
     }
-    if(/^\s*[-*+]\s+/.test(L) || /^\s*\d+\.\s+/.test(L)){
-      // 列表（无序/有序，支持嵌套）
+    if(/^\s*[-*+]\s+/.test(L) || /^\s*\d+[.)]\s+/.test(L)){
       let listHTML = "";
-      const stack = [];   // "ul" | "ol"
-      while(i < lines.length && (/^\s*[-*+]\s+/.test(lines[i]) || /^\s*\d+\.\s+/.test(lines[i]))){
-        const m = lines[i].match(/^(\s*)([-*+]|\d+\.)\s+(.*)$/);
+      const stack = [];
+      while(i < lines.length){
+        const cur = lines[i];
+        const m = cur.match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
+        if(!m) break;
         const indent = Math.floor(m[1].replace(/\t/g, "  ").length / 2);
         const type = /\d/.test(m[2]) ? "ol" : "ul";
-        while(stack.length < indent + 1){ listHTML += "<" + type + ">"; stack.push(type); }
-        while(stack.length > indent + 1){ listHTML += "</" + stack.pop() + ">"; }
-        listHTML += "<li>" + inlineMD(m[3]) + "</li>";
+        let itemText = m[3];
         i++;
+        while(i < lines.length && /^\s{2,}\S/.test(lines[i]) && !/^\s*(?:[-*+]\s+|\d+[.)]\s+|```|~~~|>|\|)/.test(lines[i])){
+          itemText = /\\$/.test(itemText) ? hbJoin(itemText, lines[i].trim()) : (itemText + " " + lines[i].trim());
+          i++;
+        }
+        while(stack.length > indent + 1){ listHTML += "</" + stack.pop() + ">"; }
+        if(stack.length === indent + 1 && stack[stack.length - 1] !== type){
+          listHTML += "</" + stack.pop() + ">";
+        }
+        while(stack.length < indent + 1){ listHTML += "<" + type + ">"; stack.push(type); }
+        listHTML += "<li>" + hbHtml(itemText, inlineOpts) + "</li>";
       }
       while(stack.length) listHTML += "</" + stack.pop() + ">";
       out.push(listHTML);
       continue;
     }
-    if(/^\s*>/.test(L)){
-      // 引用块：连续 > 行；首行 [!tip|warn|note] 视为提示块 tone
-      const qLines = [];
-      while(i < lines.length && /^\s*>/.test(lines[i])){
-        qLines.push(lines[i].replace(/^\s*>\s?/, "")); i++;
-      }
-      const toneM = (qLines[0] || "").match(/^\[!(tip|warn|note)\]\s*(.*)$/);
-      if(toneM){
-        qLines.shift();
-        if(toneM[2].trim()) qLines.unshift(toneM[2]);
-        out.push('<blockquote class="' + toneM[1] + '">' + hbMerge(qLines.filter(Boolean)).map(l => "<p>" + hbHtml(l) + "</p>").join("") + "</blockquote>");
-      } else {
-        out.push("<blockquote>" + hbMerge(qLines.filter(Boolean)).map(l => "<p>" + hbHtml(l) + "</p>").join("") + "</blockquote>");
-      }
-      continue;
-    }
-    // 标准 Markdown 图片行（独立成行的 ![alt](src)）：协议白名单校验后输出 <img>（BN 导入为 image 块）
-    const imgM = L.trim().match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
-    if(imgM && /^(https?:\/\/|\/+|data:image\/(png|jpe?g|gif|webp);base64,)/i.test(imgM[2])){
+    const imgM = L.trim().match(/^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)$/);
+    if(imgM && isSafeImage(imgM[2])){
       out.push('<img src="' + escT(imgM[2]) + '" alt="' + escT(imgM[1]) + '">');
       i++; continue;
     }
-    // 思维导图头（【思维导图（缩进即层级）】）：后续缩进行 → 结构化 pre（BN 导入为 mindmap 块）
     if(/^【思维导图（缩进即层级）】\s*$/.test(L.trim())){
       const body = [];
       i++;
@@ -294,24 +408,78 @@ function mdToNoteHTML(md){
       continue;
     }
     if(L.trim()){
-      /* 行尾 \ 与后续普通文本行合并为硬换行段（lookahead：遇空行/块级起始即止） */
       let buf = L;
-      while(/\\$/.test(buf) && i + 1 < lines.length && lines[i + 1].trim() && !/^\s*(#{1,6}\s|>|\||```|!\[|[-*+]\s|\d+\.\s|\[!)/.test(lines[i + 1])){
+      while(/\\$/.test(buf) && i + 1 < lines.length && lines[i + 1].trim() && !/^\s*(#{1,6}\s|>|\||```|~~~|!\[|[-*+]\s|\d+[.)]\s|\[!)/.test(lines[i + 1])){
         i++; buf = hbJoin(buf, lines[i]);
       }
-      out.push("<p>" + hbHtml(buf) + "</p>");
+      out.push("<p>" + hbHtml(buf, inlineOpts) + "</p>");
     }
     i++;
   }
   return out.join("\n");
 }
-/* P2-7：文件加载路径的字面量 \n 保留版。
-   先把真实反斜杠+ n 换成占位符，避免 mdToNoteHTML 的容错转换把用户
-   本来就想写的字面量 \n 强转为真实换行；渲染完再还原。 */
+
 function mdToNoteHTMLSafe(md){
   const PH = "\u0001ALN_NL\u0001";
   const guarded = String(md).replace(/\\n/g, PH);
   return mdToNoteHTML(guarded).split(PH).join("\\n");
 }
 
-module.exports = { escT, artWrap, inlineMD, mdToNoteHTML, mdToNoteHTMLSafe };
+const bnMdEngine = new MarkdownIt({ html: false, breaks: false, linkify: true, typographer: false });
+bnMdEngine.use(cjkFriendly);
+bnMdEngine.validateLink = url => defaultValidateLink(url) && isSafeLink(url);
+bnMdEngine.renderer.rules.link_open = mdEngine.renderer.rules.link_open;
+bnMdEngine.core.ruler.after("inline", "bn_task_lists", state => {
+  for(let idx = 2; idx < state.tokens.length; idx++){
+    const tok = state.tokens[idx], first = tok.children && tok.children[0];
+    if(tok.type !== "inline" || state.tokens[idx - 1].type !== "paragraph_open"
+      || state.tokens[idx - 2].type !== "list_item_open" || !first || first.type !== "text") continue;
+    const m = /^\[([ xX])\]\s+/.exec(first.content);
+    if(!m) continue;
+    first.content = first.content.slice(m[0].length);
+    const cb = new state.Token("html_inline", "", 0);
+    cb.content = '<input type="checkbox"' + (m[1] !== " " ? " checked" : "") + "> ";
+    tok.children.unshift(cb);
+  }
+});
+
+function markdownToBlockNoteHTML(md){
+  const text = String(md == null ? "" : md).replace(/\r\n?/g, "\n");
+  const stripped = stripFrontmatter(text.split("\n")).join("\n");
+  const hlTokens = [];
+  const stashHl = (inner, color) => {
+    const id = "\u0005HL" + hlTokens.length + "\u0005";
+    hlTokens.push('<span style="background-color: ' + (color || "yellow") + '">' + inlineMD(inner, { bnHighlightStyle: true }) + "</span>");
+    return id;
+  };
+  const brTokens = [];
+  const stashBr = () => {
+    const id = "\u0005BR" + brTokens.length + "\u0005";
+    brTokens.push("<br>");
+    return id;
+  };
+  const lines = stripped.split("\n");
+  let inFence = false, fenceChar = "", fenceLen = 0;
+  const processed = lines.map(line => {
+    const fm = line.match(/^ {0,3}(`{3,}|~{3,})/);
+    if(fm){
+      if(!inFence){ inFence = true; fenceChar = fm[1][0]; fenceLen = fm[1].length; }
+      else if(fm[1][0] === fenceChar && fm[1].length >= fenceLen && /^ {0,3}(?:`{3,}|~{3,})\s*$/.test(line)){ inFence = false; }
+      return line;
+    }
+    if(inFence) return line;
+    const codeTokens = [];
+    let s = maskInlineCode(line, codeTokens);
+    s = s.replace(/==([^=<>{}\n]+)==\{(yellow|green|blue|pink|red|orange|purple)\}/g, (_, t, c) => stashHl(t, c));
+    s = s.replace(/==([^=<>{}\n]+)==/g, (_, t) => stashHl(t, "yellow"));
+    if(s.includes("|")) s = s.replace(/<br\s*\/?>/gi, stashBr);
+    return unmaskInlineCode(s, codeTokens);
+  }).join("\n");
+
+  let html = bnMdEngine.render(processed);
+  for(let k = 0; k < hlTokens.length; k++) html = html.split("\u0005HL" + k + "\u0005").join(hlTokens[k]);
+  for(let k = 0; k < brTokens.length; k++) html = html.split("\u0005BR" + k + "\u0005").join(brTokens[k]);
+  return html;
+}
+
+module.exports = { escT, artWrap, inlineMD, mdToNoteHTML, mdToNoteHTMLSafe, markdownToBlockNoteHTML };

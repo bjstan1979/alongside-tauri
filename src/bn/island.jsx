@@ -5,13 +5,14 @@ import { createRoot } from "react-dom/client";
 import React, { useEffect, useRef, useState } from "react";
 import { useCreateBlockNote, SuggestionMenuController, FormattingToolbarController, SideMenuController, getDefaultReactSlashMenuItems } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/mantine";
-import { BlockNoteEditor, markdownToHTML, TrailingNodeExtension } from "@blocknote/core";
+import { BlockNoteEditor, TrailingNodeExtension } from "@blocknote/core";
 import Persistence from '../../alongside-core.js';
 import { toggleList } from './list-format.js';
+import { markdownToBlockNoteHTML } from "./md-import.js";
 import "@blocknote/core/fonts/inter.css";
 import "@blocknote/core/style.css";   /* BN 调色板：data-style-type 颜色/高亮的视觉规则（缺它高亮无色） */
-import "./ui-overrides.css";            /* 行内荧光笔加深 + 显式光标兜底（须在 core 样式之后导入） */
 import "@blocknote/mantine/style.css";
+import "./ui-overrides.css";            /* 正文排版 + 行内荧光笔加深 + 显式光标兜底（须在 core/mantine 样式之后导入） */
 import * as AIProtocol from "./ai-protocol.js";
 import { alongsideSchema, getAlongsideSlashMenuItems, blockSourceText } from "./advanced-blocks.js";
 import { exportBlocksToDocxBlob, exportPagesToDocxBlob } from "./docx-export.js";
@@ -1483,30 +1484,27 @@ function normalizeToolMarkdown(md){
    HTML 层转成 BN 原生高亮语法（span style background-color，取值用 BN 调色板色名；
    实测 BN 0.54 只认 style，不认 data-background-color/mark）。 */
 function withHighlightHTML(md){
-  /* 交接单 P3-6：占位 token 先行。此前在序列化后的 HTML 串上正则替换 ==…==，
-     URL 路径段含 ==abc==（夹层无 =）时会命中 href 属性注入 span 双引号破坏链接
-     （查询参数 ?a=b==c 因字符类排除 = 不受影响）。改在 markdown 源文本阶段把
-     合法高亮换成不可碰撞 token，序列化后仅替换 token——URL/代码段天然安全。 */
-  const tokens=[];
-  /* OCR：占位体先过一遍行内 markdown 渲染（marked 管线同款转义）——否则
-     ==**加粗**==、==[链接](url)==、==`码`== 内嵌语法以字面量入高亮（旧序列化后
-     替换路径虽不高亮但至少渲染了内嵌格式，此处修复两全），实体也回归标准转义。 */
-  const inlineHTML=t=>{
-    let h=markdownToHTML(t).trim();
-    const m=/^<p>([\s\S]*)<\/p>$/.exec(h);
-    return (m?m[1]:h)||t;
-  };
-  const stash=(full,text,color)=>{
-    const id='\u0000HL'+tokens.length+'\u0000';
-    tokens.push('<span style="background-color: '+(color||'yellow')+'">'+inlineHTML(text)+'</span>');return id;
-  };
-  const pre=String(md)
-    .replace(/==([^=<>{}\n]+)==\{(yellow|green|blue|pink|red|orange|purple)\}/g,(m,t,c)=>stash(m,t,c))
-    .replace(/==([^=<>{}\n]+)==/g,(m,t)=>stash(m,t));
-  const html=markdownToHTML(pre);
-  let out=html;
-  for(let i=0;i<tokens.length;i++)out=out.split('\u0000HL'+i+'\u0000').join(tokens[i]);
-  return out;
+  return markdownToBlockNoteHTML(md);
+}
+/* 判断纯文本剪贴板是否包含明确的 Markdown 结构（用于从 Typora/ChatGPT/VS Code 粘贴时自动富文本化）。
+   仅在含明确块级语法（标题/列表/引用/围栏/表格/分隔线）或成对行内强调/链接时触发，普通纯文本不劫持。 */
+function looksLikeRichMarkdown(text){
+  const s = String(text || "").replace(/\r\n?/g, "\n").trim();
+  if(!s) return false;
+  const lines = s.split("\n");
+  if(lines.length >= 2){
+    let signals = 0;
+    for(const l of lines){
+      if(/^ {0,3}#{1,6}\s+\S/.test(l)) signals += 2;
+      else if(/^ {0,3}(?:`{3,}|~{3,})/.test(l)) signals += 2;
+      else if(/^ {0,3}>\s+\S/.test(l)) signals += 1;
+      else if(/^ {0,3}(?:[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+)\S/.test(l)) signals += 1;
+      else if(/^\s*\|?[\s:|-]+\|?\s*$/.test(l) && l.includes("|") && l.includes("-")) signals += 2;
+      else if(/^ {0,3}(?:---+|\*\*\*+|___+)\s*$/.test(l)) signals += 1;
+      if(signals >= 2) return true;
+    }
+  }
+  return /\*\*[^*\n]+\*\*|~~[^~\n]+~~|==[^=\n]+==|\[[^\]\n]+\]\(https?:\/\/[^)\s]+\)/.test(s);
 }
 async function mdToBlocks(editor, md){
   const text = normalizeToolMarkdown(String(md || ""));
@@ -1669,16 +1667,29 @@ function EditorIsland({ shell }){
           const text = dt.types.includes("text/plain") ? dt.getData("text/plain") : "";
           rows = rowsFromTsv(text) || rowsFromMarkdownTable(text);
         }
-        if (!rows || !rows.length || !rows[0].length) return;
-        /* OCR#34：纯构造全部完成后再 preventDefault——构造失败仍走原生粘贴，
-           剪贴板内容不丢；suppress 之后的唯一一步就是编辑器变更本身 */
-        const rowsData = rows.map(r => ({ cells: r.map(cell => [{ type: "text", text: cell, styles: {} }]) }));
-        const block = { type: "table", content: { type: "tableContent", columnWidths: rows[0].map(() => undefined), rows: rowsData } };
         const empty = (!Array.isArray(cur.content) || cur.content.every(c => !(c.text || "").length)) && (!cur.children || !cur.children.length);
-        ev.preventDefault();
-        ev.stopPropagation();
-        if (empty) editor.replaceBlocks([cur], [block]);
-        else editor.insertBlocks([block], cur, "after");
+        if (rows && rows.length && rows[0].length) {
+          /* OCR#34：纯构造全部完成后再 preventDefault——构造失败仍走原生粘贴 */
+          const rowsData = rows.map(r => ({ cells: r.map(cell => [{ type: "text", text: cell, styles: {} }]) }));
+          const block = { type: "table", content: { type: "tableContent", headerRows: rows.length >= 2 ? 1 : 0, columnWidths: rows[0].map(() => undefined), rows: rowsData } };
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (empty) editor.replaceBlocks([cur], [block]);
+          else editor.insertBlocks([block], cur, "after");
+          return;
+        }
+        /* 纯文本 Markdown 粘贴（如从 Typora/AI 对话/VS Code 复制整段含标题、表格、列表、CJK 加粗的 Markdown）：
+           仅在无 text/html 时接管，走与导入同源的 CJK+GFM 管线，避免粘贴成满屏 # 和 **。 */
+        const plain = dt.types.includes("text/plain") ? dt.getData("text/plain") : "";
+        if (!html && looksLikeRichMarkdown(plain)) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          mdToBlocks(editor, plain).then(blocks => {
+            if (!blocks || !blocks.length) return;
+            if (empty) editor.replaceBlocks([cur], blocks);
+            else editor.insertBlocks(blocks, cur, "after");
+          }).catch(() => {});
+        }
       } catch (e) { /* 预处理失败不阻断原生粘贴 */ }
     };
     document.addEventListener("paste", tablePaste, true);

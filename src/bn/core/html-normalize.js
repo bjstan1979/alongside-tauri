@@ -31,7 +31,11 @@ export function normalizeLegacyHTML(html){
         if(row.classList.contains("done")) cb.setAttribute("checked", "");
         li.appendChild(cb);
         const txt = row.querySelector(".todo-txt");
-        li.appendChild(document.createTextNode(txt ? txt.textContent : row.textContent));
+        if(txt){
+          const span = document.createElement("span");
+          span.innerHTML = txt.innerHTML;
+          while(span.firstChild) li.appendChild(span.firstChild);
+        } else li.appendChild(document.createTextNode(row.textContent));
         ul.appendChild(li);
       });
       if(ul.children.length) out.appendChild(ul);
@@ -47,7 +51,7 @@ export function normalizeLegacyHTML(html){
     } else {
       const bq = document.createElement("blockquote");
       const lines = kind === "callout" ? [...art.querySelectorAll(".callout-line")] : [];
-      if(lines.length) lines.forEach(l => bq.appendChild(makeP(l.textContent, true)));
+      if(lines.length) lines.forEach(l => bq.appendChild(makeP(l.innerHTML)));
       else {
         art.querySelectorAll("p").forEach(p => bq.appendChild(makeP(p.innerHTML)));
         if(!bq.children.length && art.textContent.trim()) bq.appendChild(makeP(art.textContent.trim(), true));

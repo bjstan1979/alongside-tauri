@@ -148,3 +148,54 @@ test("artWrap 生成删除按钮的组件外壳", () => {
   assert.ok(w.includes("art-del"), w);
   assert.ok(w.endsWith("<div>x</div></div>"), w);
 });
+
+/* ---------- CJK 标点强调 / GFM 表格 / Frontmatter / BlockNote HTML ---------- */
+const { markdownToBlockNoteHTML } = require("../../src/bn/md-import.js");
+
+test("CJK 标点相邻粗体/斜体正常解析（Typora 级别兼容）", () => {
+  const s1 = inlineMD("两者的优势取决于**靶点症状的认知特征、信息加工阶段以及个体的心理特征。**");
+  assert.ok(s1.includes("<strong>靶点症状的认知特征、信息加工阶段以及个体的心理特征。</strong>"), s1);
+  const s2 = inlineMD("**处理不可证伪的“未来灾变”与“存在性议题”：**针对万一");
+  assert.ok(s2.includes("<strong>处理不可证伪的“未来灾变”与“存在性议题”：</strong>针对万一"), s2);
+  const s3 = inlineMD("**高反刍（Rumination）、高强迫特质人群：**此类来访者");
+  assert.ok(s3.includes("<strong>高反刍（Rumination）、高强迫特质人群：</strong>此类来访者"), s3);
+});
+
+test("行内代码内部不被粗体/高亮正则污染", () => {
+  const out = inlineMD("用法 `**not bold**` 与 `==not hl==` 保持原样");
+  assert.ok(out.includes("<code>**not bold**</code>"), out);
+  assert.ok(out.includes("<code>==not hl==</code>"), out);
+  assert.ok(!out.includes("<strong>"), out);
+});
+
+test("YAML Frontmatter 剥离且不误伤正文分隔线", () => {
+  const withFm = mdToNoteHTMLSafe("---\ntitle: 测试笔记\ntags: [ACT, CBT]\n---\n\n# 正文标题\n\n---\n\n末尾");
+  assert.ok(!withFm.includes("tags:"), withFm);
+  assert.ok(withFm.includes('<p class="h">正文标题</p>'), withFm);
+  assert.ok(withFm.includes("<hr>"), withFm);
+  const justHr = mdToNoteHTMLSafe("---\n普通段落");
+  assert.ok(justHr.includes("<hr>"), justHr);
+});
+
+test("无首尾竖线 GFM 表格、对齐与单元格 <br> 换行", () => {
+  const out = mdToNoteHTMLSafe("维度 | 认知重构 | 认知解离\n:--- | :---: | ---:\n**机制** | 第一行<br>第二行 | 低负荷");
+  assert.ok(out.includes('<th style="text-align:left">维度</th>'), out);
+  assert.ok(out.includes('<th style="text-align:center">认知重构</th>'), out);
+  assert.ok(out.includes('<th style="text-align:right">认知解离</th>'), out);
+  assert.ok(out.includes("<strong>机制</strong>"), out);
+  assert.ok(out.includes("第一行<br>第二行"), out);
+});
+
+test("待办清单与引用式链接保留行内富文本", () => {
+  const todo = mdToNoteHTMLSafe("- [x] 完成**核心对比**并查看[文档][doc]\n\n[doc]: https://example.com");
+  assert.ok(todo.includes("<strong>核心对比</strong>"), todo);
+  assert.ok(todo.includes('<a href="https://example.com"'), todo);
+});
+
+test("markdownToBlockNoteHTML 支持 CJK 粗体、高亮、任务列表与表格 <br>", () => {
+  const html = markdownToBlockNoteHTML("## **认知解离（ACT）**\n\n- [x] **已验证** ==重点=={green}\n\n| 列A | 列B |\n| --- | --- |\n| 行1<br>行2 | **粗体** |");
+  assert.ok(html.includes("<strong>认知解离（ACT）</strong>"), html);
+  assert.ok(html.includes('<input type="checkbox" checked>'), html);
+  assert.ok(html.includes('style="background-color: green"'), html);
+  assert.ok(html.includes("行1<br>行2"), html);
+});
