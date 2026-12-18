@@ -908,6 +908,29 @@ const token='bookshelf-ui-fixture';
     assert.deepEqual(shelves[0].notes.map(n=>n.note_uid).sort(),[firstUid,secondUid].sort());
     assert.equal(await page.evaluate(()=>state.bookshelfUid),shelves[0].bookshelf_uid);
 
+    // Observe what a chat actually receives after a note changes shelves.
+    const marker='周二学陶艺，喜欢海蓝釉';
+    let outgoing;
+    if(!realCfg){
+      await page.evaluate(()=>saveModelConfig({base:location.origin+'/model',key:'fixture',model:'fixture'}));
+      await page.route('**/api/chat/completions*',async route=>{
+        outgoing=route.request().postDataJSON().messages[0].content;
+        await route.fulfill({contentType:'text/event-stream',body:'data: {"choices":[{"delta":{"content":"收到。"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'});
+      });
+      const saved=await api('/api/companion-memory',{note_uid:firstUid,content:marker,expected_version:0});
+      assert.equal(saved.status,200);
+    }
+    const checkShelfPrompt=async expected=>{
+      if(realCfg)return;
+      outgoing=null;
+      await page.evaluate(()=>callRealAPI('聊聊周末',null,()=>{}));
+      assert.ok(outgoing);
+      assert.equal(outgoing.includes(marker),expected);
+      assert.equal(outgoing.includes('同一书架人格'),expected);
+      assert.doesNotMatch(outgoing,/每本笔记是一段独立关系/);
+      assert.match(outgoing,/其他书架的聊天不属于你的亲身经历/);
+    };
+
     // Shelf-level identity is shared, not reset by a topic navigation.
     await api('/api/companion-profile',{note_uid:firstUid,name:'共享角色',persona:'同一书架人格',expected_version:0});
     await api('/api/messages',{session:shelves[0].session,role:'user',text:'旧书架上下文不应跟着笔记移动',turn_id:'shelf-move-context'});
@@ -915,6 +938,7 @@ const token='bookshelf-ui-fixture';
     await page.waitForFunction(()=>document.querySelector('#bThread').textContent.includes('旧书架上下文不应跟着笔记移动'));
     assert.equal(await page.evaluate(()=>state.bookshelfUid),shelves[0].bookshelf_uid);
     assert.equal((await api('/api/companion-profile?note_uid='+secondUid)).data.name,'共享角色');
+    await checkShelfPrompt(true);
 
     // The shelf session picker previews and restores an earlier shelf thread.
     const pickerNote=(await api('/api/notes/get',{note_uid:secondUid})).data.note;
@@ -972,6 +996,7 @@ const token='bookshelf-ui-fixture';
     assert.ok(!(await page.locator('#bThread').innerText()).includes('旧书架上下文不应跟着笔记移动'));
     assert.equal((await api('/api/session')).data.session,temporary.session);
     assert.equal((await api('/api/companion-profile?note_uid='+secondUid)).data.name,'');
+    await checkShelfPrompt(false);
     const restoredCard=page.locator('.book-card').filter({hasText:'第二主题'});
     if(!(await restoredCard.locator('.book-note-menu').evaluate(d=>d.open)))await restoredCard.locator('.book-note-menu-summary').click();
     await restoredCard.locator('.book-move-select').selectOption(shelves[0].bookshelf_uid);
@@ -980,6 +1005,7 @@ const token='bookshelf-ui-fixture';
     await page.waitForFunction(()=>document.querySelector('#bThread').textContent.includes('旧书架上下文不应跟着笔记移动'));
     assert.equal(await page.evaluate(()=>state.session),shelves[0].session);
     assert.equal((await api('/api/companion-profile?note_uid='+secondUid)).data.name,'共享角色');
+    await checkShelfPrompt(true);
     await page.locator('#bookshelfSelect').selectOption(temporary.bookshelf_uid);
     await page.locator('#bookshelfDelete').click();
     await page.getByRole('button',{name:'删除',exact:true}).click();

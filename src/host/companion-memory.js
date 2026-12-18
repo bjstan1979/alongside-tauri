@@ -60,6 +60,7 @@ export async function semanticRecallCompanion(args={}){
 export async function recallCompanion(args={}){
   const key=owner(),params=new URLSearchParams({note_uid:state.noteUid||''});
   for(const k of ['q','id','before','offset','limit'])if(args[k]!=null)params.set(k,String(args[k]));
+  if(args.q && !args.id)params.set('nearby','1');
   const res=await apiFetch('/api/companion-history?'+params);
   const data=await res.json();
   if(key!==owner())throw new Error('陪伴者已切换，请重新查阅来路');

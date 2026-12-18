@@ -390,3 +390,35 @@ test("GET /api/companion-history 对长消息按大小写不敏感词定位摘�
   assert.ok(res.data.messages[0].text.toLowerCase().includes("deepseek"));
   assert.ok(res.data.messages[0].offset > 0);
 });
+
+test("companion history attaches only nearby visible user clarifications without changing search results", async () => {
+  const { call, db } = createEnv();
+  const { data: note } = await call("POST", "/api/notes", {body:{title:"一起修东西",content_md:"一台旧机器"}});
+  const {session,note_uid:uid} = note;
+  const insert = db.prepare("INSERT INTO messages(user,session,role,text,turn_id,created_at) VALUES(?,?,?,?,?,?)");
+  const add = (text, opts={}) => Number(insert.run(opts.user||USER,opts.session||session,
+    opts.role||"user",text,opts.turn||text.slice(0,10),opts.time||"2026-12-18 10:30:00").lastInsertRowid);
+  const before = add("前情");
+  const hit = add("我跟老秦修收音机。");
+  add("助手推测",{role:"assistant"});
+  add("另一个人",{user:"other"});
+  add("另一段会话",{session:"another-session"});
+  add("撤回的内容",{turn:"withdrawn"});
+  db.prepare("INSERT INTO context_excluded_turns VALUES(?,?,?,?,?)").run(USER,uid,session,"withdrawn",1);
+  const clarification = add("我只负责找瓶盖。"+"后文".repeat(200));
+  const last = add("装好了");
+  add("过了很久才说的话",{time:"2026-12-18 10:46:00"});
+  const history = async args => (await call("GET","/api/companion-history",{query:"?note_uid="+uid+args})).data;
+  const plain = await history("&q=收音机");
+  const expanded = await history("&q=收音机&nearby=1");
+  assert.equal(plain.nearby,undefined);
+  assert.deepEqual(expanded.messages,plain.messages);
+  assert.equal(expanded.next_cursor,plain.next_cursor);
+  assert.deepEqual(expanded.nearby.map(m=>[m.id,m.near_id]),[[before,hit],[clarification,hit]]);
+  assert.equal(expanded.nearby[1].next,320);
+  assert.match(expanded.nearby[1].text,/找瓶盖/);
+  assert.deepEqual((await history("&q=收音机&nearby=1&before="+clarification)).nearby.map(m=>m.id),[before]);
+  assert.deepEqual((await history("&q=装好了&nearby=1")).nearby.map(m=>m.id),[clarification]);
+  assert.equal((await history("&nearby=1&id="+last)).nearby,undefined);
+  assert.equal((await history("&nearby=1")).nearby,undefined);
+});

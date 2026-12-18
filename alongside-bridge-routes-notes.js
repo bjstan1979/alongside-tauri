@@ -123,19 +123,43 @@ route('GET','/api/companion-history',({res,USER,u})=>{
   const before=Number(u.searchParams.get('before'))||Number.MAX_SAFE_INTEGER;
   const offset=Math.max(0,Math.trunc(Number(u.searchParams.get('offset'))||0));
   const limit=clampLimit(u.searchParams.get('limit'),20,40);
-  let sql=`SELECT id,session,role,quote,text,meta,turn_id,created_at FROM messages m WHERE user=? AND session IN (${sessions.map(()=>'?').join(',')}) AND role IN ('user','assistant') AND text<>'' AND tool_calls_json IS NULL AND NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=m.user AND e.session=m.session AND e.turn_id=m.turn_id AND e.note_uid IN (SELECT note_uid FROM notes WHERE user=? AND bookshelf_uid=? UNION SELECT bookshelf_uid FROM bookshelves WHERE user=? AND bookshelf_uid=?))`;
-  const args=[USER,...sessions,USER,note.bookshelf_uid,USER,note.bookshelf_uid];
+  const visible=`SELECT id,session,role,text,meta,turn_id,created_at FROM messages m WHERE user=? AND session IN (${sessions.map(()=>'?').join(',')}) AND role IN ('user','assistant') AND text<>'' AND tool_calls_json IS NULL AND NOT EXISTS (SELECT 1 FROM context_excluded_turns e WHERE e.user=m.user AND e.session=m.session AND e.turn_id=m.turn_id AND e.note_uid IN (SELECT note_uid FROM notes WHERE user=? AND bookshelf_uid=? UNION SELECT bookshelf_uid FROM bookshelves WHERE user=? AND bookshelf_uid=?))`;
+  let sql=visible;
+  const scope=[USER,...sessions,USER,note.bookshelf_uid,USER,note.bookshelf_uid];
+  const args=[...scope];
   if(id){sql+=' AND id=?';args.push(id);}else{sql+=' AND id<?';args.push(before);}
   if(q){sql+=" AND text LIKE ? ESCAPE '\\'";args.push(literalLike(q));}
   sql+=' ORDER BY id DESC LIMIT ?';args.push(id?1:limit+1);
   const rows=db.prepare(sql).all(...args),more=rows.length>limit;
-  const messages=rows.slice(0,limit).map(r=>{
+  const excerpt=(r,start,size)=>{
     let meta={};try{meta=JSON.parse(r.meta||'{}');}catch{}
-    const at=q?r.text.toLocaleLowerCase().indexOf(q.toLocaleLowerCase()):-1;
-    const start=id?offset:Math.max(0,at>=0?at-100:0),size=id?12000:700;
     return {id:r.id,role:r.role,turn_id:r.turn_id,created_at:r.created_at,page_id:meta.page_id||null,companion_name:meta.companion_name||null,text:r.text.slice(start,start+size),total:r.text.length,offset:start,next:start+size<r.text.length?start+size:null};
+  };
+  const hits=rows.slice(0,limit);
+  const messages=hits.map(r=>{
+    const at=q?r.text.toLocaleLowerCase().indexOf(q.toLocaleLowerCase()):-1;
+    return excerpt(r,id?offset:Math.max(0,at-100),id?12000:700);
   });
-  return json(res,200,{note_uid:uid,messages,more,next_cursor:more?messages.at(-1).id:null});
+  // A clarification often omits the original search term. Keep context separate
+  // from ranked hits and pagination, using exactly the same exclusion checks.
+  const result={note_uid:uid,messages,more,next_cursor:more?messages.at(-1).id:null};
+  if(q&&!id&&hits.length&&u.searchParams.get('nearby')==='1'){
+    const seen=new Set(hits.map(r=>r.id));
+    result.nearby=[];
+    for(const [op,order] of [['<','DESC'],['>','ASC']]){
+      const adjacent=db.prepare(visible+` AND m.session=? AND m.role='user' AND m.id ${op} ? AND m.id<?
+        AND m.created_at BETWEEN datetime(?,'-15 minutes') AND datetime(?,'+15 minutes')
+        ORDER BY m.id ${order} LIMIT 1`);
+      for(const hit of hits.slice(0,3)){
+        const row=adjacent.get(...scope,hit.session,hit.id,before,hit.created_at,hit.created_at);
+        if(!row||seen.has(row.id))continue;
+        seen.add(row.id);
+        result.nearby.push({near_id:hit.id,...excerpt(row,0,320)});
+      }
+    }
+    result.nearby.sort((a,b)=>a.id-b.id);
+  }
+  return json(res,200,result);
 });
 
 /* Compatibility archive: never injected into a companion's prompt. */
