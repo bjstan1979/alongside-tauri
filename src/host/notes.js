@@ -170,10 +170,16 @@ async function newNoteResult(title,options={}){
     const view = editorAdapter.getView?.();
     if (!view) return !String(noteToMarkdown() || '').replace(/^#\s*.*$/m, '').trim();
     const doc = view.state.doc;
-    if (doc.childCount <= 1) return true;
-    let body = '';
-    for (let i = 1; i < doc.childCount; i++) body += doc.child(i).textContent;
-    return !body.trim();
+    const container = doc.childCount === 1 && doc.firstChild?.type?.name === 'blockGroup' ? doc.firstChild : doc;
+    if (container.childCount <= 1) return true;
+    let hasBody = false;
+    for (let i = 1; i < container.childCount; i++) {
+      const ch = container.child(i);
+      if (ch.textContent.trim()) { hasBody = true; break; }
+      ch.descendants(n => { if (['image', 'audio', 'video', 'file', 'table', 'diagram', 'mindmap'].includes(n.type.name)) hasBody = true; });
+      if (hasBody) break;
+    }
+    return !hasBody;
   })();
   if (!isUnsavedEmptyDraft) {
     const saveResult = await toolSaveNote(null, true);

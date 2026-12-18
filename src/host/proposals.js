@@ -192,12 +192,21 @@ export async function prepareProposalMutation({force=false}={}){
   const existing=proposals.find(p=>p.page_id===identity.page_id);
   if(existing){ await hydrateCurrentProposal(proposals); return activeProposal; }
   const p={...identity,owner,base:pageSnapshot(note),beforeSig:blocksSignature(noteDocument(note)?.blocks||editorAdapter.getBN().getDocument(),true),
-    agentSig:blocksSignature(undefined,true),metadata:{},beforeHtml:note.content_html};
+    agentSig:blocksSignature(undefined,true),metadata:{},beforeHtml:note.content_html,_fresh:true};
   // Install facade before awaiting so transactions/autosave cannot promote this preview.
   activeProposal=p;
   try{await persistProposal(p,captureProposalDraft());}
-  catch(e){showProposalBar(p);restoreProposalGuard();throw e;}
+  catch(e){if(activeProposal===p){activeProposal=null;setEditGuard(null);hideProposalBar();}throw e;}
   restoreProposalGuard();showProposalBar(p);return p;
+}
+export async function abortFreshProposal(){
+  const p=activeProposal;
+  if(!p||!p._fresh)return;
+  activeProposal=null;setEditGuard(null);hideProposalBar();
+  forgetProposal(p);
+  if(p.proposal_id){
+    try{await proposalRequest(null,{action:'undo',note_uid:p.note_uid,page_id:p.page_id,proposal_id:p.proposal_id,expected_proposal_version:p.proposal_version});}catch{}
+  }
 }
 export function suspendProposalGuard(){ setEditGuard(null); }
 /* 工具改动窗口：挂起守卫执行 fn，结束后 restoreProposalGuard 依据 activeProposal 重装。
@@ -211,6 +220,7 @@ export function restoreProposalGuard(){
 }
 async function beginProposal({agentSig,beforeSig,beforeHtml,summary,turnId,requestId,tool}){
   const p=activeProposal;
+  if(p)p._fresh=false;
   if(!p||!proposalIsCurrent(p))throw new Error('修改前须先准备提案。');
   p.beforeSig=p.beforeSig||beforeSig;
   p.beforeHtml=p.base.content_html||beforeHtml;

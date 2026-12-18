@@ -51,10 +51,14 @@ async fn fetch_image(
 }
 
 #[tauri::command]
-fn pick_folder(window: WebviewWindow, state: tauri::State<'_, AppState>, title: Option<String>) -> Option<String> {
-    if !caller_is_app(&window, &state.ready.base) { return None; }
+async fn pick_folder(window: WebviewWindow, state: tauri::State<'_, AppState>, title: Option<String>) -> Result<Option<String>, String> {
+    if !caller_is_app(&window, &state.ready.base) { return Ok(None); }
     let t = title.filter(|s| !s.is_empty()).unwrap_or_else(|| "选择文件夹".into());
-    rfd::FileDialog::new().set_title(&t).pick_folder().map(|p| p.to_string_lossy().into_owned())
+    tauri::async_runtime::spawn_blocking(move || {
+        rfd::FileDialog::new().set_title(&t).pick_folder().map(|p| p.to_string_lossy().into_owned())
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -204,6 +208,12 @@ fn main() {
                     if is_app_origin(url, &base_guard) { return true; }
                     if matches!(url.scheme(), "http" | "https") { let _ = open::that_detached(url.as_str()); }
                     false
+                })
+                .on_new_window(|url, _features| {
+                    if matches!(url.scheme(), "http" | "https") {
+                        let _ = open::that_detached(url.as_str());
+                    }
+                    tauri::webview::NewWindowResponse::Deny
                 })
                 .build()?;
 

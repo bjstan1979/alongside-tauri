@@ -587,7 +587,7 @@ route("POST", "/api/note-revisions", async ({ req, res, USER }) => {
 route("GET", "/api/note-revisions", async ({ u, res, USER }) => {
   const note_uid = u.searchParams.get("note_uid");
   if(!note_uid) return json(res, 400, { error: "note_uid required" });
-  const limit = clampLimit(u.searchParams.get("limit"), 1, 200);
+  const limit = clampLimit(u.searchParams.get("limit"), 30, 200);
   const before = Number(u.searchParams.get("before_seq")) || null;
   const blockId = u.searchParams.get("block_id");
   const pageId = u.searchParams.get("page_id");

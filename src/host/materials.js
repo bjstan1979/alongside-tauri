@@ -243,7 +243,7 @@ async function readerActions(ref){
   /* OCR#3：浮窗可在面板关闭时打开（聊天引用/托盘直开）——视图类按钮先开面板，
      否则 switchView/showRun 在不可见面板上换视图，点了像没反应。 */
   const withPanel=fn=>()=>{setOpen(true);fn();};
-  actions.append(button(tr('下载'),()=>download(ref.title,r.report)),button(tr('继续研究'),()=>newTask({parent:r})),button(tr('执行记录'),withPanel(()=>showRun(r.id))),button(tr('资料列表'),withPanel(()=>switchView('materials'))));
+  actions.append(button(tr('下载'),()=>download(ref.title,r.report)),button(tr('继续研究'),withPanel(()=>newTask({parent:r}))),button(tr('执行记录'),withPanel(()=>showRun(r.id))),button(tr('资料列表'),withPanel(()=>switchView('materials'))));
   if(!r.seen){await request('/seen',{id:r.id});if(scope.current()&&who===identity())markRunSeen(r.id);}
 }
 /* ---------- 随手记收件箱：捕捉框 + 新条目列表（归档；填入对话输入框） ---------- */

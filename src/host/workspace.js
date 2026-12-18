@@ -292,8 +292,10 @@ function loadNote(){
 function noteParas(){
   // PM doc 段落（title 除外），返回包装对象保持旧调用方兼容
   if(editorAdapter.getView()){
-    return [...editorAdapter.getView().state.doc.content.content]
-      .filter(n => n.type.name !== "title")
+    const doc = editorAdapter.getView().state.doc;
+    const container = doc.childCount === 1 && doc.firstChild?.type?.name === "blockGroup" ? doc.firstChild : doc;
+    return [...container.content.content]
+      .filter((n, idx) => n.type.name !== "title" && !(container !== doc && idx === 0 && n.firstChild?.type?.name === "heading" && n.firstChild?.attrs?.level === 1))
       .map(n => ({ textContent: n.textContent }));
   }
   // PM 未就绪：从种子 HTML 提取
@@ -308,9 +310,7 @@ function updateWatch(){
   const chars = editorAdapter.getView()
     ? editorAdapter.getView().state.doc.textContent.replace(/\s/g,"").length
     : editor.textContent.replace(/\s/g,"").length;
-  const paras = editorAdapter.getView()
-    ? editorAdapter.getView().state.doc.childCount - 1   // 减 title
-    : noteParas().length;
+  const paras = noteParas().length;
   bWatch.textContent = "陪你写 · " + displayTitle + " · " + chars + " 字 " + paras + " 段";
   // 反链面板节流刷新：[[ ]] 增删、笔记标题变化都会影响
   clearTimeout(refreshBacklinks._t);

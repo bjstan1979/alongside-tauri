@@ -7,7 +7,7 @@ import { apiFetch, bridgeToken, generateImageAtBridge } from './bridge.js';
 import { $, showToast } from './dom.js';
 import { loadNoteResult, newNoteResult, readNoteResult, searchNotesResult } from './notes.js';
 import { workspaceSnapshotText } from './prompts.js';
-import { BLOCK_TYPE_LABEL, activeProposal, beginProposal, blocksSignature, prepareProposalMutation, suspendProposalGuard, restoreProposalGuard, proposalModeOn } from './proposals.js';
+import { BLOCK_TYPE_LABEL, abortFreshProposal, activeProposal, beginProposal, blocksSignature, prepareProposalMutation, suspendProposalGuard, restoreProposalGuard, proposalModeOn } from './proposals.js';
 import { saveAgentReadSeq } from './revisions.js';
 import {currentMemory,readCompanionMemory,saveCompanionMemory,recallCompanion,semanticRecallCompanion} from './companion-memory.js';
 import { state, workspaceScope } from './state.js';
@@ -78,7 +78,7 @@ const TOOL_REGISTRY = {
           if(proposalModeOn()) await beginProposal({beforeHtml,beforeSig:blocksSignature(preTop,true),agentSig:blocksSignature(),summary:'修改标题：'+newTitle,tool:'set_title',turnId:state.activeTurn,requestId:state.activeRequest});
           updateWatch(); if(!activeProposal) saveAll();
           return { ok:true, tool:"set_title", summary: "标题已改为「" + newTitle + "」。当前标题就是「" + newTitle + "」。" };
-        }catch(e){ return { ok:false, tool:"set_title", error: e.message }; }
+        }catch(e){ await abortFreshProposal(); return { ok:false, tool:"set_title", error: e.message }; }
       }
       return { ok:false, tool:"set_title", error:"编辑器未初始化" };
     },
@@ -213,6 +213,7 @@ const TOOL_REGISTRY = {
             (afterParts.length ? afterHeader + afterParts.join("\n") : "");
           return { ok:true, tool:"edit_workspace", summary };
         }
+        await abortFreshProposal();
         return { ok:false, tool:"edit_workspace", error: errMsg };
       }
       return { ok:false, tool:"edit_workspace", error:"编辑器未初始化" };
@@ -608,7 +609,7 @@ const TOOL_REGISTRY = {
           {
             const docNow = editorAdapter.getBN().getDocument();
             const dup = docNow.find(b => b.type === "image" && b.props?.url === imgSrc);
-            if(dup) return { ok:true, tool:"insert_image", summary:"这张图片已在工作区（未重复插入）；如需调整位置或说明，请用 edit_workspace 操作现有块。", existing_block_id: dup.id };
+            if(dup){ await abortFreshProposal(); return { ok:true, tool:"insert_image", summary:"这张图片已在工作区（未重复插入）；如需调整位置或说明，请用 edit_workspace 操作现有块。", existing_block_id: dup.id }; }
           }
           const snapshotBefore = workspaceHTML();   // 撤销按钮用：AI 修改前完整快照
           const preTop = editorAdapter.getBN().getDocument();

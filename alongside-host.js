@@ -20958,10 +20958,21 @@
       const view2 = getView?.();
       if (!view2) return !String(noteToMarkdown() || "").replace(/^#\s*.*$/m, "").trim();
       const doc = view2.state.doc;
-      if (doc.childCount <= 1) return true;
-      let body2 = "";
-      for (let i = 1; i < doc.childCount; i++) body2 += doc.child(i).textContent;
-      return !body2.trim();
+      const container = doc.childCount === 1 && doc.firstChild?.type?.name === "blockGroup" ? doc.firstChild : doc;
+      if (container.childCount <= 1) return true;
+      let hasBody = false;
+      for (let i = 1; i < container.childCount; i++) {
+        const ch = container.child(i);
+        if (ch.textContent.trim()) {
+          hasBody = true;
+          break;
+        }
+        ch.descendants((n) => {
+          if (["image", "audio", "video", "file", "table", "diagram", "mindmap"].includes(n.type.name)) hasBody = true;
+        });
+        if (hasBody) break;
+      }
+      return !hasBody;
     })();
     if (!isUnsavedEmptyDraft) {
       const saveResult = await toolSaveNote(null, true);
@@ -23947,6 +23958,7 @@ ${md2}
                 if (!activeProposal) saveAll();
                 return { ok: true, tool: "set_title", summary: "\u6807\u9898\u5DF2\u6539\u4E3A\u300C" + newTitle + "\u300D\u3002\u5F53\u524D\u6807\u9898\u5C31\u662F\u300C" + newTitle + "\u300D\u3002" };
               } catch (e) {
+                await abortFreshProposal();
                 return { ok: false, tool: "set_title", error: e.message };
               }
             }
@@ -24067,6 +24079,7 @@ ${md2}
                 const summary = (args.reply || "\u5DE5\u4F5C\u533A\u5DF2\u66F4\u65B0") + "\n" + identity4 + stale + staged + (afterParts.length ? afterHeader + afterParts.join("\n") : "");
                 return { ok: true, tool: "edit_workspace", summary };
               }
+              await abortFreshProposal();
               return { ok: false, tool: "edit_workspace", error: errMsg };
             }
             return { ok: false, tool: "edit_workspace", error: "\u7F16\u8F91\u5668\u672A\u521D\u59CB\u5316" };
@@ -24516,7 +24529,10 @@ ${d.content || ""}` };
                 {
                   const docNow = getBN().getDocument();
                   const dup = docNow.find((b) => b.type === "image" && b.props?.url === imgSrc);
-                  if (dup) return { ok: true, tool: "insert_image", summary: "\u8FD9\u5F20\u56FE\u7247\u5DF2\u5728\u5DE5\u4F5C\u533A\uFF08\u672A\u91CD\u590D\u63D2\u5165\uFF09\uFF1B\u5982\u9700\u8C03\u6574\u4F4D\u7F6E\u6216\u8BF4\u660E\uFF0C\u8BF7\u7528 edit_workspace \u64CD\u4F5C\u73B0\u6709\u5757\u3002", existing_block_id: dup.id };
+                  if (dup) {
+                    await abortFreshProposal();
+                    return { ok: true, tool: "insert_image", summary: "\u8FD9\u5F20\u56FE\u7247\u5DF2\u5728\u5DE5\u4F5C\u533A\uFF08\u672A\u91CD\u590D\u63D2\u5165\uFF09\uFF1B\u5982\u9700\u8C03\u6574\u4F4D\u7F6E\u6216\u8BF4\u660E\uFF0C\u8BF7\u7528 edit_workspace \u64CD\u4F5C\u73B0\u6709\u5757\u3002", existing_block_id: dup.id };
+                  }
                 }
                 const snapshotBefore = workspaceHTML();
                 const preTop = getBN().getDocument();
@@ -27966,7 +27982,9 @@ ${d.content || ""}` };
   }
   function noteParas() {
     if (getView()) {
-      return [...getView().state.doc.content.content].filter((n) => n.type.name !== "title").map((n) => ({ textContent: n.textContent }));
+      const doc = getView().state.doc;
+      const container = doc.childCount === 1 && doc.firstChild?.type?.name === "blockGroup" ? doc.firstChild : doc;
+      return [...container.content.content].filter((n, idx) => n.type.name !== "title" && !(container !== doc && idx === 0 && n.firstChild?.type?.name === "heading" && n.firstChild?.attrs?.level === 1)).map((n) => ({ textContent: n.textContent }));
     }
     const tpl = document.createElement("template");
     tpl.innerHTML = editorSeed;
@@ -27975,7 +27993,7 @@ ${d.content || ""}` };
   function updateWatch() {
     const displayTitle = deriveNoteName();
     const chars = getView() ? getView().state.doc.textContent.replace(/\s/g, "").length : editor.textContent.replace(/\s/g, "").length;
-    const paras = getView() ? getView().state.doc.childCount - 1 : noteParas().length;
+    const paras = noteParas().length;
     bWatch.textContent = "\u966A\u4F60\u5199 \xB7 " + displayTitle + " \xB7 " + chars + " \u5B57 " + paras + " \u6BB5";
     clearTimeout(refreshBacklinks._t);
     const generation = (refreshBacklinks._generation || 0) + 1;
@@ -28547,19 +28565,37 @@ ${d.content || ""}` };
       beforeSig: blocksSignature(noteDocument(note)?.blocks || getBN().getDocument(), true),
       agentSig: blocksSignature(void 0, true),
       metadata: {},
-      beforeHtml: note.content_html
+      beforeHtml: note.content_html,
+      _fresh: true
     };
     activeProposal = p;
     try {
       await persistProposal(p, captureProposalDraft());
     } catch (e) {
-      showProposalBar(p);
-      restoreProposalGuard();
+      if (activeProposal === p) {
+        activeProposal = null;
+        setEditGuard(null);
+        hideProposalBar();
+      }
       throw e;
     }
     restoreProposalGuard();
     showProposalBar(p);
     return p;
+  }
+  async function abortFreshProposal() {
+    const p = activeProposal;
+    if (!p || !p._fresh) return;
+    activeProposal = null;
+    setEditGuard(null);
+    hideProposalBar();
+    forgetProposal(p);
+    if (p.proposal_id) {
+      try {
+        await proposalRequest(null, { action: "undo", note_uid: p.note_uid, page_id: p.page_id, proposal_id: p.proposal_id, expected_proposal_version: p.proposal_version });
+      } catch {
+      }
+    }
   }
   function suspendProposalGuard() {
     setEditGuard(null);
@@ -28582,6 +28618,7 @@ ${d.content || ""}` };
   }
   async function beginProposal({ agentSig, beforeSig, beforeHtml, summary, turnId, requestId, tool }) {
     const p = activeProposal;
+    if (p) p._fresh = false;
     if (!p || !proposalIsCurrent(p)) throw new Error("\u4FEE\u6539\u524D\u987B\u5148\u51C6\u5907\u63D0\u6848\u3002");
     p.beforeSig = p.beforeSig || beforeSig;
     p.beforeHtml = p.base.content_html || beforeHtml;
@@ -32866,7 +32903,7 @@ ${d.content || ""}` };
       setOpen(true);
       fn();
     };
-    actions.append(button3(t("\u4E0B\u8F7D"), () => download(ref.title, r.report)), button3(t("\u7EE7\u7EED\u7814\u7A76"), () => newTask({ parent: r })), button3(t("\u6267\u884C\u8BB0\u5F55"), withPanel(() => showRun(r.id))), button3(t("\u8D44\u6599\u5217\u8868"), withPanel(() => switchView("materials"))));
+    actions.append(button3(t("\u4E0B\u8F7D"), () => download(ref.title, r.report)), button3(t("\u7EE7\u7EED\u7814\u7A76"), withPanel(() => newTask({ parent: r }))), button3(t("\u6267\u884C\u8BB0\u5F55"), withPanel(() => showRun(r.id))), button3(t("\u8D44\u6599\u5217\u8868"), withPanel(() => switchView("materials"))));
     if (!r.seen) {
       await request5("/seen", { id: r.id });
       if (scope2.current() && who === identity3()) markRunSeen(r.id);
