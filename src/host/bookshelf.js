@@ -496,6 +496,13 @@ async function deleteEmptyShelf(targetUid,triggerButton){
     const r=await apiFetch('/api/bookshelves/delete',{method:'POST',body:JSON.stringify({bookshelf_uid:shelf.bookshelf_uid,expected_version:shelf.version})});
     const d=await r.json();
     if(!r.ok)throw Error(d.error||'HTTP '+r.status);
+    if(state.bookshelfUid===shelf.bookshelf_uid){
+      if(state.noteId==null)clearTimeout(dbSaveTimer);
+      const nextShelf=shelves.find(s=>s.bookshelf_uid!==shelf.bookshelf_uid)||null;
+      state.bookshelfUid=nextShelf?nextShelf.bookshelf_uid:'';
+      state.bookshelfTitle=nextShelf?(nextShelf.title||nextShelf.bookshelf_uid):'';
+      persistCurrentWorkspace();
+    }
     if(uid===selectedUid){
       selectedUid=state.bookshelfUid&&state.bookshelfUid!==shelf.bookshelf_uid?state.bookshelfUid:shelves.find(s=>s.bookshelf_uid!==shelf.bookshelf_uid)?.bookshelf_uid||'';
       if(viewMode==='notes')viewMode='shelves';

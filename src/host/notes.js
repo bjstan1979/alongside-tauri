@@ -11,7 +11,7 @@ import { flushPendingUserRevision, refreshRevisionSeq, writeRevision } from './r
 import { clearBubbleThread, restoreHistory, syncSessionPointer } from './sessions.js';
 import { resetReferences } from './references.js';
 import { createNoteUid, state, workspaceScope } from './state.js';
-import { NOTE_NAME, NOTE_NAME_DEFAULT, SEED, commitWorkspace, dbSaveTimer, deriveNoteName, noteDocument, setDraftName, toolSaveNote, updateWatch } from './workspace.js';
+import { NOTE_NAME, NOTE_NAME_DEFAULT, SEED, commitWorkspace, dbSaveTimer, deriveNoteName, noteDocument, noteToMarkdown, setDraftName, toolSaveNote, updateWatch } from './workspace.js';
 
 /* ---------- 笔记管理工具（数据库后端） ---------- */
 async function readNoteResult(noteUid, offset){
@@ -166,9 +166,20 @@ async function newNoteResult(title,options={}){
   const bookshelfUid=typeof options.bookshelf_uid==='string'&&options.bookshelf_uid?options.bookshelf_uid:state.bookshelfUid;
   let activeShelfUid=bookshelfUid||'';
   const noteIcon=options.icon||'notebook';
-  const saveResult = await toolSaveNote(null, true);
-  if(!scope.current()) return {ok:false, text:'新建已取消：保存期间工作区已变化，请重试。'};
-  if(/^(保存失败|保存冲突)/.test(saveResult)) return {ok:false, text:saveResult + "\n当前草稿没有被覆盖；请处理保存问题后重试新建。"};
+  const isUnsavedEmptyDraft = state.noteId == null && (() => {
+    const view = editorAdapter.getView?.();
+    if (!view) return !String(noteToMarkdown() || '').replace(/^#\s*.*$/m, '').trim();
+    const doc = view.state.doc;
+    if (doc.childCount <= 1) return true;
+    let body = '';
+    for (let i = 1; i < doc.childCount; i++) body += doc.child(i).textContent;
+    return !body.trim();
+  })();
+  if (!isUnsavedEmptyDraft) {
+    const saveResult = await toolSaveNote(null, true);
+    if(!scope.current()) return {ok:false, text:'新建已取消：保存期间工作区已变化，请重试。'};
+    if(/^(保存失败|保存冲突)/.test(saveResult)) return {ok:false, text:saveResult + "\n当前草稿没有被覆盖；请处理保存问题后重试新建。"};
+  }
   const plannedUid = createNoteUid();
   let newSession=state.session;
   if(options.new_role){

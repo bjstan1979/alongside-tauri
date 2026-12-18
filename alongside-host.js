@@ -20942,9 +20942,20 @@
     const bookshelfUid = typeof options.bookshelf_uid === "string" && options.bookshelf_uid ? options.bookshelf_uid : state.bookshelfUid;
     let activeShelfUid = bookshelfUid || "";
     const noteIcon = options.icon || "notebook";
-    const saveResult = await toolSaveNote(null, true);
-    if (!scope2.current()) return { ok: false, text: "\u65B0\u5EFA\u5DF2\u53D6\u6D88\uFF1A\u4FDD\u5B58\u671F\u95F4\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002" };
-    if (/^(保存失败|保存冲突)/.test(saveResult)) return { ok: false, text: saveResult + "\n\u5F53\u524D\u8349\u7A3F\u6CA1\u6709\u88AB\u8986\u76D6\uFF1B\u8BF7\u5904\u7406\u4FDD\u5B58\u95EE\u9898\u540E\u91CD\u8BD5\u65B0\u5EFA\u3002" };
+    const isUnsavedEmptyDraft = state.noteId == null && (() => {
+      const view2 = getView?.();
+      if (!view2) return !String(noteToMarkdown() || "").replace(/^#\s*.*$/m, "").trim();
+      const doc = view2.state.doc;
+      if (doc.childCount <= 1) return true;
+      let body2 = "";
+      for (let i = 1; i < doc.childCount; i++) body2 += doc.child(i).textContent;
+      return !body2.trim();
+    })();
+    if (!isUnsavedEmptyDraft) {
+      const saveResult = await toolSaveNote(null, true);
+      if (!scope2.current()) return { ok: false, text: "\u65B0\u5EFA\u5DF2\u53D6\u6D88\uFF1A\u4FDD\u5B58\u671F\u95F4\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002" };
+      if (/^(保存失败|保存冲突)/.test(saveResult)) return { ok: false, text: saveResult + "\n\u5F53\u524D\u8349\u7A3F\u6CA1\u6709\u88AB\u8986\u76D6\uFF1B\u8BF7\u5904\u7406\u4FDD\u5B58\u95EE\u9898\u540E\u91CD\u8BD5\u65B0\u5EFA\u3002" };
+    }
     const plannedUid = createNoteUid();
     let newSession = state.session;
     if (options.new_role) {
@@ -23551,6 +23562,13 @@ ${md2}
       const r = await apiFetch("/api/bookshelves/delete", { method: "POST", body: JSON.stringify({ bookshelf_uid: shelf.bookshelf_uid, expected_version: shelf.version }) });
       const d = await r.json();
       if (!r.ok) throw Error(d.error || "HTTP " + r.status);
+      if (state.bookshelfUid === shelf.bookshelf_uid) {
+        if (state.noteId == null) clearTimeout(dbSaveTimer);
+        const nextShelf = shelves.find((s) => s.bookshelf_uid !== shelf.bookshelf_uid) || null;
+        state.bookshelfUid = nextShelf ? nextShelf.bookshelf_uid : "";
+        state.bookshelfTitle = nextShelf ? nextShelf.title || nextShelf.bookshelf_uid : "";
+        persistCurrentWorkspace();
+      }
       if (uid === selectedUid) {
         selectedUid = state.bookshelfUid && state.bookshelfUid !== shelf.bookshelf_uid ? state.bookshelfUid : shelves.find((s) => s.bookshelf_uid !== shelf.bookshelf_uid)?.bookshelf_uid || "";
         if (viewMode === "notes") viewMode = "shelves";
@@ -27894,7 +27912,11 @@ ${d.content || ""}` };
         })
       });
       if (res.status === 409) return fail("\u4FDD\u5B58\u51B2\u7A81\uFF1Anote_uid=" + snapshot2.noteUid + " \u5DF2\u5728\u53E6\u4E00\u4E2A\u7A97\u53E3\u66F4\u65B0\uFF0C\u8BF7\u5148\u5237\u65B0\u5E76\u9009\u62E9\u8981\u4FDD\u7559\u7684\u7248\u672C\u3002", "conflict");
-      if (res.status === 404) return fail("\u4FDD\u5B58\u5931\u8D25\uFF1A" + t("\u6B64\u7B14\u8BB0\u6216\u6B64\u9875\u5DF2\u4E0D\u5728\u6B64\u5DE5\u4F5C\u533A\uFF08\u53EF\u80FD\u6765\u81EA\u53E6\u4E00\u4EFD\u5E93\uFF0C\u6216\u5DF2\u88AB\u5220\u9664\uFF09\u3002\u5237\u65B0\u9875\u9762\u4F1A\u81EA\u52A8\u6539\u5F00\u5E93\u5185\u7B14\u8BB0\u3002"));
+      if (res.status === 404) {
+        const errData = await res.json().catch(() => ({}));
+        const detail = errData?.error && errData.error !== "note not found" ? errData.error : t("\u6B64\u7B14\u8BB0\u6216\u6B64\u9875\u5DF2\u4E0D\u5728\u6B64\u5DE5\u4F5C\u533A\uFF08\u53EF\u80FD\u6765\u81EA\u53E6\u4E00\u4EFD\u5E93\uFF0C\u6216\u5DF2\u88AB\u5220\u9664\uFF09\u3002\u5237\u65B0\u9875\u9762\u4F1A\u81EA\u52A8\u6539\u5F00\u5E93\u5185\u7B14\u8BB0\u3002");
+        return fail("\u4FDD\u5B58\u5931\u8D25\uFF1A" + detail);
+      }
       if (!res.ok) return fail("\u4FDD\u5B58\u5931\u8D25\uFF1AHTTP " + res.status);
       const data = await res.json();
       const canAdoptCreatedNote = !snapshot2.id && data.updated === false && snapshot2.noteUid === state.noteUid && snapshot2.pageId === state.pageId && snapshot2.scope.docEpoch === state.docEpoch && (state.session === snapshot2.session || state.session === data.session);

@@ -368,7 +368,11 @@ async function performSaveNote(snapshot, silent){
       }),
     });
     if(res.status === 409) return fail("保存冲突：note_uid=" + snapshot.noteUid + " 已在另一个窗口更新，请先刷新并选择要保留的版本。", 'conflict');
-    if(res.status === 404) return fail("保存失败：" + t("此笔记或此页已不在此工作区（可能来自另一份库，或已被删除）。刷新页面会自动改开库内笔记。"));
+    if(res.status === 404){
+      const errData = await res.json().catch(() => ({}));
+      const detail = errData?.error && errData.error !== 'note not found' ? errData.error : t("此笔记或此页已不在此工作区（可能来自另一份库，或已被删除）。刷新页面会自动改开库内笔记。");
+      return fail("保存失败：" + detail);
+    }
     if(!res.ok) return fail("保存失败：HTTP " + res.status);
     const data = await res.json();
     // 旧 UID 的迟到响应永远不能改写当前工作区身份或服务端最后打开指针。
