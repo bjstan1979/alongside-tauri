@@ -133,9 +133,10 @@ async function restoreWorkspaceForSession(){
         dlogErr("restore", "保留本地未保存草稿，基线之后服务端未变化：" + note.title);
         return {ok:true, note};
       }else{
-        dlogErr("restore", "库内笔记与本地草稿不一致，等待用户选择：库=" + note.title + " 本地=" + NOTE_NAME);
+        const remoteTitle = note.note_title || note.title;
+        dlogErr("restore", "库内笔记与本地草稿不一致，等待用户选择：库=" + remoteTitle + " 本地=" + (state.bookTitle || NOTE_NAME));
         // 对话流此时可能还没恢复历史——挂起，boot 在 restoreHistory 完成后统一询问
-        state._conflictPending = { noteTitle: note.title, updatedAt: note.updated_at || "?", dbHtml, dbDocument, scope:workspaceScope.capture() };
+        state._conflictPending = { noteTitle: remoteTitle, updatedAt: note.updated_at || "?", dbHtml, dbDocument, scope:workspaceScope.capture() };
         state.workspaceConflict = true;
         setSavePhase('conflict', t('本地草稿与数据库不同，请在对话中选择要保留的版本。'));
         setTimeout(() => {

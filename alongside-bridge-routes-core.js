@@ -177,9 +177,9 @@ route('POST','/api/note-pages/move-to-note',async({req,res,USER})=>{
       targetUid=noteUid();
       while(db.prepare('SELECT 1 FROM notes WHERE note_uid=?').get(targetUid))targetUid=noteUid();
       const first=moving[0];
-      db.prepare(`INSERT INTO notes(user,note_uid,bookshelf_uid,session,title,icon,content_md,content_html,content_json,words,version,current_page_id)
-        VALUES(?,?,?,?,?,?,?,?,?,?,1,'page-1')`)
-        .run(USER,targetUid,source.bookshelf_uid,targetSession,targetTitle,source.icon||'notebook',first.content_md,first.content_html,first.content_json,first.words);
+      db.prepare(`INSERT INTO notes(user,note_uid,bookshelf_uid,session,title,page1_title,icon,content_md,content_html,content_json,words,version,current_page_id)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,1,'page-1')`)
+        .run(USER,targetUid,source.bookshelf_uid,targetSession,targetTitle,first.title||'第 1 页',source.icon||'notebook',first.content_md,first.content_html,first.content_json,first.words);
       targetVersion=1;
     }
     else if(target.session!==shelfSessionId){

@@ -6,7 +6,7 @@ import {beginPageTransition,lockPageTransition,endPageTransition} from './action
 import {activeProposal,parkCurrentProposal,requestBarConfirm} from './proposals.js';
 import {fetchNoteProposals,pendingProposalPages} from './proposal-store.js';
 import {flushPendingUserRevision,refreshRevisionSeq,revisionChain,writeRevision} from './revisions.js';
-import {commitWorkspace,dbSaveTimer,noteToMarkdown,toolSaveNote} from './workspace.js';
+import {commitWorkspace,currentPageTitle,dbSaveTimer,noteToMarkdown,toolSaveNote} from './workspace.js';
 import {t} from './i18n.js';
 
 async function request(params,body,sub=''){
@@ -249,7 +249,7 @@ export async function wholeNoteMarkdown(){  if(state.pageList.length<=1)return n
 }
 export async function noteMarkdownPages(){
   const scope=workspaceScope.capture({revision:true}),who=bridgeToken();
-  if(state.noteId==null&&state.pageList.length<=1)return {title:state.bookTitle||'未命名笔记',documents:[{title:state.bookTitle||'未命名笔记',content_md:noteToMarkdown()}]};
+  if(state.noteId==null&&state.pageList.length<=1)return {title:state.bookTitle||'未命名笔记',documents:[{title:currentPageTitle(),content_md:noteToMarkdown()}]};
   const saved=await toolSaveNote(null,true);
   if(!/^已(保存|更新)/.test(saved))throw new Error(saved);
   if(!scope.current()||who!==bridgeToken())throw new Error('导出期间笔记已变化，请重试。');

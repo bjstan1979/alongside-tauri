@@ -190,7 +190,7 @@ const TOOL_REGISTRY = {
           const seen = new Set();
           const afterParts = parts.filter(p => { if(seen.has(p)) return false; seen.add(p); return true; }).slice(0, 16);
           /* 落点身份：结果里声明本次实际作用于哪本笔记哪一页，模型无需回着历史上下文猜。 */
-          const noteTitle = editorAdapter.getPM()?.getTitleText?.(editorAdapter.getView()) || "（未命名）";
+          const noteTitle = state.bookTitle || editorAdapter.getPM()?.getTitleText?.(editorAdapter.getView()) || "（未命名）";
           const pageIdx = state.pageList.findIndex(p => p.page_id === state.pageId) + 1;
           const identity = "本次已作用于当前可见笔记《" + noteTitle + "》（note_uid=" + state.noteUid +
             "；第 " + (pageIdx || "?") + "/" + state.pageList.length + " 页 " + state.pageId + "）";

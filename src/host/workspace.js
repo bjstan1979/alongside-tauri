@@ -51,7 +51,7 @@ export function acceptPageIdentity(note){
 
 /* ---------- 持久化 ---------- */
 // Fresh workspaces start with the user's words, never a prewritten demo note.
-const SEED = '<p class="note-title">未命名笔记</p><p></p>';
+const SEED = '<p class="note-title">第 1 页</p><p></p>';
 
 let dbSaveTimer = null;
 
@@ -304,14 +304,14 @@ function noteParas(){
 
 /* ---------- 「在看」状态：气泡知道自己看着什么 ---------- */
 function updateWatch(){
-  deriveNoteName();
+  const displayTitle = deriveNoteName();
   const chars = editorAdapter.getView()
     ? editorAdapter.getView().state.doc.textContent.replace(/\s/g,"").length
     : editor.textContent.replace(/\s/g,"").length;
   const paras = editorAdapter.getView()
     ? editorAdapter.getView().state.doc.childCount - 1   // 减 title
     : noteParas().length;
-  bWatch.textContent = "陪你写 · " + NOTE_NAME + " · " + chars + " 字 " + paras + " 段";
+  bWatch.textContent = "陪你写 · " + displayTitle + " · " + chars + " 字 " + paras + " 段";
   // 反链面板节流刷新：[[ ]] 增删、笔记标题变化都会影响
   clearTimeout(refreshBacklinks._t);
   const generation = (refreshBacklinks._generation || 0) + 1;
@@ -391,8 +391,9 @@ async function performSaveNote(snapshot, silent){
       setSavePhase(AlongsideCore.equal(workspaceDocument(), snapshot.document) ? 'synced' : 'local');
     }
     if(!silent) showToast(data.updated ? t("笔记已更新到数据库") : t("笔记已保存到数据库"));
-    dlogRes("save_note", (data.updated ? "更新" : "新建") + "[" + snapshot.noteUid + "]《" + snapshot.title + "》");
-    return {ok:true, summary:(data.updated ? "已更新" : "已保存") + "当前可见笔记《" + snapshot.title + "》（note_uid=" + snapshot.noteUid + "）。"};
+    const savedName = snapshot.noteTitle || snapshot.title;
+    dlogRes("save_note", (data.updated ? "更新" : "新建") + "[" + snapshot.noteUid + "]《" + savedName + "》");
+    return {ok:true, summary:(data.updated ? "已更新" : "已保存") + "当前可见笔记《" + savedName + "》（note_uid=" + snapshot.noteUid + "）。"};
   }catch(e){
     return fail("保存失败：" + e.message + "\n（桥接服务可能没在运行）");
   }

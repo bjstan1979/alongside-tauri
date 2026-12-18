@@ -21335,7 +21335,7 @@
   }
   async function noteMarkdownPages() {
     const scope2 = workspaceScope.capture({ revision: true }), who = bridgeToken();
-    if (state.noteId == null && state.pageList.length <= 1) return { title: state.bookTitle || "\u672A\u547D\u540D\u7B14\u8BB0", documents: [{ title: state.bookTitle || "\u672A\u547D\u540D\u7B14\u8BB0", content_md: noteToMarkdown() }] };
+    if (state.noteId == null && state.pageList.length <= 1) return { title: state.bookTitle || "\u672A\u547D\u540D\u7B14\u8BB0", documents: [{ title: currentPageTitle(), content_md: noteToMarkdown() }] };
     const saved = await toolSaveNote(null, true);
     if (!/^已(保存|更新)/.test(saved)) throw new Error(saved);
     if (!scope2.current() || who !== bridgeToken()) throw new Error("\u5BFC\u51FA\u671F\u95F4\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002");
@@ -23979,7 +23979,7 @@ ${md2}
                   seen.add(p);
                   return true;
                 }).slice(0, 16);
-                const noteTitle = getPM()?.getTitleText?.(getView()) || "\uFF08\u672A\u547D\u540D\uFF09";
+                const noteTitle = state.bookTitle || getPM()?.getTitleText?.(getView()) || "\uFF08\u672A\u547D\u540D\uFF09";
                 const pageIdx = state.pageList.findIndex((p) => p.page_id === state.pageId) + 1;
                 const identity4 = "\u672C\u6B21\u5DF2\u4F5C\u7528\u4E8E\u5F53\u524D\u53EF\u89C1\u7B14\u8BB0\u300A" + noteTitle + "\u300B\uFF08note_uid=" + state.noteUid + "\uFF1B\u7B2C " + (pageIdx || "?") + "/" + state.pageList.length + " \u9875 " + state.pageId + "\uFF09";
                 const stale = agentReadIdentity && (agentReadIdentity.noteUid !== state.noteUid || agentReadIdentity.pageId !== state.pageId) ? "\n\u26A0 \u843D\u70B9\u6838\u5BF9\uFF1A\u4F60\u4E0A\u6B21 read_workspace \u8BFB\u53D6\u7684\u662F note_uid=" + agentReadIdentity.noteUid + "\uFF08\u9875 " + agentReadIdentity.pageId + "\uFF09\uFF0C\u4E0E\u672C\u6B21\u5B9E\u9645\u5199\u5165\u7684\u5DE5\u4F5C\u533A\u4E0D\u4E00\u81F4\u3002\u82E5\u4F60\u672C\u610F\u662F\u4FEE\u6539\u90A3\u7BC7\u7B14\u8BB0\uFF0C\u8BF7\u7ACB\u5373\u544A\u77E5\u7528\u6237\u8BEF\u5199\u4F4D\u7F6E\uFF0Cload_note \u5207\u6362\u8FC7\u53BB\u3001read_workspace \u540E\u91CD\u505A\uFF0C\u4E0D\u8981\u8FDE\u7EED\u8FFD\u52A0\u3002" : "";
@@ -27792,10 +27792,10 @@ ${d.content || ""}` };
     return [...tpl.content.querySelectorAll("p")].filter((p) => p.textContent.trim());
   }
   function updateWatch() {
-    deriveNoteName();
+    const displayTitle = deriveNoteName();
     const chars = getView() ? getView().state.doc.textContent.replace(/\s/g, "").length : editor.textContent.replace(/\s/g, "").length;
     const paras = getView() ? getView().state.doc.childCount - 1 : noteParas().length;
-    bWatch.textContent = "\u966A\u4F60\u5199 \xB7 " + NOTE_NAME + " \xB7 " + chars + " \u5B57 " + paras + " \u6BB5";
+    bWatch.textContent = "\u966A\u4F60\u5199 \xB7 " + displayTitle + " \xB7 " + chars + " \u5B57 " + paras + " \u6BB5";
     clearTimeout(refreshBacklinks._t);
     const generation = (refreshBacklinks._generation || 0) + 1;
     refreshBacklinks._generation = generation;
@@ -27870,8 +27870,9 @@ ${d.content || ""}` };
         setSavePhase(AlongsideCore.equal(workspaceDocument(), snapshot2.document) ? "synced" : "local");
       }
       if (!silent) showToast(data.updated ? t("\u7B14\u8BB0\u5DF2\u66F4\u65B0\u5230\u6570\u636E\u5E93") : t("\u7B14\u8BB0\u5DF2\u4FDD\u5B58\u5230\u6570\u636E\u5E93"));
-      dlogRes("save_note", (data.updated ? "\u66F4\u65B0" : "\u65B0\u5EFA") + "[" + snapshot2.noteUid + "]\u300A" + snapshot2.title + "\u300B");
-      return { ok: true, summary: (data.updated ? "\u5DF2\u66F4\u65B0" : "\u5DF2\u4FDD\u5B58") + "\u5F53\u524D\u53EF\u89C1\u7B14\u8BB0\u300A" + snapshot2.title + "\u300B\uFF08note_uid=" + snapshot2.noteUid + "\uFF09\u3002" };
+      const savedName = snapshot2.noteTitle || snapshot2.title;
+      dlogRes("save_note", (data.updated ? "\u66F4\u65B0" : "\u65B0\u5EFA") + "[" + snapshot2.noteUid + "]\u300A" + savedName + "\u300B");
+      return { ok: true, summary: (data.updated ? "\u5DF2\u66F4\u65B0" : "\u5DF2\u4FDD\u5B58") + "\u5F53\u524D\u53EF\u89C1\u7B14\u8BB0\u300A" + savedName + "\u300B\uFF08note_uid=" + snapshot2.noteUid + "\uFF09\u3002" };
     } catch (e) {
       return fail("\u4FDD\u5B58\u5931\u8D25\uFF1A" + e.message + "\n\uFF08\u6865\u63A5\u670D\u52A1\u53EF\u80FD\u6CA1\u5728\u8FD0\u884C\uFF09");
     }
@@ -27992,7 +27993,7 @@ ${d.content || ""}` };
       NOTE_NAME = NOTE_NAME_DEFAULT;
       workspaceEditor = createWorkspaceEditor({ adapter: editor_adapter_exports, core: AlongsideCore });
       workspaceDraft = createWorkspaceDraft({ adapter: editor_adapter_exports, getSeed: () => editorSeed });
-      SEED = '<p class="note-title">\u672A\u547D\u540D\u7B14\u8BB0</p><p></p>';
+      SEED = '<p class="note-title">\u7B2C 1 \u9875</p><p></p>';
       dbSaveTimer = null;
       saveChain = Promise.resolve();
       savePending = 0;
@@ -31510,8 +31511,9 @@ ${d.content || ""}` };
             dlogErr("restore", "\u4FDD\u7559\u672C\u5730\u672A\u4FDD\u5B58\u8349\u7A3F\uFF0C\u57FA\u7EBF\u4E4B\u540E\u670D\u52A1\u7AEF\u672A\u53D8\u5316\uFF1A" + note.title);
             return { ok: true, note };
           } else {
-            dlogErr("restore", "\u5E93\u5185\u7B14\u8BB0\u4E0E\u672C\u5730\u8349\u7A3F\u4E0D\u4E00\u81F4\uFF0C\u7B49\u5F85\u7528\u6237\u9009\u62E9\uFF1A\u5E93=" + note.title + " \u672C\u5730=" + NOTE_NAME);
-            state._conflictPending = { noteTitle: note.title, updatedAt: note.updated_at || "?", dbHtml, dbDocument, scope: workspaceScope.capture() };
+            const remoteTitle = note.note_title || note.title;
+            dlogErr("restore", "\u5E93\u5185\u7B14\u8BB0\u4E0E\u672C\u5730\u8349\u7A3F\u4E0D\u4E00\u81F4\uFF0C\u7B49\u5F85\u7528\u6237\u9009\u62E9\uFF1A\u5E93=" + remoteTitle + " \u672C\u5730=" + (state.bookTitle || NOTE_NAME));
+            state._conflictPending = { noteTitle: remoteTitle, updatedAt: note.updated_at || "?", dbHtml, dbDocument, scope: workspaceScope.capture() };
             state.workspaceConflict = true;
             setSavePhase("conflict", t("\u672C\u5730\u8349\u7A3F\u4E0E\u6570\u636E\u5E93\u4E0D\u540C\uFF0C\u8BF7\u5728\u5BF9\u8BDD\u4E2D\u9009\u62E9\u8981\u4FDD\u7559\u7684\u7248\u672C\u3002"));
             setTimeout(() => {

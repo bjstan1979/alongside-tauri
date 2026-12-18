@@ -8,11 +8,11 @@ function installPageLinks({db,route,json,readBody}){
   const join="LEFT JOIN bookshelves b ON b.user=n.user AND b.bookshelf_uid=n.bookshelf_uid LEFT JOIN bookshelf_profiles p2 ON p2.user=b.user AND p2.bookshelf_uid=b.bookshelf_uid";
   const catalog=user=>{
     if(!hasBookshelves)return [
-      ...db.prepare("SELECT note_uid,'page-1' page_id,1 position,title,note_uid book_id,title note_title,'' bookshelf_uid,'' bookshelf_title,'' agent_name FROM notes WHERE user=?").all(user),
+      ...db.prepare("SELECT note_uid,'page-1' page_id,1 position,COALESCE(page1_title,title) title,note_uid book_id,title note_title,'' bookshelf_uid,'' bookshelf_title,'' agent_name FROM notes WHERE user=?").all(user),
       ...db.prepare("SELECT p.note_uid,p.page_id,p.position,p.title,p.note_uid book_id,n.title note_title,'' bookshelf_uid,'' bookshelf_title,'' agent_name FROM note_pages p JOIN notes n ON n.user=p.user AND n.note_uid=p.note_uid WHERE p.user=?").all(user)
     ];
     return [
-      ...db.prepare(`SELECT n.note_uid,'page-1' page_id,1 position,n.title,n.note_uid book_id,n.title note_title${select} FROM notes n ${join} WHERE n.user=?`).all(user),
+      ...db.prepare(`SELECT n.note_uid,'page-1' page_id,1 position,COALESCE(n.page1_title,n.title) title,n.note_uid book_id,n.title note_title${select} FROM notes n ${join} WHERE n.user=?`).all(user),
       ...db.prepare(`SELECT p.note_uid,p.page_id,p.position,p.title,p.note_uid book_id,n.title note_title${select} FROM note_pages p JOIN notes n ON n.user=p.user AND n.note_uid=p.note_uid ${join} WHERE p.user=?`).all(user)
     ];
   };
