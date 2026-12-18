@@ -67,7 +67,7 @@ fn relaunch_app(app: AppHandle, window: WebviewWindow, state: tauri::State<'_, A
 }
 
 #[tauri::command]
-fn show_context_menu(
+async fn show_context_menu(
     app: AppHandle,
     window: WebviewWindow,
     state: tauri::State<'_, AppState>,

@@ -7,6 +7,11 @@
     "urls": ["http://127.0.0.1:*/*", "http://localhost:*/*"]
   },
   "permissions": [
-    "core:default"
+    "core:default",
+    "allow-fetch-image",
+    "allow-pick-folder",
+    "allow-open-folder",
+    "allow-relaunch-app",
+    "allow-show-context-menu"
   ]
 }

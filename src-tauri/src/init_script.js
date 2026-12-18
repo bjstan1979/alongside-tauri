@@ -16,6 +16,10 @@
     if (t && t.core && typeof t.core.invoke === 'function') {
       return t.core.invoke(cmd, args || {});
     }
+    const ti = window.__TAURI_INTERNALS__;
+    if (ti && typeof ti.invoke === 'function') {
+      return ti.invoke(cmd, args || {});
+    }
     return Promise.reject(new Error('Tauri IPC unavailable'));
   };
 
@@ -51,12 +55,14 @@
     try { linkTicket = window.__alongsidePageLinksMenu?.capture(x, y) || null; } catch (_) {}
     try { mediaTicket = window.__alongsideMediaMenu?.capture(x, y) || null; } catch (_) {}
     const hasSel = String(getSelection() || '').length > 0;
+    const payload = {
+      ticket, linkTicket, mediaTicket, readerSelectAll, editable,
+      canCut: editable && hasSel, canCopy: hasSel, canPaste: editable, canSelectAll: true,
+    };
     e.preventDefault();
-    invoke('show_context_menu', {
-      payload: {
-        ticket, linkTicket, mediaTicket, readerSelectAll, editable,
-        canCut: editable && hasSel, canCopy: hasSel, canPaste: editable, canSelectAll: true,
-      },
-    }).catch(() => {});
+    invoke('show_context_menu', { payload }).catch((err) => {
+      try { console.warn('[alongside-tauri] show_context_menu failed, falling back to DOM menu:', err); } catch (_) {}
+      try { window.__alongsideFallbackContextMenu?.(e, payload); } catch (_) {}
+    });
   }, true);
 })();

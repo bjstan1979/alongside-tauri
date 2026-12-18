@@ -27539,6 +27539,90 @@ ${d.content || ""}` };
         runMediaAction(m.media, action2);
       }
     };
+    window.__alongsideFallbackContextMenu = (e, info = {}) => {
+      if (info.mediaTicket && menuSnapshot?.token === info.mediaTicket && menuSnapshot?.media) {
+        mediaMenu(e, info.mediaTicket);
+        return;
+      }
+      document.querySelector(".page-link-context")?.remove();
+      const menu = el("div", "page-link-context");
+      menu.setAttribute("role", "menu");
+      const dismiss = () => {
+        menu.remove();
+        document.removeEventListener("pointerdown", outside, true);
+      };
+      const outside = (ev) => {
+        if (!menu.contains(ev.target)) dismiss();
+      };
+      const add = (name50, action2, disabled = false) => {
+        const b = el("button", "", name50);
+        b.type = "button";
+        b.setAttribute("role", "menuitem");
+        if (disabled) b.disabled = true;
+        b.onclick = () => {
+          dismiss();
+          action2();
+        };
+        menu.append(b);
+      };
+      if (info.linkTicket && menuSnapshot?.token === info.linkTicket && menuSnapshot?.snapshot) {
+        if (menuSnapshot.blockId) add(t("\u67E5\u770B\u8FD9\u6BB5\u7684\u6765\u8DEF"), () => runMenu(info.linkTicket, "history"));
+        add(t("\u63D2\u5165\u53CC\u5411\u94FE\u63A5\u2026"), () => runMenu(info.linkTicket, "link"));
+      }
+      if (info.ticket && window.__alongsideSelectionMenu?.run) {
+        add(t("\u804A\u804A\u8FD9\u53E5"), () => window.__alongsideSelectionMenu.run(info.ticket, "chat"));
+        add(t("\u8BF4\u4E0D\u6E05\u8FD9\u91CC"), () => window.__alongsideSelectionMenu.run(info.ticket, "unclear"));
+      }
+      const snapshot2 = menuSnapshot?.snapshot || null;
+      const runEdit = async (command) => {
+        if (snapshot2 && !current3(snapshot2)) {
+          showToast(t("\u6B63\u6587\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u53F3\u952E\u64CD\u4F5C\u3002"));
+          return;
+        }
+        if (command === "selectAll" && info.readerSelectAll) {
+          const r = document.querySelector("#referenceReader #readerContent");
+          if (r) {
+            const g = document.createRange();
+            g.selectNodeContents(r);
+            const sel = getSelection();
+            sel.removeAllRanges();
+            sel.addRange(g);
+          }
+          return;
+        }
+        getView()?.focus();
+        try {
+          if (document.execCommand(command)) return;
+          if (command === "paste" && navigator.clipboard?.readText) {
+            const value = await navigator.clipboard.readText();
+            if (value) document.execCommand("insertText", false, value);
+            return;
+          }
+        } catch {
+        }
+        showToast(t("\u6D4F\u89C8\u5668\u9650\u5236\u4E86\u526A\u8D34\u677F\u8BBF\u95EE\uFF0C\u8BF7\u4F7F\u7528\u952E\u76D8\u5FEB\u6377\u952E\u6216\u7CFB\u7EDF\u83DC\u5355\u3002"));
+      };
+      add(t("\u526A\u5207"), () => runEdit("cut"), !(info.editable && info.canCut));
+      add(t("\u590D\u5236"), () => runEdit("copy"), !info.canCopy);
+      add(t("\u7C98\u8D34"), () => runEdit("paste"), !(info.editable && info.canPaste));
+      add(t("\u5168\u9009"), () => runEdit("selectAll"), !(info.readerSelectAll || info.canSelectAll));
+      menu.onkeydown = (ev) => {
+        if (ev.key === "Escape") {
+          dismiss();
+          getView()?.focus();
+        }
+        if (["ArrowDown", "ArrowUp"].includes(ev.key)) {
+          ev.preventDefault();
+          const buttons = [...menu.querySelectorAll("button:not(:disabled)")], i = buttons.indexOf(document.activeElement);
+          if (buttons.length) buttons[(i + (ev.key === "ArrowDown" ? 1 : buttons.length - 1)) % buttons.length].focus();
+        }
+      };
+      document.body.append(menu);
+      menu.style.left = Math.max(8, Math.min(e.clientX, innerWidth - menu.offsetWidth - 8)) + "px";
+      menu.style.top = Math.max(8, Math.min(e.clientY, innerHeight - menu.offsetHeight - 8)) + "px";
+      (menu.querySelector("button:not(:disabled)") || menu.firstChild)?.focus();
+      document.addEventListener("pointerdown", outside, true);
+    };
     document.addEventListener("contextmenu", (e) => {
       if (window.alongsideDesktop?.selectionMenu || e.pointerType === "touch") return;
       const token2 = captureMenu(e.clientX, e.clientY);

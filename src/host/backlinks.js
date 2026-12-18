@@ -233,6 +233,44 @@ export function bindBacklinks(){
       runMediaAction(m.media,action);
     }
   };
+  window.__alongsideFallbackContextMenu=(e,info={})=>{
+    if(info.mediaTicket&&menuSnapshot?.token===info.mediaTicket&&menuSnapshot?.media){mediaMenu(e,info.mediaTicket);return;}
+    document.querySelector('.page-link-context')?.remove();
+    const menu=el('div','page-link-context');menu.setAttribute('role','menu');
+    const dismiss=()=>{menu.remove();document.removeEventListener('pointerdown',outside,true);};
+    const outside=ev=>{if(!menu.contains(ev.target))dismiss();};
+    const add=(name,action,disabled=false)=>{const b=el('button','',name);b.type='button';b.setAttribute('role','menuitem');if(disabled)b.disabled=true;b.onclick=()=>{dismiss();action();};menu.append(b);};
+    if(info.linkTicket&&menuSnapshot?.token===info.linkTicket&&menuSnapshot?.snapshot){
+      if(menuSnapshot.blockId)add(t('查看这段的来路'),()=>runMenu(info.linkTicket,'history'));
+      add(t('插入双向链接…'),()=>runMenu(info.linkTicket,'link'));
+    }
+    if(info.ticket&&window.__alongsideSelectionMenu?.run){
+      add(t('聊聊这句'),()=>window.__alongsideSelectionMenu.run(info.ticket,'chat'));
+      add(t('说不清这里'),()=>window.__alongsideSelectionMenu.run(info.ticket,'unclear'));
+    }
+    const snapshot=menuSnapshot?.snapshot||null;
+    const runEdit=async(command)=>{
+      if(snapshot&&!current(snapshot)){showToast(t('正文已变化，请重新右键操作。'));return;}
+      if(command==='selectAll'&&info.readerSelectAll){
+        const r=document.querySelector('#referenceReader #readerContent');
+        if(r){const g=document.createRange();g.selectNodeContents(r);const sel=getSelection();sel.removeAllRanges();sel.addRange(g);}
+        return;
+      }
+      editorAdapter.getView()?.focus();
+      try{if(document.execCommand(command))return;if(command==='paste'&&navigator.clipboard?.readText){const value=await navigator.clipboard.readText();if(value)document.execCommand('insertText',false,value);return;}}catch{}
+      showToast(t('浏览器限制了剪贴板访问，请使用键盘快捷键或系统菜单。'));
+    };
+    add(t('剪切'),()=>runEdit('cut'),!(info.editable&&info.canCut));
+    add(t('复制'),()=>runEdit('copy'),!info.canCopy);
+    add(t('粘贴'),()=>runEdit('paste'),!(info.editable&&info.canPaste));
+    add(t('全选'),()=>runEdit('selectAll'),!(info.readerSelectAll||info.canSelectAll));
+    menu.onkeydown=ev=>{if(ev.key==='Escape'){dismiss();editorAdapter.getView()?.focus();}if(['ArrowDown','ArrowUp'].includes(ev.key)){ev.preventDefault();const buttons=[...menu.querySelectorAll('button:not(:disabled)')],i=buttons.indexOf(document.activeElement);if(buttons.length)buttons[(i+(ev.key==='ArrowDown'?1:buttons.length-1))%buttons.length].focus();}};
+    document.body.append(menu);
+    menu.style.left=Math.max(8,Math.min(e.clientX,innerWidth-menu.offsetWidth-8))+'px';
+    menu.style.top=Math.max(8,Math.min(e.clientY,innerHeight-menu.offsetHeight-8))+'px';
+    (menu.querySelector('button:not(:disabled)')||menu.firstChild)?.focus();
+    document.addEventListener('pointerdown',outside,true);
+  };
   document.addEventListener('contextmenu',e=>{if(window.alongsideDesktop?.selectionMenu||e.pointerType==='touch')return;const token=captureMenu(e.clientX,e.clientY);if(!token)return;if(menuSnapshot?.media)mediaMenu(e,token);else browserMenu(e,token);});
   document.addEventListener('click',e=>{
     const a=e.target.closest('a[href]');if(!a||!inWorkspace(a))return;
