@@ -101,6 +101,8 @@ function flushBeforeUnload(){
       session: state.session,
       bookshelf_uid: state.bookshelfUid,
       icon: state.noteIcon,
+      note_title: state.bookTitle || undefined,
+      page1_title: state.pageId === 'page-1' ? currentPageTitle() : undefined,
       title: currentPageTitle(),
       content_md: noteToMarkdown(),
       content_html: html,
@@ -168,6 +170,7 @@ async function commitWorkspace(note, html){
     state.syncedMd = note.content_md || '';
     state.syncedVersion = note.version ?? null;
     acceptPageIdentity(note);
+    deriveNoteName();
     lastSnapshot=null; // Undo must never import a previous page into this one.
     state.workspaceConflict = false;
     state.persistenceBlocked = null;
@@ -358,6 +361,8 @@ async function performSaveNote(snapshot, silent){
       body: JSON.stringify({
         note_uid:snapshot.noteUid, page_id:snapshot.pageId,id, expected_version:expectedVersion,
         session:snapshot.session, title:snapshot.title,
+        note_title:snapshot.noteTitle || undefined,
+        page1_title:snapshot.pageId === 'page-1' ? snapshot.title : undefined,
         bookshelf_uid:snapshot.bookshelfUid, icon:snapshot.noteIcon,
         content_md:snapshot.md, content_html:snapshot.html, content_json:snapshot.document,
       }),
@@ -418,6 +423,7 @@ function toolSaveNoteResult(_ignoredTitle, silent){
   const snapshot = {
     noteUid:state.noteUid,pageId:state.pageId, id:state.noteId, version:state.noteVersion, session:state.session,
     bookshelfUid:state.bookshelfUid,noteIcon:state.noteIcon,
+    noteTitle:state.bookTitle || '',
     title:currentPageTitle(), md:noteToMarkdown(), html:saveHtml,
     document:workspaceDocument(), scope:workspaceScope.capture({document:false})
   };

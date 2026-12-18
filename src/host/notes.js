@@ -192,9 +192,10 @@ async function newNoteResult(title,options={}){
     if(!shelfResponse.ok||!shelfData.bookshelf)return {ok:false, text:'新建失败：无法创建新书架，当前草稿未被覆盖。'};
     activeShelfUid=shelfData.bookshelf.bookshelf_uid;
   }
-  const newHtml = '<p class="note-title">' + esc(title) + '</p><p></p>';
+  const pageTitle = (typeof options.page_title === 'string' && options.page_title.trim()) ? options.page_title.trim() : '第 1 页';
+  const newHtml = '<p class="note-title">' + esc(pageTitle) + '</p><p></p>';
   const previousSession=state.session;
-  if(!(await commitWorkspace({session:newSession,note_uid:plannedUid,bookshelf_uid:activeShelfUid||undefined,icon:noteIcon,id:null,version:null,reason:"新建笔记《" + NOTE_NAME + "》"}, newHtml))){
+  if(!(await commitWorkspace({session:newSession,note_uid:plannedUid,bookshelf_uid:activeShelfUid||undefined,icon:noteIcon,id:null,version:null,note_title:title,title:pageTitle,reason:"新建笔记《" + title + "》"}, newHtml))){
     return {ok:false, text:"新建失败：编辑器无法建立新工作区，原笔记和身份均保持不变。"};
   }
   if(state.generating)state.generatingWorkspaceEpoch=state.workspaceGeneration;

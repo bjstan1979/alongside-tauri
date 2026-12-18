@@ -20968,9 +20968,10 @@
       if (!shelfResponse.ok || !shelfData.bookshelf) return { ok: false, text: "\u65B0\u5EFA\u5931\u8D25\uFF1A\u65E0\u6CD5\u521B\u5EFA\u65B0\u4E66\u67B6\uFF0C\u5F53\u524D\u8349\u7A3F\u672A\u88AB\u8986\u76D6\u3002" };
       activeShelfUid = shelfData.bookshelf.bookshelf_uid;
     }
-    const newHtml = '<p class="note-title">' + esc(title) + "</p><p></p>";
+    const pageTitle = typeof options.page_title === "string" && options.page_title.trim() ? options.page_title.trim() : "\u7B2C 1 \u9875";
+    const newHtml = '<p class="note-title">' + esc(pageTitle) + "</p><p></p>";
     const previousSession = state.session;
-    if (!await commitWorkspace({ session: newSession, note_uid: plannedUid, bookshelf_uid: activeShelfUid || void 0, icon: noteIcon, id: null, version: null, reason: "\u65B0\u5EFA\u7B14\u8BB0\u300A" + NOTE_NAME + "\u300B" }, newHtml)) {
+    if (!await commitWorkspace({ session: newSession, note_uid: plannedUid, bookshelf_uid: activeShelfUid || void 0, icon: noteIcon, id: null, version: null, note_title: title, title: pageTitle, reason: "\u65B0\u5EFA\u7B14\u8BB0\u300A" + title + "\u300B" }, newHtml)) {
       return { ok: false, text: "\u65B0\u5EFA\u5931\u8D25\uFF1A\u7F16\u8F91\u5668\u65E0\u6CD5\u5EFA\u7ACB\u65B0\u5DE5\u4F5C\u533A\uFF0C\u539F\u7B14\u8BB0\u548C\u8EAB\u4EFD\u5747\u4FDD\u6301\u4E0D\u53D8\u3002" };
     }
     if (state.generating) state.generatingWorkspaceEpoch = state.workspaceGeneration;
@@ -23843,7 +23844,7 @@ ${md2}
         search_references: { schema: { description: "\u641C\u7D22\u5F53\u524D\u4E66\u67B6\u5DF2\u53D1\u9001\u6587\u5B57\u8D44\u6599\uFF08\u5305\u62ECPDF\u53EF\u63D0\u53D6\u6587\u5B57\uFF09\uFF0C\u8FD4\u56DE\u7247\u6BB5\u4E0E\u7AE0\u8282\u6BB5\u843D\u5750\u6807\u3002\u5B57\u9762\u4F18\u5148\uFF1A\u5148\u7528\u539F\u6587\u4E2D\u6700\u53EF\u80FD\u8FDE\u7EED\u51FA\u73B0\u7684\u8BCD\u8BED\uFF08\u4EBA\u540D\u3001\u5668\u7269\u540D\u3001\u52A8\u8BCD\u77ED\u8BED\uFF09\uFF1B0 \u547D\u4E2D\u65F6\u81EA\u52A8\u56DE\u843D\u8BED\u4E49\u68C0\u7D22\uFF08\u540C\u4E49\u6539\u5199\u4E5F\u80FD\u53EC\u56DE\uFF0C\u7ED3\u679C\u5E26 semantic:true\uFF09\u3002PDF chapter=\u6587\u4EF6\u9875\u7801\u51CF1\uFF1B\u626B\u63CF\u9875\u6CA1\u6709OCR\u7D22\u5F15\uFF0C\u672A\u547D\u4E2D\u4E0D\u4EE3\u8868\u4E66\u4E2D\u6CA1\u6709\u3002\u4ECD\u65E0\u7ED3\u679C\u65F6\u6362\u540C\u4E49\u8BCD\u91CD\u8BD5\u4E00\u6B21\uFF0C\u518D\u65E0\u5C31 read_reference \u6309\u7AE0\u8282\u76F4\u63A5\u7FFB\u3002", parameters: { type: "object", properties: { query: { type: "string", description: "\u641C\u7D22\u8BCD\uFF0C\u6700\u591A 200 \u5B57\uFF1B\u4F18\u5148\u7528\u539F\u6587\u8BCD\u6C47" } }, required: ["query"] } }, run: searchReferencesTool },
         set_title: {
           schema: {
-            description: "\u4FEE\u6539\u5F53\u524D\u9875\u6807\u9898\u3002\u7B2C\u4E00\u9875\u6807\u9898\u4E5F\u662F\u6574\u7BC7\u7B14\u8BB0\u540D\u79F0\uFF1B\u540E\u7EED\u9875\u6807\u9898\u4EC5\u5C5E\u4E8E\u8FD9\u4E00\u9875\u3002\u7528\u6237\u8BF4'\u6539\u6807\u9898''\u6807\u9898\u6362\u6210XX'\u65F6\u8C03\u7528\u3002",
+            description: "\u4FEE\u6539\u5F53\u524D\u9875\u6807\u9898\u3002\u9875\u6807\u9898\u4EC5\u5C5E\u4E8E\u5F53\u524D\u9875\uFF0C\u4E0D\u5F71\u54CD\u7B14\u8BB0\u540D\u79F0\u3002\u7528\u6237\u8BF4'\u6539\u6807\u9898''\u6807\u9898\u6362\u6210XX'\u65F6\u8C03\u7528\u3002",
             parameters: {
               type: "object",
               properties: {
@@ -27599,6 +27600,8 @@ ${d.content || ""}` };
         session: state.session,
         bookshelf_uid: state.bookshelfUid,
         icon: state.noteIcon,
+        note_title: state.bookTitle || void 0,
+        page1_title: state.pageId === "page-1" ? currentPageTitle() : void 0,
         title: currentPageTitle(),
         content_md: noteToMarkdown(),
         content_html: html,
@@ -27662,6 +27665,7 @@ ${d.content || ""}` };
       state.syncedMd = note.content_md || "";
       state.syncedVersion = note.version ?? null;
       acceptPageIdentity(note);
+      deriveNoteName();
       lastSnapshot = null;
       state.workspaceConflict = false;
       state.persistenceBlocked = null;
@@ -27836,6 +27840,8 @@ ${d.content || ""}` };
           expected_version: expectedVersion,
           session: snapshot2.session,
           title: snapshot2.title,
+          note_title: snapshot2.noteTitle || void 0,
+          page1_title: snapshot2.pageId === "page-1" ? snapshot2.title : void 0,
           bookshelf_uid: snapshot2.bookshelfUid,
           icon: snapshot2.noteIcon,
           content_md: snapshot2.md,
@@ -27894,6 +27900,7 @@ ${d.content || ""}` };
       session: state.session,
       bookshelfUid: state.bookshelfUid,
       noteIcon: state.noteIcon,
+      noteTitle: state.bookTitle || "",
       title: currentPageTitle(),
       md: noteToMarkdown(),
       html: saveHtml,

@@ -55,7 +55,7 @@ const TOOL_REGISTRY = {
   search_references:{schema:{description:'搜索当前书架已发送文字资料（包括PDF可提取文字），返回片段与章节段落坐标。字面优先：先用原文中最可能连续出现的词语（人名、器物名、动词短语）；0 命中时自动回落语义检索（同义改写也能召回，结果带 semantic:true）。PDF chapter=文件页码减1；扫描页没有OCR索引，未命中不代表书中没有。仍无结果时换同义词重试一次，再无就 read_reference 按章节直接翻。',parameters:{type:'object',properties:{query:{type:'string',description:'搜索词，最多 200 字；优先用原文词汇'}},required:['query']}},run:searchReferencesTool},
   set_title: {
     schema: {
-      description: "修改当前页标题。第一页标题也是整篇笔记名称；后续页标题仅属于这一页。用户说'改标题''标题换成XX'时调用。",
+      description: "修改当前页标题。页标题仅属于当前页，不影响笔记名称。用户说'改标题''标题换成XX'时调用。",
       parameters: {
         type: "object",
         properties: {

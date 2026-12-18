@@ -416,17 +416,18 @@ route("POST", "/api/notes", async ({ req, res, USER }) => {
     shelf=db.prepare('SELECT * FROM bookshelves WHERE user=? AND bookshelf_uid=?').get(USER,shelfUid);
   }
   const icon=b.icon||'notebook';
-  const initPage1Title=typeof b.page1_title==='string'?b.page1_title.trim().slice(0,300):title;
+  const noteTitle = (typeof b.note_title === 'string' && b.note_title.trim()) ? b.note_title.trim().slice(0, 300) : title;
+  const initPage1Title = typeof b.page1_title === 'string' ? b.page1_title.trim().slice(0, 300) : title;
   const r = db.prepare("INSERT INTO notes (user, note_uid, bookshelf_uid, session, title, page1_title, icon, content_md, content_html, content_json, words, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)")
-    .run(USER, uid, shelf.bookshelf_uid, noteSession, title, initPage1Title, icon, contentMd, contentHtml, contentJson, words);
+    .run(USER, uid, shelf.bookshelf_uid, noteSession, noteTitle, initPage1Title, icon, contentMd, contentHtml, contentJson, words);
   const foreignSessionShelf=requestedShelf?db.prepare(`
     SELECT bookshelf_uid FROM context_scope_bindings WHERE user=? AND session=? AND bookshelf_uid<>?
     UNION ALL SELECT bookshelf_uid FROM notes WHERE user=? AND session=? AND bookshelf_uid<>? LIMIT 1
   `).get(USER,session,requestedShelf,USER,session,requestedShelf):null;
   if(b.session && b.session!==noteSession && !foreignSessionShelf)
     db.prepare('UPDATE messages SET session=? WHERE user=? AND session=?').run(noteSession,USER,b.session);
-  log("笔记保存:", uid, title.slice(0, 30), words + "字");
-  return json(res, 200, { ok:true, id:Number(r.lastInsertRowid), note_uid:uid, bookshelf_uid:shelf.bookshelf_uid, icon, session:noteSession, version:1, updated:false });
+  log("笔记保存:", uid, noteTitle.slice(0, 30), words + "字");
+  return json(res, 200, { ok:true, id:Number(r.lastInsertRowid), note_uid:uid, bookshelf_uid:shelf.bookshelf_uid, icon, session:noteSession, version:1, note_title:noteTitle, pages:[{page_id:'page-1',position:1,title:initPage1Title,words}], updated:false });
 });
 route("GET", "/api/notes", async ({ u, res, USER }) => {
   // 列表（供 AI 查询"我有哪些笔记"）与搜索
