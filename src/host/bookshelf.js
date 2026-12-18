@@ -6,7 +6,6 @@ import { toolLoadNote, toolNewNote } from './notes.js';
 import { state } from './state.js';
 import { loadIdentity } from './identity.js';
 import { invalidateCompanionMemory } from './companion-memory.js';
-import { invalidateCompanionCares } from './companion-cares.js';
 import { clearBubbleThread, restoreHistory, setSession, syncSessionPointer } from './sessions.js';
 import { persistCurrentWorkspace, updateWatch } from './workspace.js';
 
@@ -290,7 +289,6 @@ function renderShelf(){
             clearBubbleThread('<b>《' + esc(note.title) + '》已移动到「' + esc(shelfLabel(targetShelf)) + '」。</b><br>现在使用这个书架的 agent 上下文。');
             await restoreHistory();
             invalidateCompanionMemory();
-            invalidateCompanionCares();
             await loadIdentity({refresh:true}).catch(() => {});
             updateWatch();
           }

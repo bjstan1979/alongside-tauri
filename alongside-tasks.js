@@ -31,15 +31,7 @@ const TOOLS=[
   tool('search_web','通过 Tavily 搜索公开网页，可指定日期、领域、深度和原文；摘要不代表已核实事实。',searchProperties,['query']),
   tool('extract_web','读取公开网页正文；不访问登录页面、内网和本机。',{url:str},['url']),
 ];
-/* 命令工具只在唤醒（本篇陪伴者）模式接入：同一位陪伴者、同一套权限模型——
-   只有用户标为「允许自动执行」的工具可无人值守运行（分派处再校验 policy）。
-   独立后台执行者是另一位执行者，仍不能执行命令。 */
-const COMMAND_TOOLS=[
-  tool('list_command_tools','查看当前陪伴者已配置的命令工具（如语音合成 mmx）及执行方式；只有标记为「允许自动执行」的工具可在唤醒中运行。',{}),
-  tool('run_command','运行已启用的独立命令工具（仅限执行方式为「允许自动执行」的工具，如 mmx 语音合成）。参数只传工具编号和参数；用 command_status 查退出码与输出。运行结果 audio 数组里的文件可附到 write_wake_page 的 audio 参数留在专属页。',{tool_id:str,args:{type:'array',items:str},stdin:str,timeout_ms:int},['tool_id','args']),
-  tool('command_status','读取命令状态、退出码和输出（含 audio 数组）。运行中可等最多10秒；completed且exit_code=0才是成功。',{id:str,wait_ms:int},['id']),
-];
-const availableTools=t=>[...TOOLS.filter(x=>t.web||!['search_web','extract_web'].includes(x.function.name)),...(t.execution_mode==='wake'?[...COMMAND_TOOLS,{type:'function',function:{name:'task_status',...taskStatusSchema}},tool('write_wake_page','在本篇固定的陪伴者专属页留下精炼想法。text为纯文本，可分段，不写Markdown符号；最多12000字符，空字符串取消本轮待写内容。仅在本次任务成功时追加，不修改已有内容或用户页，不翻页。多次调用替换本轮待写内容，不重复追加；不必每次唤醒都写。audio为可选数组，元素形如{run_id,name}，取命令运行登记的音频文件，随文字一起附在专属页，用户可直接播放；没有可留的文字时也可只留音频。',{text:str,audio:{type:'array',items:{type:'object',properties:{run_id:{type:'string'},name:{type:'string'}},required:['run_id','name'],additionalProperties:false}}},['text'])]:[])];
+const availableTools=t=>[...TOOLS.filter(x=>t.web||!['search_web','extract_web'].includes(x.function.name)),...(t.execution_mode==='wake'?[{type:'function',function:{name:'task_status',...taskStatusSchema}},tool('write_wake_page','在本篇固定的陪伴者专属页留下精炼想法。text为纯文本，可分段，不写Markdown符号；最多12000字符，空字符串取消本轮待写内容。仅在本次任务成功时追加，不修改已有内容或用户页，不翻页。多次调用替换本轮待写内容，不重复追加；不必每次唤醒都写。audio为可选数组，元素形如{run_id,name}，取命令运行登记的音频文件，随文字一起附在专属页，用户可直接播放；没有可留的文字时也可只留音频。',{text:str,audio:{type:'array',items:{type:'object',properties:{run_id:{type:'string'},name:{type:'string'}},required:['run_id','name'],additionalProperties:false}}},['text'])]:[])];
 function publicIPv4(ip){
   const p=ip.split('.').map(Number);if(p.length!==4||p.some(n=>!Number.isInteger(n)||n<0||n>255))return false;
   return !(p[0]===0||p[0]===10||p[0]===127||p[0]>=224||p[0]===169&&p[1]===254||p[0]===172&&p[1]>=16&&p[1]<=31||p[0]===192&&(p[1]===168||p[1]===0||p[1]===2)||p[0]===100&&p[1]>=64&&p[1]<=127||p[0]===198&&(p[1]===18||p[1]===19||p[1]===51)||p[0]===203&&p[1]===0&&p[2]===113);
@@ -92,7 +84,7 @@ function reportDocument(title,markdown){
   }flush();
   return validateDocument({title,chapters:[{title,blocks:blocks.length?blocks:[{type:'p',text:markdown}]}]});
 }
-function installTasks({db,route,json,readBody,generate,connected,search,writeWake,wakeCommands,extract=publicText,root=null,indexReference=null,leaseOwner=process.env.ALONGSIDE_WORKER_ID||('pid-'+process.pid),now=Date.now,interval=2000,maxMs=1800000,retryDelay=5000}){
+function installTasks({db,route,json,readBody,generate,connected,search,writeWake,extract=publicText,root=null,indexReference=null,leaseOwner=process.env.ALONGSIDE_WORKER_ID||('pid-'+process.pid),now=Date.now,interval=2000,maxMs=1800000,retryDelay=5000}){
   const contextStore=createContextStore(db);
   const companion=createTaskSession({db,now});
   ensureSchema(db, ['tasks']);
@@ -309,24 +301,6 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
                 audio=a.audio;
               }
               cp.wakeDraft=a.text.trim();cp.wakeAudio=audio;result={ok:true,staged:!!cp.wakeDraft||audio.length>0,notice:cp.wakeDraft||audio.length?'本轮待写内容已更新；任务成功后追加到固定专属页（音频随文字一起附上，用户可直接播放）。失败或停止不落笔，不修改用户页、不翻页。':'已取消本轮待写内容，专属页未改动。'};
-            }
-            else if(name==='list_command_tools'&&t.execution_mode==='wake'){
-              if(!wakeCommands)bad('命令工具在此环境不可用。');
-              result={tools:wakeCommands.list(t.user,t.note_uid)};
-            }
-            else if(name==='run_command'&&t.execution_mode==='wake'){
-              if(!wakeCommands)bad('命令工具在此环境不可用。');
-              const id=await wakeCommands.run(t.user,t.note_uid,a);result={...id,notice:'已启动，请用 command_status 查询结果。'};log('tool','run_command',{ok:true});
-            }
-            else if(name==='command_status'&&t.execution_mode==='wake'){
-              if(!wakeCommands)bad('命令工具在此环境不可用。');
-              if(typeof a.id!=='string'||!a.id)bad('请提供命令运行 id。');
-              const deadline=now()+Math.min(Math.max(Number(a.wait_ms)||0,0),10000);
-              for(;;){
-                result=wakeCommands.status(t.user,t.note_uid,a.id);
-                if(result.status!=='running'||now()>=deadline)break;
-                await new Promise(rs=>setTimeout(rs,500));
-              }
             }
             else if(name==='task_status'&&t.execution_mode==='wake'){
               const fake={};internalBodies.set(fake,{note_uid:t.note_uid,session:t.origin_session,action:a.action,options:a.options,internal:true});

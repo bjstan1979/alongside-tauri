@@ -6,12 +6,10 @@ const { ProviderError } = require('./alongside-openai-oauth.js');
 
 const MAX_BODY = 24 * 1024 * 1024;
 
-function installModelProxy({ route, readBody, json, HttpError, db, secrets, tasks, ferment }) {
+function installModelProxy({ route, readBody, json, HttpError, db, secrets, tasks }) {
   route('POST', '/api/chat/completions', async ({ req, res, u, USER }) => {
     const compression = u.searchParams.get('compression') === '1';
     tasks?.foreground?.(1);
-    ferment?.setGenerating?.(USER, true);
-    ferment?.touch?.(USER);
     const controller = new AbortController();
     const abort = () => controller.abort(new Error('Client disconnected'));
     res.once('close', abort);
@@ -83,8 +81,6 @@ function installModelProxy({ route, readBody, json, HttpError, db, secrets, task
     } finally {
       res.off('close', abort);
       tasks?.foreground?.(-1);
-      ferment?.setGenerating?.(USER, false);
-      ferment?.touch?.(USER);
     }
   });
 }

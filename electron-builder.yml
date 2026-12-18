@@ -21,14 +21,9 @@ extraResources:
       - "!alongside-*.js.map"   # 调试 map 仅本地，不入安装包（20MB×3）
       - docs/eula.zh.md
       - docs/privacy.zh.md
-      - search-tools/**/*
       - vendor/**/*
       - bn-assets/**/*
       - "!bn-assets/agent-wenkai-screen-v1.522.woff2"   # 源字体只用于构建；运行时用哈希产物
-  - from: .search-runtime/win32-x64
-    to: server/search-tools/tvly-win32-x64
-  - from: .search-runtime/tool-packages
-    to: server/search-tools/builtin-cli
   - from: .voice-runtime/node_modules
     to: server/node_modules
     filter:

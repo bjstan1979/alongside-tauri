@@ -71,7 +71,6 @@
   <section class="document-action-group" aria-labelledby="documentToolsLabel">
     <h3 id="documentToolsLabel" data-i18n="其他">其他</h3>
     <button type="button" id="logBtn"><i class="ph ph-terminal-window" aria-hidden="true"></i><span data-i18n="运行日志">运行日志</span></button>
-    <button type="button" id="debateHistoryOpen"><i class="ph ph-scales" aria-hidden="true"></i><span>思辨记录</span><small>重看完整辩论过程</small></button>
   </section>
   </div></details>
   <button class="icon-btn" id="settingsBtn" aria-label="设置" aria-controls="settings" aria-expanded="false" title="设置" data-i18n-title="设置"><i class="ph ph-gear-six"></i></button>
@@ -79,26 +78,23 @@
 
 <dialog id="revisionDialog" aria-labelledby="revisionHeading">
   <header class="revision-head"><div><h2 id="revisionHeading"><span data-i18n="来路">来路</span><span class="revision-subtitle" data-i18n="你们一起走过的记录">你们一起走过的记录</span></h2><p class="revision-intro" data-i18n="回看相处中的对话，或找回笔记之前的样子。这里只属于当前陪伴者。">回看相处中的对话，或找回笔记之前的样子。这里只属于当前陪伴者。</p><p id="revisionNote"></p></div><button class="revision-action" id="revisionClose" aria-label="关闭来路" data-i18n-aria="关闭来路" data-i18n="返回写作">返回写作</button></header>
-  <nav class="companion-history-tabs" aria-label="来路内容" data-i18n-aria="来路内容"><button id="historyRevisions" aria-pressed="true" data-i18n="笔记修改">笔记修改</button><button id="historyConversations" aria-pressed="false" data-i18n="相处记录">相处记录</button><button id="historyExternal" aria-pressed="false" data-i18n="工具经历">工具经历</button></nav>
+  <nav class="companion-history-tabs" aria-label="来路内容" data-i18n-aria="来路内容"><button id="historyRevisions" aria-pressed="true" data-i18n="笔记修改">笔记修改</button><button id="historyConversations" aria-pressed="false" data-i18n="相处记录">相处记录</button></nav>
   <div class="revision-layout"><nav id="revisionList" aria-label="修订时间线" data-i18n-aria="修订时间线"></nav><section id="revisionDetail" aria-label="修订详情" data-i18n-aria="修订详情" aria-live="polite"></section></div>
   <section id="companionHistory" hidden aria-label="相处记录" data-i18n-aria="相处记录">
     <form id="companionHistorySearch"><label for="companionHistoryQuery" data-i18n="找一段共同经历">找一段共同经历</label><div class="row"><input id="companionHistoryQuery" type="search" maxlength="200" placeholder="输入人名、事情或一句话" data-i18n-placeholder="输入人名、事情或一句话"><button type="submit" class="revision-action" data-i18n="查找">查找</button></div></form>
     <p class="hint" data-i18n="聊天也会留在这里，不需要修改笔记。用户的原话和陪伴者的回复分别保留。">聊天也会留在这里，不需要修改笔记。用户的原话和陪伴者的回复分别保留。</p>
     <div id="companionHistoryRows" aria-live="polite"></div>
   </section>
-  <section id="externalHistory" hidden aria-label="工具经历" data-i18n-aria="工具经历"><form id="externalHistorySearch"><label for="externalHistoryQuery" data-i18n="找一次工具经历">找一次工具经历</label><div class="row"><input id="externalHistoryQuery" type="search" maxlength="200" placeholder="搜索技能、命令或执行结果" data-i18n-placeholder="搜索技能、命令或执行结果"><button class="revision-action" type="submit" data-i18n="查找">查找</button></div></form><p class="hint" data-i18n="这里保存当前陪伴者的技能、独立命令和执行结果。">这里保存当前陪伴者的技能、独立命令和执行结果。</p><div id="externalHistoryRows" aria-live="polite"></div></section>
   <footer class="revision-foot" data-i18n="这里只是回看，不会改变正在写的内容。需要找回旧内容时，再选择「恢复此版本」。">这里只是回看，不会改变正在写的内容。需要找回旧内容时，再选择「恢复此版本」。</footer>
 </dialog>
 
 <aside id="materialsPanel" class="materials-panel" aria-label="资料与任务" data-i18n-aria="资料与任务" hidden>
   <div id="materialsResize" class="materials-resize" role="separator" tabindex="0" aria-label="调整资料侧栏宽度" data-i18n-aria="调整资料侧栏宽度"></div>
   <header class="materials-head"><div class="materials-head-text"><p class="materials-eyebrow" data-i18n="这本书架">这本书架</p><h2 id="materialsTitle" data-i18n="资料与任务">资料与任务</h2></div><button id="materialsClose" class="materials-close" title="收起侧栏" data-i18n-title="收起侧栏" aria-label="收起资料与任务" data-i18n-aria="收起资料与任务"><i class="ph ph-caret-right" aria-hidden="true"></i></button></header>
-    <nav class="materials-tabs" aria-label="侧栏内容" data-i18n-aria="侧栏内容"><button id="materialsTab" aria-pressed="true"><i class="ph ph-books" aria-hidden="true"></i><span data-i18n="资料库">资料库</span></button><button id="tasksTab" aria-pressed="false"><i class="ph ph-checks" aria-hidden="true"></i><span data-i18n="任务">任务</span> <span id="taskUnread" class="materials-tab-count"></span></button><button id="skillsTab" aria-pressed="false"><i class="ph ph-sparkle" aria-hidden="true"></i><span data-i18n="技能库">技能库</span></button><button id="commandsTab" aria-pressed="false"><i class="ph ph-terminal-window" aria-hidden="true"></i><span data-i18n="命令工具">命令工具</span></button><button id="inboxTab" aria-pressed="false"><i class="ph ph-tray" aria-hidden="true"></i><span data-i18n="收件箱">收件箱</span></button></nav>
+    <nav class="materials-tabs" aria-label="侧栏内容" data-i18n-aria="侧栏内容"><button id="materialsTab" aria-pressed="true"><i class="ph ph-books" aria-hidden="true"></i><span data-i18n="资料库">资料库</span></button><button id="tasksTab" aria-pressed="false"><i class="ph ph-checks" aria-hidden="true"></i><span data-i18n="任务">任务</span> <span id="taskUnread" class="materials-tab-count"></span></button><button id="inboxTab" aria-pressed="false"><i class="ph ph-tray" aria-hidden="true"></i><span data-i18n="收件箱">收件箱</span></button></nav>
   <p id="materialsStatus" class="materials-status" role="status"></p>
   <section id="materialsListView" class="materials-view"><div class="materials-actions"><span class="mp-search"><i class="ph ph-magnifying-glass" aria-hidden="true"></i><input id="materialsFilter" type="search" aria-label="搜索资料" data-i18n-aria="搜索资料" placeholder="搜索资料与成果…" data-i18n-placeholder="搜索资料与成果…"></span><button id="materialsRefresh" class="mp-icon-btn" title="刷新资料列表" data-i18n-title="刷新资料列表" aria-label="刷新资料列表" data-i18n-aria="刷新资料列表"><i class="ph ph-arrows-clockwise" aria-hidden="true"></i></button><button id="materialsUpload" class="mp-icon-btn mp-icon-btn--accent" title="上传图片、MD、EPUB、PDF、ZIP" data-i18n-title="上传图片、MD、EPUB、PDF、ZIP" aria-label="上传参考资料" data-i18n-aria="上传参考资料"><i class="ph ph-plus" aria-hidden="true"></i></button></div><div id="materialsList"></div></section>
-  <section id="commandsListView" class="materials-view" hidden><div id="commandsBody" aria-live="polite"></div></section>
   <section id="inboxListView" class="materials-view" hidden><div id="inboxBody" aria-live="polite"></div></section>
-  <section id="skillsListView" class="materials-view" hidden><div id="skillsBody" aria-live="polite"></div></section>
   <section id="tasksListView" class="materials-view" hidden><div class="mp-view-head"><h3 class="mp-view-title" data-i18n="这篇的预先安排">这篇的预先安排</h3><button id="taskNew" class="mp-btn mp-btn--primary" data-i18n="＋ 添加任务">＋ 添加任务</button></div><label class="mp-switch"><input id="taskAllowAIWake" type="checkbox"><span data-i18n="允许陪伴者为本篇安排定时唤醒">允许陪伴者为本篇安排定时唤醒</span></label><details class="mp-note"><summary data-i18n="定时唤醒的边界">定时唤醒的边界</summary><p data-i18n="默认关闭。开启后，陪伴者可为本篇安排定时唤醒（例如每天固定时刻主动回应）；每篇24小时最多6次，可在专属页留下想法，不改你的页，也不连续自我唤醒。陪伴者派出的后台任务，完成回报默认自动回传，不受这个开关控制。">默认关闭。开启后，陪伴者可为本篇安排定时唤醒（例如每天固定时刻主动回应）；每篇24小时最多6次，可在专属页留下想法，不改你的页，也不连续自我唤醒。陪伴者派出的后台任务，完成回报默认自动回传，不受这个开关控制。</p></details><div id="tasksList"></div></section>
   <form id="taskForm" class="task-form" hidden>
     <h3 id="taskFormTitle">预先安排的任务</h3>
@@ -229,7 +225,7 @@
 </div>
 </main>
 
-<div class="sel-btn" id="selBtn" role="group" aria-label="与助手聊选中文字" data-i18n-aria="与助手聊选中文字"><button id="selChatBtn"><i class="ph ph-chats-circle" aria-hidden="true"></i><span data-i18n="聊聊这句">聊聊这句</span></button><button id="selUnclearBtn" title="带着选中文字一起想，这一轮不改正文" data-i18n-title="带着选中文字一起想，这一轮不改正文" data-i18n="说不清这里">说不清这里</button><button id="selDebateBtn" title="让正方、反方和主审裁判一起审这句话" data-i18n-title="让正方、反方和主审裁判一起审这句话" aria-label="开庭思辨"><i class="ph ph-scales" aria-hidden="true"></i><span data-i18n="开庭思辨">开庭思辨</span></button></div>
+<div class="sel-btn" id="selBtn" role="group" aria-label="与助手聊选中文字" data-i18n-aria="与助手聊选中文字"><button id="selChatBtn"><i class="ph ph-chats-circle" aria-hidden="true"></i><span data-i18n="聊聊这句">聊聊这句</span></button><button id="selUnclearBtn" title="带着选中文字一起想，这一轮不改正文" data-i18n-title="带着选中文字一起想，这一轮不改正文" data-i18n="说不清这里">说不清这里</button></div>
 
 <dialog id="agreementDialog" aria-labelledby="agreementHeading">
   <form id="agreementForm">
@@ -404,14 +400,6 @@
     <p id="memoryEmptyHint" class="hint" hidden data-i18n="这里显示这位陪伴者已保存的精炼记忆。过去的聊天仍可在「来路 → 相处记录」回看；旧版记忆可在下方「整理旧全局记忆」中读取。">这里显示这位陪伴者已保存的精炼记忆。过去的聊天仍可在「来路 → 相处记录」回看；旧版记忆可在下方「整理旧全局记忆」中读取。</p>
     <p id="memoryUsage" class="hint" aria-live="polite"></p>
     <div class="row"><button id="memorySave" data-i18n="保存长期记忆">保存长期记忆</button><button id="memoryReload" data-i18n="重新读取">重新读取</button></div>
-    <section id="companionCares" class="legacy-memory" aria-labelledby="caresHeading">
-      <h4 id="caresHeading" data-i18n="持续牵挂">持续牵挂</h4>
-      <p class="hint" data-i18n="只由你手动创建、确认和修改；陪伴者不能写入。每个书架最多 30 条，可随时暂停或结束。">只由你手动创建、确认和修改；陪伴者不能写入。每个书架最多 30 条，可随时暂停或结束。</p>
-      <div class="row"><button id="caresAdd" type="button" disabled data-i18n="添加牵挂">添加牵挂</button><button id="caresReload" type="button" data-i18n="重新读取">重新读取</button></div>
-      <p id="caresStatus" class="hint" role="status"></p>
-      <div id="caresRows"></div>
-      <div id="caresForm" hidden></div>
-    </section>
     <section id="semanticRecall" class="legacy-memory" aria-labelledby="semanticHeading">
       <h4 id="semanticHeading" data-i18n="消息语义回忆">消息语义回忆</h4>
       <label><input id="semanticEnabled" type="checkbox" disabled> <span data-i18n="允许当前书架使用消息语义回忆（默认关闭）">允许当前书架使用消息语义回忆（默认关闭）</span></label>

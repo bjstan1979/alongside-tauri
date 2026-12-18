@@ -1,7 +1,5 @@
 import * as editorAdapter from './editor-adapter.js';
-import {commandTool} from './commands.js';
 import timeContext from '../../alongside-history.js';
-import {skillTool} from './skills.js';
 // tools: host-page module. See docs/host-modules.md for ownership and startup.
 import { AGREEMENT_FIELDS, saveNoteAgreement } from './agreement.js';
 import { apiFetch, bridgeToken, generateImageAtBridge } from './bridge.js';
@@ -40,18 +38,6 @@ async function withProposalMutation(fn){
 }
 const TOOL_REGISTRY = {
   get_current_time:{schema:{description:'实时读取当前客户端的日期、时分秒、时区与UTC偏移。用户问现在几点、今天日期或当前时区时先调用，直接按结果报时，不自行推算分钟。',parameters:{type:'object',properties:{},additionalProperties:false}},run:()=>({ok:true,...timeContext.currentTime()})},
-  list_command_tools:{schema:{"description": "查看当前陪伴者已配置的独立 CLI 工具、用途、程序路径、环境及执行权限；不依赖技能文件。", "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": false}},run:a=>commandTool('list_command_tools',a)},
-  run_command_tool:{schema:{"description": "运行已启用的 CLI 工具。只传工具编号和参数，程序路径由用户设置决定。待确认表示尚未执行，用户在命令工具面板确认后运行。用 command_status 查退出码与输出。", "parameters": {"type": "object", "properties": {"tool_id": {"type": "string"}, "args": {"type": "array", "items": {"type": "string"}}, "stdin": {"type": "string"}, "timeout_ms": {"type": "integer", "minimum": 1000, "maximum": 300000}}, "required": ["tool_id", "args"], "additionalProperties": false}},run:a=>commandTool('run_command_tool',a)},
-  command_status:{schema:{"description": "读取命令状态、退出码和输出。运行中可等最多10秒，next不为空时继续分页；completed且exit_code=0才是成功。", "parameters": {"type": "object", "properties": {"id": {"type": "string"}, "wait_ms": {"type": "integer", "minimum": 0, "maximum": 10000}, "offset": {"type": "integer", "minimum": 0}}, "required": ["id"], "additionalProperties": false}},run:a=>commandTool('command_status',a)},
-  cancel_command:{schema:{"description": "取消待确认命令或停止正在运行的命令。", "parameters": {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"], "additionalProperties": false}},run:a=>commandTool('cancel_command',a)},
-  recall_command_runs:{schema:{"description": "回看本陪伴者独立CLI命令的执行经历，可检索命令和输出。", "parameters": {"type": "object", "properties": {"q": {"type": "string"}, "before": {"type": "integer"}}, "required": [], "additionalProperties": false}},run:a=>commandTool('recall_command_runs',a)},
-  list_skills:{schema:{"description": "查看本陪伴者的技能目录、启用状态及运行环境。", "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": false}},run:a=>skillTool('list_skills',a)},
-  read_skill:{schema:{"description": "按需读取已启用技能说明、脚本或参考文本，先读 SKILL.md。", "parameters": {"type": "object", "properties": {"id": {"type": "string"}, "resource": {"type": "string"}, "offset": {"type": "integer"}}, "required": ["id"], "additionalProperties": false}},run:a=>skillTool('read_skill',a)},
-  check_skill:{schema:{"description": "检查技能需要的本机程序是否可用。", "parameters": {"type": "object", "properties": {"skill_id": {"type": "string"}, "programs": {"type": "array", "items": {"type": "string"}}}, "required": ["skill_id", "programs"], "additionalProperties": false}},run:a=>skillTool('check_skill',a)},
-  run_skill_command:{schema:{"description": "按已启用技能执行通用本地命令。程序与参数分别传入；shell 命令须明确调用 bash/pwsh。默认等待用户在技能库确认，尚未执行；已启动需查状态确认退出码。命令以系统用户权限运行。", "parameters": {"type": "object", "properties": {"skill_id": {"type": "string"}, "program": {"type": "string"}, "args": {"type": "array", "items": {"type": "string"}}, "cwd": {"type": "string", "enum": ["skill", "workspace"]}, "stdin": {"type": "string"}, "timeout_ms": {"type": "integer", "minimum": 1000, "maximum": 300000}}, "required": ["skill_id", "program", "args"], "additionalProperties": false}},run:a=>skillTool('run_skill_command',a)},
-  skill_command_status:{schema:{"description": "读取执行状态和输出；running 可等待最多10秒，next 非空时继续分页。completed 且 exit_code=0 才表示成功。", "parameters": {"type": "object", "properties": {"id": {"type": "string"}, "wait_ms": {"type": "integer", "minimum": 0, "maximum": 10000}, "offset": {"type": "integer"}}, "required": ["id"], "additionalProperties": false}},run:a=>skillTool('skill_command_status',a)},
-  cancel_skill_command:{schema:{"description": "取消待确认命令或停止正在运行的命令。", "parameters": {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"], "additionalProperties": false}},run:a=>skillTool('cancel_skill_command',a)},
-  recall_skill_runs:{schema:{"description": "搜索本陪伴者的技能执行经历，用记录 id 查询详情。", "parameters": {"type": "object", "properties": {"q": {"type": "string"}, "before": {"type": "integer"}}, "required": [], "additionalProperties": false}},run:a=>skillTool('recall_skill_runs',a)},
   task_status:{schema:taskTools.taskStatusSchema,run:args=>taskAgentTool(args,true)},
   task_manage:{schema:taskTools.taskManageSchema,run:args=>taskAgentTool(args)},
   read_page:{schema:{description:'读取同一本笔记的页目录、指定页原文，或query搜索本笔记的所有页（只搜当前这本，跨笔记检索用 search_notes——这是设计如此）。不翻动用户的页面。page_id 若属于其他笔记，会以只读方式返回该页并注明所属笔记，供核对。当前页以屏幕正文为准；旧页块ID不得用于当前页修改。',parameters:{type:'object',properties:{page_id:{type:'string'},query:{type:'string'},offset:{type:'integer',minimum:0}}}},run:readNotePage},
@@ -428,83 +414,6 @@ const TOOL_REGISTRY = {
       }
       const result = await toolSaveNoteResult(null);
       return { ok:result.ok, tool:"save_note", summary:result.summary };
-    },
-  },
-  insert_audio: {
-    schema: {
-      description: "把命令工具运行生成并登记的语音插入当前笔记的指定位置，插入后用户可直接在笔记内播放。先用命令工具（如 mmx）生成语音，从返回结果的 audio 数组取文件名。",
-      parameters: {
-        type: "object",
-        properties: {
-          anchor_text: { type: "string", description: "笔记中用于定位的原文片段（逐字复制，保证唯一），语音块将插在这段之后；留空则插入文末" },
-          name: { type: "string", description: "命令结果 audio 数组里的音频文件名，如 voice.mp3" },
-          run_id: { type: "string", description: "生成该音频的运行 id（command_status/run_command_tool 返回的 id）" },
-          caption: { type: "string", description: "语音的说明文字（可选），如“第一段旁白”" },
-        },
-        required: ["name", "run_id"],
-      },
-    },
-    async run(args){
-      if(!editorAdapter.getView()) return { ok:false, tool:"insert_audio", error:"编辑器未初始化" };
-      /* 媒体插入合并到本页待审稿，不自动批准之前的正文修改。 */
-      const scope=workspaceScope.capture({document:false}),who=bridgeToken();
-      const stillHere=()=>scope.current()&&who===bridgeToken();
-      try{
-        /* 1) 从运行登记里取音频字节（同命令音频播放的鉴权路径） */
-        const res=await apiFetch('/api/skills/command-audio?'+new URLSearchParams({token:bridgeToken(),note_uid:state.noteUid,id:String(args.run_id||''),name:String(args.name||'')}));
-        if(!stillHere())return { ok:false, tool:"insert_audio", error:"工作区已切换，语音未插入。" };
-        /* OCR#33：先判 ok 再读体——成功路径不必 clone 出第二份多 MB 音频缓冲 */
-        if(!res.ok){ let msg='音频读取失败'; try{ msg=(await res.json()).error||msg; }catch{} return { ok:false, tool:'insert_audio', error:msg+'；请确认 run_id 与 audio 文件名来自同一次运行。' }; }
-        const buf=await res.arrayBuffer();
-        if(!stillHere())return { ok:false, tool:"insert_audio", error:"工作区已切换，语音未插入。" };
-        if(!buf.byteLength) return { ok:false, tool:"insert_audio", error:"音频内容为空" };
-        /* 2) 入库为可长期播放的媒体（同图片管道），避免工作区文件被清理后失声 */
-        const ext=(String(args.name).split('.').pop()||'mp3').toLowerCase();
-        const mime={wav:'audio/wav',mp3:'audio/mpeg',ogg:'audio/ogg',m4a:'audio/mp4',flac:'audio/flac',aac:'audio/aac',opus:'audio/opus',webm:'audio/webm'}[ext]||'audio/mpeg';
-        let url=null;
-        { const bytes=new Uint8Array(buf); let bin=''; const CH=0x8000; for(let i=0;i<bytes.length;i+=CH) bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+CH));
-          const up=await apiFetch('/api/upload_image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dataUrl:'data:'+mime+';base64,'+btoa(bin)})});
-          if(up.ok){ const u=await up.json(); if(u&&u.url) url=u.url; } }
-        if(!url) return { ok:false, tool:"insert_audio", error:"语音入库失败，请重试" };
-        if(!stillHere())return { ok:false, tool:"insert_audio", error:"工作区已切换，语音未插入。" };
-        /* 3) 定位并插入 BN audio 块（文末或锚点段后） */
-        await prepareProposalMutation();
-        const snapshotBefore = workspaceHTML();   // 撤销按钮用：AI 修改前完整快照
-        const preTop = editorAdapter.getBN().getDocument();
-        let inserted=null;
-        await withProposalMutation(async()=>{
-          let ref=null,pos='after';
-          if(args.anchor_text){
-            const calc=editorAdapter.getPM().pmCalcImageAnchor(null,String(args.anchor_text).slice(0,24));
-            if(!calc.ok) throw new Error(calc.error||'找不到锚点或定位段落');
-            ref=editorAdapter.getBN().getBlock(calc.blockId);
-            if(!ref) throw new Error('锚点块已被删除');
-          }else{
-            const doc=editorAdapter.getBN().getDocument(); ref=doc[doc.length-1];
-          }
-          inserted=editorAdapter.getBN().insertBlocks([{type:'audio',props:{url,name:args.caption||'',caption:args.caption||'',showPreview:true}}],ref,pos);
-        });
-        if(!inserted) return { ok:false, tool:"insert_audio", error:"语音块未能插入" };
-        rememberWorkspaceSnapshot(snapshotBefore);
-        /* 审阅模式：与 edit_workspace 同一提案流——工作区已呈现插入后的样子，
-           上方浮【应用】【撤销】条，用户应用才落盘入账（不再直接 saveAll 绕过审核） */
-        if(proposalModeOn()){
-          await beginProposal({
-            beforeHtml: snapshotBefore,
-            turnId: state.activeTurn, requestId: state.activeRequest,
-            agentSig: blocksSignature(),
-            beforeSig: blocksSignature(preTop, true),
-            summary: args.caption ? "插入语音："+args.caption : "插入语音",
-            tool: "insert_audio",
-          });
-        }
-        updateWatch();
-        if(proposalModeOn())return { ok:true, tool:"insert_audio", summary:"语音已插入笔记（"+(args.name)+"），等待用户审阅（应用/撤销）" };
-        saveAll();
-        return { ok:true, tool:"insert_audio", summary:"语音已插入笔记（"+(args.name)+"）" };
-      }catch(err){
-        return { ok:false, tool:"insert_audio", error:"插入语音失败："+String(err.message||err).slice(0,160) };
-      }
     },
   },
   web_search: {

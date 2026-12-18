@@ -39,8 +39,7 @@ const SUITES = [
       "test/_server-files.js"] },
   /* 资料与任务侧栏版式：页签常驻、统一尺度、无横向溢出。改动面是侧栏的实现与样式。 */
   { target: "browser/workspace:materials-layout", why: "资料与任务侧栏版式",
-    files: ["src/host/materials.css", "src/host/materials.js", "src/host/skills.js", "src/host/commands.js",
-      "alongside-notes.html", "test/browser/workspace.js"] },
+    files: ["src/host/materials.css", "src/host/materials.js",       "alongside-notes.html", "test/browser/workspace.js"] },
   /* Word/DOCX 导入：mammoth/turndown 的加载与失败恢复。 */
   { target: "browser/references:vendor-import", why: "Word/DOCX 导入与多厂商脚本加载",
     files: ["src/host/word.js", "src/host/workspace.js", "alongside-notes.html",

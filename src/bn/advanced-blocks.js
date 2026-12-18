@@ -490,20 +490,6 @@ export function getAlongsideSlashMenuItems(editor) {
         });
       },
     },
-    {
-      title: "Mindmap 思维导图",
-      subtext: "插入大纲式思维导图（自动对齐树级）",
-      aliases: ["mindmap", "daotu", "tree", "outline"],
-      group: "高级卡片",
-      icon: null,
-      onItemClick: () => {
-        insertOrUpdateBlockForSlashMenu(editor, {
-          type: "mindmap",
-          props: { title: "核心主题" },
-          content: "核心主题\n  第一分支\n    子要点A\n    子要点B\n  第二分支\n    子要点C",
-        });
-      },
-    },
   ];
 
   return [...defaultItems, ...customItems];

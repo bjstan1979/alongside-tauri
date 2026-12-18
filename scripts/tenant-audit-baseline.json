@@ -209,42 +209,6 @@
       "sql": "INSERT INTO message_embed_chunks VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
       "count": 1
     },
-    "25ca2e441d9e6013c459": {
-      "file": "alongside-ferment.js",
-      "line": 380,
-      "tables": [
-        "note_ferment"
-      ],
-      "sql": "UPDATE note_ferment SET status='delivered',delivered_at=? WHERE id=?",
-      "count": 1
-    },
-    "d826ed935e45b5c3a7ae": {
-      "file": "alongside-ferment.js",
-      "line": 400,
-      "tables": [
-        "note_ferment_config"
-      ],
-      "sql": "SELECT * FROM note_ferment_config WHERE enabled=1",
-      "count": 1
-    },
-    "6774f38c2fca6a25b5e5": {
-      "file": "alongside-ferment.js",
-      "line": 405,
-      "tables": [
-        "note_ferment_config"
-      ],
-      "sql": "SELECT * FROM note_ferment_config WHERE enabled=1 ORDER BY COALESCE(last_cycle_at,0)",
-      "count": 1
-    },
-    "78545c31beb61bc1b552": {
-      "file": "alongside-ferment.js",
-      "line": 465,
-      "tables": [
-        "note_ferment"
-      ],
-      "sql": "UPDATE note_ferment SET status='dismissed' WHERE id=?",
-      "count": 1
-    },
     "89cb37303e40921df9c7": {
       "file": "alongside-proposals.js",
       "line": 51,
@@ -279,78 +243,6 @@
         "note_pages"
       ],
       "sql": "SELECT count(*) n FROM note_pages",
-      "count": 1
-    },
-    "92f8aee64fefc9116573": {
-      "file": "alongside-skills.js",
-      "line": 28,
-      "tables": [
-        "skill_runs"
-      ],
-      "sql": "UPDATE skill_runs SET status='interrupted',finished_at=? WHERE status IN ('running','queued')",
-      "count": 1
-    },
-    "46b7e8eb081fc8b2ff14": {
-      "file": "alongside-skills.js",
-      "line": 145,
-      "tables": [
-        "skill_runs"
-      ],
-      "sql": "UPDATE skill_runs SET status='running' WHERE id=? AND status IN ('pending','queued')",
-      "count": 1
-    },
-    "e6b2a5f4367165824c9a": {
-      "file": "alongside-skills.js",
-      "line": 148,
-      "tables": [
-        "skill_runs"
-      ],
-      "sql": "UPDATE skill_runs SET status='queued',finished_at=NULL WHERE id=?",
-      "count": 1
-    },
-    "068062751828605b1bd3": {
-      "file": "alongside-skills.js",
-      "line": 155,
-      "tables": [
-        "skill_runs"
-      ],
-      "sql": "UPDATE skill_runs SET stdout=?,stderr=?,truncated=? WHERE id=?",
-      "count": 1
-    },
-    "8154dde2c72161b0436c": {
-      "file": "alongside-skills.js",
-      "line": 158,
-      "tables": [
-        "skill_runs"
-      ],
-      "sql": "UPDATE skill_runs SET status=?,exit_code=?,finished_at=? WHERE id=?",
-      "count": 1
-    },
-    "c4c9190597dfc79b9316": {
-      "file": "alongside-skills.js",
-      "line": 162,
-      "tables": [
-        "skill_runs"
-      ],
-      "sql": "UPDATE skill_runs SET audio=? WHERE id=?",
-      "count": 1
-    },
-    "a6d3137aaafc19053c48": {
-      "file": "alongside-skills.js",
-      "line": 252,
-      "tables": [
-        "skill_runs"
-      ],
-      "sql": "UPDATE skill_runs SET status='failed',stderr=?,finished_at=? WHERE id=?",
-      "count": 4
-    },
-    "14419e36e6c26a7a7f4e": {
-      "file": "alongside-skills.js",
-      "line": 292,
-      "tables": [
-        "skill_runs"
-      ],
-      "sql": "UPDATE skill_runs SET status='cancelled',finished_at=? WHERE id=?",
       "count": 1
     },
     "32593e93dc6a4cf63056": {

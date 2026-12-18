@@ -68,7 +68,24 @@ if (!fs.existsSync(path.join(distDir, 'SHA256SUMS.txt'))) {
   fail = 1;
 } else {
   try {
-    const { readSums, verifyManifest } = require('./verify-search-runtime.cjs');
+    const readSums = file => {
+      const m = Object.create(null);
+      for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+        if (!line.trim() || line.trimStart().startsWith('#')) continue;
+        const hit = line.match(/^([a-f0-9]{64}) [ *](.+)$/i);
+        if (!hit || Object.hasOwn(m, hit[2])) throw Error(`校验清单行无效：${line}`);
+        m[hit[2]] = hit[1];
+      }
+      if (!Object.keys(m).length) throw Error(`空校验清单：${file}`);
+      return m;
+    };
+    const verifyManifest = (base, manifest, required = []) => {
+      for (const [file, hash] of Object.entries(manifest)) {
+        if (typeof hash !== 'string' || !/^[a-f0-9]{64}$/i.test(hash)) throw Error(`哈希格式无效：${file}`);
+        if (sha256(path.join(base, file)) !== hash.toLowerCase()) throw Error(`校验失败：${file}`);
+      }
+      for (const file of required) if (!Object.hasOwn(manifest, file)) throw Error(`缺少 ${file}`);
+    };
     verifyManifest(distDir, readSums(path.join(distDir, 'SHA256SUMS.txt')),
       fs.readdirSync(distDir).filter(f => /\.exe$/i.test(f)));
   } catch(e) { console.error('✗ 发布产物哈希校验失败：' + e.message); fail = 1; }

@@ -1,6 +1,5 @@
+const materialGroupState = new Map();
 import {preference,persistPreference} from './preferences.js';
-import {loadCommandLibrary} from './commands.js';
-import {loadSkillLibrary} from './skills.js';
 import { t as tr } from './i18n.js';
 import { $,askConfirm,bInput,el,showToast } from './dom.js';
 import { apiFetch,bridgeAvailable,bridgeToken } from './bridge.js';
@@ -13,7 +12,6 @@ import { relayoutPaper } from './layout.js';
 import { setNoteWidth } from './workspace-layout.js';
 import { openTaskForm,bindTaskForm,invalidateTaskForm } from './task-form.js';
 import { toggleBubble } from './bubble.js';
-import { showFermentRef } from './selection.js';
 import { diffRevisionText } from '../revision-diff.js';
 import {toolSaveNote} from './workspace.js';
 import {cfg as modelCfg} from './model-config.js';
@@ -50,15 +48,11 @@ function setOpen(open,persist=true){
 }
 /* 五个页签常驻：不再把工具收进「更多工具」折叠项。表单与执行详情
    属于任务页签的子视图，页签保持按下态，标题随之说明当前位置。 */
-const VIEW_TITLES={materials:'资料库',tasks:'任务',form:'任务',run:'任务',skills:'技能库',commands:'命令工具',inbox:'收件箱'};
+const VIEW_TITLES={materials:'资料库',tasks:'任务',form:'任务',run:'任务',inbox:'收件箱'};
 function switchView(next){
   if(next!=='form')invalidateTaskForm();
   closeReader();readerSequence++;view=next;openedRun=null;runSignature='';
-  for(const [id,type]of [['materialsListView','materials'],['tasksListView','tasks'],['skillsListView','skills'],['commandsListView','commands'],['inboxListView','inbox'],['taskForm','form'],['taskRunView','run']])$('#'+id).hidden=type!==view;
-  $('#skillsTab').setAttribute('aria-pressed',String(next==='skills'));
-  if(next==='skills')loadSkillLibrary();
-  $('#commandsTab').setAttribute('aria-pressed',String(next==='commands'));
-  if(next==='commands')loadCommandLibrary();
+  for(const [id,type]of [['materialsListView','materials'],['tasksListView','tasks'],['inboxListView','inbox'],['taskForm','form'],['taskRunView','run']])$('#'+id).hidden=type!==view;
   $('#inboxTab').setAttribute('aria-pressed',String(next==='inbox'));
   if(next==='inbox')loadInbox();
   $('#materialsTab').setAttribute('aria-pressed',String(next==='materials'));
@@ -68,7 +62,7 @@ function switchView(next){
 function scopeChanged(){
   if(owner===identity())return false;
   owner=identity();++sequence;readerSequence++;materials=[];tasks=[];runs=[];openedRun=null;refreshing=false;listSignature='';
-  fermentData=null;fermentOpen=false;materialGroupState.clear();
+  materialGroupState.clear();
   switchView('materials');$('#materialsStatus').textContent='';renderMaterials();renderTasks();return true;
 }
 function renderMaterials(){
@@ -187,168 +181,8 @@ function renderTasks(){
   $('#referencesBtn').classList.remove('has-task-results');
   $('#referencesBtn').title=tr('这本书架的资料与任务');
   $('#agreementTaskCount').textContent=tasks.filter(t=>!t.archived).length+' 个任务 →';
-  renderFermentSection(box);
 }
 /* ---------- 后台发酵（认知循环）：默认关闭，按篇显式开启 ---------- */
-let fermentData=null,fermentOpen=false;
-/* 任务成果分组的折叠状态：轮询重渲染时恢复用户选择，不强制重新展开。 */
-const materialGroupState=new Map();
-const fermentOutcome=()=>({
-  attribution_rejected:tr('归属核对未通过：未将这条联想带回'),session_changed:tr('会话已变化：本轮联想未投递'),
-  generated:tr('生成了联想'),no_new_evidence:tr('暂无新证据：本轮未重复调用模型'),duplicate_candidate:tr('候选重复：未重复加入相同联想'),no_association:tr('暂无联想：这次没有发现值得带回的新联系'),
-  quote_rejected:tr('引用校验未通过：引用未能对应本轮原文，联想未展示'),
-  invalid_output:tr('执行失败：模型返回格式不完整或内容不符合要求'),
-  failed:tr('执行失败：本次未能完成，请检查模型连接；后台会按间隔再试'),
-  unknown:tr('已运行，结果原因未记录（旧版本记录）')
-});
-const fermentRequest=async(path='',body)=>{
-  const r=await apiFetch('/api/ferment'+path,body===undefined?{}:{method:'POST',body:JSON.stringify(body)});
-  const d=await r.json();if(!r.ok)throw new Error(d.error||'发酵设置读取失败');return d;
-};
-async function trackFermentQuestion(item) {
-  const config = modelCfg() || {};
-  const model = String(config.model || fermentData?.config?.model || '').trim();
-  if (!model) throw new Error(tr('当前没有可用模型，无法创建追踪任务。'));
-  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  const schedule = { kind: 'daily', time: '09:00', timezone, missed: 'skip' };
-  const title = ('持续追踪：' + item.title).slice(0, 120);
-  const instruction = [
-    '持续追踪这个尚未解决的问题或待验证假设：',
-    item.title,
-    item.body,
-    '',
-    '原来源：' + (item.old_quote || '（未记录）'),
-    '',
-    '每期只报告新增证据、反例、适用边界和结论变化；没有新进展就明确说没有新进展，不重复旧内容。不要修改本页正文。',
-  ].join('\n');
-  const task = await request('', {
-    note_uid: state.noteUid,
-    title,
-    instruction,
-    reference_ids: [],
-    model,
-    effort: config.reasoning_effort || fermentData?.config?.effort || '',
-    web: !!fermentData?.config?.web,
-    schedule,
-    execution_mode: 'background',
-    notify: false,
-    created_by: 'user',
-  });
-  try {
-    await fermentRequest('/track', { note_uid: state.noteUid, id: item.id, task_id: task.id });
-  } catch (error) {
-    /* 任务已经创建成功，标记失败只影响卡片状态，不谎报任务失败。 */
-    showToast(tr('追踪任务已创建，但联想标记未保存；请在任务区确认。'));
-  }
-  showToast(tr('已交给后台持续追踪：每天 09:00 检查。完成后在任务区查看。'));
-  switchView('tasks');
-  await refresh();
-}
-
-async function loadFermentBody(body){
-  const scope=workspaceScope.capture({document:false});
-  body.replaceChildren(el('p','materials-help',tr('读取中…')));
-  try{
-    const data=await fermentRequest('?note_uid='+encodeURIComponent(scope.noteUid));
-    if(!scope.current())return;
-    fermentData=data;
-  }catch(e){if(scope.current())body.replaceChildren(el('p','task-error',e.message));return;}
-  body.replaceChildren();
-  const cfg=fermentData.config,queue=fermentData.queue||[];
-  body.append(el('p','materials-help',tr('你离线的时候，后台会定期把这篇的旧思考（历史对话、笔记旧段、约定与记忆）与可选的网页新资料静默碰撞。碰出有据可依的联想时排入队列，最多留 5 条；你回来后以系统事件进入会话，陪伴者在合适的时机自然提起——不是用户发言，也不会改正文。每天最多循环 3 次、投递 1 条；只在离线半小时后运行。搜索的查询词由笔记内容提炼，会发给搜索服务。')));
-  const history=fermentData.runs||[];
-  if(history.length){
-    body.append(el('p','materials-help',tr('上次结果')+'：'+(fermentOutcome()[history[0].outcome]||fermentOutcome().unknown)));
-    const details=el('details','task-history');details.append(el('summary','',tr('运行记录（最近 20 次）')));
-    for(const run of history)details.append(el('p','materials-help',date(run.started_at)+' · '+(fermentOutcome()[run.outcome]||fermentOutcome().unknown)));
-    body.append(details);
-  }
-  if(!cfg||!cfg.enabled){
-    const form=el('div','task-actions');
-    const interval=el('select');interval.setAttribute('aria-label',tr('发酵间隔'));interval.style.flex='0 1 9em';
-    for(const [v,label] of [[2,tr('每 2 小时')],[6,tr('每 6 小时')],[12,tr('每 12 小时')],[24,tr('每天一次')]])interval.append(new Option(label,String(v)));interval.value='6';
-    const web=el('input');web.type='checkbox';web.id='fermentWeb';web.checked=true;
-    const webLabel=el('label','', '');webLabel.append(web,document.createTextNode(' '+tr('结合网页新资料')));webLabel.style.flex='0 1 auto';
-    const model=el('select');model.setAttribute('aria-label',tr('发酵模型'));model.style.flex='1 1 12em';
-    const effort=el('select');effort.setAttribute('aria-label',tr('思考力度'));effort.style.flex='0 1 7em';
-    form.append(interval,webLabel,model,effort);
-    body.append(form,button(tr('开启后台发酵'),async()=>{
-      if(!model.value)throw new Error('请选择发酵模型');
-      await fermentRequest('',{note_uid:state.noteUid,enabled:true,interval_hours:Number(interval.value),web:web.checked,model:model.value,effort:effort.value});
-      showToast(tr('后台发酵已开启'));await loadFermentBody(body);
-    },''));
-    model.replaceChildren(new Option(tr('正在读取模型…'),''));
-    if(modelCfg().provider==='openai'){
-      const c=modelCfg(),current=String(c.model||'').trim();
-      if(!(c.base&&(c.key||c.key_set)&&current)){
-        model.replaceChildren(new Option(tr('请先配置兼容接口模型'),''));
-        body.append(el('p','task-error',tr('开启前请先在设置里填写 Base URL、Key 与模型名。')));
-        return;
-      }
-      model.replaceChildren(new Option(current,current));
-      effort.replaceChildren(new Option(tr('模型默认'),''));
-      for(const level of ['low','medium','high'])effort.add(new Option({low:tr('低'),medium:tr('中'),high:tr('高')}[level],level));
-      if(['low','medium','high'].includes(c.reasoning_effort||''))effort.value=c.reasoning_effort;
-      body.append(el('p','materials-help',tr('使用设置中的兼容接口模型；开启后可随时在此停止。')));
-      return;
-    }
-    body.append(el('p','materials-help',tr('模型列表来自设置里的 ChatGPT 账号。开启后可随时在此停止。')));
-    try{
-      const r=await apiFetch('/api/openai-oauth/models');const d=await r.json();if(!r.ok)throw new Error(d.error||'请先完成 Sign in with ChatGPT');
-      model.replaceChildren(new Option(tr('选择发酵模型'),''));
-      for(const m of d.models)model.add(new Option(m.name||m.id,m.id));
-      effort.replaceChildren(new Option(tr('模型默认'),''));
-      for(const level of (d.models.find(x=>x.id===model.value)?.thinking_efforts||[]))if(['low','medium','high'].includes(level))effort.add(new Option({low:tr('低'),medium:tr('中'),high:tr('高')}[level],level));
-      model.addEventListener('change',()=>{effort.replaceChildren(new Option(tr('模型默认'),''));for(const level of (d.models.find(x=>x.id===model.value)?.thinking_efforts||[]))if(['low','medium','high'].includes(level))effort.add(new Option({low:tr('低'),medium:tr('中'),high:tr('高')}[level],level));});
-    }catch(e){model.replaceChildren(new Option(tr('模型列表读取失败'),''));body.append(el('p','task-error',e.message+'（开启前请先在设置里完成 ChatGPT 授权）'));}
-    return;
-  }
-  const status=el('p','materials-help',tr('已开启')+' · '+(cfg.interval_hours>=24?tr('每天一次'):'每 '+cfg.interval_hours+' 小时')+' · 今日循环 '+cfg.cycles_today+'/3'+(cfg.last_cycle_at?' · 上次循环 '+date(cfg.last_cycle_at):' · '+tr('等待第一次离线循环'))+(cfg.web?' · '+tr('结合网页资料'):' · '+tr('不搜网页')));
-  body.append(status);
-  body.append(el('p','materials-help',cfg.running?tr('正在发酵…'):!cfg.connected?tr('等待配置聊天模型后继续。'):
-    '下次最早运行：'+date(cfg.next_cycle_at)+'。需保持应用运行，且本篇至少半小时无活动；继续使用本篇会推迟运行。'));
-  if(history[0]?.outcome==='no_new_evidence')body.append(el('p','materials-help',tr('本篇已扫描过当前证据，新增消息、正文、约定或记忆后才会再次请求模型。')));
-  const actions=el('div','task-actions');
-  actions.append(button(tr('刷新状态'),()=>loadFermentBody(body)));
-  actions.append(button(tr('停止发酵'),async()=>{
-    if(!await askConfirm(tr('停止后不再循环，已排队的联想保留。确认停止？')))return;
-    await fermentRequest('',{note_uid:state.noteUid,enabled:false,interval_hours:cfg.interval_hours,web:cfg.web,model:cfg.model,effort:cfg.effort});
-    await loadFermentBody(body);
-  }));
-  body.append(actions);
-  if(!queue.length)body.append(el('p','materials-empty',history.length?tr('当前没有可展示的联想，运行结果见上方记录。'):tr('尚未开始第一次发酵。达到上方运行条件后，后台会尝试寻找联想。')));
-  for(const item of queue){
-    const row=el('section','task-item');
-    row.append(el('h3','',item.title+(item.kind==='question'?' · '+tr('未解问题'):'')+(item.status==='delivered'?'（'+tr('已提起')+'）':'（'+tr('待提起')+'）')));
-    row.append(el('p','task-description',item.body));
-    row.append(el('p','materials-help',tr('原文来源')+'：'+({human:tr('人类消息（转述不等于认同）'),agent:tr('agent 的表达（不代表用户认同）'),unknown:tr('笔记正文，作者不明')}[item.source_role]||tr('旧记录，作者未核实'))+'\n'+item.old_quote));
-    if(item.new_title)row.append(el('p','materials-help',tr('新材料')+'：'+item.new_title+(item.new_url?'（'+item.new_url+'）':'')));
-    row.append(el('p','materials-help',date(item.created_at)+(item.delivered_at?' · '+tr('投递于')+' '+date(item.delivered_at):'')));
-    const actions=el('div','task-actions');
-    actions.append(button(tr('引用到对话'),()=>{
-      if(state.generating||state.switchingWorkspace){showToast(tr('请等当前操作结束，再引用发酵候选。'));return;}
-      showFermentRef(item);
-      toggleBubble(true);
-      bInput.focus();
-      showToast(tr('已放入对话引用。请补充你想讨论的方向后发送。'));
-    }));
-    if(item.kind==='question'){
-      if(item.tracked_task_id)actions.append(el('span','materials-help',tr('已交给后台追踪')));
-      else actions.append(button(tr('交给后台持续追踪'),()=>trackFermentQuestion(item)));
-    }
-    if(item.status==='queued')actions.append(button(tr('忽略这条'),async()=>{await fermentRequest('/dismiss',{note_uid:state.noteUid,id:item.id});await loadFermentBody(body);}));
-    row.append(actions);
-    body.append(row);
-  }
-}
-function renderFermentSection(box){
-  const details=el('details','task-history');details.open=fermentOpen;
-  details.append(el('summary','',tr('后台发酵（离线认知循环）')));
-  const body=el('div');details.append(body);
-  details.addEventListener('toggle',()=>{fermentOpen=details.open;if(details.open)loadFermentBody(body).catch(e=>showToast(e.message));});
-  if(fermentOpen)loadFermentBody(body).catch(e=>showToast(e.message));
-  box.append(details);
-}
 async function refresh(){
   if(!state.booted||state.switchingWorkspace||!bridgeAvailable())return;scopeChanged();if(refreshing)return;
   if(state.noteId==null){tasks=[];runs=[];renderTasks();return;}
@@ -476,8 +310,6 @@ export function bindMaterials(){
   });
   /* 阅读器已是 body 顶层独立浮窗（2026-10-06 用户设计）：点资料标题弹出，不再搬进面板——面板保持标题列表可继续切换 */
   const open=tab=>{scopeChanged();setOpen(true);switchView(tab);refreshReferences().catch(e=>{$('#materialsStatus').textContent=e.message;});};
-  document.addEventListener('alongside:open-commands',()=>open('commands'));
-  document.addEventListener('alongside:open-skills',()=>open('skills'));
   document.addEventListener('alongside:open-materials',()=>open('materials'));
   /* 工具栏同一颗按钮开与收：已在资料视图就收起，否则切到资料视图。 */
   document.addEventListener('alongside:toggle-materials',()=>{if(visible()&&view==='materials')setOpen(false);else open('materials');});
@@ -489,9 +321,7 @@ export function bindMaterials(){
   document.addEventListener('alongside:reader-closed',()=>{readerSequence++;});
   $('#materialsClose').addEventListener('click',()=>setOpen(false));
   $('#materialsReopen').addEventListener('click',()=>setOpen(true));
-  $('#commandsTab').addEventListener('click',()=>switchView('commands'));
   $('#inboxTab').addEventListener('click',()=>switchView('inbox'));
-  $('#skillsTab').addEventListener('click',()=>switchView('skills'));
   $('#materialsTab').addEventListener('click',()=>switchView('materials'));$('#tasksTab').addEventListener('click',()=>switchView('tasks'));
   $('#materialsFilter').addEventListener('input',renderMaterials);$('#materialsUpload').addEventListener('click',()=>$('#referenceFile').click());
   $('#taskNew').addEventListener('click',()=>newTask().catch(e=>showToast(e.message)));
@@ -499,7 +329,7 @@ export function bindMaterials(){
   $('#agreementTasks').addEventListener('click',()=>{$('#agreementDialog').close();open('tasks');});
   bindTaskForm(()=>switchView('tasks'));
   /* 语言切换时重渲染动态面板（资料/任务列表与可见的技能面板） */
-  document.addEventListener('alongside:locale',()=>{renderMaterials();renderTasks();if(!$('#skillsListView').hidden)loadSkillLibrary();if(view==='inbox')loadInbox();});
+  document.addEventListener('alongside:locale',()=>{renderMaterials();renderTasks();if(view==='inbox')loadInbox();});
   /* 双栏里抽屉占右栏：改宽度即改分栏（左缘就是中缝）。窄屏仍保留独立宽度。 */
   const splitMode=()=>!!$('#workspaceShell')&&window.matchMedia('(min-width: 901px)').matches;
   const width=value=>{if(splitMode()){const note=setNoteWidth(innerWidth-(Number(value)||380));relayoutPaper();return innerWidth-note;}const w=Math.max(300,Math.min(Number(value)||380,Math.min(760,innerWidth*.58)));document.documentElement.style.setProperty('--materials-width',w+'px');relayoutPaper();return w;};

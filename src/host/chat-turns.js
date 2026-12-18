@@ -116,7 +116,7 @@ const TOOL_VERBS = {
   search_notes:'搜了笔记', search_references:'查了资料', read_reference:'查了资料',
   web_search:'查了网页', web_extract:'读了网页',
   edit_workspace:'改了笔记', save_note:'改了笔记', save_current_page:'改了笔记', move_pages_to_note:'移了页面',
-  insert_image:'插了图', insert_audio:'插了音频', update_memory:'记下了偏好', update_note_agreement:'更新了约定',
+  insert_image:'插了图', update_memory:'记下了偏好', update_note_agreement:'更新了约定',
   run_skill_command:'运行了命令', run_command_tool:'运行了命令', read_skill:'看了技能', list_skills:'看了技能',
   list_command_tools:'看了命令工具', read_bookshelf:'看了书架', read_inbox:'看了收件箱', get_current_time:'',
 };

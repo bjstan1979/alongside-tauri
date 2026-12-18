@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node alongside-bridge.js",
     "desktop": "electron electron/main.js",
-    "predesktop:package": "node scripts/verify-icon-alpha.cjs && node scripts/verify-search-runtime.cjs && node scripts/collect-third-party-licenses.cjs",
+    "predesktop:package": "node scripts/verify-icon-alpha.cjs && node scripts/collect-third-party-licenses.cjs",
     "desktop:package": "node scripts/stage-voice-runtime.cjs && electron-builder --win --config electron-builder.yml",
     "prepare": "git config core.hooksPath scripts/githooks",
     "build": "npm run build:pm && npm run build:md && npm run build:pdf && npm run build:host",

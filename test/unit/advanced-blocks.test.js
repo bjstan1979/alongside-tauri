@@ -167,11 +167,10 @@ test('4. Slash Menu Extended Items Registration', () => {
   const items = getAlongsideSlashMenuItems(editor);
   
   assert.ok(Array.isArray(items), 'Slash menu items must be an array');
-  assert.ok(items.length >= 25, `Expected at least 25 items, got ${items.length}`);
+  assert.ok(items.length >= 24, `Expected at least 25 items, got ${items.length}`);
 
   const itemTitles = items.map(i => i.title);
   assert.ok(itemTitles.includes('Diagram 图表'), 'Slash menu must include Diagram 图表');
-  assert.ok(itemTitles.includes('Mindmap 思维导图'), 'Slash menu must include Mindmap 思维导图');
 });
 
 test('5. Rich Inline Styles Schema Compatibility', () => {

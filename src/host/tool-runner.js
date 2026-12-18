@@ -39,8 +39,8 @@ function trimExtractedPage(raw, maxChars = 200000){
    归因挂分发层，未来新工具接入 DOC_TOOLS 即自动入账。审阅模式下走提案流的
    工具（PROPOSAL_TOOLS）不在此入账——入账推迟到提案转正（confirmProposal，
    带 p.tool 真实来源）：否则撤销后残留幽灵修订、应用后双计且误标工具名。 */
-const DOC_TOOLS = new Set(["edit_workspace", "set_title", "insert_image", "insert_audio"]);
-const PROPOSAL_TOOLS = new Set(["edit_workspace", "set_title", "insert_image", "insert_audio"]);
+const DOC_TOOLS = new Set(["edit_workspace", "set_title", "insert_image"]);
+const PROPOSAL_TOOLS = new Set(["edit_workspace", "set_title", "insert_image"]);
 
 const DISCUSSION_TOOLS = new Set(["get_current_time","list_command_tools","command_status","recall_command_runs","list_skills","read_skill","check_skill","skill_command_status","recall_skill_runs","recall_companion", "recall_semantic_companion", "read_workspace", "note_history", "read_note", "search_notes", "read_reference", "search_references", "read_context", "read_page", "task_status"]);
 

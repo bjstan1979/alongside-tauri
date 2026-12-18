@@ -13,7 +13,6 @@ import { activeProposal, proposalModeOn } from './proposals.js';
 import {pendingProposalPages} from './proposal-store.js';
 import { state } from './state.js';
 import {readCompanionMemory,restoreCompanionMemory,listCompanionMemoryRevisions,saveCompanionMemory} from './companion-memory.js';
-import {readCompanionCares,saveCompanionCare,currentCares} from './companion-cares.js';
 
 import {readoutAbort} from './readout.js';
 
@@ -64,7 +63,7 @@ function showSettingsView(name,{preserveDraft=false}={}){
   const view = name === "model" ? $("#settingsModel") : name === "memory" ? $("#settingsMemory") : name === 'memoryHistory' ? $('#settingsMemoryHistory') : name === "theme" ? $("#settingsTheme") : name === "persona" ? $("#settingsPersona") : $("#settingsHome");
   view.classList.add("open");
   settings.scrollTop=0;
-  if(name === "memory"&&!preserveDraft){ loadMemory(); loadCares(); loadSemanticRecall(); }
+  if(name === "memory"&&!preserveDraft){ loadMemory(); loadSemanticRecall(); }
   if(name === 'memoryHistory')loadMemoryHistory();
   if(name === "theme") syncThemeUI();
   if(name === "persona") readPersonaForm();
@@ -202,90 +201,7 @@ async function loadMemoryHistory(){
 // note, bookshelf or account switches, including switches during confirmation.
 const recallScope=()=>({token:bridgeToken(),note:state.noteUid,shelf:state.bookshelfUid});
 const recallScopeCurrent=s=>!!s&&s.token===bridgeToken()&&s.note===state.noteUid&&s.shelf===state.bookshelfUid;
-let caresRead=0,caresBusy=false,caresScope=null,caresData=null,careEdit=null;
 let semanticRead=0,semanticBusy=false,semanticScope=null,semanticData=null,semanticContinue=false,semanticStop=false;
-function resetCares(){
-  ++caresRead;caresScope=null;caresData=null;careEdit=null;
-  $('#caresRows').replaceChildren();$('#caresForm').replaceChildren();$('#caresForm').hidden=true;
-  $('#caresAdd').disabled=true;$('#caresReload').disabled=caresBusy;$('#caresStatus').textContent='';
-}
-function caresControls(){
-  const ready=recallScopeCurrent(caresScope)&&!!caresData&&!caresBusy;
-  $('#caresAdd').disabled=!ready||caresData.cares.length>=30;
-  $('#caresReload').disabled=caresBusy;
-  $('#caresRows').querySelectorAll('button').forEach(b=>b.disabled=!ready);
-  $('#caresForm').querySelectorAll('input,textarea,select,button').forEach(n=>n.disabled=!ready);
-  const save=$('#careSave');if(save)save.disabled=!ready||!$('#careConfirmed').checked;
-}
-function renderCares(){
-  const rows=$('#caresRows');rows.replaceChildren();
-  if(!caresData.cares.length)rows.append(el('p','hint',t('还没有持续牵挂。可以手动添加。')));
-  for(const care of caresData.cares){
-    const item=el('article','memory-revision');
-    item.append(el('strong','',care.title),el('span','',t({active:'进行中',paused:'已暂停',resolved:'已结束'}[care.status])));
-    if(care.description)item.append(el('p','hint',care.description));
-    for(const [label,value] of [['来源消息 ID',care.source_message_id??t('手动创建，无来源消息')],['确认日期',care.confirmed_at||t('日期未知')],['更新日期',care.updated_at||t('日期未知')],['最近提及日期',care.last_mentioned_at||t('日期未知')]])item.append(el('small','',t(label)+'：'+value));
-    const edit=el('button','',t('编辑牵挂')),remove=el('button','',t('删除牵挂'));edit.type=remove.type='button';
-    const expected=caresData,scope=caresScope;
-    edit.onclick=()=>{if(!caresBusy&&recallScopeCurrent(scope)&&expected===caresData)openCareForm(care,expected,scope);};
-    remove.onclick=()=>{if(!caresBusy&&recallScopeCurrent(scope)&&expected===caresData)writeCare({action:'delete',care_uid:care.care_uid},expected,scope);};
-    item.append(edit,remove);rows.append(item);
-  }
-  caresControls();
-}
-async function loadCares(){
-  if(caresBusy)return;
-  resetCares();const seq=caresRead,scope=recallScope();caresScope=scope;
-  $('#caresStatus').textContent=t('读取中');
-  try{
-    const data=await readCompanionCares();
-    if(seq!==caresRead||!recallScopeCurrent(scope))return;
-    if(!data.owner||currentCares().owner!==data.owner)throw new Error(t('请先打开当前笔记再读取'));
-    caresData=data;renderCares();$('#caresStatus').textContent=t('已读取');
-  }catch(e){if(seq===caresRead&&recallScopeCurrent(scope))$('#caresStatus').textContent=t('持续牵挂读取失败，请重试。');}
-}
-function openCareForm(care,expected=caresData,scope=caresScope){
-  if(caresBusy||!expected||!recallScopeCurrent(scope))return;
-  careEdit={care,expected,scope};const form=$('#caresForm');form.replaceChildren();form.hidden=false;
-  form.append(el('strong','',t(care?'编辑牵挂':'添加牵挂')));
-  for(const [id,label,tag,max,value] of [['careTitle','牵挂标题','input',200,care?.title],['careDescription','牵挂说明','textarea',2000,care?.description],['careSource','来源消息 ID（可选）','input',null,care?.source_message_id]]){
-    const lab=el('label','identity-label',t(label));lab.htmlFor=id;const input=el(tag);input.id=id;input.value=value??'';
-    if(max)input.maxLength=max;if(id==='careSource'){input.type='number';input.min='1';input.step='1';}
-    form.append(lab,input);
-  }
-  const label=el('label','identity-label',t('牵挂状态'));label.htmlFor='careState';const select=el('select');select.id='careState';
-  for(const [value,text] of [['active','进行中'],['paused','已暂停'],['resolved','已结束']]){const option=el('option','',t(text));option.value=value;select.append(option);}select.value=care?.status||'active';form.append(label,select);
-  const confirmLabel=el('label');const checkbox=el('input');checkbox.type='checkbox';checkbox.id='careConfirmed';checkbox.onchange=caresControls;
-  confirmLabel.append(checkbox,el('span','',t('我确认保留这条牵挂及以上内容')));form.append(confirmLabel);
-  const save=el('button','',t('保存牵挂')),cancel=el('button','',t('取消'));save.id='careSave';save.type=cancel.type='button';
-  cancel.onclick=()=>{if(caresBusy)return;careEdit=null;form.replaceChildren();form.hidden=true;};
-  save.onclick=()=>{
-    if(caresBusy||!checkbox.checked||!recallScopeCurrent(scope)||careEdit?.expected!==expected)return;
-    const title=$('#careTitle').value.trim(),description=$('#careDescription').value,source=$('#careSource').value;
-    if(!title||title.length>200||description.length>2000){$('#caresStatus').textContent=t('请填写标题，并遵守标题200字、说明2000字上限。');return;}
-    const sourceId=source===''?null:Number(source);
-    if(sourceId!==null&&(!/^\d+$/.test(source)||!Number.isSafeInteger(sourceId)||sourceId<1)){$('#caresStatus').textContent=t('来源消息 ID 须为正整数或留空。');return;}
-    writeCare({action:'upsert',...(care?{care_uid:care.care_uid}:{}),title,description,status:select.value,source_message_id:sourceId,last_mentioned_at:care?.last_mentioned_at??null,confirmed:true},expected,scope);
-  };
-  form.append(save,cancel);caresControls();$('#careTitle').focus();
-}
-async function writeCare(fields,expected,scope){
-  if(caresBusy||!recallScopeCurrent(scope))return;
-  caresBusy=true;caresControls();let conflict=false;
-  try{
-    if(!await askConfirm(t(fields.action==='delete'?'确认删除这条牵挂？原始聊天不会删除。':'确认保存这条牵挂？'),t('确认'),{cancelText:t('取消')}))return;
-    if(!recallScopeCurrent(scope))return;
-    $('#caresStatus').textContent=t('保存中');
-    const data=await saveCompanionCare(fields,expected);
-    if(!recallScopeCurrent(scope))return;
-    caresData=data;careEdit=null;$('#caresForm').replaceChildren();$('#caresForm').hidden=true;renderCares();$('#caresStatus').textContent=t('已保存');
-  }catch(e){if(recallScopeCurrent(scope)){conflict=e.status===409;$('#caresStatus').textContent=t(conflict?'牵挂已被更新。正在重新读取，请检查后重新编辑并确认；不会自动覆盖。':'持续牵挂保存失败，请检查后重试。');}}
-  finally{
-    caresBusy=false;
-    if(!recallScopeCurrent(scope)||conflict){await loadCares();if(conflict&&recallScopeCurrent(scope))$('#caresStatus').textContent=t('牵挂已被更新，请重新编辑并确认后重试；不会自动覆盖。');}
-    else caresControls();
-  }
-}
 function resetSemanticRecall(){
   semanticStop=true;++semanticRead;semanticScope=null;semanticData=null;semanticContinue=false;$('#semanticEnabled').checked=false;$('#semanticEnabled').disabled=true;
   $('#semanticReindex').textContent=t('重建语义索引');
@@ -360,7 +276,6 @@ async function changeSemanticRecall(reindex=false){
   finally{semanticBusy=false;if(!recallScopeCurrent(scope))await loadSemanticRecall();else semanticControls();}
 }
 function syncRecallScope(){
-  if(caresScope&&!recallScopeCurrent(caresScope)){resetCares();if($('#settingsMemory').classList.contains('open'))loadCares();}
   if(semanticScope&&!recallScopeCurrent(semanticScope)){resetSemanticRecall();if($('#settingsMemory').classList.contains('open'))loadSemanticRecall();}
 }
 
@@ -483,8 +398,6 @@ function syncCompressionForm(){
 }
 
 export function bindSettings(){
-  $('#caresAdd').addEventListener('click',()=>openCareForm(null));
-  $('#caresReload').addEventListener('click',loadCares);
   $('#semanticReload').addEventListener('click',loadSemanticRecall);
   $('#semanticEnabled').addEventListener('change',()=>changeSemanticRecall());
   $('#semanticReindex').addEventListener('click',()=>changeSemanticRecall(true));
@@ -493,7 +406,6 @@ export function bindSettings(){
   for(const event of ['alongside:ready','alongside:preferences'])window.addEventListener(event,syncRecallScope);
   // Preserve unsaved fields and the confirmation gate when the locale changes.
   document.addEventListener('alongside:locale',()=>{
-    if(!caresBusy&&!careEdit&&recallScopeCurrent(caresScope)&&caresData)renderCares();
     semanticControls();
   });
   window.addEventListener("alongside:preferences",syncReviewToggle);

@@ -16,7 +16,7 @@ test('AI projection preserves nested ids and rejects registered unmapped types',
   assert.equal(out.children[0].id, 'child');
   assert.equal(out.children[0].children[0].id, 'leaf');
   assert.equal(out.children[0].children[0].content, 'leaf');
-  for(const type of ['chart', 'callout']) assert.throws(() => protoBlockToBN({type,data:{text:'x'}}), /未实现反投影/);
+  for(const type of ['callout']) assert.throws(() => protoBlockToBN({type,data:{text:'x'}}), /未实现反投影/);
   registerBlock({type:'ocrCustom',editable:true});
   assert.throws(() => protoBlockToBN({type:'ocrCustom'}), /未实现反投影/);
 });

@@ -10,10 +10,7 @@ const { createPages } = require('./alongside-pages.js');
 const { createNoteSearch } = require('./alongside-search-index.js');
 const { installReferences } = require('./alongside-references.js');
 const { installTasks } = require('./alongside-tasks.js');
-const { installFerment } = require('./alongside-ferment.js');
 const { installEmbed } = require('./alongside-embed.js');
-const { installDebate } = require('./alongside-debate.js');
-const { installSkills } = require('./alongside-skills.js');
 const { installProtection } = require('./alongside-protection.js');
 const { installMigrate } = require('./alongside-migrate.js');
 const { installContext } = require('./alongside-context-store.js');
@@ -247,24 +244,19 @@ route('POST','/api/note-pages/move-to-note',async({req,res,USER})=>{
 const refSemantic={fn:null};   // embed 装配后回填（装配顺序：references 在 embed 之前）
 const references=installReferences({db,route,readBody,json,root:DATA,semanticReferences:(...a)=>refSemantic.fn?refSemantic.fn(...a):[]});
 require('./alongside-links-store.js').installPageLinks({db,route,readBody,json});
-const skills=installSkills({db,route,readBody,json,root:DATA,vault:secrets});
 require('./alongside-voice.js').installVoice({route,readBody,json,root:DATA});
-installContext({db,route,readBody,json,isBusy:(user,uid)=>tasks.isConversationBusy(user,uid)||ferment.hasActiveNote(user,uid)});
+installContext({db,route,readBody,json,isBusy:(user,uid)=>tasks.isConversationBusy(user,uid)});
 const protection=installProtection({db,route,readBody,json,root:DATA,workerFile:path.join(ROOT,'alongside-backup-data.js')});
 installMigrate({route,readBody,json,root:DATA,backupDataPath:path.join(ROOT,'alongside-backup-data.js'),log});
 const tasks=installTasks({db,route,readBody,json,root:DATA,indexReference:references.indexReference,generate:(...args)=>llm.generate(...args),
-  writeWake:createWakeWriter({db,pages,skills,saveDataUrlImage}),
-  connected:user=>llm.connected(user),search:(q,signal,user)=>webSearch(q,5,signal,user),wakeCommands:skills.wakeCommands,interval:process.env.ALONGSIDE_TASKS_IN_PROCESS==='0'?0:2000});
+  writeWake:createWakeWriter({db,pages}),
+  connected:user=>llm.connected(user),search:(q,signal,user)=>webSearch(q,5,signal,user),interval:process.env.ALONGSIDE_TASKS_IN_PROCESS==='0'?0:2000});
 const embed=installEmbed({db,route,readBody,json,root:DATA,log});
 refSemantic.fn=embed.semanticReferences;   // 资料语义检索回落（2026-10-08）
-installDebate({db,route,readBody,json,llm,searchReferences:references.searchReferences,webSearch,noteSearch,semanticNotes:embed.semantic,log});
 require('./alongside-mcp.js').installMCP({route,readBody,json,db,embed,authUser,pages});
-const ferment=installFerment({db,route,readBody,json,generate:(...args)=>llm.generate(...args),
-  connected:user=>llm.connected(user),search:(q,signal,user)=>webSearch(q,5,signal,user),
-  semantic:(user,q,opts)=>embed.semantic(user,q,opts)});
 
 /* ---------- 随手记收件箱：跨笔记快捕，稍后整理 ----------
    捕捉入口越轻越好：只存原文、不解析、不打扰；整理交给用户或陪伴者。
    与笔记/书架无关，按用户隔离；移动端/浏览器扩展/面板共用同一端点。 */
-  return { pages, skills, protection, tasks, embed, ferment, llm, noteSearch };
+  return { pages, protection, tasks, embed, llm, noteSearch };
 };

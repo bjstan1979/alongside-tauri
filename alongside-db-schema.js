@@ -151,27 +151,6 @@ const TABLES = {
       created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
       PRIMARY KEY(user,bookshelf_uid,version)
     );
-    CREATE TABLE IF NOT EXISTS bookshelf_cares (
-      care_uid TEXT NOT NULL,
-      user TEXT NOT NULL,
-      bookshelf_uid TEXT NOT NULL,
-      title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 200),
-      description TEXT NOT NULL DEFAULT '' CHECK(length(description)<=2000),
-      next_step TEXT NOT NULL DEFAULT '' CHECK(length(next_step)<=1000),
-      status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','paused','resolved')),
-      source_message_id INTEGER,
-      last_mentioned_at TEXT,
-      confirmed_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
-      created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
-      PRIMARY KEY(user,bookshelf_uid,care_uid)
-    );
-    CREATE TABLE IF NOT EXISTS bookshelf_care_versions (
-      user TEXT NOT NULL,
-      bookshelf_uid TEXT NOT NULL,
-      version INTEGER NOT NULL CHECK(version>=0),
-      PRIMARY KEY(user,bookshelf_uid)
-    );
     CREATE TABLE IF NOT EXISTS bookshelf_session_owners (
       user TEXT NOT NULL,
       bookshelf_uid TEXT NOT NULL,
@@ -249,42 +228,6 @@ const TABLES = {
       error TEXT NOT NULL DEFAULT '',created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,
       UNIQUE(kind,user,key));
   `,
-  debate: `
-    CREATE TABLE IF NOT EXISTS note_debates(
-      id TEXT PRIMARY KEY,user TEXT NOT NULL,note_uid TEXT NOT NULL,page_id TEXT NOT NULL,
-      selection_text TEXT NOT NULL,selection_ids_json TEXT NOT NULL DEFAULT '[]',
-      page_version INTEGER NOT NULL DEFAULT 0,page_hash TEXT NOT NULL DEFAULT '',
-      crux TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'running',
-      rounds INTEGER NOT NULL DEFAULT 1,model TEXT NOT NULL DEFAULT '',
-      verdict_json TEXT NOT NULL DEFAULT '',error TEXT NOT NULL DEFAULT '',
-      created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
-    CREATE TABLE IF NOT EXISTS note_debate_turns(
-      id INTEGER PRIMARY KEY AUTOINCREMENT,debate_id TEXT NOT NULL,user TEXT NOT NULL,
-      seq INTEGER NOT NULL,round INTEGER NOT NULL DEFAULT 0,seat TEXT NOT NULL,
-      phase TEXT NOT NULL DEFAULT '',content TEXT NOT NULL DEFAULT '',
-      meta_json TEXT NOT NULL DEFAULT '',created_at INTEGER NOT NULL,
-      UNIQUE(debate_id,seq));
-    CREATE INDEX IF NOT EXISTS note_debates_page ON note_debates(user,note_uid,page_id,created_at);
-    CREATE INDEX IF NOT EXISTS note_debate_turns_debate ON note_debate_turns(user,debate_id,seq);
-  `,
-  ferment: `
-    CREATE TABLE IF NOT EXISTS note_ferment_config (
-      user TEXT NOT NULL,note_uid TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 0,
-      interval_hours INTEGER NOT NULL DEFAULT 6,web INTEGER NOT NULL DEFAULT 1,
-      model TEXT NOT NULL DEFAULT '',effort TEXT NOT NULL DEFAULT '',
-      trace TEXT NOT NULL DEFAULT '',last_cycle_at INTEGER,cycles_day TEXT NOT NULL DEFAULT '',
-      cycles_count INTEGER NOT NULL DEFAULT 0,fail_count INTEGER NOT NULL DEFAULT 0,
-      last_publish_at INTEGER,slice_cursor INTEGER NOT NULL DEFAULT 0,evidence_cursor TEXT NOT NULL DEFAULT '',evidence_windows INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user,note_uid));
-    CREATE TABLE IF NOT EXISTS note_ferment (
-      id TEXT PRIMARY KEY,user TEXT NOT NULL,note_uid TEXT NOT NULL,created_at INTEGER NOT NULL,
-      title TEXT NOT NULL,body TEXT NOT NULL,old_quote TEXT NOT NULL DEFAULT '',
-      new_title TEXT NOT NULL DEFAULT '',new_url TEXT NOT NULL DEFAULT '',
-      trace TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'queued',delivered_at INTEGER,fingerprint TEXT NOT NULL DEFAULT '',
-      kind TEXT NOT NULL DEFAULT 'association',tracked_task_id TEXT NOT NULL DEFAULT '');
-    CREATE TABLE IF NOT EXISTS note_ferment_runs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,user TEXT NOT NULL,note_uid TEXT NOT NULL,
-      started_at INTEGER NOT NULL,finished_at INTEGER NOT NULL,outcome TEXT NOT NULL);
-  `,
   pages: `
     CREATE TABLE IF NOT EXISTS note_pages(user TEXT NOT NULL,note_uid TEXT NOT NULL,page_id TEXT NOT NULL,position INTEGER NOT NULL,title TEXT NOT NULL,content_md TEXT NOT NULL,content_html TEXT,content_json TEXT,words INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user,note_uid,page_id),UNIQUE(user,note_uid,position));
   `,
@@ -312,11 +255,6 @@ const TABLES = {
       user TEXT NOT NULL,note_uid TEXT NOT NULL,bookshelf_uid TEXT,reference_id TEXT NOT NULL,shared INTEGER NOT NULL DEFAULT 0,
       chapter INTEGER NOT NULL DEFAULT 0,block INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY(user,note_uid,reference_id));
-  `,
-  skills: `
-    CREATE TABLE IF NOT EXISTS companion_skill_config(user TEXT NOT NULL,note_uid TEXT NOT NULL,enabled TEXT NOT NULL DEFAULT '[]',runtime TEXT NOT NULL DEFAULT 'native',policy TEXT NOT NULL DEFAULT 'ask',version INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user,note_uid));
-    CREATE TABLE IF NOT EXISTS skill_runs(id TEXT PRIMARY KEY,user TEXT NOT NULL,note_uid TEXT NOT NULL,skill_id TEXT NOT NULL,runtime TEXT NOT NULL,command TEXT NOT NULL,status TEXT NOT NULL,stdout TEXT NOT NULL DEFAULT '',stderr TEXT NOT NULL DEFAULT '',exit_code INTEGER,truncated INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL,finished_at INTEGER,config_version INTEGER NOT NULL,skill_hash TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS companion_command_config(user TEXT NOT NULL,note_uid TEXT NOT NULL,tools TEXT NOT NULL DEFAULT '[]',version INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user,note_uid));
   `,
   taskSession: `
     CREATE TABLE IF NOT EXISTS task_preferences(user TEXT NOT NULL,note_uid TEXT NOT NULL,allow_ai_wake INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user,note_uid));
@@ -363,30 +301,10 @@ const COLUMNS = {
     notes: [['bookshelf_uid', 'TEXT'], ['icon', "TEXT NOT NULL DEFAULT 'notebook'"]],
     bookshelves: [['session', 'TEXT']],
   },
-  debate: {
-    note_debates: [
-      ['applied_kind', "TEXT NOT NULL DEFAULT ''"],
-      ['proposal_id', "TEXT NOT NULL DEFAULT ''"],
-      ['applied_at', 'INTEGER'],
-      ['evidence_json', "TEXT NOT NULL DEFAULT '[]'"],
-    ],
-  },
   embed: {
     note_embed_meta: [['last_seq', 'INTEGER NOT NULL DEFAULT 0'], ['updated_mark', "TEXT NOT NULL DEFAULT ''"]],
     note_embed_chunks: [['model', "TEXT NOT NULL DEFAULT ''"]],
     ref_embed_chunks: [['model', "TEXT NOT NULL DEFAULT ''"]],
-  },
-  ferment: {
-    note_ferment_config: [
-      ['slice_cursor', 'INTEGER NOT NULL DEFAULT 0'],
-      ['evidence_cursor', "TEXT NOT NULL DEFAULT ''"],
-      ['evidence_windows', 'INTEGER NOT NULL DEFAULT 0'],
-    ],
-    note_ferment: [
-      ['source_role', "TEXT NOT NULL DEFAULT ''"], ['source_ref', "TEXT NOT NULL DEFAULT ''"],
-      ['origin_session', "TEXT NOT NULL DEFAULT ''"], ['fingerprint', "TEXT NOT NULL DEFAULT ''"],
-      ['kind', "TEXT NOT NULL DEFAULT 'association'"], ['tracked_task_id', "TEXT NOT NULL DEFAULT ''"],
-    ],
   },
   pages: {
     notes: [
@@ -401,10 +319,6 @@ const COLUMNS = {
       ['source_url', 'TEXT'], ['original_path', 'TEXT'],
     ],
     note_references: [['bookshelf_uid', 'TEXT']],
-  },
-  skills: {
-    companion_skill_config: [['shell_env', 'INTEGER NOT NULL DEFAULT 0']],
-    skill_runs: [['source_kind', "TEXT NOT NULL DEFAULT 'skill'"], ['audio', "TEXT NOT NULL DEFAULT ''"]],
   },
   tasks: {
     planned_tasks: [
@@ -447,12 +361,7 @@ const INDEXES = {
     DROP TRIGGER IF EXISTS notes_bookshelf_uid_immutable;
   `,
   context: `CREATE INDEX IF NOT EXISTS context_archive_owner ON context_archives(user,note_uid,scope);`,
-  ferment: `
-    CREATE INDEX IF NOT EXISTS note_ferment_runs_owner ON note_ferment_runs(user,note_uid,id);
-    CREATE INDEX IF NOT EXISTS note_ferment_fingerprint_owner ON note_ferment(user,note_uid,fingerprint);
-  `,
   references: `CREATE INDEX IF NOT EXISTS reference_owner ON reference_assets(user,id);`,
-  skills: `CREATE INDEX IF NOT EXISTS skill_runs_owner ON skill_runs(user,note_uid,created_at);`,
   tasks: `
     CREATE INDEX IF NOT EXISTS task_run_due ON task_runs(status,due_at);
     CREATE INDEX IF NOT EXISTS task_run_owner ON task_runs(user,note_uid,created_at);

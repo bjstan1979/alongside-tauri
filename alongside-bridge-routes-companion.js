@@ -4,7 +4,6 @@
 /* 收件箱、Sign in with ChatGPT 授权与补全代理、界面偏好、模型配置、笔记级陪伴身份。 */
 const fs = require("fs");
 const path = require("path");
-const { tvlyCommand } = require('./alongside-skills.js');
 const { ensureSchema } = require('./alongside-db-schema.js');
 /* 纯函数收集槽：maskModelConfig / preserveStoredSecrets / validateModelConfig /
    validatePreferences 闭包在 db 附近但自身不碰 db，是「Key 绝不下发浏览器」这条安全
@@ -13,7 +12,7 @@ const { ensureSchema } = require('./alongside-db-schema.js');
 let pureHelpers = null;
 /* 1.6.1 saved this provider as `antigravity`; accept it as a legacy alias. */
 const isOAuth = config => config?.provider === 'openai-oauth' || config?.provider === 'antigravity';
-module.exports = function installRoutesCompanion({ db, route, readBody, json, HttpError, log, antigravity, ProviderError, thinkingEfforts, tasks, ferment, ROOT, secrets }){
+module.exports = function installRoutesCompanion({ db, route, readBody, json, HttpError, log, antigravity, ProviderError, thinkingEfforts, tasks, ROOT, secrets }){
 ensureSchema(db, ['companion']);
 route('GET','/api/inbox',async({u,res,USER})=>{
   const status=u.searchParams.get('status')==='archived'?'archived':'new';
@@ -52,8 +51,6 @@ for(const [method,name,handler] of oauthRoutes)for(const prefix of ['/api/openai
 });
 const chatRoute=async({req,res,USER})=>{
   tasks.foreground(1);
-  ferment?.setGenerating?.(USER, true);
-  ferment?.touch?.(USER);
   const controller=new AbortController();
   const abort=()=>controller.abort(new Error('Client disconnected'));
   res.once('close',abort);
@@ -82,7 +79,7 @@ const chatRoute=async({req,res,USER})=>{
     const payload={error,code:e.code,status,retrySafe:e.retrySafe===true||status===429};
     if(res.headersSent)res.end('data: '+JSON.stringify(payload)+'\n\n');
     else json(res,status,payload);
-  }finally{res.off('close',abort);tasks.foreground(-1);ferment?.setGenerating?.(USER, false);ferment?.touch?.(USER);}
+  }finally{res.off('close',abort);tasks.foreground(-1)}
 };
 for(const path of ['/api/openai-oauth/chat/completions','/api/antigravity/chat/completions'])route('POST',path,chatRoute);
 
@@ -216,11 +213,9 @@ route('GET','/api/environment',({res,USER})=>{
   return json(res,200,{features:[
     {name:'编辑、文档与导出',status:missing.length?'缺少程序资源：'+missing.join('、'):'所需资源已内置，无需安装 Node、Python 或 Office'},
     {name:'聊天模型',status:oauth?(authorized?'ChatGPT 已授权，需联网':'需要完成 Sign in with ChatGPT 授权'):(c.base&&c.key&&c.model?'已配置，需联网':'尚未配置')},
-    {name:'Tavily 搜索与提取',status:fs.existsSync(tvlyCommand().program)?'本地 CLI 已就绪；'+(c.tavilyKey?'已配置当前用户 Key':'未配置当前用户 Key'):'本地 CLI 缺失，请重新安装完整程序'},
-    {name:'AnySearch',status:fs.existsSync(path.join(ROOT,'search-tools/anysearch/scripts/anysearch_cli.js'))?'内置技能已就绪；'+(c.anysearchKey?'已配置当前用户 Key':'未配置 Key，可使用服务方匿名额度'):'内置技能资源缺失'},
+    {name:'Tavily 搜索与提取',status:'直连 Tavily API；'+(c.tavilyKey?'已配置当前用户 Key':'未配置当前用户 Key')},
     {name:'生图',status:authorized?'ChatGPT 已授权；image_generation 模型权限和额度由服务方决定':'需要 Sign in with ChatGPT 授权，不依赖本机 CLI'},
-    {name:'后台任务与发酵',status:oauth?(authorized?'使用 ChatGPT 聊天模型（已授权）':'使用 ChatGPT 聊天模型；需完成授权'):(c.base&&c.key&&c.model?'使用兼容接口模型 '+c.model:'尚未配置兼容接口模型')},
-    {name:'技能与命令工具',status:'AnySearch 已内置，在技能库启用即可；其他扩展所需程序须在当前设备另行配置。'},
+    {name:'后台任务',status:oauth?(authorized?'使用 ChatGPT 聊天模型（已授权）':'使用 ChatGPT 聊天模型；需完成授权'):(c.base&&c.key&&c.model?'使用兼容接口模型 '+c.model:'尚未配置兼容接口模型')},
     {name:'备份到外部目录',status:'需要当前设备可写的目标目录；旧机器的盘符或 NAS 路径需重新检查'}
   ]});
 });
@@ -283,7 +278,7 @@ module.exports.testPure = () => {
       HttpError: class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } },
       log: noop, antigravity: { status: () => ({}) },
       ProviderError: class ProviderError extends Error {}, thinkingEfforts: () => [],
-      tasks: { foreground: noop }, ferment: null, ROOT: __dirname, secrets: null,
+      tasks: { foreground: noop }, ROOT: __dirname, secrets: null,
     });
   } catch { /* 桩不完整时忽略安装副作用；纯函数槽在安装体内已填充 */ }
   if (!pureHelpers) throw new Error("pure helpers were not collected; the installer threw before reaching them");

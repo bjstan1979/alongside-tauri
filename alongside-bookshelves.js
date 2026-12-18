@@ -282,8 +282,6 @@ function deleteShelfSession(db,user,bookshelfUid,session,expectedVersion){
       if(hasTable(db,table))db.prepare(`DELETE FROM ${table} WHERE user=? AND session=?`).run(user,session);
     }
     if(hasTable(db,'task_notifications'))db.prepare('DELETE FROM task_notifications WHERE user=? AND session=?').run(user,session);
-    if(hasTable(db,'note_ferment')&&hasColumn(db,'note_ferment','origin_session'))
-      db.prepare("DELETE FROM note_ferment WHERE user=? AND origin_session=? AND status='queued'").run(user,session);
     const messages=db.prepare('DELETE FROM messages WHERE user=? AND session=?').run(user,session);
     db.exec('COMMIT');
     return {deleted:messages.changes,bookshelf:shelf,sessions:listShelfSessions(db,user,bookshelfUid).sessions};
@@ -414,8 +412,6 @@ function installBookshelves({db,route,readBody,json,root=null}){
       db.prepare('DELETE FROM bookshelf_profiles WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
       db.prepare('DELETE FROM bookshelf_memories WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
       db.prepare('DELETE FROM bookshelf_memory_revisions WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
-      db.prepare('DELETE FROM bookshelf_cares WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
-      db.prepare('DELETE FROM bookshelf_care_versions WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
       db.prepare('DELETE FROM note_references WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
       db.prepare('DELETE FROM bookshelf_session_owners WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
       db.prepare('DELETE FROM bookshelf_title_markers WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);

@@ -157,8 +157,7 @@ async function send(options = {}){
   if(state.selection===q)hideRef(true);   // 消费本次引用，不改等待期间新选的引用。
   beginExchange(newId("turn"), newId("req"));
   const sources=mergeSources(references.sources,sourceQuote?[sourceQuote]:[]);
-  const meta={kind:'request',readOnly:!!options.readOnly,attachments:references.attachments,sources,
-    ...(sourceQuote?.ferment_id?{ferment_id:sourceQuote.ferment_id,reference_kind:'ferment'}:{})};
+  const meta={kind:'request',readOnly:!!options.readOnly,attachments:references.attachments,sources,};
   addUserMsg(text, q, true,meta);
   try{
     await logExchange("user", { text, quote: q, meta, status: "complete" });

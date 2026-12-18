@@ -1,5 +1,4 @@
 import timeContext from '../../alongside-history.js';
-import {loadSkillHistory} from './skills.js';
 // history: host-page module. See docs/host-modules.md for ownership and startup.
 import { apiFetch } from './bridge.js';
 import { $, bThread, el, showToast } from './dom.js';
@@ -374,16 +373,13 @@ export function bindHistory(){
   $("#revisionClose").addEventListener("click", () => revisionDialog.close());
   $('#historyRevisions').addEventListener('click',()=>showHistorySection(false));
   $('#historyConversations').addEventListener('click',()=>{showHistorySection(true);loadCompanionHistory();});
-  $('#historyExternal').addEventListener('click',()=>{showHistorySection('external');loadSkillHistory();});
-  $('#externalHistorySearch').addEventListener('submit',e=>{e.preventDefault();loadSkillHistory();});
   $('#companionHistorySearch').addEventListener('submit',e=>{e.preventDefault();loadCompanionHistory();});
   revisionDialog.addEventListener("cancel",e=>{if(state.restoringRevision)e.preventDefault();});
   document.addEventListener('alongside:locale',()=>{ /* 语言切换后重渲染当前所在的历史面板 */
     if(!revisionDialog.open)return;
     showHistorySection(historySectionState);
     if(historySectionState===false)openRevisionHistory();
-    else if(historySectionState===true)loadCompanionHistory();
-    else loadSkillHistory();
+    else loadCompanionHistory();
   });
   revisionDialog.addEventListener("close", () => {
     ++companionHistoryRequest;
@@ -395,14 +391,12 @@ export function bindHistory(){
 let companionHistoryRequest=0;
 let historySectionState=false;
 function showHistorySection(conversations){
-  const external=conversations==='external';conversations=conversations===true;
-  historySectionState=conversations?true:(external?'external':false);
-  $('#externalHistory').hidden=!external;
-  $('#historyExternal').setAttribute('aria-pressed',String(external));
-  $('.revision-layout').hidden=conversations||external;
+  conversations=conversations===true;
+  historySectionState=conversations;
+  $('.revision-layout').hidden=conversations;
   $('#companionHistory').hidden=!conversations;
-  $('.revision-foot').textContent=external?t('每位陪伴者的工具经历各自保留。命令输出不等于用户意愿；外部操作结果以实际服务为准。'):conversations?t('这些是当时留下的原话。陪伴者会按需查阅，不把每段经历都当成你现在的想法。'):t('这里只是回看，不会改变正在写的内容。需要找回旧内容时，再选择「恢复此版本」。');
-  $('#historyRevisions').setAttribute('aria-pressed',String(!conversations&&!external));
+  $('.revision-foot').textContent=conversations?t('这些是当时留下的原话。陪伴者会按需查阅，不把每段经历都当成你现在的想法。'):t('这里只是回看，不会改变正在写的内容。需要找回旧内容时，再选择「恢复此版本」。');
+  $('#historyRevisions').setAttribute('aria-pressed',String(!conversations));
   $('#historyConversations').setAttribute('aria-pressed',String(conversations));
   if(!conversations)++companionHistoryRequest;
 }

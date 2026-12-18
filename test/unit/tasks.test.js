@@ -558,33 +558,6 @@ test('wake uses bounded role-labelled segment summaries with the raised output b
   const run=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;
   assert.equal(run.status,'completed',run.error);assert.ok(summaries>0);
 });
-test('wake sandbox exposes auto-policy command tools and stages audio with the page writing',async t=>{
-  const ran=[];
-  const fakeWakeCommands={
-    list:(u,uid)=>[{id:'mmx',name:'mmx',policy:'auto',auto:true},{id:'asker',name:'asker',policy:'ask',auto:false}],
-    run:async(u,uid,b)=>{if(b.tool_id==='asker')throw Object.assign(new Error('此命令工具未允许自动执行'),{status:403});ran.push(b);return {id:'run-1'};},
-    status:(u,uid,id)=>({id,status:'completed',exit_code:0,audio:[{name:'voice.wav'}]}),
-  };
-  const writes=[];
-  let round=0,toolsSeen=null;
-  const f=fixture(t,{mainSession:true,wakeCommands:fakeWakeCommands,writeWake:(task,run,text,at,audio)=>writes.push({text,audio}),generate:async(_u,b)=>{
-    toolsSeen=b.tools.map(x=>x.function.name);
-    if(++round===1)return calls({name:'run_command',args:{tool_id:'asker',args:['tts','hi']}});
-    if(round===2)return calls({name:'run_command',args:{tool_id:'mmx',args:['tts','留言']}});
-    if(round===3)return calls({name:'command_status',args:{id:'run-1'}});
-    if(round===4)return calls({name:'write_wake_page',args:{text:'留一段语音。',audio:[{run_id:'run-1',name:'voice.wav'}]}});
-    return final('已留言。');
-  }});
-  const a=await f.create({execution_mode:'wake'});await f.worker.tick();
-  const run=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;
-  assert.equal(run.status,'completed','fixture wake should complete: '+(run.error||''));
-  assert.ok(toolsSeen.includes('run_command')&&toolsSeen.includes('list_command_tools')&&toolsSeen.includes('command_status'),'wake tools should include command trio');
-  assert.deepEqual(ran,[{tool_id:'mmx',args:['tts','留言']}],'only the auto-policy tool actually dispatches');
-  assert.equal(writes.length,1);
-  assert.equal(writes[0].text,'留一段语音。');
-  assert.deepEqual(writes[0].audio,[{run_id:'run-1',name:'voice.wav'}],'audio staged for the wake page');
-  /* ask 策略的拒绝应是可读的工具结果，不炸任务：第一轮就验证了 */
-});
 test('independent background workers never see command tools',async t=>{
   const f=fixture(t,{wakeCommands:{list:()=>[{id:'mmx'}],run:async()=>({id:'x'}),status:()=>({})},generate:async(_u,b)=>{
     const names=b.tools.map(x=>x.function.name);
@@ -633,7 +606,7 @@ test('production writeWake keeps stop re-checks at every await boundary (source 
      fixture 会替换它，因此用源码结构守住跨 await 中止检查。 */
   const src=require('node:fs').readFileSync(require('node:path').join(HERE,'..','alongside-wake-writer.js'),'utf8');
   const checks=(src.match(/stopIfCancelled\(\)/g)||[]).length;
-  assert.ok(checks>=4,'writeWake 应在入口/查重后/每段音频后/BEGIN 内各有一次 stopIfCancelled（实测 '+checks+' 次）');
+  assert.ok(checks>=3,'writeWake 应在入口/查重后/BEGIN 内各有一次 stopIfCancelled（实测 '+checks+' 次）');
   assert.match(src,/wakeStatus\(\)\s*!==\s*'running'/,'停止判据必须是 DB 权威 status');
   assert.match(src,/status:\s*409/,'中止错误应带 409 语义');
 });

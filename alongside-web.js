@@ -87,4 +87,24 @@ function isContentBlocked(value){
   const text=typeof value==='string'?value:JSON.stringify(value||{});
   return /\b(?:CONTENT_BLOCKED|content_filter|content_policy_violation|SAFETY|PROHIBITED_CONTENT|BLOCKLIST|SPII)\b|content.{0,30}(?:blocked|moderation|policy)|(?:sensitive|unsafe|prohibited)\s+content|(?:input|output).{0,20}(?:blocked|flagged)|敏感(?:词|内容)|内容.{0,8}(?:审核|审查|拦截)/i.test(text);
 }
-module.exports={searchProperties,extractProperties,buildArgs,boundedResult,searchError,isContentBlocked};
+function buildPayload(kind,input){
+  buildArgs(kind,input);
+  const b={...input};
+  if(b.start_date&&b.end_date&&b.start_date===b.end_date)delete b.end_date;
+  if(kind==='search'){
+    const body={query:b.query,max_results:b.max_results===undefined?5:b.max_results};
+    const depth=b.search_depth||b.depth;
+    if(depth!==undefined)body.search_depth=depth;
+    for(const k of ['topic','time_range','start_date','end_date','include_domains','exclude_domains','country','include_answer','include_raw_content','include_images','include_image_descriptions','chunks_per_source']){
+      if(b[k]!==undefined)body[k]=b[k];
+    }
+    return {url:'https://api.tavily.com/search',body};
+  }
+  const urls=b.urls||(b.url?[b.url]:[]);
+  const body={urls,format:b.format===undefined?'markdown':b.format};
+  for(const k of ['query','chunks_per_source','extract_depth','include_images','timeout']){
+    if(b[k]!==undefined)body[k]=b[k];
+  }
+  return {url:'https://api.tavily.com/extract',body};
+}
+module.exports={searchProperties,extractProperties,buildArgs,buildPayload,boundedResult,searchError,isContentBlocked};

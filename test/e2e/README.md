@@ -15,7 +15,6 @@
 | `real-proposal-autosave.js` | 是 | `node test/e2e/real-proposal-autosave.js` | 提案预览期的自动保存 agency-leak 回归，用 `mock-model.js` |
 | `real-full-scenario.js` | — | `ALONGSIDE_API_BASE=… ALONGSIDE_API_KEY=… ALONGSIDE_MODEL=… node test/e2e/real-full-scenario.js` | 真实模型全场景人机交互 |
 | `real-markdown-coverage.js` | — | 同上 | 真实模型创建全格式笔记的渲染覆盖 |
-| `real-ferment.js` | — | `node test/e2e/real-ferment.js` | 真实模型的酝酿验收：隔离桥接与数据目录，让真实调度器调模型；含两个「去掉机制」对照组 |
 | `real-review-stream.js` | — | `node test/e2e/real-review-stream.js` | 真实厂商的流式审阅冒烟（opt-in，一次性运行时，证据脱敏） |
 | `real-review-capability.js` | — | 不单独运行 | 被 `real-review-stream.js` require 的能力探测与 SSE 解析 helper |
 | `real-reply-readout.js` | — | `ALONGSIDE_REAL_READOUT_AUTHORIZED=1 node test/e2e/real-reply-readout.js` | 真实 TTS 与真实 WebAudio 的回复朗读验收，无任何 mock |

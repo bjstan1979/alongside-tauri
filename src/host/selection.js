@@ -128,19 +128,6 @@ function showSourceRef(source){
   bInput.placeholder=t('就着这段原文，一起聊聊');fitPlaceholderHeight();
 }
 
-/* 发酵候选不是正文或资料库文件，不能伪装成普通选区；仍沿用同一条
-   “待发送引用”链，用户可以补充问题后发送，候选本身不会写入长期记忆。 */
-export function showFermentRef(item){
-  const text=[
-    '【后台发酵候选：待确认的观察，不是用户事实】',
-    item.title+'：'+item.body,
-    item.old_quote?'原文来源：'+item.old_quote:'',
-    item.new_title?'外部材料：'+item.new_title+(item.new_url?'（'+item.new_url+'）':''):'',
-    'ferment_id='+item.id
-  ].filter(Boolean).join('\n');
-  showSourceRef({kind:'ferment',id:item.id,title:'后台发酵 · '+item.title,text,ferment_id:item.id});
-}
-
 export function captureSelectionQuote(){
   const selection = getSelection();
   if(!selection || !selection.rangeCount || selection.isCollapsed) return null;
@@ -294,14 +281,6 @@ export function bindSelection(){
   selBtn.addEventListener("mousedown", e => e.preventDefault());
   // 点击入口时保留正文选区
   selBtn.addEventListener("click", e=>{
-    if(e.target.closest("#selDebateBtn")){
-      const selection = captureSelectionQuote();
-      if(selection?.tooLong){ showToast(t("一次最多选 2000 字来开庭。")); return; }
-      if(!selection){ showToast(t("请重新选择一段原文。")); return; }
-      selBtn.style.display = "none";
-      document.dispatchEvent(new CustomEvent("alongside:debate", { detail: selection }));
-      return;
-    }
     // A visible action can outlive its 120ms debounced candidate. Explicit
     // discussion must use the selection at click time, not the previous one.
     if(editorAdapter.getView()?.hasFocus() && !editorAdapter.getView().state.selection.empty){
@@ -326,7 +305,6 @@ export function bindSelection(){
     const ref = discussionQuote;
     if(!ref || ref.noteUid !== state.noteUid){ hideRef(); return; }
     if(ref.source){
-      if(ref.source.kind==='ferment')return;
       openReference(ref.source.id,ref.source.chapter,ref.source.block).catch(e=>showToast(e.message));return;
     }
     const blocks = quoteBlocks();

@@ -26,7 +26,6 @@ const { createOpenAIOAuth } = require('./alongside-openai-oauth.js');
 const { createLLM } = require('./alongside-llm.js');
 const createWebSearch = require('./alongside-bridge-web.js');
 const { installReferences } = require('./alongside-references.js');
-const { installSkills } = require('./alongside-skills.js');
 const createMedia = require('./alongside-bridge-media.js');
 const { installTasks } = require('./alongside-tasks.js');
 const { createWakeWriter } = require('./alongside-wake-writer.js');
@@ -41,7 +40,6 @@ const { webSearch } = createWebSearch({ db, ROOT, secrets });
 const { saveDataUrlImage } = createMedia({ db, IMG_DIR });
 const pages = createPages(db);
 const references = installReferences({ db, route: () => {}, readBody: async () => '{}', json: () => {} });
-const skills = installSkills({ db, route: () => {}, readBody: async () => '{}', json: () => {}, root: DATA, vault: secrets });
 const llm = createLLM({ db, antigravity, secrets });
 const noop = () => {};
 const tasks = installTasks({
@@ -50,8 +48,7 @@ const tasks = installTasks({
   generate: (...args) => llm.generate(...args),
   connected: user => llm.connected(user),
   search: (q, signal, user) => webSearch(q, 5, signal, user),
-  writeWake: createWakeWriter({ db, pages, skills, saveDataUrlImage }),
-  wakeCommands: skills.wakeCommands,
+  writeWake: createWakeWriter({ db, pages }),
   interval: 0,
 });
 let closed = false;
@@ -62,7 +59,7 @@ const timer = setInterval(async () => {
   catch (e) { if (!closed) log('[task-worker] tick 失败:', e && (e.stack || e.message || e)); }
 }, tickMs);
 log('[task-worker] 已启动，db=' + DB_PATH + '，tick=' + tickMs + 'ms');
-const shutdown = () => { closed = true; clearInterval(timer); try { skills.close(); } catch {} try { tasks.close(); } catch {} db.close(); };
+const shutdown = () => { closed = true; clearInterval(timer); try { tasks.close(); } catch {} db.close(); };
 process.once('SIGTERM', () => { shutdown(); process.exit(0); });
 process.once('SIGINT', () => { shutdown(); process.exit(0); });
 process.on('unhandledRejection', e => log('[task-worker] unhandledRejection:', e && (e.stack || e.message || e)));

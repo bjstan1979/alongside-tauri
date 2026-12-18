@@ -44,7 +44,7 @@ app.setName('alongside'); /* 数据目录固定为 <userData>=C:\Users\<用户>\
 if(process.env.PORTABLE_EXECUTABLE_DIR){
   const portableData = path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'alongside-data');
   try{ fs.mkdirSync(portableData, { recursive: true });
-    for(const name of ['skills','cli'])fs.mkdirSync(path.join(process.env.PORTABLE_EXECUTABLE_DIR,name),{recursive:true}); }catch(e){
+}catch(e){
     dialog.showErrorBox('并肩 · 数据目录不可用','请把便携版放到可写的本地文件夹后重新打开。\n\n'+portableData);
     app.exit(1);
   }
@@ -170,7 +170,6 @@ async function boot(){
   importedFlag = adoptImportedData(dataDir);
   if(importedFlag === null){ quitting = true; app.quit(); return; }
   const serverDir = app.isPackaged ? path.join(process.resourcesPath, 'server') : path.join(__dirname, '..');
-  require('./portable-tools.js').seedPortableTools(serverDir,process.env.PORTABLE_EXECUTABLE_DIR);
   server = await startServer({ serverDir, dataDir, port: Number(process.env.ALONGSIDE_DESKTOP_PORT) || 8789 });
   const logTail = bridgeLog(dataDir);
   server.child.stdout.on('data', d => logTail('STDOUT ' + d));

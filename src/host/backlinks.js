@@ -7,7 +7,7 @@ import {t} from './i18n.js';
 import {toolLoadNote} from './notes.js';
 import {turnNotePage} from './note-pages.js';
 import {state,workspaceScope,createClientId} from './state.js';
-import {preference} from './preferences.js';
+import {preference, persistPreference} from './preferences.js';
 import {onLocaleRefresh,orderPageTail} from './panel.js';
 import {inWorkspace,noteToMarkdown,toolSaveNote,updateWatch,saveAll} from './workspace.js';
 import {openRevisionHistory} from './history.js';
@@ -233,6 +233,20 @@ export function bindBacklinks(){
   },true);
   document.addEventListener('alongside:page',()=>{ if(preference('pageTail'))refreshBacklinks(); });
   onLocaleRefresh(()=>{ if(preference('pageTail'))refreshBacklinks(); });
+  const applyTail=()=>{
+    const on=!!preference('pageTail');
+    document.body.classList.toggle('page-tail-off',!on);
+    const btn=document.getElementById('tailBtn');
+    if(btn){btn.classList.toggle('active',on);btn.setAttribute('aria-pressed',String(on));}
+    if(on)refreshBacklinks();
+  };
+  const tailBtn=document.getElementById('tailBtn');
+  if(tailBtn){
+    tailBtn.addEventListener('mousedown',e=>e.preventDefault());
+    tailBtn.addEventListener('click',()=>persistPreference('pageTail',!preference('pageTail')));
+  }
+  window.addEventListener('alongside:preferences',e=>{if(!e.detail?.keys||e.detail.keys.includes('pageTail'))applyTail();});
+  applyTail();
   /* 收起（默认）时跳过事件驱动的刷新：noteToMarkdown 序列化整页 + /api/page-links
      请求都是纯浪费。开启瞬间 applyTail（insights 侧）会显式调 refreshBacklinks；
      直接调用（插链接后、测试钩子）不门控，函数本身保持“重渲面板”的原始语义。 */
