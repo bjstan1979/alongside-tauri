@@ -41,9 +41,9 @@ typography:
     letterSpacing: "0"
   companion:
     fontFamily: "Alongside MiSans, PingFang SC, Microsoft YaHei UI, system-ui, sans-serif"
-    fontSize: "15px"
+    fontSize: "16px"
     fontWeight: 400
-    lineHeight: 1.72
+    lineHeight: 1.74
   mono:
     fontFamily: "ui-monospace, SFMono-Regular, Cascadia Code, JetBrains Mono, Consolas, Menlo, monospace"
     fontSize: "13px"

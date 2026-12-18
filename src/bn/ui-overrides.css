@@ -114,7 +114,7 @@ span[data-background-color="purple"] { background-color: color-mix(in srgb, #aa9
 .bn-diagram-header{
   display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
   gap:8px 16px; padding:10px 14px; border-bottom:1px solid var(--diagram-line);
-  color:var(--diagram-muted); font:12px/1.5 var(--font-sans, sans-serif); user-select:none;
+  color:var(--diagram-muted); font:13px/1.5 var(--font-sans, sans-serif); user-select:none;
 }
 .bn-diagram-controls,.bn-diagram-layout{ display:flex; align-items:center; gap:2px; flex-wrap:wrap; }
 .bn-diagram-layout{ padding-right:8px; margin-right:6px; border-right:1px solid var(--diagram-line); }
@@ -140,7 +140,7 @@ span[data-background-color="purple"] { background-color: color-mix(in srgb, #aa9
   display:flex; flex-direction:column; align-items:center; justify-content:center;
   background:var(--diagram-paper);
 }
-.bn-diagram-status{ padding:16px 0; color:var(--diagram-muted); font:12px/1.7 var(--font-sans, sans-serif); overflow-wrap:anywhere; }
+.bn-diagram-status{ padding:16px 0; color:var(--diagram-muted); font:14px/1.7 var(--font-sans, sans-serif); overflow-wrap:anywhere; }
 /* Keep small maps at their measured size; large maps fit the page and open in
    the existing lightbox. Stretching a two-node SVG to full width makes huge type. */
 .bn-diagram-preview svg{

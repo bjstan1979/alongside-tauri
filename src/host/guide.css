@@ -9,8 +9,8 @@
 .learning-dialog button:focus-visible,.practice-guide button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .learning-dialog button:disabled{opacity:.5;cursor:wait}
 .learning-dialog .learning-primary{background:var(--accent);color:white;border-color:var(--accent)}
-.learning-kicker{font-size:var(--fs-xs);letter-spacing:.08em;color:var(--accent);margin:0}
-.learning-muted{font-size:var(--fs-xs);color:var(--ink-2);line-height:1.8}
+.learning-kicker{font-size:var(--fs-sm);letter-spacing:.08em;color:var(--accent);margin:0}
+.learning-muted{font-size:var(--fs-base);color:var(--ink-2);line-height:1.8}
 .welcome-dialog{width:min(600px,calc(100vw - 32px));padding:40px}
 .welcome-copy{font-size:var(--fs-md);line-height:1.9;margin-bottom:24px}
 .welcome-dialog .learning-actions{margin:22px 0 14px}
@@ -20,17 +20,17 @@
 .help-layout nav button{text-align:left;border-color:transparent;font-size:var(--fs-sm)}
 .help-layout nav button[aria-current=page]{background:var(--accent-soft);color:var(--accent)}
 .help-layout article p{color:var(--ink-2);font-size:var(--fs-base);line-height:2;margin:12px 0 24px}
-.practice-guide{width:min(660px,calc(100vw - 500px));margin:16px 0 0 max(24px,calc((100vw - 780px)/2));padding:12px 20px;background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:10px;box-sizing:border-box;font-size:var(--fs-xs);color:var(--ink-2)}
+.practice-guide{width:min(660px,calc(100vw - 500px));margin:16px 0 0 max(24px,calc((100vw - 780px)/2));padding:12px 20px;background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:10px;box-sizing:border-box;font-size:var(--fs-base);color:var(--ink-2)}
 .practice-guide .learning-actions{margin-top:10px}
 body:has(#practiceGuide:not([hidden])) .page{height:calc(100dvh - var(--toolbar-height) - var(--practice-height,120px))}
 .practice-guide[hidden],.learning-dialog [hidden],.practice-guide [hidden],#adminSettings[hidden]{display:none!important}
 .practice-guide strong{font-weight:600;color:var(--ink)}
 .practice-guide p{margin:4px 0 0;max-width:580px}
 .backup-status{padding:16px 0;border-bottom:1px solid var(--line,#8884)}
-.backup-status p{margin:4px 0;color:var(--ink-2);font-size:var(--fs-sm);overflow-wrap:anywhere}
+.backup-status p{margin:4px 0;color:var(--ink-2);font-size:var(--fs-base);overflow-wrap:anywhere}
 .backup-error{color:var(--danger,#b45309)!important}
-.backup-records{padding-left:22px;font-size:var(--fs-xs);color:var(--ink-2);max-height:200px;overflow:auto}
-.backup-records code{font-family:var(--font-mono);font-size:var(--fs-xs);overflow-wrap:anywhere}
+.backup-records{padding-left:22px;font-size:var(--fs-sm);color:var(--ink-2);max-height:200px;overflow:auto}
+.backup-records code{font-family:var(--font-mono);font-size:var(--fs-sm);overflow-wrap:anywhere}
 .material-delete.arm{color:#fff;background:#b91c1c;border-color:#b91c1c}
 .ask-confirm-dialog{margin:auto;padding:24px 26px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-lg, 0 18px 60px rgba(0,0,0,.28));width:min(92vw,430px);max-height:calc(100dvh - 40px);overflow:auto}
 .ask-confirm-dialog::backdrop{background:rgba(23,24,27,.45);backdrop-filter:blur(4px)}

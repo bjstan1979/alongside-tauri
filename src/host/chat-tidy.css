@@ -4,9 +4,9 @@
 
 #bubble {
   --chat-font: var(--font-sans);
-  --chat-fs-body: 15px;
-  --chat-fs-ui: var(--fs-sm);
-  --chat-fs-meta: var(--fs-xs);
+  --chat-fs-body: 16px;
+  --chat-fs-ui: var(--fs-base);
+  --chat-fs-meta: var(--fs-sm);
   --chat-lh-body: 1.72;
   --chat-surface: var(--surface-chat, color-mix(in srgb, var(--bg) 28%, var(--paper)));
   --chat-user-bg: color-mix(in srgb, var(--ink) 5.5%, var(--paper));
@@ -221,7 +221,7 @@
   margin: 6px 20px 2px !important; padding: 3px 8px 3px 4px !important;
   border: 0 !important; border-radius: 6px !important; background: transparent !important;
   color: var(--ink-3) !important; font-family: var(--chat-font) !important;
-  font-size: var(--chat-fs-meta) !important; line-height: 1.45 !important;
+  font-size: var(--chat-fs-ui) !important; line-height: 1.5 !important;
   text-align: left !important; cursor: pointer !important;
 }
 .agreement-strip:hover, .workspace-shell .agreement-strip:hover {
@@ -302,16 +302,16 @@
 #resumePanel p { margin: 4px 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 #resumePanel .resume-intent { border-left: 2.5px solid var(--accent); padding-left: 11px; }
 .resume-heading,.resume-line,.resume-actions { display: flex; align-items: center; justify-content: space-between; }
-.resume-heading { margin: 14px 0 6px; color: var(--ink-2); font-size: var(--fs-xs); font-weight: 600; }
+.resume-heading { margin: 14px 0 6px; color: var(--ink-2); font-size: var(--fs-sm); font-weight: 600; }
 #resumePanel .resume-choice { flex: 1; min-width: 0; text-align: left; border-left: 2px solid transparent; }
 #resumePanel .resume-choice[aria-pressed=true] { border-color: var(--accent); color: var(--ink); background: var(--accent-soft); }
-.resume-choice small { color: var(--ink-2); font-size: var(--fs-xs); }
+.resume-choice small { color: var(--ink-2); font-size: var(--fs-sm); }
 .resume-choice span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .resume-actions { gap: 8px; flex-wrap: wrap; justify-content: flex-start; margin-top: 8px; }
 #resumePanel .resume-actions button { border: 1px solid var(--line); color: var(--ink-2); background: var(--paper); }
 #resumePanel .resume-actions button:first-child { color: var(--paper); background: var(--accent); border-color: var(--accent); font-weight: 600; }
 #bubble .b-msg .resume-source { display: block; text-decoration: underline; color: inherit; }
-.resume-hint { display: block; margin: 0 0 9px; font-size: var(--fs-xs); color: var(--ink-2); }
+.resume-hint { display: block; margin: 0 0 9px; font-size: var(--fs-base); color: var(--ink-2); }
 #resumePanel .resume-preview { display: block; width: 100%; text-align: left; background: var(--chat-hover-bg); overflow-wrap: anywhere; font: var(--fs-base)/1.6 var(--font-sans); }
 #resumePanel .resume-preview:hover { text-decoration: underline; text-underline-offset: 3px; }
 #resumePanel .voice-trace { margin: 8px 0; border-left: 2px solid var(--accent); padding: 6px 10px; background: var(--chat-hover-bg); }
