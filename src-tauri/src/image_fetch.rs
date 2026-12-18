@@ -8,7 +8,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, ToSocketAddrs};
 use std::time::Duration;
 use url::Url;
 
-pub const MAX_BYTES: usize = 10 * 1024 * 1024;
+pub const MAX_BYTES: usize = 2 * 1024 * 1024;
 const MAX_HOPS: usize = 5;
 const TIMEOUT_SECS: u64 = 15;
 
@@ -56,11 +56,19 @@ fn is_public_ipv6(ip: Ipv6Addr) -> bool {
         return is_public_ipv4(v4);
     }
     let seg = ip.segments();
-    // Unique local fc00::/7, link-local fe80::/10, documentation 2001:db8::/32
-    if (seg[0] & 0xfe00) == 0xfc00 || (seg[0] & 0xffc0) == 0xfe80 {
+    // IPv4-compatible ::/96 and SIIT ::ffff:0:0:0/96
+    if seg[0] == 0 && seg[1] == 0 && seg[2] == 0 && seg[3] == 0 && seg[4] == 0 && (seg[5] == 0 || seg[5] == 0xffff) {
         return false;
     }
-    if seg[0] == 0x2001 && seg[1] == 0x0db8 {
+    // NAT64 64:ff9b::/96, Teredo 2001::/32, 6to4 2002::/16, documentation 2001:db8::/32
+    if (seg[0] == 0x0064 && seg[1] == 0xff9b)
+        || (seg[0] == 0x2001 && (seg[1] == 0x0000 || seg[1] == 0x0db8))
+        || seg[0] == 0x2002
+    {
+        return false;
+    }
+    // Unique local fc00::/7, link-local fe80::/10, deprecated site-local fec0::/10
+    if (seg[0] & 0xfe00) == 0xfc00 || (seg[0] & 0xffc0) == 0xfe80 || (seg[0] & 0xffc0) == 0xfec0 {
         return false;
     }
     true
@@ -71,7 +79,7 @@ fn vet_url(raw: &str) -> Option<(Url, Vec<std::net::SocketAddr>)> {
         return None;
     }
     let url = Url::parse(raw).ok()?;
-    if !matches!(url.scheme(), "http" | "https") {
+    if url.scheme() != "https" {
         return None;
     }
     if !url.username().is_empty() || url.password().is_some() {
@@ -100,7 +108,8 @@ fn vet_url(raw: &str) -> Option<(Url, Vec<std::net::SocketAddr>)> {
 pub async fn fetch_image_data_url(raw: String) -> Option<String> {
     let mut target = raw;
     for _ in 0..MAX_HOPS {
-        let (url, addrs) = vet_url(&target)?;
+        let t_clone = target.clone();
+        let (url, addrs) = tokio::task::spawn_blocking(move || vet_url(&t_clone)).await.ok()??;
         let host = url.host_str()?.to_string();
         let client = reqwest::Client::builder()
             .redirect(Policy::none())
@@ -130,7 +139,7 @@ pub async fn fetch_image_data_url(raw: String) -> Option<String> {
             .unwrap_or("")
             .trim()
             .to_ascii_lowercase();
-        if !ct.starts_with("image/") {
+        if !matches!(ct.as_str(), "image/png" | "image/jpeg" | "image/gif" | "image/webp") {
             return None;
         }
         if let Some(cl) = resp.content_length() {
@@ -138,11 +147,18 @@ pub async fn fetch_image_data_url(raw: String) -> Option<String> {
                 return None;
             }
         }
-        let bytes = resp.bytes().await.ok()?;
-        if bytes.is_empty() || bytes.len() > MAX_BYTES {
+        let mut resp = resp;
+        let mut buf: Vec<u8> = Vec::new();
+        while let Some(chunk) = resp.chunk().await.ok()? {
+            if buf.len().saturating_add(chunk.len()) > MAX_BYTES {
+                return None;
+            }
+            buf.extend_from_slice(&chunk);
+        }
+        if buf.is_empty() {
             return None;
         }
-        return Some(format!("data:{ct};base64,{}", BASE64.encode(&bytes)));
+        return Some(format!("data:{ct};base64,{}", BASE64.encode(&buf)));
     }
     None
 }

@@ -23483,7 +23483,11 @@ ${md2}
                 const switched = await loadNoteResult(fallback.note_uid, null, { skipSave: true });
                 await refreshBookshelf();
                 if (switched.ok) showToast(t("\u5DF2\u5220\u9664") + "\u300A" + note.title + "\u300B" + t("\uFF0C\u5DF2\u81EA\u52A8\u5207\u6362\u5230") + "\u300A" + (fallback.title || t("\u672A\u547D\u540D\u7B14\u8BB0")) + "\u300B");
-                else showToast(t("\u5DF2\u5220\u9664") + "\u300A" + note.title + "\u300B");
+                else {
+                  await resetWorkspaceAfterDelete(selectedUid);
+                  await refreshBookshelf();
+                  showToast(t("\u5DF2\u5220\u9664") + "\u300A" + note.title + "\u300B" + t("\uFF0C\u5F53\u524D\u5DF2\u56DE\u5230\u7A7A\u767D\u9875"));
+                }
               } else {
                 await resetWorkspaceAfterDelete(selectedUid);
                 await refreshBookshelf();
@@ -23527,6 +23531,7 @@ ${md2}
             const elName = $("#noteName");
             if (elName) elName.textContent = nextTitle;
             persistCurrentWorkspace();
+            updateWatch();
           }
           showToast(t("\u5DF2\u91CD\u547D\u540D") + "\u300A" + nextTitle + "\u300B");
           await refreshBookshelf();
@@ -27586,8 +27591,10 @@ ${d.content || ""}` };
         add(t("\u8BF4\u4E0D\u6E05\u8FD9\u91CC"), () => window.__alongsideSelectionMenu.run(info.ticket, "unclear"));
       }
       const snapshot2 = menuSnapshot?.snapshot || null;
+      const originEl = document.activeElement;
+      const isField = !!(originEl && /^(INPUT|TEXTAREA)$/i.test(originEl.tagName) && !originEl.disabled);
       const runEdit = async (command) => {
-        if (snapshot2 && !current3(snapshot2)) {
+        if (!isField && snapshot2 && !current3(snapshot2)) {
           showToast(t("\u6B63\u6587\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u53F3\u952E\u64CD\u4F5C\u3002"));
           return;
         }
@@ -27602,12 +27609,17 @@ ${d.content || ""}` };
           }
           return;
         }
-        getView()?.focus();
+        if (isField) originEl.focus();
+        else getView()?.focus();
         try {
           if (document.execCommand(command)) return;
           if (command === "paste" && navigator.clipboard?.readText) {
             const value = await navigator.clipboard.readText();
-            if (value) document.execCommand("insertText", false, value);
+            if (!value) return;
+            if (!isField && snapshot2 && !current3(snapshot2)) return;
+            if (isField) originEl.focus();
+            else getView()?.focus();
+            document.execCommand("insertText", false, value);
             return;
           }
         } catch {

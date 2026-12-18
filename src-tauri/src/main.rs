@@ -39,9 +39,15 @@ fn caller_is_app(window: &WebviewWindow, base: &str) -> bool {
 }
 
 #[tauri::command]
-async fn fetch_image(url: String) -> Option<String> {
-    if url.len() > 2048 { return None; }
-    image_fetch::fetch_image_data_url(url).await
+async fn fetch_image(
+    window: WebviewWindow,
+    state: tauri::State<'_, AppState>,
+    url: String,
+) -> Result<Option<String>, String> {
+    if !caller_is_app(&window, &state.ready.base) || url.len() > 2048 {
+        return Ok(None);
+    }
+    Ok(image_fetch::fetch_image_data_url(url).await)
 }
 
 #[tauri::command]

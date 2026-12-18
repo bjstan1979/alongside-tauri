@@ -225,7 +225,7 @@ test('bookshelves migrate note roles once and share identity across notes',async
   let moveNew=await api('note-pages/move-to-note',{note_uid:first.uid,expected_version:first.version,page_ids:first.page_ids,target_title:'新建接收笔记',turn_id:'move-turn'});
   assert.equal(moveNew.status,200,JSON.stringify(moveNew.data));
   assert.deepEqual(moveNew.data.note.pages.map(p=>p.page_id),['page-1']);
-  assert.deepEqual(moveNew.data.target.pages.map(p=>p.title),['新建接收笔记','转移二']);
+  assert.deepEqual(moveNew.data.target.pages.map(p=>p.title),['转移一','转移二']);
   assert.equal(moveNew.data.target.note_uid&&moveNew.data.target.bookshelf_uid,shelf.bookshelf_uid);
   assert.equal(moveNew.data.target.version,1);
   assert.match(moveNew.data.target.content_md,/转移一正文/);
@@ -243,7 +243,7 @@ test('bookshelves migrate note roles once and share identity across notes',async
   assert.equal(stale.status,409);
   const moveExisting=await api('note-pages/move-to-note',{note_uid:second.uid,expected_version:second.version,page_ids:second.page_ids,target_note_uid:target.note_uid,target_expected_version:target.version});
   assert.equal(moveExisting.status,200,JSON.stringify(moveExisting.data));
-  assert.deepEqual(moveExisting.data.target.pages.map(p=>p.title),['新建接收笔记','转移二','追加一','追加二']);
+  assert.deepEqual(moveExisting.data.target.pages.map(p=>p.title),['转移一','转移二','追加一','追加二']);
   assert.equal(moveExisting.data.target.version,target.version+1);
   assert.equal(moveExisting.data.target.bookshelf_uid,shelf.bookshelf_uid);
 

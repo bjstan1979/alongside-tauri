@@ -84,7 +84,7 @@ pub fn show_context_menu(
 pub fn dispatch_menu_event(app: &AppHandle, window: &WebviewWindow, id: &str) {
     let (ticket, link_ticket, media_ticket) = app
         .try_state::<PendingTickets>()
-        .and_then(|s| s.0.lock().ok().map(|g| g.clone()))
+        .and_then(|s| s.0.lock().ok().map(|mut g| (g.0.take(), g.1.take(), g.2.take())))
         .unwrap_or((None, None, None));
     let q = |s: &str| serde_json::to_string(s).unwrap_or_default();
     let js = match id {

@@ -249,15 +249,29 @@ export function bindBacklinks(){
       add(t('说不清这里'),()=>window.__alongsideSelectionMenu.run(info.ticket,'unclear'));
     }
     const snapshot=menuSnapshot?.snapshot||null;
+    const originEl=document.activeElement;
+    const isField=!!(originEl&&/^(INPUT|TEXTAREA)$/i.test(originEl.tagName)&&!originEl.disabled);
     const runEdit=async(command)=>{
-      if(snapshot&&!current(snapshot)){showToast(t('正文已变化，请重新右键操作。'));return;}
+      if(!isField&&snapshot&&!current(snapshot)){showToast(t('正文已变化，请重新右键操作。'));return;}
       if(command==='selectAll'&&info.readerSelectAll){
         const r=document.querySelector('#referenceReader #readerContent');
         if(r){const g=document.createRange();g.selectNodeContents(r);const sel=getSelection();sel.removeAllRanges();sel.addRange(g);}
         return;
       }
-      editorAdapter.getView()?.focus();
-      try{if(document.execCommand(command))return;if(command==='paste'&&navigator.clipboard?.readText){const value=await navigator.clipboard.readText();if(value)document.execCommand('insertText',false,value);return;}}catch{}
+      if(isField)originEl.focus();
+      else editorAdapter.getView()?.focus();
+      try{
+        if(document.execCommand(command))return;
+        if(command==='paste'&&navigator.clipboard?.readText){
+          const value=await navigator.clipboard.readText();
+          if(!value)return;
+          if(!isField&&snapshot&&!current(snapshot))return;
+          if(isField)originEl.focus();
+          else editorAdapter.getView()?.focus();
+          document.execCommand('insertText',false,value);
+          return;
+        }
+      }catch{}
       showToast(t('浏览器限制了剪贴板访问，请使用键盘快捷键或系统菜单。'));
     };
     add(t('剪切'),()=>runEdit('cut'),!(info.editable&&info.canCut));

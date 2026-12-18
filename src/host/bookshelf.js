@@ -426,7 +426,11 @@ function renderShelf(){
               const switched=await loadNoteResult(fallback.note_uid,null,{skipSave:true});
               await refreshBookshelf();
               if(switched.ok)showToast(t('已删除')+'《'+note.title+'》'+t('，已自动切换到')+'《'+(fallback.title||t('未命名笔记'))+'》');
-              else showToast(t('已删除')+'《'+note.title+'》');
+              else{
+                await resetWorkspaceAfterDelete(selectedUid);
+                await refreshBookshelf();
+                showToast(t('已删除')+'《'+note.title+'》'+t('，当前已回到空白页'));
+              }
             }else{
               await resetWorkspaceAfterDelete(selectedUid);
               await refreshBookshelf();
@@ -464,6 +468,7 @@ function renderShelf(){
           const elName=$('#noteName');
           if(elName)elName.textContent=nextTitle;
           persistCurrentWorkspace();
+          updateWatch();
         }
         showToast(t('已重命名')+'《'+nextTitle+'》');
         await refreshBookshelf();

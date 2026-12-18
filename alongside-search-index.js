@@ -15,14 +15,20 @@ function createNoteSearch({ db, log = () => {}, workerPath = path.join(__dirname
   if (!ready) return { search: () => null, ready: false };
 
   const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(row => row.name));
+  const hasPage1Title = db.prepare("PRAGMA table_info(notes)").all().some(col => col.name === 'page1_title');
+  const noteTitleExpr = prefix => hasPage1Title ? `coalesce(${prefix}title,'') || ' ' || coalesce(${prefix}page1_title,'')` : `${prefix}title`;
+  const noteUpdateCols = hasPage1Title ? 'title,page1_title,content_md' : 'title,content_md';
+  try {
+    db.exec('DROP TRIGGER IF EXISTS note_search_notes_ai; DROP TRIGGER IF EXISTS note_search_notes_au;');
+  } catch {}
   const triggers = [
     `CREATE TRIGGER IF NOT EXISTS note_search_notes_ai AFTER INSERT ON notes BEGIN
        DELETE FROM note_search WHERE user=NEW.user AND note_uid=NEW.note_uid;
-       INSERT INTO note_search(user,note_uid,page_id,title,content) VALUES(NEW.user,NEW.note_uid,'page-1',NEW.title,NEW.content_md);
+       INSERT INTO note_search(user,note_uid,page_id,title,content) VALUES(NEW.user,NEW.note_uid,'page-1',${noteTitleExpr('NEW.')},NEW.content_md);
      END;`,
-    `CREATE TRIGGER IF NOT EXISTS note_search_notes_au AFTER UPDATE OF title,content_md ON notes BEGIN
+    `CREATE TRIGGER IF NOT EXISTS note_search_notes_au AFTER UPDATE OF ${noteUpdateCols} ON notes BEGIN
        DELETE FROM note_search WHERE user=OLD.user AND note_uid=OLD.note_uid AND page_id='page-1';
-       INSERT INTO note_search(user,note_uid,page_id,title,content) VALUES(NEW.user,NEW.note_uid,'page-1',NEW.title,NEW.content_md);
+       INSERT INTO note_search(user,note_uid,page_id,title,content) VALUES(NEW.user,NEW.note_uid,'page-1',${noteTitleExpr('NEW.')},NEW.content_md);
      END;`,
     `CREATE TRIGGER IF NOT EXISTS note_search_notes_ad AFTER DELETE ON notes BEGIN
        DELETE FROM note_search WHERE user=OLD.user AND note_uid=OLD.note_uid;
@@ -60,7 +66,7 @@ function createNoteSearch({ db, log = () => {}, workerPath = path.join(__dirname
   const syncBackfill = () => {
     const started = Date.now();
     db.exec('DELETE FROM note_search;');
-    db.exec("INSERT INTO note_search(user,note_uid,page_id,title,content) SELECT user,note_uid,'page-1',title,content_md FROM notes;");
+    db.exec(`INSERT INTO note_search(user,note_uid,page_id,title,content) SELECT user,note_uid,'page-1',${noteTitleExpr('')},content_md FROM notes;`);
     if (tables.has('note_pages')) db.exec('INSERT INTO note_search(user,note_uid,page_id,title,content) SELECT user,note_uid,page_id,title,content_md FROM note_pages;');
     setMarker();
     log('[search] 笔记索引回填完成：' + rows() + ' 行，' + (Date.now() - started) + 'ms');

@@ -34,11 +34,10 @@
 
   window.__alongsidePasteFromClipboard = async (plainOnly) => {
     try {
-      if (plainOnly) {
+      if (!plainOnly && document.execCommand('paste')) return;
+      if (navigator.clipboard?.readText) {
         const text = await navigator.clipboard.readText();
-        document.execCommand('insertText', false, text);
-      } else {
-        document.execCommand('paste');
+        if (text) document.execCommand('insertText', false, text);
       }
     } catch (_) {}
   };

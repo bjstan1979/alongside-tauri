@@ -1,12 +1,14 @@
 ; 并肩 Alongside (Tauri 2) Windows NSIS 安装包脚本
-; 镜像 electron-builder.yml: oneClick / perMachine:false / deleteAppDataOnUninstall:false
+; 镜像 electron-builder.yml: perMachine:false / deleteAppDataOnUninstall:false（使用 MUI2 交互向导页）
 Unicode true
 SetCompressor /SOLID lzma
 SetCompressorDictSize 64
 
 !define APP_NAME "alongside"
 !define APP_DISPLAY "并肩 Alongside"
+!ifndef APP_VERSION
 !define APP_VERSION "1.6.18"
+!endif
 !define APP_PUBLISHER "bjstan1979"
 !define APP_EXE "alongside.exe"
 
@@ -33,6 +35,11 @@ UninstallIcon "${ICON_FILE}"
 !insertmacro MUI_LANGUAGE "English"
 
 Section "Install"
+  nsExec::ExecToStack 'cmd /c tasklist /FI "IMAGENAME eq ${APP_EXE}" /NH | find /I "${APP_EXE}" >nul'
+  Pop $0
+  IntCmp $0 0 0 +2 +2
+    MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "检测到「${APP_DISPLAY}」正在运行，请先退出托盘图标后再继续安装。" IDOK +2
+    Abort
   SetOutPath "$INSTDIR"
   File /r "${STAGE_DIR}\*.*"
 

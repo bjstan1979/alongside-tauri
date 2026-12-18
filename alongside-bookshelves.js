@@ -392,6 +392,16 @@ function installBookshelves({db,route,readBody,json,root=null}){
       if(!session)throw Object.assign(new Error('目标书架不存在'),{status:404});
       recordShelfSession(db,USER,target,session);
       db.prepare("UPDATE notes SET bookshelf_uid=?,session=?,version=version+1,updated_at=datetime('now','localtime') WHERE user=? AND note_uid=?").run(target,session,USER,uid);
+      const refs=db.prepare('SELECT reference_id,shared FROM note_references WHERE user=? AND note_uid=? AND bookshelf_uid=?').all(USER,uid,note.bookshelf_uid);
+      for(const rf of refs){
+        const dup=db.prepare('SELECT shared FROM note_references WHERE user=? AND note_uid=? AND bookshelf_uid=? AND reference_id=?').get(USER,uid,target,rf.reference_id);
+        if(dup){
+          if(rf.shared&&!dup.shared)db.prepare('UPDATE note_references SET shared=1 WHERE user=? AND note_uid=? AND bookshelf_uid=? AND reference_id=?').run(USER,uid,target,rf.reference_id);
+          db.prepare('DELETE FROM note_references WHERE user=? AND note_uid=? AND bookshelf_uid=? AND reference_id=?').run(USER,uid,note.bookshelf_uid,rf.reference_id);
+        }else{
+          db.prepare('UPDATE note_references SET bookshelf_uid=? WHERE user=? AND note_uid=? AND bookshelf_uid=? AND reference_id=?').run(target,USER,uid,note.bookshelf_uid,rf.reference_id);
+        }
+      }
       db.exec('COMMIT');
     }catch(e){db.exec('ROLLBACK');throw e;}
     return json(res,200,{ok:true,note:db.prepare('SELECT note_uid,bookshelf_uid,session,version,title,icon,updated_at FROM notes WHERE user=? AND note_uid=?').get(USER,uid)});
@@ -408,11 +418,12 @@ function installBookshelves({db,route,readBody,json,root=null}){
     try{
       const disposable=db.prepare(`SELECT n.reference_id FROM note_references n
         LEFT JOIN reference_assets a ON a.id=n.reference_id AND a.user=n.user
-        WHERE n.user=? AND n.bookshelf_uid=? AND n.shared=0 AND coalesce(a.retained,0)=0 AND a.origin_task_run IS NULL`).all(USER,b.bookshelf_uid);
+        WHERE n.user=? AND n.bookshelf_uid=? AND n.shared=0 AND coalesce(a.retained,0)=0 AND a.origin_task_run IS NULL
+          AND NOT EXISTS (SELECT 1 FROM notes nt WHERE nt.user=n.user AND nt.note_uid=n.note_uid)`).all(USER,b.bookshelf_uid);
       db.prepare('DELETE FROM bookshelf_profiles WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
       db.prepare('DELETE FROM bookshelf_memories WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
       db.prepare('DELETE FROM bookshelf_memory_revisions WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
-      db.prepare('DELETE FROM note_references WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
+      db.prepare('DELETE FROM note_references WHERE user=? AND bookshelf_uid=? AND NOT EXISTS (SELECT 1 FROM notes nt WHERE nt.user=note_references.user AND nt.note_uid=note_references.note_uid)').run(USER,b.bookshelf_uid);
       db.prepare('DELETE FROM bookshelf_session_owners WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
       db.prepare('DELETE FROM bookshelf_title_markers WHERE user=? AND bookshelf_uid=?').run(USER,b.bookshelf_uid);
       const removed=db.prepare('DELETE FROM bookshelves WHERE user=? AND bookshelf_uid=? AND version=?').run(USER,b.bookshelf_uid,b.expected_version);

@@ -19,6 +19,7 @@ const MAX_COMPANION_PORT: u16 = 8796;
 
 #[derive(Clone, Debug)]
 pub struct BridgeReady {
+    #[allow(dead_code)]
     pub port: u16,
     pub token: String,
     pub base: String,
@@ -33,6 +34,16 @@ impl BridgeServer {
     pub fn stop(&self) {
         if let Ok(mut guard) = self.child.lock() {
             if let Some(mut c) = guard.take() {
+                #[cfg(windows)]
+                {
+                    let pid = c.id().to_string();
+                    let mut tk = Command::new("taskkill");
+                    tk.args(["/PID", &pid, "/T", "/F"])
+                        .stdout(Stdio::null())
+                        .stderr(Stdio::null())
+                        .creation_flags(0x08000000);
+                    let _ = tk.status();
+                }
                 let _ = c.kill();
                 let _ = c.wait();
             }
@@ -100,7 +111,8 @@ fn ensure_writable_dir(data_dir: &Path) -> Result<(), String> {
     }
 }
 
-fn rotate_and_append_log(log_path: &Path, line: &str) {
+fn rotate_and_append_log(log_lock: &Mutex<()>, log_path: &Path, line: &str) {
+    let _guard = log_lock.lock().unwrap_or_else(|e| e.into_inner());
     if let Ok(meta) = fs::metadata(log_path) {
         if meta.len() > MAX_LOG_BYTES {
             let p1 = log_path.with_file_name("bridge.log.1");
@@ -113,6 +125,14 @@ fn rotate_and_append_log(log_path: &Path, line: &str) {
     if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(log_path) {
         let _ = writeln!(f, "{line}");
     }
+}
+
+fn trim_utf8_tail(s: &mut String, max_bytes: usize) {
+    if s.len() <= max_bytes { return; }
+    let mut keep = s.len() - max_bytes;
+    while keep < s.len() && !s.is_char_boundary(keep) { keep += 1; }
+    let drained = s.split_off(keep);
+    *s = drained;
 }
 
 fn resolve_node_binary(resource_dir: &Path) -> PathBuf {
@@ -171,30 +191,29 @@ pub fn start_server(
         .map_err(|e| format!("内置服务无法启动（{}）：{e}", node_bin.display()))?;
 
     let log_path = data_dir.join("bridge.log");
+    let log_lock = Arc::new(Mutex::new(()));
     let stderr_tail = Arc::new(Mutex::new(String::new()));
 
     if let Some(stdout) = child.stdout.take() {
         let lp = log_path.clone();
+        let ll = Arc::clone(&log_lock);
         thread::spawn(move || {
-            for line in BufReader::new(stdout).lines().flatten() {
-                rotate_and_append_log(&lp, &format!("STDOUT {line}"));
+            for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+                rotate_and_append_log(&ll, &lp, &format!("STDOUT {line}"));
             }
         });
     }
     if let Some(stderr) = child.stderr.take() {
         let lp = log_path.clone();
+        let ll = Arc::clone(&log_lock);
         let tail = Arc::clone(&stderr_tail);
         thread::spawn(move || {
-            for line in BufReader::new(stderr).lines().flatten() {
-                rotate_and_append_log(&lp, &format!("STDERR {line}"));
+            for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+                rotate_and_append_log(&ll, &lp, &format!("STDERR {line}"));
                 if let Ok(mut t) = tail.lock() {
                     t.push_str(&line);
                     t.push('\n');
-                    if t.len() > 8192 {
-                        let keep = t.len() - 8192;
-                        let drained = t.split_off(keep);
-                        *t = drained;
-                    }
+                    trim_utf8_tail(&mut t, 8192);
                 }
             }
         });

@@ -1,4 +1,6 @@
 'use strict';
+const page1TitleColCache = new WeakMap();
+function notesHasPage1Title(db){ if(!page1TitleColCache.has(db)){ try{ page1TitleColCache.set(db, db.prepare("PRAGMA table_info(notes)").all().some(c => c.name === 'page1_title')); }catch{ page1TitleColCache.set(db, false); } } return page1TitleColCache.get(db); }
 // 由 alongside-bridge.js 拆分而来（2026-10-08，项目评估 P2-9 唯一遗留结构项）。
 // 行为与拆分前逐行等价；归属调整说明见各模块头注释与主文件。
 /* 记忆域（书架级陪伴记忆+修订）、消息与会话、笔记存取与约定、修订账本、
@@ -446,9 +448,11 @@ route("GET", "/api/notes", async ({ u, res, USER }) => {
       rows = uids.map(uid => { const row = byUid.get(uid); return row ? {...row, excerpt: snippets.get(uid) || row.excerpt} : null; }).filter(Boolean);
     } else {
       const like = literalLike(q);
+      const hasP1 = notesHasPage1Title(db);
+      const p1Clause = hasP1 ? " OR coalesce(page1_title,'') LIKE ? ESCAPE '\\'" : "";
       rows = db.prepare(
-        "SELECT id, note_uid, bookshelf_uid, session, title, icon, words, substr(content_md,1,500) as excerpt, created_at, updated_at FROM notes WHERE user=? AND (title LIKE ? ESCAPE '\\' OR content_md LIKE ? ESCAPE '\\' OR EXISTS(SELECT 1 FROM note_pages p WHERE p.user=notes.user AND p.note_uid=notes.note_uid AND p.content_md LIKE ? ESCAPE '\\')) ORDER BY updated_at DESC LIMIT ?"
-      ).all(USER, like, like, like, limit);
+        `SELECT id, note_uid, bookshelf_uid, session, title, icon, words, substr(content_md,1,500) as excerpt, created_at, updated_at FROM notes WHERE user=? AND (title LIKE ? ESCAPE '\\'${p1Clause} OR content_md LIKE ? ESCAPE '\\' OR EXISTS(SELECT 1 FROM note_pages p WHERE p.user=notes.user AND p.note_uid=notes.note_uid AND p.content_md LIKE ? ESCAPE '\\')) ORDER BY updated_at DESC LIMIT ?`
+      ).all(...(hasP1 ? [USER, like, like, like, like, limit] : [USER, like, like, like, limit]));
     }
   } else {
     rows = db.prepare(
@@ -822,9 +826,10 @@ route("POST", "/api/notes/search", async ({ req, res, USER }) => {
     noteHits = ftsHits.filter(hit => hit.page_id === 'page-1').map(withNote).filter(Boolean);
     pageHits = ftsHits.filter(hit => hit.page_id !== 'page-1').map(withNote).filter(Boolean);
   } else {
+    const hasP1Search = notesHasPage1Title(db);
     noteHits = db.prepare(
-      "SELECT 'note' as kind, id, note_uid, bookshelf_uid, title as ref, words, substr(content_md, 1, 400) as snippet, updated_at as at FROM notes WHERE user=? AND (content_md LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\') ORDER BY updated_at DESC LIMIT 20"
-    ).all(USER, like, like);
+      `SELECT 'note' as kind, id, note_uid, bookshelf_uid, title as ref, words, substr(content_md, 1, 400) as snippet, updated_at as at FROM notes WHERE user=? AND (content_md LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\'${hasP1Search ? " OR coalesce(page1_title,'') LIKE ? ESCAPE '\\'" : ""}) ORDER BY updated_at DESC LIMIT 20`
+    ).all(...(hasP1Search ? [USER, like, like, like] : [USER, like, like]));
     pageHits = db.prepare("SELECT 'note' AS kind,n.id,n.note_uid,n.bookshelf_uid,n.title AS ref,p.words,p.page_id,p.position AS page,substr(p.content_md,1,400) AS snippet,n.updated_at AS at FROM note_pages p JOIN notes n ON n.note_uid=p.note_uid AND n.user=p.user WHERE p.user=? AND (p.content_md LIKE ? ESCAPE '\\' OR p.title LIKE ? ESCAPE '\\') ORDER BY n.updated_at DESC LIMIT 20").all(USER,like,like);
   }
   // Companion searches only see this notebook's conversation; an unscoped library

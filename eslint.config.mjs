@@ -8,7 +8,7 @@ export default [
   {
     ignores: [
       'alongside-pm.js', 'alongside-host.js', 'alongside-md.js', // 构建产物
-      'node_modules/**', 'dist/**', 'out/**', 'tmp/**', 'desktop-dist/**',
+      'node_modules/**', 'dist/**', 'out/**', 'tmp/**', 'desktop-dist/**', 'desktop-dist-tauri/**',
       'test/e2e/**', // 视口自动化夹具，非门禁对象
     ],
   },

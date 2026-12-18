@@ -462,6 +462,21 @@ function validateDocument(value){
 }
 
 /* ---------- 对外 API：window.__alongsidePM 兼容面 ---------- */
+/* BlockNote 0.58+ 的 blocksToMarkdownLossy 会把 [[标题]] 转义成 \[\[标题\]\]；
+   仅在非围栏代码块、非行内代码片段中还原成对转义，保留手写转义与代码原样。 */
+const unescapeWikiLinks = md => {
+  let fenced = null;
+  return String(md || "").split("\n").map(line => {
+    const f = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+    if (f) { if (!fenced) fenced = f[1]; else if (f[1][0] === fenced[0] && f[1].length >= fenced.length) fenced = null; return line; }
+    if (fenced) return line;
+    return line.replace(/(`+)([\s\S]*?)\1|(?<!\\)\\\[\\\[([^\]\n]+?)\\\]\\\]/g, (m, tick, _code, inner) => {
+      if (tick) return m;
+      return "[[" + inner.replace(/\\\|/g, "|") + "]]";
+    });
+  }).join("\n");
+};
+
 const api = {
   /* 启动：同步返回 shell；BN 异步挂载完成后回放种子内容并开始回调 */
   createPMEditor(host, seedHtml, { onTransaction, onReplaced, document: seedDocument } = {}){
@@ -632,17 +647,7 @@ const api = {
     const plain = c => blockSourceText(c);
     const parts = [];
     let buf = [];
-    /* BlockNote 0.58+ 的 blocksToMarkdownLossy 会把 [[标题]] 转义成 \[\[标题\]\]；
-       仅在非围栏代码块中还原成对转义，保留手写转义（\\\[\[）与代码块原样。 */
-    const unescapeWikiLinks = md => {
-      let fenced = null;
-      return String(md || "").split("\n").map(line => {
-        const f = /^ {0,3}(`{3,}|~{3,})/.exec(line);
-        if (f) { if (!fenced) fenced = f[1]; else if (f[1][0] === fenced[0] && f[1].length >= fenced.length) fenced = null; return line; }
-        if (fenced) return line;
-        return line.replace(/(?<!\\)\\\[\\\[([^\]\n]+?)\\\]\\\]/g, (_, inner) => "[[" + inner.replace(/\\\|/g, "|") + "]]");
-      }).join("\n");
-    };
+
     const flush = () => {
       if(!buf.length) return;
       try{ parts.push(unescapeWikiLinks(fn.call(editor, buf).trim())); }
@@ -1158,7 +1163,7 @@ window.__alongsideBN = {
         const mm = mindmapLinesToMermaid(plain(b.content).split("\n"));
         return mm ? "```mermaid\n" + mm.join("\n") + "\n```" : "";
       }
-      return (editor.blocksToMarkdownLossy || editor.blocksToMarkdown).call(editor, [b]).trim();
+      return unescapeWikiLinks((editor.blocksToMarkdownLossy || editor.blocksToMarkdown).call(editor, [b]).trim());
     }
     catch(e){ return ""; }
   }, ""),

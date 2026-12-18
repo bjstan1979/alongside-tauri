@@ -44,7 +44,7 @@ function installPageLinks({db,route,json,readBody}){
     const rows=catalog(USER),current=rows.find(p=>p.note_uid===b.note_uid&&p.page_id===b.page_id);
     if(!current)return json(res,404,{error:'笔记页不存在'});
     const index=new Map(rows.map(p=>[key(p),p])),titles=new Map();
-    for(const p of rows)if(p.page_id==='page-1')titles.set(p.note_title,[...(titles.get(p.note_title)||[]),p]);
+    for(const p of rows)if(p.page_id==='page-1'){const keys=new Set([p.note_title,p.title].filter(Boolean));for(const k of keys)titles.set(k,[...(titles.get(k)||[]),p]);}
     const candidate=" AND (instr(content_md,'#alongside/')>0 OR instr(content_md,'[[')>0)";
     const docs=db.prepare(`SELECT note_uid,'page-1' page_id,content_md FROM notes WHERE user=? ${candidate} UNION ALL SELECT note_uid,page_id,content_md FROM note_pages WHERE user=? ${candidate}`).all(USER,USER);
     const outgoing=extractLinks(typeof b.markdown==='string'?b.markdown:docs.find(p=>key(p)===key(current))?.content_md).map(t=>resolve(t,index,titles));

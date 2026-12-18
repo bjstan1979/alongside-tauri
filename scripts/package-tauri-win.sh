@@ -19,7 +19,6 @@ cp "$ROOT/src-tauri/resources/node/node.exe" "$STAGE/node/node.exe"
 for f in "$ROOT"/alongside-*.js "$ROOT"/alongside-*.css "$ROOT"/alongside-notes.html "$ROOT"/LICENSE "$ROOT"/THIRD-PARTY-NOTICES.md "$ROOT"/package.json; do
   [ -f "$f" ] && cp "$f" "$STAGE/server/"
 done
-rm -f "$STAGE"/server/alongside-*.js.map "$STAGE"/server/alongside-*.css.map
 mkdir -p "$STAGE/server/docs"
 [ -f "$ROOT/docs/eula.zh.md" ] && cp "$ROOT/docs/eula.zh.md" "$STAGE/server/docs/"
 [ -f "$ROOT/docs/privacy.zh.md" ] && cp "$ROOT/docs/privacy.zh.md" "$STAGE/server/docs/"
@@ -27,12 +26,14 @@ cp -a "$ROOT/vendor" "$STAGE/server/vendor"
 cp -a "$ROOT/bn-assets" "$STAGE/server/bn-assets"
 rm -f "$STAGE/server/bn-assets/agent-misans-regular.woff2"
 cp -a "$ROOT/.voice-runtime/node_modules" "$STAGE/server/node_modules"
+find "$STAGE/server" -type f \( -name "*.js.map" -o -name "*.css.map" -o -name "*.d.ts.map" \) -delete
 
 echo "=== Uncompressed stage breakdown ==="
 du -sh "$STAGE" "$STAGE/alongside.exe" "$STAGE/node/node.exe" "$STAGE/server"
 
 echo "=== [2/3] Building NSIS installer ==="
 makensis -V2 \
+  -DAPP_VERSION="$VERSION" \
   -DOUT_FILE="$OUT_EXE" \
   -DSTAGE_DIR="$STAGE" \
   -DICON_FILE="$ROOT/src-tauri/icons/icon.ico" \

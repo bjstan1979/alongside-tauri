@@ -18,6 +18,14 @@ pub fn adopt_imported_data(data_dir: &Path) -> ImportResult {
         return ImportResult::Skipped;
     }
 
+    // 先确认 import 目录可读，避免搬走 db 后因 read_dir 失败留下半成品目录。
+    if fs::read_dir(&src).is_err() {
+        return ImportResult::PartialFailure(format!(
+            "未能读取 import 目录，已保留原样。\n\n数据目录：{}",
+            data_dir.display()
+        ));
+    }
+
     // 先搬 sidecar，最后提交 db；任何失败逆序回滚，绝不启动残缺数据库。
     let db_family = ["alongside.db-wal", "alongside.db-shm", "alongside.db"];
     let mut moved: Vec<&str> = Vec::new();
@@ -42,11 +50,8 @@ pub fn adopt_imported_data(data_dir: &Path) -> ImportResult {
     let mut failed: usize = 0;
     let entries = match fs::read_dir(&src) {
         Ok(e) => e,
-        Err(_) => {
-            return ImportResult::PartialFailure(format!(
-                "未能读取 import 目录，已保留原样。\n\n数据目录：{}",
-                data_dir.display()
-            ));
+        Err(e) => {
+            return rollback_db(data_dir, &src, &moved, &e.to_string());
         }
     };
 

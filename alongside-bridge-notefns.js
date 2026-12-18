@@ -33,7 +33,7 @@ function deleteNote(USER, { note_uid, id }){
   db.prepare("DELETE FROM note_revisions WHERE note_uid=? AND user=?").run(String(note_uid), USER);
   db.prepare("DELETE FROM note_agreements WHERE note_uid=? AND user=?").run(String(note_uid), USER);
   db.prepare('DELETE FROM note_pages WHERE note_uid=? AND user=?').run(String(note_uid),USER);
-  for(const table of ['task_runs','planned_tasks','task_notifications','task_preferences','context_views','context_bindings','context_excluded_turns'])db.prepare('DELETE FROM '+table+' WHERE user=? AND note_uid=?').run(USER,String(note_uid));
+  for(const table of ['task_runs','planned_tasks','task_notifications','task_preferences','context_views','context_bindings','context_excluded_turns','note_embed_chunks','note_embed_meta'])if(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table))db.prepare('DELETE FROM '+table+' WHERE user=? AND note_uid=?').run(USER,String(note_uid));
   if(getTasks()?.hasActiveNote(USER,String(note_uid))){db.exec('ROLLBACK');return {status:409,body:{error:'这篇笔记有任务正在运行或收尾，请先停止任务，稍后再删除。'}};}
   db.exec('COMMIT');
   }catch(e){db.exec('ROLLBACK');throw e;}
