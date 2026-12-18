@@ -22,23 +22,31 @@ colors:
   night-accent: "#e4765f"
 typography:
   display:
-    fontFamily: "Noto Serif SC, Source Han Serif SC, Songti SC, STSong, SimSun, Georgia, serif"
+    fontFamily: "Noto Serif SC, Source Han Serif SC, Songti SC, STZhongsong, FangSong, Georgia, serif"
     fontSize: "28px"
     fontWeight: 700
     lineHeight: 1.35
     letterSpacing: "0"
   body:
-    fontFamily: "PingFang SC, Hiragino Sans GB, Noto Sans SC, Microsoft YaHei, system-ui, sans-serif"
+    fontFamily: "PingFang SC, Hiragino Sans GB, Segoe UI, Microsoft YaHei UI, Microsoft YaHei, Noto Sans SC, system-ui, sans-serif"
     fontSize: "15.5px"
     fontWeight: 400
     lineHeight: 1.82
     letterSpacing: "0"
   label:
-    fontFamily: "PingFang SC, Hiragino Sans GB, Noto Sans SC, Microsoft YaHei, system-ui, sans-serif"
+    fontFamily: "PingFang SC, Hiragino Sans GB, Segoe UI, Microsoft YaHei UI, Microsoft YaHei, Noto Sans SC, system-ui, sans-serif"
     fontSize: "13px"
     fontWeight: 500
     lineHeight: 1.5
     letterSpacing: "0"
+  companion:
+    fontFamily: "Alongside WenKai Screen, PingFang SC, Microsoft YaHei UI, system-ui, sans-serif"
+    fontSize: "15px"
+    fontWeight: 400
+    lineHeight: 1.72
+  mono:
+    fontFamily: "ui-monospace, SFMono-Regular, Cascadia Code, JetBrains Mono, Consolas, Menlo, monospace"
+    fontSize: "13px"
 rounded:
   paper: "4px"
   control: "8px"
@@ -105,13 +113,18 @@ components:
 
 ## Typography
 
-- **Display / Headings:** `Noto Serif SC` / `Source Han Serif SC` / 系统宋体（中文零负字距）
-- **Body / UI:** `PingFang SC` / `Hiragino Sans GB` / `Noto Sans SC` / `Microsoft YaHei`
-- **Companion Voice:** `Alongside WenKai Screen`
-- **Mono:** `JetBrains Mono` / `ui-monospace`
+### Font Families
+- **UI & Writing / Reader Sans (`--font-sans` / `--font`):** `"PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif`
+- **Display & Primary Headings (`--font-serif`):** `"Noto Serif SC", "Source Han Serif SC", "Songti SC", "STZhongsong", "FangSong", Georgia, serif`
+- **Companion Voice (`--font-agent`):** `"Alongside WenKai Screen", var(--font-sans)` (vendored locally via `agent-wenkai-screen-v1.522.woff2`, dedicated exclusively to AI reply prose)
+- **Code / Logs / Source (`--font-mono`):** `ui-monospace, "SFMono-Regular", "Cascadia Code", "JetBrains Mono", Consolas, Menlo, monospace`
+
+### Type Scale & Weights
+- **9-Step Token Scale:** `--fs-2xs` (`11px`, global floor), `--fs-xs` (`12px`), `--fs-sm` (`13px`, standard UI control & side panel base), `--fs-base` (`14px`, form inputs & cards), `--fs-body` (`15.5px`, editor body × `--efs`), `--fs-md` (`16px`, panel headings & reader default), `--fs-lg` (`20px`, modal headings & H2), `--fs-xl` (`24px`, H1), `--fs-2xl` (`28px`, note document title)
+- **Standard Weights:** `400` (body), `500` (controls/labels), `600` (subheadings/tabs), `700` (primary headings/strong)
 
 ### Named Rules
-**The Writing Voice Rule.** 仅笔记题名与一级/二级章节题使用衬线表达作品声音；工具栏、表单、面板与数据一律使用无衬线及 `tabular-nums`。
+**The Writing Voice Rule.** 仅笔记题名、H1/H2、书架主标题及弹窗展示级标题使用衬线表达作品声音；AI 陪伴回复固定使用内置霞鹜文楷（`--font-agent`）形成笔迹区隔；参考阅读器、工具栏、表单、面板与数据一律使用无衬线（`--font-sans`）及 `tabular-nums`。
 
 ## Layout
 

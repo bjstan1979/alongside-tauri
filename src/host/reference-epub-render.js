@@ -171,7 +171,7 @@ export async function styledEPUBChapter(book,index,signal){
   const chapter=await loadEPUBChapter(book,index,signal),resources=epubResources(book,signal);
   const {asset,warnings}=resources,out=document.implementation.createHTMLDocument('');out.head.replaceChildren();
   const policy=out.createElement('meta');policy.httpEquiv='Content-Security-Policy';policy.content="default-src 'none'; script-src 'none'; connect-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'";out.head.append(policy);
-  const style=out.createElement('style');style.textContent='html{color:#252422;background:#fff}body{margin:20px;font:17px/1.8 serif;overflow-wrap:anywhere}img,svg{max-width:100%;height:auto}table{max-width:100%}a{color:inherit}';out.head.append(style);
+  const style=out.createElement('style');style.textContent='html{color:#252422;background:#fff}body{margin:20px;font:16px/1.8 "PingFang SC","Hiragino Sans GB","Segoe UI","Microsoft YaHei UI","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;overflow-wrap:anywhere}img,svg{max-width:100%;height:auto}table{max-width:100%}a{color:inherit}';out.head.append(style);
   for(const n of chapter.doc.querySelectorAll('style,link')){
     let css='';
     if(n.localName==='style')css=await sanitizeEPUBCSS(n.textContent,chapter.path,asset);

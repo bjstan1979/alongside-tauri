@@ -37,8 +37,8 @@ export function renderMermaidSVG(code, id = "diagram") {
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 90" width="100%" height="90" style="background:#f8fafc;border-radius:6px;border:1px solid #e2e8f0;">
     <rect x="10" y="10" width="380" height="70" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
-    <text x="20" y="32" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-size="12" font-weight="600" fill="#3b82f6">\u25C6 Mermaid Diagram</text>
-    <text x="20" y="56" font-family="monospace" font-size="11" fill="#475569">${escaped.slice(0, 50)}${escaped.length > 50 ? "..." : ""}</text>
+    <text x="20" y="32" font-family="'PingFang SC','Segoe UI','Microsoft YaHei UI','Microsoft YaHei',system-ui,sans-serif" font-size="12" font-weight="600" fill="#3b82f6">\u25C6 Mermaid Diagram</text>
+    <text x="20" y="56" font-family="ui-monospace,'SFMono-Regular','Cascadia Code','JetBrains Mono',Consolas,Menlo,monospace" font-size="11" fill="#475569">${escaped.slice(0, 50)}${escaped.length > 50 ? "..." : ""}</text>
   </svg>`;
 }
 

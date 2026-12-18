@@ -5,7 +5,7 @@
   max-width: min(780px, 100%);
 }
 #pmHost .bn-editor {
-  font-size: calc(15.5px * var(--efs, 1));
+  font-size: calc(var(--fs-body) * var(--efs, 1));
   line-height: 1.82;
   letter-spacing: 0.006em;
   color: var(--ink);
@@ -20,7 +20,7 @@
 #pmHost .bn-block-content[data-content-type="paragraph"] .bn-inline-content { text-wrap: pretty; }
 
 #pmHost .bn-inline-content strong,
-#pmHost .bn-inline-content b { font-weight: 650; color: var(--ink); }
+#pmHost .bn-inline-content b { font-weight: 700; color: var(--ink); }
 #pmHost .bn-inline-content em,
 #pmHost .bn-inline-content i { font-style: italic; color: color-mix(in srgb, var(--ink) 92%, var(--ink-2)); }
 #pmHost .bn-inline-content s,
@@ -35,7 +35,7 @@
 }
 #pmHost .bn-inline-content a:hover { text-decoration-color: var(--accent); text-decoration-thickness: 1.5px; }
 #pmHost .bn-inline-content code {
-  font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.86em;
   padding: 0.14em 0.42em;
   margin: 0 0.08em;
@@ -51,12 +51,12 @@
   font-weight: 700;
   line-height: 1.42;
   letter-spacing: -0.015em;
-  --level: calc(23px * var(--efs, 1));
+  --level: calc(var(--fs-xl) * var(--efs, 1));
   padding-top: 24px;
   padding-bottom: 6px;
 }
 #pmHost .bn-block-content[data-content-type="heading"][data-level="1"] {
-  --level: calc(23px * var(--efs, 1));
+  --level: calc(var(--fs-xl) * var(--efs, 1));
   line-height: 1.38;
   padding-top: 26px;
   padding-bottom: 8px;
@@ -64,24 +64,24 @@
   border-bottom: 1px solid color-mix(in srgb, var(--line) 82%, transparent);
 }
 #pmHost .bn-block-content[data-content-type="heading"][data-level="2"] {
-  --level: calc(19.5px * var(--efs, 1));
+  --level: calc(var(--fs-lg) * var(--efs, 1));
   line-height: 1.42;
   padding-top: 22px;
   padding-bottom: 4px;
 }
 #pmHost .bn-block-content[data-content-type="heading"][data-level="3"] {
-  --level: calc(16.5px * var(--efs, 1));
-  font-family: var(--font);
-  font-weight: 650;
+  --level: calc(var(--fs-md) * var(--efs, 1));
+  font-family: var(--font-sans);
+  font-weight: 600;
   letter-spacing: 0;
   line-height: 1.48;
   padding-top: 16px;
   padding-bottom: 3px;
 }
 #pmHost .bn-block-content[data-content-type="heading"][data-level="4"] {
-  --level: calc(15.5px * var(--efs, 1));
-  font-family: var(--font);
-  font-weight: 650;
+  --level: calc(var(--fs-body) * var(--efs, 1));
+  font-family: var(--font-sans);
+  font-weight: 600;
   letter-spacing: 0;
   line-height: 1.52;
   padding-top: 12px;
@@ -89,8 +89,8 @@
   color: var(--ink-2);
 }
 #pmHost .bn-block-content[data-content-type="heading"][data-level="5"] {
-  --level: calc(14.5px * var(--efs, 1));
-  font-family: var(--font);
+  --level: calc(var(--fs-base) * var(--efs, 1));
+  font-family: var(--font-sans);
   font-weight: 600;
   letter-spacing: 0;
   line-height: 1.55;
@@ -99,8 +99,8 @@
   color: var(--ink-2);
 }
 #pmHost .bn-block-content[data-content-type="heading"][data-level="6"] {
-  --level: calc(13.5px * var(--efs, 1));
-  font-family: var(--font);
+  --level: calc(var(--fs-sm) * var(--efs, 1));
+  font-family: var(--font-sans);
   font-weight: 600;
   letter-spacing: 0.02em;
   line-height: 1.55;
@@ -109,8 +109,8 @@
   color: var(--ink-3);
 }
 #pmHost .bn-block-group > .bn-block-outer:first-child > .bn-block > .bn-block-content[data-content-type="heading"] {
-  --level: calc(28px * var(--efs, 1));
-  font-size: calc(28px * var(--efs, 1));
+  --level: calc(var(--fs-2xl) * var(--efs, 1));
+  font-size: calc(var(--fs-2xl) * var(--efs, 1));
   line-height: 1.34;
   letter-spacing: -0.02em;
   padding-top: 4px;
@@ -128,7 +128,7 @@
 #pmHost .bn-editor [data-content-type="table"] table {
   width: 100% !important;
   border-collapse: collapse;
-  font-size: calc(14.25px * var(--efs, 1));
+  font-size: calc(var(--fs-base) * var(--efs, 1));
   line-height: 1.65;
   background: var(--paper);
   border-radius: 8px;
@@ -147,7 +147,7 @@
 #pmHost .bn-editor [data-content-type="table"] th {
   background: color-mix(in srgb, var(--ink) 4.2%, var(--paper));
   color: var(--ink);
-  font-weight: 650;
+  font-weight: 600;
   text-align: left;
   border-bottom: 1.5px solid color-mix(in srgb, var(--ink) 16%, var(--paper));
 }
@@ -164,7 +164,7 @@
   min-height: 1.45em;
 }
 #pmHost .bn-editor [data-content-type="table"] :is(th, td) strong {
-  font-weight: 650;
+  font-weight: 700;
   color: var(--ink);
 }
 
@@ -250,8 +250,8 @@ body[data-theme="night"] #pmHost .bn-block-content[data-content-type="codeBlock"
 }
 #pmHost .bn-block-content[data-content-type="codeBlock"] > pre {
   padding: 36px 18px 16px;
-  font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace;
-  font-size: calc(13.5px * var(--efs, 1));
+  font-family: var(--font-mono);
+  font-size: calc(var(--fs-sm) * var(--efs, 1));
   line-height: 1.68;
   tab-size: 2;
   color: var(--ink);
@@ -262,9 +262,9 @@ body[data-theme="night"] #pmHost .bn-block-content[data-content-type="codeBlock"
 #pmHost .bn-block-content[data-content-type="codeBlock"] > div > select {
   top: 8px;
   left: 14px;
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
   font-weight: 500;
-  font-family: var(--font);
+  font-family: var(--font-sans);
   color: var(--ink-3);
   background: color-mix(in srgb, var(--ink) 4%, var(--paper));
   border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
@@ -291,14 +291,14 @@ body[data-theme="night"] #pmHost .bn-block-content[data-content-type="codeBlock"
   border-radius: 8px;
   box-shadow: 0 2px 14px color-mix(in srgb, var(--ink) 6%, transparent);
 }
-#pmHost .bn-file-caption { font-size: 13px; color: var(--ink-3); text-align: center; margin-top: 6px; }
+#pmHost .bn-file-caption { font-size: var(--fs-sm); color: var(--ink-3); text-align: center; margin-top: 6px; }
 @media (max-width: 640px) {
   #pmHost .bn-editor { font-size: calc(15px * var(--efs, 1)); line-height: 1.78; }
   #pmHost .bn-editor [data-content-type="table"] th,
   #pmHost .bn-editor [data-content-type="table"] td { padding: 8px 10px; }
   #pmHost .bn-block-group > .bn-block-outer:first-child > .bn-block > .bn-block-content[data-content-type="heading"] {
-    --level: calc(24px * var(--efs, 1));
-    font-size: calc(24px * var(--efs, 1));
+    --level: calc(var(--fs-xl) * var(--efs, 1));
+    font-size: calc(var(--fs-xl) * var(--efs, 1));
   }
 }
 @media print {

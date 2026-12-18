@@ -137,22 +137,23 @@ function buildPrettyExportHTML(){
     const bodyStyle = getComputedStyle(document.body);
     const v = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim() ||
                       bodyStyle.getPropertyValue(name).trim();
-    const vars = ["--bg","--paper","--ink","--ink-2","--ink-3","--line","--accent","--accent-soft","--accent-line","--font","--font-serif"]
+    const vars = ["--bg","--paper","--ink","--ink-2","--ink-3","--line","--accent","--accent-soft","--accent-line","--font-sans","--font","--font-serif","--font-mono"]
       .map(n => n + ":" + (bodyStyle.getPropertyValue(n).trim() || v(n))).join(";");
     const theme = document.body.dataset.theme || "auto";
     const title = NOTE_NAME || editorAdapter.getPM().getTitleText(editorAdapter.getView()) || "并肩笔记";
     const css = `:root{${vars}}
-      body{ background:var(--bg); color:var(--ink); font-family:var(--font); margin:0; padding:48px 20px 80px; }
-      main{ max-width:720px; margin:0 auto; line-height:1.9; font-size:15.5px; }
-      h1,h2,h3,h4,.note-title,.h,.h2,.h3,.h4{ font-family:var(--font-serif); }
-      .note-title{ font-size:30px; font-weight:800; margin:0 0 8px; padding-bottom:12px; border-bottom:1px solid var(--line); }
-      .h{ font-size:23px; border-left:3px solid var(--accent); padding-left:12px; margin:2.2em 0 .8em; }
-      .h2{ font-size:19px; margin:1.8em 0 .7em; } .h3{ font-size:16.5px; } .h4{ font-size:15px; color:var(--ink-2); }
+      body{ background:var(--bg); color:var(--ink); font-family:var(--font-sans); margin:0; padding:48px 20px 80px; }
+      main{ max-width:720px; margin:0 auto; line-height:1.82; font-size:15.5px; }
+      h1,h2,.note-title,.h,.h2{ font-family:var(--font-serif); }
+      h3,h4,.h3,.h4{ font-family:var(--font-sans); font-weight:600; }
+      .note-title{ font-size:28px; font-weight:700; margin:0 0 8px; padding-bottom:12px; border-bottom:1px solid var(--line); }
+      .h{ font-size:24px; border-left:3px solid var(--accent); padding-left:12px; margin:2.2em 0 .8em; }
+      .h2{ font-size:20px; margin:1.8em 0 .7em; } .h3{ font-size:16px; } .h4{ font-size:15.5px; color:var(--ink-2); }
       p{ margin:0 0 10px; } a{ color:var(--accent); }
       blockquote{ border-left:3px solid var(--accent-line); margin:12px 0; padding:6px 16px; color:var(--ink-2); background:color-mix(in srgb, var(--accent-soft) 40%, transparent); border-radius:0 8px 8px 0; }
       .wikilink{ color:var(--accent); background:var(--accent-soft); border-radius:6px; padding:1px 7px; text-decoration:none; }
       .art{ border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:12px; padding:12px 16px; margin:16px 0; background:color-mix(in srgb, var(--accent-soft) 22%, var(--paper)); box-shadow:0 1px 2px rgba(0,0,0,.04),0 6px 18px rgba(0,0,0,.05); }
-      .art-tag{ display:inline-flex; font-size:10.5px; color:var(--accent); background:var(--accent-soft); border-radius:99px; padding:2px 10px; margin-bottom:10px; }
+      .art-tag{ display:inline-flex; font-size:11px; color:var(--accent); background:var(--accent-soft); border-radius:99px; padding:2px 10px; margin-bottom:10px; }
       .art table{ border-collapse:collapse; width:100%; border-radius:8px; overflow:hidden; }
       .art th,.art td{ border:0; border-bottom:1px solid var(--line); padding:7px 12px; text-align:left; }
       .art th{ background:var(--accent-soft); color:var(--accent); font-weight:700; border-bottom:2px solid var(--accent-line); }
@@ -174,7 +175,7 @@ function buildPrettyExportHTML(){
       mark.hl-pink{ background:linear-gradient(transparent 42%,rgba(244,114,182,.45) 42%,rgba(244,114,182,.45) 94%,transparent 94%); }
       figure.mermaid-fig{ margin:18px 0; text-align:center; }
       figure.mermaid-fig svg{ max-width:100%; height:auto; }
-      pre.alongside-mermaid{ font-family:ui-monospace,Consolas,monospace; font-size:12.5px; line-height:1.6; background:color-mix(in srgb, var(--ink) 5%, var(--paper)); border:1px solid var(--line); border-radius:10px; padding:12px 16px; white-space:pre-wrap; }
+      pre.alongside-mermaid{ font-family:var(--font-mono); font-size:13px; line-height:1.6; background:color-mix(in srgb, var(--ink) 5%, var(--paper)); border:1px solid var(--line); border-radius:10px; padding:12px 16px; white-space:pre-wrap; }
       footer{ margin-top:56px; text-align:center; color:var(--ink-3); font-size:12px; }`;
     /* BN 内核：docToHTML 首块 heading 导出为 <h1>——替换为 .note-title 保持导出样式（含行内格式） */
     const rawContent = editorAdapter.getPM().docToHTML(editorAdapter.getView().state.doc);

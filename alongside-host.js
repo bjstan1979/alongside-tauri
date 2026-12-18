@@ -1861,7 +1861,7 @@
     const ov = document.createElement("div");
     ov.id = "tokModal";
     ov.style.cssText = "position:fixed;inset:0;background:rgba(20,22,30,.38);backdrop-filter:blur(20px) saturate(120%);-webkit-backdrop-filter:blur(20px) saturate(120%);display:flex;align-items:center;justify-content:center;z-index:9999";
-    ov.innerHTML = '<div role="dialog" aria-modal="true" aria-labelledby="tokTitle" style="background:var(--paper,#fff);color:var(--ink,#222);border-radius:14px;padding:22px 24px;width:min(92vw,430px);box-shadow:0 18px 60px rgba(0,0,0,.28);font-family:inherit"><div id="tokTitle" style="font-weight:700;font-size:15px;margin-bottom:6px">\u8FDE\u63A5\u4F60\u7684\u5E76\u80A9\u5DE5\u4F5C\u533A</div><div style="color:var(--ink-2,#666);font-size:12.5px;line-height:1.7;margin-bottom:12px">\u7C98\u8D34\u5DE5\u4F5C\u533A\u7BA1\u7406\u5458\u63D0\u4F9B\u7684\u8BBF\u95EE\u4EE4\u724C\u3002\u81EA\u884C\u90E8\u7F72\u65F6\u53EF\u5728\u9879\u76EE\u7684 .alongside-token \u6587\u4EF6\u4E2D\u627E\u5230\u3002\u5B83\u7528\u4E8E\u8FDE\u63A5\u7B14\u8BB0\u670D\u52A1\uFF0C\u4E0D\u662F\u6A21\u578B API Key\uFF1B\u8FDE\u63A5\u540E\u4F1A\u6062\u590D\u5DF2\u4FDD\u5B58\u7684\u6A21\u578B\u914D\u7F6E\u3002\u672C\u6D4F\u89C8\u5668\u4F1A\u8BB0\u4F4F\u4EE4\u724C\u3002</div><input id="tokInput" type="password" placeholder="\u7C98\u8D34\u8BBF\u95EE\u4EE4\u724C" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid var(--line,#ddd);border-radius:9px;background:var(--bg,#f5f5f4);color:var(--ink,#1c1917);font-size:13px"><p id="tokError" role="status" style="font-size:12px;color:var(--ink-2)"></p><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button id="tokCancel" style="padding:7px 14px;border-radius:8px;border:1px solid var(--line,#ddd);background:var(--paper,#fff);color:var(--ink,#1c1917);cursor:pointer">\u53D6\u6D88</button><button id="tokSave" style="padding:7px 14px;border-radius:8px;border:0;background:var(--accent,#4f6ef7);color:#fff;cursor:pointer">\u8FDE\u63A5\u5DE5\u4F5C\u533A</button></div></div>';
+    ov.innerHTML = '<div role="dialog" aria-modal="true" aria-labelledby="tokTitle" style="background:var(--paper,#fff);color:var(--ink,#222);border-radius:14px;padding:22px 24px;width:min(92vw,430px);box-shadow:0 18px 60px rgba(0,0,0,.28);font-family:inherit"><div id="tokTitle" style="font-weight:700;font-size:16px;margin-bottom:6px">\u8FDE\u63A5\u4F60\u7684\u5E76\u80A9\u5DE5\u4F5C\u533A</div><div style="color:var(--ink-2,#666);font-size:13px;line-height:1.7;margin-bottom:12px">\u7C98\u8D34\u5DE5\u4F5C\u533A\u7BA1\u7406\u5458\u63D0\u4F9B\u7684\u8BBF\u95EE\u4EE4\u724C\u3002\u81EA\u884C\u90E8\u7F72\u65F6\u53EF\u5728\u9879\u76EE\u7684 .alongside-token \u6587\u4EF6\u4E2D\u627E\u5230\u3002\u5B83\u7528\u4E8E\u8FDE\u63A5\u7B14\u8BB0\u670D\u52A1\uFF0C\u4E0D\u662F\u6A21\u578B API Key\uFF1B\u8FDE\u63A5\u540E\u4F1A\u6062\u590D\u5DF2\u4FDD\u5B58\u7684\u6A21\u578B\u914D\u7F6E\u3002\u672C\u6D4F\u89C8\u5668\u4F1A\u8BB0\u4F4F\u4EE4\u724C\u3002</div><input id="tokInput" type="password" placeholder="\u7C98\u8D34\u8BBF\u95EE\u4EE4\u724C" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid var(--line,#ddd);border-radius:9px;background:var(--bg,#f5f5f4);color:var(--ink,#1c1917);font-size:14px"><p id="tokError" role="status" style="font-size:12px;color:var(--ink-2)"></p><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button id="tokCancel" style="padding:7px 14px;border-radius:8px;border:1px solid var(--line,#ddd);background:var(--paper,#fff);color:var(--ink,#1c1917);cursor:pointer">\u53D6\u6D88</button><button id="tokSave" style="padding:7px 14px;border-radius:8px;border:0;background:var(--accent,#4f6ef7);color:#fff;cursor:pointer">\u8FDE\u63A5\u5DE5\u4F5C\u533A</button></div></div>';
     document.body.appendChild(ov);
     const previousFocus = document.activeElement;
     const close = () => {
@@ -19219,7 +19219,7 @@
     policy.content = "default-src 'none'; script-src 'none'; connect-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; media-src 'none'";
     out.head.append(policy);
     const style = out.createElement("style");
-    style.textContent = "html{color:#252422;background:#fff}body{margin:20px;font:17px/1.8 serif;overflow-wrap:anywhere}img,svg{max-width:100%;height:auto}table{max-width:100%}a{color:inherit}";
+    style.textContent = 'html{color:#252422;background:#fff}body{margin:20px;font:16px/1.8 "PingFang SC","Hiragino Sans GB","Segoe UI","Microsoft YaHei UI","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;overflow-wrap:anywhere}img,svg{max-width:100%;height:auto}table{max-width:100%}a{color:inherit}';
     out.head.append(style);
     for (const n of chapter.doc.querySelectorAll("style,link")) {
       let css = "";
@@ -29720,21 +29720,22 @@ ${d.content || ""}` };
   function buildPrettyExportHTML() {
     const bodyStyle = getComputedStyle(document.body);
     const v = (name50) => getComputedStyle(document.documentElement).getPropertyValue(name50).trim() || bodyStyle.getPropertyValue(name50).trim();
-    const vars = ["--bg", "--paper", "--ink", "--ink-2", "--ink-3", "--line", "--accent", "--accent-soft", "--accent-line", "--font", "--font-serif"].map((n) => n + ":" + (bodyStyle.getPropertyValue(n).trim() || v(n))).join(";");
+    const vars = ["--bg", "--paper", "--ink", "--ink-2", "--ink-3", "--line", "--accent", "--accent-soft", "--accent-line", "--font-sans", "--font", "--font-serif", "--font-mono"].map((n) => n + ":" + (bodyStyle.getPropertyValue(n).trim() || v(n))).join(";");
     const theme = document.body.dataset.theme || "auto";
     const title = NOTE_NAME || getPM().getTitleText(getView()) || "\u5E76\u80A9\u7B14\u8BB0";
     const css = `:root{${vars}}
-      body{ background:var(--bg); color:var(--ink); font-family:var(--font); margin:0; padding:48px 20px 80px; }
-      main{ max-width:720px; margin:0 auto; line-height:1.9; font-size:15.5px; }
-      h1,h2,h3,h4,.note-title,.h,.h2,.h3,.h4{ font-family:var(--font-serif); }
-      .note-title{ font-size:30px; font-weight:800; margin:0 0 8px; padding-bottom:12px; border-bottom:1px solid var(--line); }
-      .h{ font-size:23px; border-left:3px solid var(--accent); padding-left:12px; margin:2.2em 0 .8em; }
-      .h2{ font-size:19px; margin:1.8em 0 .7em; } .h3{ font-size:16.5px; } .h4{ font-size:15px; color:var(--ink-2); }
+      body{ background:var(--bg); color:var(--ink); font-family:var(--font-sans); margin:0; padding:48px 20px 80px; }
+      main{ max-width:720px; margin:0 auto; line-height:1.82; font-size:15.5px; }
+      h1,h2,.note-title,.h,.h2{ font-family:var(--font-serif); }
+      h3,h4,.h3,.h4{ font-family:var(--font-sans); font-weight:600; }
+      .note-title{ font-size:28px; font-weight:700; margin:0 0 8px; padding-bottom:12px; border-bottom:1px solid var(--line); }
+      .h{ font-size:24px; border-left:3px solid var(--accent); padding-left:12px; margin:2.2em 0 .8em; }
+      .h2{ font-size:20px; margin:1.8em 0 .7em; } .h3{ font-size:16px; } .h4{ font-size:15.5px; color:var(--ink-2); }
       p{ margin:0 0 10px; } a{ color:var(--accent); }
       blockquote{ border-left:3px solid var(--accent-line); margin:12px 0; padding:6px 16px; color:var(--ink-2); background:color-mix(in srgb, var(--accent-soft) 40%, transparent); border-radius:0 8px 8px 0; }
       .wikilink{ color:var(--accent); background:var(--accent-soft); border-radius:6px; padding:1px 7px; text-decoration:none; }
       .art{ border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:12px; padding:12px 16px; margin:16px 0; background:color-mix(in srgb, var(--accent-soft) 22%, var(--paper)); box-shadow:0 1px 2px rgba(0,0,0,.04),0 6px 18px rgba(0,0,0,.05); }
-      .art-tag{ display:inline-flex; font-size:10.5px; color:var(--accent); background:var(--accent-soft); border-radius:99px; padding:2px 10px; margin-bottom:10px; }
+      .art-tag{ display:inline-flex; font-size:11px; color:var(--accent); background:var(--accent-soft); border-radius:99px; padding:2px 10px; margin-bottom:10px; }
       .art table{ border-collapse:collapse; width:100%; border-radius:8px; overflow:hidden; }
       .art th,.art td{ border:0; border-bottom:1px solid var(--line); padding:7px 12px; text-align:left; }
       .art th{ background:var(--accent-soft); color:var(--accent); font-weight:700; border-bottom:2px solid var(--accent-line); }
@@ -29756,7 +29757,7 @@ ${d.content || ""}` };
       mark.hl-pink{ background:linear-gradient(transparent 42%,rgba(244,114,182,.45) 42%,rgba(244,114,182,.45) 94%,transparent 94%); }
       figure.mermaid-fig{ margin:18px 0; text-align:center; }
       figure.mermaid-fig svg{ max-width:100%; height:auto; }
-      pre.alongside-mermaid{ font-family:ui-monospace,Consolas,monospace; font-size:12.5px; line-height:1.6; background:color-mix(in srgb, var(--ink) 5%, var(--paper)); border:1px solid var(--line); border-radius:10px; padding:12px 16px; white-space:pre-wrap; }
+      pre.alongside-mermaid{ font-family:var(--font-mono); font-size:13px; line-height:1.6; background:color-mix(in srgb, var(--ink) 5%, var(--paper)); border:1px solid var(--line); border-radius:10px; padding:12px 16px; white-space:pre-wrap; }
       footer{ margin-top:56px; text-align:center; color:var(--ink-3); font-size:12px; }`;
     const rawContent = getPM().docToHTML(getView().state.doc);
     const diagramDomBlocks = Array.from(document.querySelectorAll(".bn-diagram-block, .bn-mindmap-block"));

@@ -14,7 +14,7 @@
 .chat-markdown :is(h1,h2,h3,h4,h5,h6) {
   color: var(--ink);
   font-family: inherit;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.42;
   margin: 1.05em 0 0.42em;
@@ -26,7 +26,7 @@
 .chat-markdown li { margin: 0.24em 0; }
 .chat-markdown li::marker { color: var(--ink-3); }
 .chat-markdown li > :is(ul,ol,p) { margin-top: 0.22em; margin-bottom: 0.22em; }
-.chat-markdown strong { color: var(--ink); font-weight: 650; }
+.chat-markdown strong { color: var(--ink); font-weight: 700; }
 .chat-markdown blockquote {
   margin: 0.7em 0;
   padding: 0.45em 0.9em;
@@ -47,7 +47,7 @@
 }
 .chat-markdown :is(a,.chat-table-scroll):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .chat-markdown code {
-  font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.87em;
   padding: 0.14em 0.4em;
   border-radius: 5px;
@@ -63,7 +63,7 @@
   border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
   border-radius: 10px;
   background: color-mix(in srgb, var(--ink) 3.5%, var(--paper));
-  font-size: 13px;
+  font-size: var(--fs-sm);
   line-height: 1.62;
   tab-size: 2;
 }
@@ -83,7 +83,7 @@
   border-radius: 10px;
   background: var(--paper);
 }
-.chat-markdown table { border-collapse: collapse; width: 100%; font-size: 13px; line-height: 1.55; }
+.chat-markdown table { border-collapse: collapse; width: 100%; font-size: var(--fs-sm); line-height: 1.55; }
 .chat-markdown :is(th,td) { padding: 7px 11px; border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent); text-align: left; min-width: 4.5em; }
 .chat-markdown th {
   background: color-mix(in srgb, var(--ink) 4%, var(--paper));
