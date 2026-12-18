@@ -1616,6 +1616,9 @@ function EditorIsland({ shell }){
   const editor = useCreateBlockNote({
     schema: alongsideSchema,
     extensions: [new TrailingNodeExtension()],
+    /* BlockNote 0.58 默认 hoverMargin=0；编辑器 .bn-editor padding-inline:0 时
+       左侧六点拖拽句柄落在编辑器边界外，需留出左侧悬停感应带。 */
+    sideMenu: { hoverMargin: 56 },
     /* 空段落不放占位提示（"输入 / 使用命令"干扰心流；斜杠菜单仍正常弹出）。
        类型占位（标题/列表）保留：只在用户已显式建块时出现，是上下文不是广告。 */
     placeholders: { default: "", emptyDocument: "" },

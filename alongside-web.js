@@ -98,13 +98,15 @@ function buildPayload(kind,input){
     for(const k of ['topic','time_range','start_date','end_date','include_domains','exclude_domains','country','include_answer','include_raw_content','include_images','include_image_descriptions','chunks_per_source']){
       if(b[k]!==undefined)body[k]=b[k];
     }
-    return {url:'https://api.tavily.com/search',body};
+    const apiBase=(typeof process!=='undefined'&&process.env?.ALONGSIDE_TAVILY_BASE_URL||'https://api.tavily.com').replace(/\/+$/,'');
+    return {url:apiBase+'/search',body};
   }
   const urls=b.urls||(b.url?[b.url]:[]);
   const body={urls,format:b.format===undefined?'markdown':b.format};
   for(const k of ['query','chunks_per_source','extract_depth','include_images','timeout']){
     if(b[k]!==undefined)body[k]=b[k];
   }
-  return {url:'https://api.tavily.com/extract',body};
+  const apiBase=(typeof process!=='undefined'&&process.env?.ALONGSIDE_TAVILY_BASE_URL||'https://api.tavily.com').replace(/\/+$/,'');
+  return {url:apiBase+'/extract',body};
 }
 module.exports={searchProperties,extractProperties,buildArgs,buildPayload,boundedResult,searchError,isContentBlocked};

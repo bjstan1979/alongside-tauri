@@ -287,14 +287,14 @@ const waitPort = async (port, tries = 50) => {
           state.generating = false;
           state.activeTurn = newId("turn"); state.activeRequest = newId("req");
           await aiRespond("请新开一篇标题为“" + marker + "”的空白笔记；必须实际调用 new_note 工具完成。", null);
-          for(let attempt=0;attempt<2&&__alongsidePM.getTitleText(pmView)!==marker;attempt++){
+          for(let attempt=0;attempt<2&&(state.bookTitle||__alongsidePM.getTitleText(pmView))!==marker;attempt++){
             state.generating = false; state.activeTurn = newId("turn"); state.activeRequest = newId("req");
             await aiRespond("请现在调用 new_note，标题必须是“" + marker + "”；不要只口头确认。", null);
           }
-          const title = __alongsidePM.getTitleText(pmView), uid = state.noteUid;
+          const title = state.bookTitle || __alongsidePM.getTitleText(pmView), uid = state.noteUid;
           const res = await apiFetch("/api/notes/get", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({note_uid:uid})});
           const data = await res.json().catch(() => ({}));
-          return {beforeUid,beforeShelf,title,uid,storedUid:data.note?.note_uid,storedShelf:data.note?.bookshelf_uid,storedTitle:data.note?.title,thread:(document.querySelector('#bThread')?.innerText||'').slice(-700),prompt:buildSystemPrompt()};
+          return {beforeUid,beforeShelf,title,uid,storedUid:data.note?.note_uid,storedShelf:data.note?.bookshelf_uid,storedTitle:data.note?.note_title||data.note?.title,thread:(document.querySelector('#bThread')?.innerText||'').slice(-700),prompt:buildSystemPrompt()};
         }, marker);
         const t9cond = e2e.uid !== e2e.beforeUid && e2e.beforeShelf && e2e.storedShelf === e2e.beforeShelf && e2e.title === marker && e2e.storedTitle === marker && e2e.storedUid === e2e.uid && e2e.prompt.includes(e2e.uid) && e2e.prompt.includes(marker);
         if(t9cond) check("T9 真模型 new_note 后屏幕/提示/数据库 UID 与书架角色一致", true);
@@ -406,6 +406,7 @@ const model = http.createServer((req, res) => {
   const n2 = await (await save({id:n1.id,expected_version:n1.version,session:"cas",title:"新标题",content_md:"v2"})).json();
   const stale = await save({id:n1.id,expected_version:n1.version,session:"cas",title:"新标题",content_md:"stale"});
   const blind = await save({note_uid:n1.note_uid,session:"cas",title:"新标题",content_md:"blind"});
+  await api("/api/notes/rename", TOKEN, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({note_uid:n1.note_uid,title:"新标题"}) });
   const oldLookup = await api("/api/notes/get", TOKEN, { method:"POST", headers:{"Content-Type":"application/json"}, body:'{"title":"旧标题"}' });
   check("笔记 CAS 拒绝陈旧和无版本写入", n1.version === 1 && n2.version === 2 && stale.status === 409 && blind.status === 409);
   check("标题修改是重命名而非复制", oldLookup.status === 404, String(oldLookup.status));
@@ -575,7 +576,7 @@ const model = http.createServer((req, res) => {
       {session:oldSession,noteUid:state.noteUid,turn_id:"turn-new",request_id:"req-new",userText:"新建同步新页",quote:null,toolHistory:[]});
     const active = await (await apiFetch("/api/session")).json();
     const detail=await (await apiFetch("/api/notes/get",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({note_uid:state.noteUid})})).json();
-    return {uid:state.noteUid,session:state.session,title:__alongsidePM.getTitleText(pmView),prompt:buildSystemPrompt(),serverUid:active.note_uid,serverSession:detail.note?.session,serverShelf:detail.note?.bookshelf_uid,stateVersion:state.noteVersion,stateShelf:state.bookshelfUid};
+    return {uid:state.noteUid,session:state.session,title:state.bookTitle||__alongsidePM.getTitleText(pmView),prompt:buildSystemPrompt(),serverUid:active.note_uid,serverSession:detail.note?.session,serverShelf:detail.note?.bookshelf_uid,stateVersion:state.noteVersion,stateShelf:state.bookshelfUid};
   }, modelPort);
   const newReq = modelRequests.at(-1) || {};
   const newSys = newReq.messages?.[0]?.content || "";
@@ -586,7 +587,7 @@ const model = http.createServer((req, res) => {
     const sourceResult = await toolNewNote("临时来源"); const sourceUid = state.noteUid, sourceSession = state.session;
     await handleToolCalls([{id:"load-sync",type:"function",function:{name:"load_note",arguments:JSON.stringify({note_uid:targetUid})}}],
       {session:sourceSession,noteUid:sourceUid,turn_id:"turn-load",request_id:"req-load",userText:"打开精确目标",quote:null,toolHistory:[]});
-    return {targetUid,sourceUid,uid:state.noteUid,session:state.session,title:__alongsidePM.getTitleText(pmView),prompt:buildSystemPrompt(),targetResult,sourceResult};
+    return {targetUid,sourceUid,uid:state.noteUid,session:state.session,title:state.bookTitle||__alongsidePM.getTitleText(pmView),prompt:buildSystemPrompt(),targetResult,sourceResult};
   });
   const loadReq = modelRequests.at(-1) || {};
   const loadSys = loadReq.messages?.[0]?.content || "";
@@ -607,10 +608,10 @@ const model = http.createServer((req, res) => {
   check("load 解析失败时屏幕与身份原子保持原状", failedSwitch.before.uid === failedSwitch.after.uid && failedSwitch.before.session === failedSwitch.after.session && failedSwitch.before.title === failedSwitch.after.title && failedSwitch.before.html === failedSwitch.after.html && failedSwitch.result.includes("均未切换"), JSON.stringify(failedSwitch));
 
   const visibleSave = await page.evaluate(async () => {
-    const visible = __alongsidePM.getTitleText(pmView);
+    const visible = state.bookTitle || __alongsidePM.getTitleText(pmView);
     await toolSaveNote("模型伪造标题", true);
     const res = await apiFetch("/api/notes/get", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({note_uid:state.noteUid})});
-    const data = await res.json(); return {visible,stored:data.note?.title,uid:state.noteUid};
+    const data = await res.json(); return {visible,stored:data.note?.note_title || data.note?.title,uid:state.noteUid};
   });
   check("save_note 不能用模型参数改写可见标题", visibleSave.stored === visibleSave.visible && visibleSave.stored !== "模型伪造标题", JSON.stringify(visibleSave));
 

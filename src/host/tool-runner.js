@@ -93,18 +93,19 @@ async function executeToolCall(tc, options = {}){
 }
 
 function offerToolContinuation(ctx,body,resume){
-  const scope=workspaceScope.capture({revision:true}),who=bridgeToken(),serial=state.generationSerial;
+  const scope=workspaceScope.capture({revision:true}),who=bridgeToken(),serial=state.generationSerial,wasUnsavedDraft=state.noteId==null;
+  const scopeOk=()=>scope.current()||(wasUnsavedDraft&&state.noteUid===scope.noteUid&&state.pageId===scope.pageId&&state.docEpoch===scope.docEpoch&&state.workspaceGeneration===scope.workspaceGeneration&&state.workspaceRevision===scope.workspaceRevision);
   let used=false;
   addAIMsg({body:body+'\n已完成的操作保留。当前页面可点击“继续完成”，从暂停处接着处理。刷新后也可在原对话里告诉我继续。',meta:{kind:'tool_pause',ok:false},actions:[{label:'继续完成',onClick:async button=>{
     if(used||state.generating)return;
-    if(!scope.current()||who!==bridgeToken()||serial!==state.generationSerial){button.disabled=true;showToast('笔记或对话已变化，请在当前对话中继续，避免执行旧指令。');return;}
+    if(!scopeOk()||who!==bridgeToken()||serial!==state.generationSerial){button.disabled=true;showToast('笔记或对话已变化，请在当前对话中继续，避免执行旧指令。');return;}
     used=true;button.disabled=true;beginGenerating();let toolUI;
     try{
       await acquireTaskForeground();state.generationAbort.signal.throwIfAborted();
-      if(!scope.current()||who!==bridgeToken())throw new Error('笔记已变化，未继续执行旧指令。');
+      if(!scopeOk()||who!==bridgeToken())throw new Error('笔记已变化，未继续执行旧指令。');
       state.activeTurn=ctx.turn_id;state.activeRequest=ctx.request_id;
       toolUI=addToolActivityUI();
-      await resume({...ctx,signal:state.generationAbort.signal,toolUI,budget:{rounds:0,tools:0,startedAt:Date.now()}});
+      await resume({...ctx,session:state.session,signal:state.generationAbort.signal,toolUI,budget:{rounds:0,tools:0,startedAt:Date.now()}});
     }catch(err){if(isGenerationStopped(err))showGenerationStopped();else addAIMsg({body:'继续处理未完成：'+friendlyError(err),meta:{kind:'tool_result',ok:false}});}
     finally{toolUI?.finish();finishGenerating();state.activeTurn=null;state.activeRequest=null;}
   }}]});

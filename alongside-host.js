@@ -20941,7 +20941,7 @@
   async function newNoteResult(title, options = {}) {
     if (state.turningPage) return { ok: false, text: "\u65B0\u5EFA\u5931\u8D25\uFF1A\u6B63\u5728\u7FFB\u9875\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" };
     if (state.switchingWorkspace || state.restoringRevision) return { ok: false, text: "\u65B0\u5EFA\u5931\u8D25\uFF1A\u5DE5\u4F5C\u533A\u6B63\u5728\u5207\u6362\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002" };
-    const scope2 = workspaceScope.capture({ lane: "workspace-navigation", revision: true });
+    let scope2 = workspaceScope.capture({ lane: "workspace-navigation", revision: true });
     if (state.generating && !options.agent) abortGeneration("\u5DE5\u4F5C\u533A\u5DF2\u5207\u6362\uFF0C\u505C\u6B62\u65E7\u4E0A\u4E0B\u6587\u56DE\u590D");
     const isNewShelf = !!options.new_role;
     const shelfTitle = isNewShelf ? cleanTitle(title) || "\u672A\u547D\u540D\u4E66\u67B6" : "";
@@ -20975,10 +20975,16 @@
       return !hasBody;
     })();
     if (!isUnsavedEmptyDraft) {
+      const wasUnsavedDraft = state.noteId == null;
       const saveResult = await toolSaveNote(null, true);
-      if (!scope2.current()) return { ok: false, text: "\u65B0\u5EFA\u5DF2\u53D6\u6D88\uFF1A\u4FDD\u5B58\u671F\u95F4\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002" };
+      if (!scope2.current()) {
+        const onlySessionNormalized = wasUnsavedDraft && state.noteUid === scope2.noteUid && state.pageId === scope2.pageId && state.docEpoch === scope2.docEpoch && state.workspaceGeneration === scope2.workspaceGeneration && state.workspaceRevision === scope2.workspaceRevision;
+        if (onlySessionNormalized) scope2 = workspaceScope.capture({ lane: "workspace-navigation", revision: true });
+        else return { ok: false, text: "\u65B0\u5EFA\u5DF2\u53D6\u6D88\uFF1A\u4FDD\u5B58\u671F\u95F4\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002" };
+      }
       if (/^(保存失败|保存冲突)/.test(saveResult)) return { ok: false, text: saveResult + "\n\u5F53\u524D\u8349\u7A3F\u6CA1\u6709\u88AB\u8986\u76D6\uFF1B\u8BF7\u5904\u7406\u4FDD\u5B58\u95EE\u9898\u540E\u91CD\u8BD5\u65B0\u5EFA\u3002" };
     }
+    if (!activeShelfUid && state.bookshelfUid) activeShelfUid = state.bookshelfUid;
     const plannedUid = createNoteUid();
     let newSession = state.session;
     if (options.new_role) {
@@ -22132,7 +22138,8 @@ ${md2}
   }
   function buildSystemPrompt(agreement = state.agreement) {
     const PM = getPM();
-    const title = PM.getTitleText(getView()) || "\uFF08\u672A\u547D\u540D\uFF09";
+    const pageTitle = PM.getTitleText(getView()) || "";
+    const title = state.bookTitle || pageTitle || "\uFF08\u672A\u547D\u540D\uFF09";
     const savedMemory = currentMemory();
     const memory = "\n\n\u3010\u5F53\u524D\u966A\u4F34\u8005\u7684\u957F\u671F\u8BB0\u5FC6\uFF1B\u540C\u4E00\u4E66\u67B6\u7684\u7B14\u8BB0\u548C\u9875\u9762\u5171\u7528\uFF0C\u4E0D\u662F\u5F53\u524D\u8BF7\u6C42\u3011\n\u66F4\u65B0\u65F6 expected_version=" + savedMemory.version + "\uFF1B\u5F53\u524D\u7528\u91CF " + (savedMemory.current_length ?? savedMemory.content.length) + "/16000 \u5B57\uFF0C\u63A5\u8FD1\u4E0A\u9650\u5148\u7CBE\u7B80\u518D\u5199\u5165\n" + (savedMemory.content.trim() || "\uFF08\u5C1A\u672A\u6574\u7406\u957F\u671F\u8BB0\u5FC6\uFF0C\u53EF\u6309\u9700\u56DE\u770B\u6765\u8DEF\u3002\uFF09");
     if (!state.noteUid) state.noteUid = createNoteUid();
@@ -22395,14 +22402,16 @@ ${md2}
           for (const k of ["topic", "time_range", "start_date", "end_date", "include_domains", "exclude_domains", "country", "include_answer", "include_raw_content", "include_images", "include_image_descriptions", "chunks_per_source"]) {
             if (b[k] !== void 0) body3[k] = b[k];
           }
-          return { url: "https://api.tavily.com/search", body: body3 };
+          const apiBase2 = (typeof process !== "undefined" && process.env?.ALONGSIDE_TAVILY_BASE_URL || "https://api.tavily.com").replace(/\/+$/, "");
+          return { url: apiBase2 + "/search", body: body3 };
         }
         const urls = b.urls || (b.url ? [b.url] : []);
         const body2 = { urls, format: b.format === void 0 ? "markdown" : b.format };
         for (const k of ["query", "chunks_per_source", "extract_depth", "include_images", "timeout"]) {
           if (b[k] !== void 0) body2[k] = b[k];
         }
-        return { url: "https://api.tavily.com/extract", body: body2 };
+        const apiBase = (typeof process !== "undefined" && process.env?.ALONGSIDE_TAVILY_BASE_URL || "https://api.tavily.com").replace(/\/+$/, "");
+        return { url: apiBase + "/extract", body: body2 };
       }
       module.exports = { searchProperties, extractProperties, buildArgs, buildPayload, boundedResult, searchError, isContentBlocked };
     }
@@ -24643,11 +24652,12 @@ ${d.content || ""}` };
     }
   }
   function offerToolContinuation(ctx, body2, resume) {
-    const scope2 = workspaceScope.capture({ revision: true }), who = bridgeToken(), serial3 = state.generationSerial;
+    const scope2 = workspaceScope.capture({ revision: true }), who = bridgeToken(), serial3 = state.generationSerial, wasUnsavedDraft = state.noteId == null;
+    const scopeOk = () => scope2.current() || wasUnsavedDraft && state.noteUid === scope2.noteUid && state.pageId === scope2.pageId && state.docEpoch === scope2.docEpoch && state.workspaceGeneration === scope2.workspaceGeneration && state.workspaceRevision === scope2.workspaceRevision;
     let used = false;
     addAIMsg({ body: body2 + "\n\u5DF2\u5B8C\u6210\u7684\u64CD\u4F5C\u4FDD\u7559\u3002\u5F53\u524D\u9875\u9762\u53EF\u70B9\u51FB\u201C\u7EE7\u7EED\u5B8C\u6210\u201D\uFF0C\u4ECE\u6682\u505C\u5904\u63A5\u7740\u5904\u7406\u3002\u5237\u65B0\u540E\u4E5F\u53EF\u5728\u539F\u5BF9\u8BDD\u91CC\u544A\u8BC9\u6211\u7EE7\u7EED\u3002", meta: { kind: "tool_pause", ok: false }, actions: [{ label: "\u7EE7\u7EED\u5B8C\u6210", onClick: async (button4) => {
       if (used || state.generating) return;
-      if (!scope2.current() || who !== bridgeToken() || serial3 !== state.generationSerial) {
+      if (!scopeOk() || who !== bridgeToken() || serial3 !== state.generationSerial) {
         button4.disabled = true;
         showToast("\u7B14\u8BB0\u6216\u5BF9\u8BDD\u5DF2\u53D8\u5316\uFF0C\u8BF7\u5728\u5F53\u524D\u5BF9\u8BDD\u4E2D\u7EE7\u7EED\uFF0C\u907F\u514D\u6267\u884C\u65E7\u6307\u4EE4\u3002");
         return;
@@ -24659,11 +24669,11 @@ ${d.content || ""}` };
       try {
         await acquireTaskForeground();
         state.generationAbort.signal.throwIfAborted();
-        if (!scope2.current() || who !== bridgeToken()) throw new Error("\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u672A\u7EE7\u7EED\u6267\u884C\u65E7\u6307\u4EE4\u3002");
+        if (!scopeOk() || who !== bridgeToken()) throw new Error("\u7B14\u8BB0\u5DF2\u53D8\u5316\uFF0C\u672A\u7EE7\u7EED\u6267\u884C\u65E7\u6307\u4EE4\u3002");
         state.activeTurn = ctx.turn_id;
         state.activeRequest = ctx.request_id;
         toolUI = addToolActivityUI();
-        await resume({ ...ctx, signal: state.generationAbort.signal, toolUI, budget: { rounds: 0, tools: 0, startedAt: Date.now() } });
+        await resume({ ...ctx, session: state.session, signal: state.generationAbort.signal, toolUI, budget: { rounds: 0, tools: 0, startedAt: Date.now() } });
       } catch (err) {
         if (isGenerationStopped(err)) showGenerationStopped();
         else addAIMsg({ body: "\u7EE7\u7EED\u5904\u7406\u672A\u5B8C\u6210\uFF1A" + friendlyError(err), meta: { kind: "tool_result", ok: false } });

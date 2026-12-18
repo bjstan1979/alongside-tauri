@@ -143,7 +143,8 @@ function workspaceSnapshotText(){
 /* v2 拉取式系统提示：常驻=人格+纪律+身份+微状态；正文全文由 read_workspace 按需提供 */
 function buildSystemPrompt(agreement = state.agreement){
   const PM = editorAdapter.getPM();
-  const title = PM.getTitleText(editorAdapter.getView()) || "（未命名）";
+  const pageTitle = PM.getTitleText(editorAdapter.getView()) || "";
+  const title = state.bookTitle || pageTitle || "（未命名）";
   const savedMemory=currentMemory();
   const memory = "\n\n【当前陪伴者的长期记忆；同一书架的笔记和页面共用，不是当前请求】\n更新时 expected_version="+savedMemory.version+"；当前用量 "+(savedMemory.current_length??savedMemory.content.length)+"/16000 字，接近上限先精简再写入\n"+(savedMemory.content.trim()||'（尚未整理长期记忆，可按需回看来路。）');
   if(!state.noteUid) state.noteUid = createNoteUid();

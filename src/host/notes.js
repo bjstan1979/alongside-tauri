@@ -152,7 +152,7 @@ async function toolLoadNote(noteUid, pageId, options){ return (await loadNoteRes
 async function newNoteResult(title,options={}){
   if(state.turningPage)return {ok:false, text:'新建失败：正在翻页，请稍后重试。'};
   if(state.switchingWorkspace || state.restoringRevision) return {ok:false, text:'新建失败：工作区正在切换，请稍后重试。'};
-  const scope = workspaceScope.capture({lane:'workspace-navigation', revision:true});
+  let scope = workspaceScope.capture({lane:'workspace-navigation', revision:true});
   /* 同 toolLoadNote：agent 自己的 new_note 不得中止自己所在的回合 */
   if(state.generating && !options.agent) abortGeneration("工作区已切换，停止旧上下文回复");
   const isNewShelf = !!options.new_role;
@@ -182,10 +182,20 @@ async function newNoteResult(title,options={}){
     return !hasBody;
   })();
   if (!isUnsavedEmptyDraft) {
+    const wasUnsavedDraft = state.noteId == null;
     const saveResult = await toolSaveNote(null, true);
-    if(!scope.current()) return {ok:false, text:'新建已取消：保存期间工作区已变化，请重试。'};
+    if(!scope.current()){
+      /* 首次保存未入库草稿时，服务端会将临时草稿会话归并到新书架会话（performSaveNote canAdoptCreatedNote）；
+         只要 noteUid/pageId/文档代际与修订号均未变化，说明只是本次保存归并了会话，并非工作区切换。 */
+      const onlySessionNormalized = wasUnsavedDraft && state.noteUid === scope.noteUid && state.pageId === scope.pageId
+        && state.docEpoch === scope.docEpoch && state.workspaceGeneration === scope.workspaceGeneration
+        && state.workspaceRevision === scope.workspaceRevision;
+      if(onlySessionNormalized) scope = workspaceScope.capture({lane:'workspace-navigation', revision:true});
+      else return {ok:false, text:'新建已取消：保存期间工作区已变化，请重试。'};
+    }
     if(/^(保存失败|保存冲突)/.test(saveResult)) return {ok:false, text:saveResult + "\n当前草稿没有被覆盖；请处理保存问题后重试新建。"};
   }
+  if (!activeShelfUid && state.bookshelfUid) activeShelfUid = state.bookshelfUid;
   const plannedUid = createNoteUid();
   let newSession=state.session;
   if(options.new_role){

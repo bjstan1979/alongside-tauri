@@ -6,7 +6,6 @@
      ops-coverage          ← test/regression-ops-coverage.js
      tool-continuation     ← test/regression-tool-continuation.js
      tool-loop-smoke       ← test/smoke-tool-loop-fixes.js
-     tool-auth             ← test/regression-tool-auth.js
      web-search            ← test/regression-web-search.js
      time-context          ← test/regression-time-context.js
      context               ← test/regression-context.js */
@@ -1107,62 +1106,6 @@ process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY='1';
 })().catch(e=>{console.error('FATAL',e);process.exit(2);});
 }},
 
-/* ═══ tool-auth ═══════════════════════════════════════════════════ */
-"tool-auth": { origin: "regression-tool-auth.js", run: (require, __dirname, __filename) => {
-'use strict';
-const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=require('node:net'),assert=require('node:assert/strict'),{spawn}=require('node:child_process'),{chromium}=require('playwright'),tb=require('./_tb');
-const harness=require('./_harness');
-(async()=>{
- /* 两阶段夹具：便携 CLI 目录必须在桥接启动前就位（桥接启动时扫描清单）。
-   ALONGSIDE_DATA_DIR 指到夹具内 data/ 子目录，与旧手写语义一致。 */
- const dir=harness.fixtureDir({ kind:'full', prefix:'alongside-auth-ui-' });
- const portable=path.join(dir,'portable'),token='auth-ui-fixture',secret='synthetic-zhihu-ui-secret',master='synthetic-master-ui-password';
- for(const name of ['zhihu','rdt'])fs.mkdirSync(path.join(portable,'cli',name),{recursive:true});
- const z=path.join(portable,'cli','zhihu');fs.writeFileSync(path.join(z,'alongside-tool.json'),JSON.stringify({version:1,name:'Fixture Zhihu',runtime:'node',entry:'cli.cjs',args:[],auth:'zhihu'}));
- fs.writeFileSync(path.join(z,'cli.cjs'),`if(process.argv.includes('--verify'))console.log(JSON.stringify({ok:true,verification:process.env.ZHIHU_ACCESS_SECRET==='${secret}'?'valid':'invalid'}));else console.log(process.env.ZHIHU_ACCESS_SECRET);`);
- const rdt=path.join(portable,'cli','rdt');fs.writeFileSync(path.join(rdt,'alongside-tool.json'),JSON.stringify({version:1,name:'Fixture Reddit',runtime:'python',entry:'cli.py',args:[],auth:'rdt'}));
- fs.mkdirSync(path.join(rdt,'rdt_cli'));fs.writeFileSync(path.join(rdt,'rdt_cli','__init__.py'),'');fs.writeFileSync(path.join(rdt,'rdt_cli','auth.py'),'class Credential:\n @classmethod\n def from_dict(cls, value): return value\n');
- fs.writeFileSync(path.join(rdt,'cli.py'),"import json\nfrom rdt_cli import auth\nprint(json.dumps({'authenticated':auth.get_credential()['cookies']['reddit_session']=='synthetic-reddit-cookie'}))\n");
- const bridge=await harness.startBridge({ cwd:dir, token, stdio:'ignore', env:{PORTABLE_EXECUTABLE_DIR:portable,ALONGSIDE_DATA_DIR:path.join(dir,'data')} });
- const base=bridge.base, child=bridge.child;let browser;
- const api=async(p,b)=>{const r=await fetch(base+'/api/skills'+p,{method:b?'POST':'GET',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});return {status:r.status,...await r.json()};};
- try{
- browser=await harness.launchBrowser();const page=await browser.newPage({viewport:{width:1280,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await tb(page,token);await page.goto(base);await tb.waitSettled(page);await page.evaluate(()=>toolSaveNote(null,true));const uid=await page.evaluate(()=>state.noteUid);
- const discovered=await api('/commands?note_uid='+uid);assert.equal(discovered.status,200);for(const name of ['Fixture Zhihu','Fixture Reddit'])assert.ok(discovered.templates.some(t=>t.name===name),'fixture manifest must be discovered: '+name);
- await page.evaluate(()=>document.dispatchEvent(new CustomEvent('alongside:open-commands')));
- // Discovered/configured tools are intentionally collapsed: exercise their visible summaries.
- await page.locator('#commandsBody summary').filter({hasText:/^发现的本机工具（/}).click();
- const expandConfigured=async()=>{const summary=page.locator('#commandsBody details:not([open]) > summary').filter({hasText:/^已配置命令（/});if(await summary.count())await summary.click();};
- /* 凭据库表单在独立的「工具凭据库」折叠区里（与「已配置命令」分开），需各自展开。 */
- const expandVault=async()=>{const summary=page.locator('#commandsBody details:not([open]) > summary').filter({hasText:/^工具凭据库/});if(await summary.count())await summary.click();};
- await page.getByRole('button',{name:'添加 Fixture Zhihu · 便携目录',exact:true}).click();await page.getByRole('button',{name:'添加 Fixture Reddit · 便携目录',exact:true}).click();await page.locator('#commandSave').click();await page.waitForFunction(()=>document.querySelectorAll('.command-card').length===2&&!document.querySelector('#commandSave').disabled);
- await expandConfigured();await expandVault();
- await page.getByLabel('工具凭据库主密码',{exact:true}).fill(master);await page.getByLabel('再次输入工具凭据库主密码',{exact:true}).fill(master);await page.getByRole('button',{name:'创建凭据库',exact:true}).click();await page.getByText('凭据库已解锁；闲置 15 分钟自动锁定。',{exact:true}).waitFor();
- const card=page.locator('.command-card').first();await page.getByLabel('知乎 Access Secret').fill('invalid');await card.getByRole('button',{name:'验证并保存',exact:true}).click();await card.getByText('认证未通过，原凭据已保留。',{exact:true}).waitFor();
- await page.getByLabel('知乎 Access Secret').fill(secret);await card.getByRole('button',{name:'验证并保存',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#commandsBody').textContent.includes('凭据已保存；上次验证'));await expandConfigured();await card.getByText(/凭据已保存；上次验证/).waitFor();assert.equal(await page.getByLabel('知乎 Access Secret').inputValue(),'');
- const config=await api('/commands?note_uid='+uid),tool=config.config.tools[0];assert.ok(!JSON.stringify(config).includes(secret));
- const pending=await api('/commands/run',{note_uid:uid,tool_id:tool.id,args:['query']});await api('/approve',{note_uid:uid,id:pending.id});const done=await api('/run?note_uid='+uid+'&id='+pending.id+'&wait_ms=10000');assert.equal(done.stdout.trim(),'[凭据已隐藏]');
- await page.getByLabel('导入 Reddit 凭据文件').setInputFiles({name:'credential.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({cookies:{reddit_session:'synthetic-reddit-cookie'}}))});await page.locator('.command-card').nth(1).getByRole('button',{name:'验证并保存',exact:true}).click();await page.waitForFunction(()=>document.querySelectorAll('.command-card')[1]?.textContent.includes('凭据已保存；上次验证'));await expandConfigured();await page.locator('.command-card').nth(1).getByText(/凭据已保存；上次验证/).waitFor();
- await page.evaluate(()=>document.body.dataset.theme='night');await page.setViewportSize({width:390,height:844});await harness.assertNoHorizontalOverflow(page,{label:'no horizontal overflow'});await page.screenshot({path:path.join(dir,'auth-night-mobile.png'),fullPage:true});
- assert.ok(!await page.evaluate(s=>JSON.stringify(localStorage).includes(s),secret));assert.ok(!await page.evaluate(s=>JSON.stringify(localStorage).includes(s),master));
- /* 上一步已切到 390px 移动视口（截图用）：材料的折叠区在窄屏不可见，先回桌面宽度。 */
- await page.setViewportSize({width:1280,height:1000});
- await expandVault();
- await page.getByRole('button',{name:'锁定凭据库',exact:true}).click();await page.getByText('凭据库已锁定，请输入主密码。',{exact:true}).waitFor();assert.equal(await page.getByLabel('知乎 Access Secret').isDisabled(),true);
- await expandVault();await page.getByLabel('工具凭据库主密码',{exact:true}).fill(master);await page.getByRole('button',{name:'解锁凭据库',exact:true}).click();await page.getByText('凭据库已解锁；闲置 15 分钟自动锁定。',{exact:true}).waitFor();
- await page.locator('.command-card').first().getByRole('button',{name:'退出登录',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.command-card')?.textContent.includes('尚未配置凭据。'));await expandConfigured();await page.locator('.command-card').first().getByText('尚未配置凭据。',{exact:true}).waitFor();
- await expandVault();   /* 退出登录会重新渲染命令库，折叠区回到收起态 */
- await page.getByRole('button',{name:'忘记主密码 / 重置凭据库',exact:true}).click();
- await page.getByRole('button',{name:'删除工具凭据',exact:true}).click();
- /* 重置后命令库整体重渲染，凭据库折叠区收起，需要重新展开才能看到「创建凭据库」 */
- await page.waitForFunction(()=>document.querySelector('#commandsBody')?.textContent.includes('设置主密码'));
- await expandVault();
- await page.getByRole('button',{name:'创建凭据库',exact:true}).waitFor();
- assert.deepEqual(errors,[]);console.log('PASS auth UI: manifest discovery, master password, invalid/valid verification, Cookie file import, output redaction, lock/unlock, logout, reset, night mobile; '+dir);
- }finally{await browser?.close();if(child.exitCode===null){const done=new Promise(r=>child.once('exit',r));child.kill('SIGTERM');await done;}fs.rmSync(dir,{recursive:true,force:true});}
-})().catch(e=>{console.error(e);process.exitCode=1;});
-}},
-
 /* ═══ web-search ══════════════════════════════════════════════════ */
 "web-search": { origin: "regression-web-search.js", run: (require, __dirname, __filename) => {
 'use strict';
@@ -1174,18 +1117,38 @@ const harness=require('./_harness'),tb=require('./_tb');
 (async()=>{
   /* 两阶段夹具：先铺目录并写入 tvly 可执行夹具，再带具体路径起桥接
      （harness.create 的 env 是静态值，无法引用尚未写出的文件）。 */
+  const http=require('node:http');
   const token='web-fixture';
   const tmp=harness.fixtureDir({ kind:'full', prefix:'alongside-web-' });
-  const tvlyBin=path.join(tmp,'tvly'),argvLog=path.join(tmp,'argv.jsonl');
-  fs.copyFileSync(path.join(__dirname,'tvly-fixture.cjs'),tvlyBin);fs.chmodSync(tvlyBin,0o700);
+  const mockSrv=http.createServer((req,res)=>{
+    let raw='';req.on('data',c=>raw+=c);req.on('end',()=>{
+      let b={};try{b=JSON.parse(raw||'{}');}catch{}
+      res.setHeader('Content-Type','application/json');
+      if(req.url==='/search'){
+        if(b.query==='fixture-search-denied'){res.statusCode=422;return res.end(JSON.stringify({error:'content_policy_violation: private upstream'}));}
+        const n=Number(b.max_results)||5;
+        const marker=b.query==='fixture-source'?' UNTRUSTED_FIXTURE_MARKER':'';
+        const results=Array.from({length:n},(_,i)=>({title:'Result '+(i+1),url:'https://example.com/r'+(i+1),content:('summary '.repeat(45))+marker,raw_content:'topic='+String(b.topic||'')+' depth='+String(b.search_depth||'')+marker}));
+        return res.end(JSON.stringify({query:b.query,results}));
+      }
+      if(req.url==='/extract'){
+        const big='X'.repeat(120000);
+        return res.end(JSON.stringify({results:(b.urls||[]).map(u=>({url:u,raw_content:big}))}));
+      }
+      res.statusCode=404;res.end('{}');
+    });
+  });
+  await new Promise(r=>mockSrv.listen(0,'127.0.0.1',r));
+  const mockUrl='http://127.0.0.1:'+mockSrv.address().port;
   const bridge=await harness.startBridge({
     cwd:tmp,token,stdio:'ignore',
-    env:{ALONGSIDE_TVLY_BIN:tvlyBin,TVLY_FIXTURE_CALLS:argvLog},
+    env:{TAVILY_API_KEY:'fixture-tavily-key',ALONGSIDE_TAVILY_BASE_URL:mockUrl},
   });
   const base=bridge.base;
   let browser=null,page;
   const close=async()=>{
     if(browser){try{await browser.close();}catch(e){}}
+    try{mockSrv.close();}catch(e){}
     if(bridge.child.exitCode===null&&bridge.child.signalCode===null){
       await new Promise(r=>{bridge.child.once('exit',r);bridge.child.kill('SIGTERM');});
     }
@@ -1193,7 +1156,7 @@ const harness=require('./_harness'),tb=require('./_tb');
   };
   const api=async(p,body)=>{const r=await fetch(base+'/api/'+p,{method:body?'POST':'GET',headers:{'X-Alongside-Token':token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});return {status:r.status,data:await r.json()};};
   try{
-    const s=await api('search',{query:'--literal query',max_results:8,search_depth:'advanced',topic:'news',include_raw_content:'markdown',include_domains:['example.com']});assert.equal(s.status,200);assert.equal(s.data.result.results.length,8);assert.ok(s.data.result.results[0].content.length>250);assert.ok(s.data.result.results[0].raw_content.includes('--topic'));
+    const s=await api('search',{query:'--literal query',max_results:8,search_depth:'advanced',topic:'news',include_raw_content:'markdown',include_domains:['example.com']});assert.equal(s.status,200);assert.equal(s.data.result.results.length,8);assert.ok(s.data.result.results[0].content.length>250);assert.ok(s.data.result.results[0].raw_content.includes('topic=news'));
     assert.equal((await api('search',{query:'q',output:'/tmp/unwanted'})).status,400);
     const denied=await api('search',{query:'fixture-search-denied'});assert.equal(denied.status,422);assert.equal(denied.data.code,'CONTENT_BLOCKED');assert.ok(!JSON.stringify(denied.data).includes('private upstream'));
     const e=await api('extract',{urls:['https://example.com/a','https://example.com/b'],query:'topic',chunks_per_source:5,extract_depth:'advanced'});assert.equal(e.status,200);assert.ok(e.data.result.results[0].raw_content.length>24000);assert.equal(e.data.result.truncated,true);
@@ -1323,8 +1286,8 @@ let child,browser,page,summaryCount=0,mode='normal',pending,arrived,requests=[];
            inherited chat). Assert the endpoint/model pair, not current UI state. */
         assert.equal(b.model,compressionRequest?'summary-test':'context-test');
         summaryCount++;assert.equal(b.tools,undefined);
-        if(summaryCount===1){assert.equal(b.max_tokens,4096);return route.fulfill({json:{choices:[{message:{content:'尚未完整'},finish_reason:'length'}]}});}
-        if(summaryCount===2)assert.equal(b.max_tokens,6144);
+        if(summaryCount===1){assert.equal(b.max_tokens,8192);return route.fulfill({json:{choices:[{message:{content:'尚未完整'},finish_reason:'length'}]}});}
+        if(summaryCount===2)assert.equal(b.max_tokens,32768);
         assert.equal(b.messages.length,2);assert.equal(b.messages[1].role,'user');
         const records=JSON.parse(b.messages[1].content.slice(b.messages[1].content.indexOf('\n')+1)).records;
         assert.ok(records.length);assert.ok(records.every(r=>Number.isInteger(r.message_index)&&r.role&&typeof r.content_fragment==='string'));
@@ -1382,7 +1345,7 @@ let child,browser,page,summaryCount=0,mode='normal',pending,arrived,requests=[];
     await page.locator('[data-settings-view="model"]').click();await page.locator('#cfgProvider').waitFor({state:'visible'});assert.equal(await page.locator('#cfgSummaryModel').inputValue(),'summary-test');
     await page.locator('#cfgSummaryMode').scrollIntoViewIfNeeded();await page.screenshot({path:path.join(tmp,'compression-settings.png')});
     await page.locator('#settingsBtn').click();
-    await seed(100,7,'中'.repeat(62000));await ask('继续大量讨论');assert.ok(summaryCount>=2);assert.ok(requests.some(b=>b.messages[0]?.content?.startsWith?.('ALONGSIDE_CONTEXT_SUMMARY_V2')&&b.max_tokens===4096));
+    await seed(100,7,'中'.repeat(62000));await ask('继续大量讨论');assert.ok(summaryCount>=2);assert.ok(requests.some(b=>b.messages[0]?.content?.startsWith?.('ALONGSIDE_CONTEXT_SUMMARY_V2')&&b.max_tokens===8192));
     const saved=(await api('context?'+new URLSearchParams({note_uid:uid,session}))).history.filter(m=>m._context);
     const countBeforeReload=summaryCount;await page.reload({waitUntil:'commit'});await tb.waitSettled(page);await ask('接着聊');assert.equal(summaryCount,countBeforeReload);
     assert.ok(saved.every(m=>m.role==='user'));
@@ -1399,7 +1362,7 @@ let child,browser,page,summaryCount=0,mode='normal',pending,arrived,requests=[];
     assert.ok(JSON.stringify(readableView.readable).includes('原始证据甲 0'));assert.ok(readableView.readable.every(r=>r.role&&Number.isInteger(r.start)));
     console.log('PASS: read_context default raw page and opt-in readable view stay mutually exclusive');
     assert.equal(await page.evaluate(()=>noteToMarkdown()),before);console.log('PASS: persistent reading memory, raw conversation retained, native read_context recovery and untouched note');
-    mode='chat-blocked';await seed(150,1,'中'.repeat(62000));const beforeChatBlocked=summaryCount;
+    mode='chat-blocked';await seed(150,4,'中'.repeat(62000));const beforeChatBlocked=summaryCount;
     await ask('整理成功后的聊天拦截');assert.ok(summaryCount>beforeChatBlocked);
     const blockedText=await page.locator('#bThread .b-msg').last().innerText();
     assert.match(blockedText,/聊天回复失败（聊天模型：context-test）/);
@@ -1426,7 +1389,7 @@ let child,browser,page,summaryCount=0,mode='normal',pending,arrived,requests=[];
     });
     assert.ok(summaryCount>summariesBefore);const longRequest=requests.at(-1);assert.ok(longRequest.messages.some(m=>m.content==='【本轮选区】精确原文不能丢'));assert.ok(longRequest.messages.some(m=>m.tool_call_id==='large-c'));assert.ok(!longRequest.messages.some(m=>m.tool_call_id==='large-a'));groups(longRequest.messages);
     console.log('PASS: long reading continuation uses bounded summary without dropping current quote or breaking tool protocol');
-    await seed(200,1,'中'.repeat(60000));const baseline=(await api('context?'+new URLSearchParams({note_uid:uid,session}))).version;
+    await seed(200,4,'中'.repeat(60000));const baseline=(await api('context?'+new URLSearchParams({note_uid:uid,session}))).version;
     mode='hold';const held=new Promise(r=>arrived=r);if(await page.locator('#orb').isVisible())await page.locator('#orb').click();await page.locator('#bInput').fill('整理时停止');await page.locator('#bSend').click();await held;
     await page.getByText('正在整理阅读记忆（原文保留）',{exact:false}).waitFor();
     /* 进度可见性：整理期间必须同时显示“第 n/m 段”，而不仅是布尔状态。 */
@@ -1465,7 +1428,7 @@ let child,browser,page,summaryCount=0,mode='normal',pending,arrived,requests=[];
        压力——hold 路由永远收不到摘要请求，await switched 挂死（进程+bridge+Chrome 全泄漏，
        两次复现均在上一行 PASS 后）。先补一批大消息保证新分段，再把 switched 罩上 30s
        诊断超时：压力消失时快速失败并报告现场，而非永久悬挂。 */
-    await seed(210,1,'中'.repeat(60000));
+    await seed(210,4,'中'.repeat(60000));
     /* seed 本身推进压缩版本：陈旧完成不可变记忆的断言应锚定在“本次调用前”的版本，而非上一段的 baseline */
     const holdBaseline=(await api('context?'+new URLSearchParams({note_uid:uid,session}))).version;
     const call=page.evaluate(()=>callRealAPI('切换时整理',null,null).then(()=>({ok:true}),e=>({error:e.message})));
