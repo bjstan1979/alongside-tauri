@@ -108,6 +108,7 @@ pub fn dispatch_menu_event(app: &AppHandle, window: &WebviewWindow, id: &str) {
         _ => None,
     };
     if let Some(code) = js {
+        let _ = window.set_focus();
         let _ = window.eval(&code);
     }
 }

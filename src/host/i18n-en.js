@@ -691,6 +691,8 @@ export const EN = {
   "确认暂存（重启后收编）": "Confirm staging (absorbed after restart)",
   "禁用": "Disabled",
   "移除工具": "Remove tool",
+  "引用正文": "Quoted text",
+  "引用资料": "Quoted source",
   "移除引用": "Remove quote",
   "程序路径或名称": "Program path or name",
   "立即备份": "Back up now",

@@ -874,6 +874,8 @@
         "\u786E\u8BA4\u6682\u5B58\uFF08\u91CD\u542F\u540E\u6536\u7F16\uFF09": "Confirm staging (absorbed after restart)",
         "\u7981\u7528": "Disabled",
         "\u79FB\u9664\u5DE5\u5177": "Remove tool",
+        "\u5F15\u7528\u6B63\u6587": "Quoted text",
+        "\u5F15\u7528\u8D44\u6599": "Quoted source",
         "\u79FB\u9664\u5F15\u7528": "Remove quote",
         "\u7A0B\u5E8F\u8DEF\u5F84\u6216\u540D\u79F0": "Program path or name",
         "\u7ACB\u5373\u5907\u4EFD": "Back up now",
@@ -26166,8 +26168,15 @@ ${d.content || ""}` };
     }
     discussionQuote = { text: text2, noteUid: state.noteUid, ids: [...new Set(ids)] };
     state.selection = text2;
+    const refEl = $("#bRef");
+    const refLabel = $("#bRefLabel");
+    if (refLabel) refLabel.textContent = t("\u5F15\u7528\u6B63\u6587");
     $("#bRefText").textContent = text2;
-    $("#bRef").classList.add("show");
+    if (refEl.classList.contains("show")) {
+      refEl.classList.remove("show");
+      void refEl.offsetWidth;
+    }
+    refEl.classList.add("show");
     bInput.placeholder = t("\u5C31\u7740\u8FD9\u53E5\u8BF4\u70B9\u4EC0\u4E48\uFF0C\u56DE\u8F66\u4E00\u8D77\u53D1\u9001");
     fitPlaceholderHeight();
   }
@@ -26355,8 +26364,11 @@ ${d.content || ""}` };
     quoteHighlight.id = "discussionHighlight";
     document.head.appendChild(quoteHighlight);
     document.addEventListener("alongside:locale", () => {
-      if ($("#bRef").classList.contains("show")) bInput.placeholder = discussionQuote?.source ? t("\u5C31\u7740\u8FD9\u6BB5\u539F\u6587\uFF0C\u4E00\u8D77\u804A\u804A") : t("\u5C31\u7740\u8FD9\u53E5\u8BF4\u70B9\u4EC0\u4E48\uFF0C\u56DE\u8F66\u4E00\u8D77\u53D1\u9001");
-      else bInput.placeholder = t("\u6709\u534A\u4E2A\u60F3\u6CD5\uFF0C\u4E5F\u53EF\u4EE5\u8BF4\u7ED9\u6211\u542C");
+      if ($("#bRef").classList.contains("show")) {
+        const refLabel = $("#bRefLabel");
+        if (refLabel) refLabel.textContent = discussionQuote?.source ? t("\u5F15\u7528\u8D44\u6599") : t("\u5F15\u7528\u6B63\u6587");
+        bInput.placeholder = discussionQuote?.source ? t("\u5C31\u7740\u8FD9\u6BB5\u539F\u6587\uFF0C\u4E00\u8D77\u804A\u804A") : t("\u5C31\u7740\u8FD9\u53E5\u8BF4\u70B9\u4EC0\u4E48\uFF0C\u56DE\u8F66\u4E00\u8D77\u53D1\u9001");
+      } else bInput.placeholder = t("\u6709\u534A\u4E2A\u60F3\u6CD5\uFF0C\u4E5F\u53EF\u4EE5\u8BF4\u7ED9\u6211\u542C");
       fitPlaceholderHeight();
     });
     $("#bRefX").addEventListener("click", hideRef);

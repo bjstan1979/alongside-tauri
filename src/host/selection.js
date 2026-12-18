@@ -116,8 +116,15 @@ function showRef(text){
   }
   discussionQuote = {text, noteUid:state.noteUid, ids:[...new Set(ids)]};
   state.selection = text;
+  const refEl = $("#bRef");
+  const refLabel = $("#bRefLabel");
+  if(refLabel) refLabel.textContent = t("引用正文");
   $("#bRefText").textContent = text;
-  $("#bRef").classList.add("show");
+  if(refEl.classList.contains("show")){
+    refEl.classList.remove("show");
+    void refEl.offsetWidth;
+  }
+  refEl.classList.add("show");
   bInput.placeholder = t("就着这句说点什么，回车一起发送");
   fitPlaceholderHeight();
 }
@@ -139,6 +146,8 @@ function showSourceRef(source){
   hideRef();
   state.selection=source.text;state.referenceQuote=source;
   discussionQuote={text:source.text,noteUid:state.noteUid,source};
+  const refLabel = $('#bRefLabel');
+  if(refLabel) refLabel.textContent = t('引用资料');
   $('#bRefText').textContent=source.title+' · '+source.text;
   $('#bRef').classList.add('show');
   bInput.placeholder=t('就着这段原文，一起聊聊');fitPlaceholderHeight();
@@ -325,8 +334,11 @@ export function bindSelection(){
   document.head.appendChild(quoteHighlight);
   /* 引用条与占位文案随状态变化，语言切换时按当前状态重写 */
   document.addEventListener('alongside:locale', ()=>{
-    if($('#bRef').classList.contains('show')) bInput.placeholder = discussionQuote?.source ? t('就着这段原文，一起聊聊') : t('就着这句说点什么，回车一起发送');
-    else bInput.placeholder = t('有半个想法，也可以说给我听');
+    if($('#bRef').classList.contains('show')){
+      const refLabel = $('#bRefLabel');
+      if(refLabel) refLabel.textContent = discussionQuote?.source ? t('引用资料') : t('引用正文');
+      bInput.placeholder = discussionQuote?.source ? t('就着这段原文，一起聊聊') : t('就着这句说点什么，回车一起发送');
+    } else bInput.placeholder = t('有半个想法，也可以说给我听');
     fitPlaceholderHeight();
   });
   $("#bRefX").addEventListener("click", hideRef);

@@ -138,7 +138,7 @@
 .workspace-shell>#bubble .b-head::before,.workspace-shell>#bubble .b-head::after{display:none}
 .workspace-shell>#bubble .b-watch{font-size:var(--fs-sm);line-height:1.5;color:var(--ink-2)}
 .workspace-shell>#bubble .b-thread{flex:1 1 auto!important;min-height:0;padding:18px 32px;overscroll-behavior:contain;align-self:stretch}
-.workspace-shell>#bubble .b-ref{margin:0 28px;border:0;border-radius:8px;background:#e9e9e4}
+.workspace-shell>#bubble .b-ref{margin:0 28px 8px;border:0;border-radius:8px;background:#e9e9e4}
 .workspace-shell>#bubble .b-inputrow{flex:0 0 auto;padding:14px 28px 24px;border:0;background:transparent;min-width:0;margin-top:auto;align-self:stretch}
 .workspace-shell>#bubble .b-inputrow textarea{min-height:48px;border-radius:8px;background:var(--paper);border:1px solid var(--line);font-size:16px;line-height:1.65}
 .workspace-shell>#bubble>*{min-width:0}.workspace-shell>#bubble textarea{min-width:0;max-width:100%}
@@ -178,7 +178,7 @@
  .workspace-shell>#bubble .b-head{display:none}
  .workspace-shell>#bubble .b-thread{flex:1 1 auto!important;min-height:0;padding:28px 24px 18px;overflow:auto;position:relative;z-index:1}
  .workspace-shell>#bubble .b-inputrow{flex:0 0 auto;margin-top:auto;padding:10px 16px 16px;border-top:1px solid var(--line);position:relative;z-index:2;background:var(--bg)}
- .workspace-shell>#bubble .b-ref{margin:0 16px;border-radius:8px}
+ .workspace-shell>#bubble .b-ref{margin:0 16px 8px;border-radius:8px}
  .workspace-shell .page{height:100%!important;min-height:100%!important;overflow:visible!important}
 }
 

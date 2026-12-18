@@ -60,13 +60,13 @@
   padding: 6px 10px; border-radius: 8px; background: var(--chat-surface);
 }
 .workspace-shell > #bubble .b-ref {
-  margin: 10px 20px 0 !important;
-  padding: 7px 10px 7px 12px;
-  border: 1px solid color-mix(in srgb, var(--accent-line) 75%, transparent) !important;
-  border-left: 2.5px solid var(--accent) !important;
+  margin: 0 20px 8px !important;
+  padding: 8px 10px 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent-line) 85%, transparent) !important;
+  border-left: 3px solid var(--accent) !important;
   border-radius: 9px !important;
-  background: color-mix(in srgb, var(--accent-soft) 65%, var(--paper)) !important;
-  font-family: var(--chat-font); font-size: var(--chat-fs-ui); line-height: 1.55; color: var(--ink-2);
+  background: color-mix(in srgb, var(--accent-soft) 80%, var(--paper)) !important;
+  font-family: var(--chat-font); font-size: var(--chat-fs-ui); line-height: 1.55; color: var(--ink);
 }
 
 /* ---------- Thread Stream ---------- */
