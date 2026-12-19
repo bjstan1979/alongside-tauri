@@ -30,20 +30,35 @@ function extractTextblock(node, pos) {
   return { chunks, full };
 }
 
+const PROSE_MATH_TYPES = new Set([
+  "paragraph", "heading", "bulletListItem", "numberedListItem",
+  "checkListItem", "toggleListItem", "quote", "tableParagraph",
+]);
+
 export function findMathInDoc(doc) {
   const results = [];
   const rawBlocks = [];
   doc.descendants((node, pos) => {
-    if (node.type.name === "codeBlock") { rawBlocks.push({ isBreak: true }); return false; }
+    if (node.type.spec?.code || node.type.name === "codeBlock" || node.type.name === "diagram" || node.type.name === "mindmap") {
+      rawBlocks.push({ isBreak: true });
+      return false;
+    }
     if (node.type.name === "blockContainer") {
       node.descendants((child, relPos) => {
         const absPos = pos + 1 + relPos;
-        if (child.type.name === "codeBlock") { rawBlocks.push({ isBreak: true }); return false; }
         if (child.type.name === "blockContainer") return false;
+        if (child.type.spec?.code || child.type.name === "codeBlock" || child.type.name === "diagram" || child.type.name === "mindmap") {
+          rawBlocks.push({ isBreak: true });
+          return false;
+        }
         if (child.isTextblock) {
+          if (!PROSE_MATH_TYPES.has(child.type.name)) {
+            rawBlocks.push({ isBreak: true });
+            return false;
+          }
           const { chunks, full } = extractTextblock(child, absPos);
           rawBlocks.push({
-            isBreak: false, pos: absPos, endPos: absPos + child.nodeSize,
+            isBreak: false, typeName: child.type.name, pos: absPos, endPos: absPos + child.nodeSize,
             contentStart: absPos + 1, contentEnd: absPos + child.nodeSize - 1,
             containerPos: pos, containerEnd: pos + node.nodeSize, chunks, full,
           });
@@ -69,17 +84,17 @@ export function findMathInDoc(doc) {
   const consumed = new Set();
   for (let i = 0; i < ordered.length; i++) {
     const b = ordered[i];
-    if (b.isBreak || consumed.has(i)) continue;
+    if (b.isBreak || consumed.has(i) || b.typeName !== "paragraph") continue;
     const trimmed = b.full.trim();
     if (!trimmed.startsWith("$$")) continue;
     const afterOpen = trimmed.slice(2);
     if (afterOpen.includes("$$")) continue;
 
     let closeIdx = -1;
-    const limit = Math.min(ordered.length, i + 40);
+    const limit = Math.min(ordered.length, i + 15);
     for (let j = i + 1; j < limit; j++) {
       const nb = ordered[j];
-      if (nb.isBreak) break;
+      if (nb.isBreak || nb.typeName !== "paragraph") break;
       const nt = nb.full.trim();
       if (nt === "$$" || (nt.endsWith("$$") && !nt.startsWith("$$"))) { closeIdx = j; break; }
       if (nt.startsWith("$$")) break;

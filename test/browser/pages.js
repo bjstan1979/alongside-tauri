@@ -1815,7 +1815,7 @@ const harness=require('./_harness');
       await page.locator('#sourceModeBtn').click();
       await page.waitForTimeout(100);
       assert.equal(await page.locator('.wc-source-wrap').isVisible(), true, 'source mode editor should be visible');
-      const mathMd = '# 数学与源码测试\n\n行内公式 $E = mc^2$ 渲染正常。\n\n$$\\frac{a}{b} = c$$\n\n$$\n\n\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}\n\n$$\n\n尾行文字。';
+      const mathMd = '# 数学与源码测试\n\n行内公式 $E = mc^2$ 渲染正常。\n\n$$\\frac{a}{b} = c$$\n\n$$\n\n\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}\n\n$$\n\n```mermaid\ngraph TD\n  A[价格 $100] --> B[折扣 $80]\n```\n\n尾行文字。';
       await page.locator('.wc-source-textarea').fill(mathMd);
       await page.waitForTimeout(80);
       const srcHighlight = await page.evaluate(() => ({
@@ -1833,11 +1833,14 @@ const harness=require('./_harness');
       const mathCheck = await page.evaluate(() => ({
         inlineCount: document.querySelectorAll('#pmHost .alongside-math-render.inline .katex').length,
         blockCount: document.querySelectorAll('#pmHost .alongside-math-render.display .katex').length,
+        diagramCount: document.querySelectorAll('#pmHost [data-content-type="diagram"]').length,
+        diagramKatex: document.querySelectorAll('#pmHost [data-content-type="diagram"] .katex').length,
         md: window.__alongsidePM.docToMarkdown(window.pmView) || '',
       }));
       assert.equal(mathCheck.inlineCount >= 1, true, 'inline KaTeX should render: ' + JSON.stringify(mathCheck));
       assert.equal(mathCheck.blockCount >= 2, true, 'both single-line and multi-line block KaTeX should render: ' + JSON.stringify(mathCheck));
       assert.equal(mathCheck.md.includes('$E = mc^2$'), true, 'markdown round-trip should preserve inline math');
+      assert.equal(mathCheck.diagramCount >= 1 && mathCheck.diagramKatex === 0, true, 'mermaid diagram must stay diagram and never be treated as math: ' + JSON.stringify(mathCheck));
 
       // 5h. Ctrl+Shift+/ 快捷键切换源码模式并 Esc 返回
       await page.keyboard.press('Control+Shift+Slash');
