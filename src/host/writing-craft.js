@@ -33,7 +33,6 @@ const FOCUS_DIM_KEY = 'alongside.focusDim';
 const FOCUS_DIM_PRESETS = [['off', '关'], ['paragraph', '段落'], ['sentence', '句子']];
 let curFocusDim = 'off';
 let focusDimButtons = {};
-let dragFromBlockId = null;
 let scrapDrawer = null;
 let scrapListEl = null;
 let scrapCountBadge = null;
@@ -272,41 +271,83 @@ function refreshOutline() {
     btn.type = 'button';
     btn.dataset.level = String(h.level);
     btn.title = h.text + (h.blockId ? ' — ' + t('拖拽可重排章节') : '');
+    let suppressNextClick = false;
     if (h.blockId) {
-      btn.draggable = true;
       btn.dataset.blockId = h.blockId;
-      btn.addEventListener('dragstart', e => {
-        dragFromBlockId = h.blockId;
-        btn.classList.add('dragging');
-        try { e.dataTransfer.setData('text/plain', h.blockId); e.dataTransfer.effectAllowed = 'move'; } catch {}
-      });
-      btn.addEventListener('dragend', () => {
-        dragFromBlockId = null;
-        btn.classList.remove('dragging');
-        outlineList.querySelectorAll('.drag-over-top,.drag-over-bottom').forEach(x => x.classList.remove('drag-over-top', 'drag-over-bottom'));
-      });
-      btn.addEventListener('dragover', e => {
-        if (!dragFromBlockId || dragFromBlockId === h.blockId) return;
-        e.preventDefault();
-        const r = btn.getBoundingClientRect();
-        const place = (e.clientY - r.top) < r.height / 2 ? 'before' : 'after';
-        btn.classList.toggle('drag-over-top', place === 'before');
-        btn.classList.toggle('drag-over-bottom', place === 'after');
-      });
-      btn.addEventListener('dragleave', () => btn.classList.remove('drag-over-top', 'drag-over-bottom'));
-      btn.addEventListener('drop', e => {
-        e.preventDefault();
-        const fromId = dragFromBlockId || (() => { try { return e.dataTransfer.getData('text/plain'); } catch { return null; } })();
-        const r = btn.getBoundingClientRect();
-        const place = (e.clientY - r.top) < r.height / 2 ? 'before' : 'after';
-        btn.classList.remove('drag-over-top', 'drag-over-bottom');
-        if (fromId && fromId !== h.blockId && editorAdapter.moveSection(fromId, h.blockId, place)) {
-          showToast(t('章节顺序已调整（可 Ctrl+Z 撤销）'));
-          setTimeout(refreshOutline, 80);
-        }
+      btn.addEventListener('pointerdown', e => {
+        if (e.button !== 0 || sourceMode) return;
+        const startX = e.clientX;
+        const startY = e.clientY;
+        let dragging = false;
+        let curTargetBtn = null;
+        let curPlace = 'before';
+        const clearIndicators = () => {
+          outlineList.querySelectorAll('.drag-over-top,.drag-over-bottom')
+            .forEach(x => x.classList.remove('drag-over-top', 'drag-over-bottom'));
+        };
+        const onMove = ev => {
+          if (!dragging) {
+            if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 5) return;
+            dragging = true;
+            btn.classList.add('dragging');
+            outlineList.classList.add('wc-outline-dragging');
+            try { btn.setPointerCapture(e.pointerId); } catch {}
+          }
+          ev.preventDefault();
+          clearIndicators();
+          curTargetBtn = null;
+          const rows = [...outlineList.querySelectorAll('.wc-outline-item[data-block-id]')];
+          for (const row of rows) {
+            if (row === btn) continue;
+            const r = row.getBoundingClientRect();
+            if (ev.clientY >= r.top && ev.clientY <= r.bottom) {
+              curTargetBtn = row;
+              curPlace = (ev.clientY - r.top) < r.height / 2 ? 'before' : 'after';
+              row.classList.toggle('drag-over-top', curPlace === 'before');
+              row.classList.toggle('drag-over-bottom', curPlace === 'after');
+              break;
+            }
+          }
+          if (!curTargetBtn && rows.length > 1) {
+            const first = rows.find(r => r !== btn);
+            const last = [...rows].reverse().find(r => r !== btn);
+            if (first && ev.clientY < first.getBoundingClientRect().top) {
+              curTargetBtn = first; curPlace = 'before'; first.classList.add('drag-over-top');
+            } else if (last && ev.clientY > last.getBoundingClientRect().bottom) {
+              curTargetBtn = last; curPlace = 'after'; last.classList.add('drag-over-bottom');
+            }
+          }
+        };
+        const cleanup = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onCancel);
+          clearIndicators();
+          btn.classList.remove('dragging');
+          outlineList.classList.remove('wc-outline-dragging');
+          try { btn.releasePointerCapture(e.pointerId); } catch {}
+        };
+        const onUp = () => {
+          const didDrag = dragging;
+          const targetId = curTargetBtn?.dataset?.blockId || null;
+          const place = curPlace;
+          cleanup();
+          if (!didDrag) return;
+          suppressNextClick = true;
+          setTimeout(() => { suppressNextClick = false; }, 120);
+          if (targetId && targetId !== h.blockId && editorAdapter.moveSection(h.blockId, targetId, place)) {
+            showToast(t('章节顺序已调整（可 Ctrl+Z 撤销）'));
+            setTimeout(refreshOutline, 80);
+          }
+        };
+        const onCancel = () => { cleanup(); };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onCancel);
       });
     }
     btn.addEventListener('click', () => {
+      if (suppressNextClick) { suppressNextClick = false; return; }
       h.node.scrollIntoView({ behavior: 'smooth', block: 'start' });
       h.node.classList.remove('wc-jump-pulse');
       void h.node.offsetWidth;

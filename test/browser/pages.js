@@ -2007,6 +2007,32 @@ const harness=require('./_harness');
       assert.equal(restoreCheck.drawerText.includes('原位待回插句'), false, 'restored scrap item should be removed from drawer');
       await page.locator('#scrapDrawer .wc-find-btn').click();
 
+      // 文档大纲 Pointer 拖拽重排（兼容 Tauri WebView2 原生文件拖放）
+      await page.locator('#sourceModeBtn').click();
+      await page.waitForTimeout(80);
+      await page.locator('.wc-source-textarea').fill('# 大纲拖拽总标题\n\n## 第一节\n\n一节内容\n\n## 第二节\n\n二节内容');
+      await page.locator('#sourceModeBtn').click();
+      await page.waitForTimeout(180);
+      await page.keyboard.press('Control+Shift+T');
+      await page.waitForTimeout(120);
+      const sec1 = page.locator('.wc-outline-item', { hasText: '第一节' }).first();
+      const sec2 = page.locator('.wc-outline-item', { hasText: '第二节' }).first();
+      const b1 = await sec1.boundingBox();
+      const b2 = await sec2.boundingBox();
+      assert.equal(Boolean(b1 && b2), true, 'outline items for 第一节 and 第二节 should be visible');
+      await page.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(b1.x + b1.width / 2, b1.y + 2, { steps: 6 });
+      await page.mouse.up();
+      await page.waitForTimeout(180);
+      const headingOrder = await page.evaluate(() =>
+        [...document.querySelectorAll('#pmHost .bn-block-content[data-content-type="heading"] .bn-inline-content')]
+          .map(n => (n.textContent || '').replace(/[▸▾]/g, '').trim())
+      );
+      assert.equal(headingOrder.indexOf('第二节') < headingOrder.indexOf('第一节'), true, `第二节 should move before 第一节, got: ${JSON.stringify(headingOrder)}`);
+      await page.keyboard.press('Control+Shift+T');
+      await page.waitForTimeout(80);
+
       // Ctrl+Shift+C 打开发布排版与一键复制弹窗（覆盖源码同步、内联样式、Pangu 保护公式、深色模拟底色）
       await page.locator('#sourceModeBtn').click();
       await page.waitForTimeout(80);

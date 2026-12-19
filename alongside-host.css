@@ -11874,8 +11874,19 @@ body[data-theme=night] #pmHost .alongside-find-match.current {
   padding: 24px 0;
   text-align: center;
 }
+.wc-outline-item[data-block-id] {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.wc-outline-dragging,
+.wc-outline-dragging .wc-outline-item {
+  cursor: grabbing !important;
+  user-select: none;
+}
 .wc-outline-item.dragging {
   opacity: 0.45;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 .wc-outline-item.drag-over-top {
   box-shadow: inset 0 2px 0 var(--accent, #9a5b25);

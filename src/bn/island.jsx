@@ -839,7 +839,9 @@ const api = {
     if (place === "after") {
       const dstLvl = items[dstIdx].level;
       targetIdx = dstIdx + 1;
-      while (targetIdx < items.length && items[targetIdx].level > dstLvl) targetIdx++;
+      if (dstLvl >= srcLvl) {
+        while (targetIdx < items.length && items[targetIdx].level > dstLvl) targetIdx++;
+      }
     }
     if (targetIdx === srcIdx || targetIdx === srcEndIdx) return false;
     const srcFrom = items[srcIdx].pos;
