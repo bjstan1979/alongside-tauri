@@ -1,22 +1,6 @@
 'use strict';
 // Guided recall interview, dual-track conceptualization scrubber, and counter-evidence lookup.
 
-function inferSourceNote(text, sourceText) {
-  if (!text || !text.trim()) return '材料中未提及，保持留空';
-  const lines = String(sourceText || '')
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  if (!lines.length) return '来自本次输入';
-  const hits = [];
-  for (let i = 0; i < lines.length; i++) {
-    const clean = lines[i].replace(/^[★\-\d.\s]+/, '').slice(0, 12);
-    if (clean.length >= 2 && text.includes(clean)) hits.push(i + 1);
-  }
-  if (hits.length) return '溯源：来自原材第 ' + hits.slice(0, 3).join('、') + ' 行';
-  return '溯源：综合本次原材整理（请核对细节）';
-}
-
 function buildRecallSteps() {
   const idx = active.sessions.indexOf(session);
   const prev = idx > 0 ? active.sessions[idx - 1] : null;

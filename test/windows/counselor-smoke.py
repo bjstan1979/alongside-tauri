@@ -83,6 +83,7 @@ def run(exe, profile, first):
             js("document.querySelector('#private').click()")
             print('PASS first-run example without password or saved records')
         wait_for(lambda:js("document.querySelector('#private')?.classList.contains('selected')"),proc)
+        assert js("document.querySelector('form.gate small').textContent").endswith(Path(exe).stem.split('-')[-1])
         assert js("!!document.querySelector('#repeat')") == first
         js("""document.querySelectorAll('input[type=password]').forEach(x=>x.value='test-password-01');
               document.querySelector('form button.primary').click()""")
@@ -119,7 +120,10 @@ def run(exe, profile, first):
                        document.querySelector('#{field}').value='{sample}';
                        document.querySelector('#{field}').dispatchEvent(new Event('input'));
                        document.querySelector('#{button}').click()""")
-                wait_for(lambda:js("!document.querySelector('#ask').disabled"),proc)
+                wait_for(lambda:js("!!document.querySelector('#sendMaterial')"),proc)
+                assert js("document.querySelector('#material').value")==sample
+                js("document.querySelector('#sendMaterial').click()")
+                wait_for(lambda:js("!!document.querySelector('#proposal textarea')" if not i else "document.querySelector('#dialogue').textContent.includes('模拟反思')"),proc)
                 print(js("document.querySelector('#progress').textContent"))
                 if not i:
                     assert js("document.querySelector('#proposal textarea')?.value")=='模拟整理'
@@ -215,6 +219,8 @@ def run(exe, profile, first):
             document.querySelector('#file').files=dt.files;
             document.querySelector('#restoreText').value='恢复';
             document.querySelector('#restore').click()""")
+        wait_for(lambda: js("!!document.querySelector('#applyRecovery')"),proc)
+        js("document.querySelector('#applyRecovery').click()")
         wait_for(lambda: js("!!document.querySelector('#note')"),proc)
         js("""document.querySelector('[data-session="0"]').click()""")
         assert js("document.querySelector('#note').value")=='Windows 虚构会谈'
@@ -224,6 +230,50 @@ def run(exe, profile, first):
         assert js("document.querySelector('#note').value")=='Windows 第二版'
         assert len(list((profile/'private').glob('before-restore-*.enc')))==1
         print('PASS restart, immediate access after restore')
+        js("document.querySelector('#lock').click()")
+        wait_for(lambda: js("document.querySelector('#snapshot')?.options.length>1"),proc)
+        js("""document.querySelector('#snapshot').selectedIndex=1;
+              document.querySelector('#pass').value='test-password-01';
+              document.querySelector('#restoreText').value='恢复';
+              document.querySelector('#restore').click()""")
+        wait_for(lambda: js("!!document.querySelector('#applyRecovery')"),proc)
+        js("document.querySelector('#applyRecovery').click()")
+        wait_for(lambda: js("!!document.querySelector('#note')"),proc)
+        assert len(list((profile/'private').glob('before-restore-*.enc')))==2
+        print('PASS daily snapshot recovery and preserved copy')
+        if '--large-vault' in sys.argv:
+            ws.settimeout(60)
+            dest = profile / 'rescue.json'
+            js("store.data.template='测'.repeat(17_000_000);save().then(()=>lock())")
+            assert '64 MiB' in js("document.querySelector('#rescueStatus').textContent")
+            assert (profile/'private'/'records.enc').stat().st_size < 64*1024*1024
+            js("document.querySelector('#rescue').click()")
+            dialog=Desktop(backend="win32").window(process=proc.pid,class_name="#32770")
+            dialog.wait('visible',timeout=45)
+            dialog.child_window(class_name="Edit",found_index=0).set_edit_text(str(dest))
+            dialog.child_window(control_id=1).click()
+            wait_for(lambda:js("!document.querySelector('#leaveBackup').hidden"),proc)
+            assert dest.stat().st_size > 64*1024*1024
+            js("document.querySelector('#leaveBackup').click()")
+            wait_for(lambda:js("!!document.querySelector('#restore')"),proc)
+            def cdp(method, **params):
+                ws.send(json.dumps(dict(id=2,method=method,params=params)))
+                while True:
+                    msg=json.loads(ws.recv())
+                    if msg.get('id')==2:
+                        return msg['result']
+            root = cdp('DOM.getDocument')['root']['nodeId']
+            node = cdp('DOM.querySelector', nodeId=root, selector='#file')['nodeId']
+            cdp('DOM.setFileInputFiles', nodeId=node, files=[str(dest)])
+            js("""document.querySelector('#pass').value='test-password-01';
+                  document.querySelector('#restoreText').value='恢复';
+                  document.querySelector('#restore').click()""")
+            wait_for(lambda: js("!!document.querySelector('#applyRecovery')"),proc)
+            js("document.querySelector('#applyRecovery').click()")
+            wait_for(lambda: js("!!document.querySelector('#note')"),proc)
+            assert js("store.data.template.length")==17_000_000
+            assert js("store.data.template='';save().then(()=>revision===saved)")
+            print('PASS oversized encrypted rescue, restore and shrink',dest.stat().st_size)
     finally:
         if ws:
             ws.close()

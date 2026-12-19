@@ -410,3 +410,25 @@ button:disabled {
 .counter-box { margin: 12px 0 16px; padding: 12px; border: 1px dashed #cba08c; border-radius: 10px; background: #fbf7f0; }
 .counter-hit { border-top: 1px solid var(--line); padding: 10px 0 4px; margin-top: 8px; }
 .counter-hit p { margin: 6px 0; }
+
+dialog.workspace {
+  width: min(620px, 92vw);
+  max-height: 88vh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 24px;
+  background: #fffdf9;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+dialog.workspace::backdrop { background: #28231f66; }
+.draft-card pre {
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 15rem;
+  overflow: auto;
+}
+.draft-card mark { background: #f6e0a5; }
+.draft-card details { font-size: 14px; margin: 6px 0; }

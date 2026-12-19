@@ -72,10 +72,36 @@ function formulation(body) {
   };
   sourceButtons(body);
 }
+function caseTimeline() {
+  const bySession = new Map();
+  for (const v of active.versions || []) {
+    if (!bySession.has(v.source)) bySession.set(v.source, []);
+    bySession.get(v.source).push(v);
+  }
+  const line = (label, value) => value?.trim()
+    ? '<p><b>' + label + '</b> ' + escapeText(value) + '</p>' : '';
+  return active.sessions.map((item) => {
+    const versions = bySession.get(item.id) || [];
+    return '<article class="concept-track">' + sourceLink(item) + ' · ' + versionName(item) +
+      line('摘要', item.summary) + line('约定与跟进', item.follow) +
+      versions.map((v) => '<hr>' + line('当时的假设', v.idea) + line('修正依据', v.reason) +
+        line('反例', v.counter) + line('尚待了解', v.openQuestion)).join('') +
+      (!item.summary && !item.follow && !versions.length ? '<p>本次尚无摘要、跟进或已保存的假设。</p>' : '') +
+      '</article>';
+  }).join('');
+}
 function review(body) {
   body.innerHTML = `<h2>跨会谈主题回顾</h2><p class="muted">只查本案的会谈记录、摘要、跟进与已保存补充。多个词用空格分隔，匹配其中任意一个。</p>
+    <details id="timeline"><summary>按会谈查看个案变化</summary><p class="muted">按会谈顺序展示当前摘要、跟进和当时保存的假设。点击会谈可核对并修改记录。</p><div></div></details>
     <label>查找原文<input type="search" id="terms" maxlength="150" placeholder="例如 拒绝 边界"></label>
     <label class="choice"><input type="checkbox" id="finalOnly">只看已保存版本的会谈</label><div id="hits"></div>`;
+  $('#timeline').ontoggle = (event) => {
+    const panel = event.currentTarget;
+    if (!panel.open) return;
+    const cards = panel.querySelector('div');
+    cards.innerHTML = caseTimeline();
+    sourceButtons(cards);
+  };
   function search() {
     const words = $('#terms').value.toLowerCase().split(/\s+/).filter(Boolean);
     const hits = $('#hits');
@@ -239,6 +265,39 @@ function showDialogue() {
     )
     .join('');
 }
+function reviewMaterial(selection, mode, excerpt) {
+  return new Promise((resolve) => {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'workspace';
+    dialog.id = 'materialReview';
+    const labels = { draft: '整理记录', reflect: '个人反思', review: '会前回顾', recall: '引导回忆', counter: '查找反例' };
+    const target = selection.provider === 'local' ? '本机端口 ' + selection.port :
+      selection.provider === 'api' ? new URL(selection.base).origin : 'ChatGPT';
+    dialog.innerHTML = '<h2>' + labels[mode] + ' · 发送前核对</h2><p></p>' +
+      '<label>本次发送的材料（可删减，不修改原记录）<textarea rows="9" id="material"></textarea></label>' +
+      '<small role="status"></small><div class="row"><button id="cancelSend">取消</button>' +
+      '<button id="sendMaterial" class="primary end">发送材料</button></div>';
+    dialog.querySelector('p').textContent = target + ' · ' + selection.model;
+    const box = dialog.querySelector('textarea');
+    const send = dialog.querySelector('#sendMaterial');
+    box.value = excerpt;
+    box.oninput = () => {
+      const length = [...box.value.trim()].length;
+      dialog.querySelector('small').textContent = length + ' / 12000 字';
+      send.disabled = !length || length > 12000;
+    };
+    box.oninput();
+    dialog.querySelector('#cancelSend').onclick = () => dialog.close();
+    send.onclick = () => dialog.close('send');
+    dialog.onclose = () => {
+      dialog.remove();
+      resolve(dialog.returnValue === 'send' ? box.value.trim() : '');
+    };
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+}
+
 async function requestHelp(button, progress, mode, excerpt, receive) {
   if (!excerpt) {
     progress.textContent =
@@ -246,10 +305,6 @@ async function requestHelp(button, progress, mode, excerpt, receive) {
     return;
   }
   const selection = chosen;
-  if ([...excerpt].length > 12000) {
-    progress.textContent = '内容较长，请缩短到 12000 字以内再试。';
-    return;
-  }
   if (!window.__TAURI__?.core?.invoke) {
     progress.textContent = '请在 Windows 咨询师版中使用 AI。';
     return;
@@ -260,6 +315,8 @@ async function requestHelp(button, progress, mode, excerpt, receive) {
     return openModels(() => {
       if (current()) requestHelp(button, progress, mode, excerpt, receive);
     });
+  excerpt = await reviewMaterial(selection, mode, excerpt);
+  if (!excerpt || !current() || chosen !== selection) return;
   button.disabled = true;
   progress.textContent = mode === 'reflect' ? '正在读你的反思…' : '正在整理…';
   try {
@@ -271,7 +328,7 @@ async function requestHelp(button, progress, mode, excerpt, receive) {
     });
     if (!current()) return;
     progress.textContent = '';
-    receive(text);
+    receive(text, excerpt);
   } catch (error) {
     if (current()) progress.textContent = String(error);
   } finally {
@@ -346,7 +403,7 @@ function parseDraft(text) {
   return { note: body, summary: '', follow: '', sources: {} };
 }
 
-function propose(result, reply, sourceText = '') {
+function propose(result, reply, sourceText = '', local = false) {
   const draft = parseDraft(reply);
   const fields = {
     note: '会谈记录',
@@ -360,9 +417,15 @@ function propose(result, reply, sourceText = '') {
     Object.entries(fields)
       .map(([id, label]) => {
         const val = draft[id] || '';
-        const srcHint =
-          (typeof draft.sources?.[id] === 'string' && draft.sources[id].trim()) ||
-          inferSourceNote(val, sourceText);
+        const ref = draft.sources?.[id];
+        const quote = typeof ref === 'string' ? ref.trim() : '';
+        const srcHint = local ? '引导回忆 · ' + (quote || '自行核对') :
+          quote && sourceText.includes(quote) ? '材料原文匹配 · 请核对语义和说话人' :
+          'AI 整理 · 未匹配到引用，请核对';
+        const match = !local && quote ? sourceText.indexOf(quote) : -1;
+        const original = match < 0 ? escapeText(sourceText) :
+          escapeText(sourceText.slice(0, match)) + '<mark>' + escapeText(quote) +
+          '</mark>' + escapeText(sourceText.slice(match + quote.length));
         return `<div class="draft-card" data-draft-card="${id}">
           <div class="row draft-head">
             <b>${label}</b>
@@ -376,6 +439,7 @@ function propose(result, reply, sourceText = '') {
                 : ''
             }
           </div>
+          <details><summary>核对本次材料</summary><pre>${original}</pre></details>
           ${field('suggest-' + id, '', val, id === 'note' ? 5 : 2)}
         </div>`;
       })
@@ -390,11 +454,12 @@ function propose(result, reply, sourceText = '') {
     const before = input.value;
     const addition = box.value.trim();
     if (!addition || before.trim().endsWith(addition)) {
-      stateByKey[key] = 'skipped';
+      const card = box.closest('.draft-card');
+      card.querySelector('.draft-source').textContent = addition ? '记录末尾已有此内容，未重复写入' : '内容为空，未写入';
       return false;
     }
     input.value = [before, addition].filter(Boolean).join('\n\n');
-    changes.push({ input, before, after: input.value });
+    changes.push({ key, input, before, after: input.value });
     input.dispatchEvent(new Event('input'));
     stateByKey[key] = 'kept';
     return true;
@@ -404,11 +469,33 @@ function propose(result, reply, sourceText = '') {
     btn.onclick = () => {
       const key = btn.dataset.keep;
       const card = result.querySelector('[data-draft-card="' + key + '"]');
-      applyOne(key);
-      if (card) {
-        card.classList.add('is-kept');
-        card.querySelector('.draft-btns').innerHTML = '<small class="draft-done">✓ 已留用</small>';
-      }
+      if (!applyOne(key)) return;
+      const change = changes.at(-1);
+      const actions = card.querySelector('.draft-btns');
+      const undo = document.createElement('button');
+      undo.dataset.undo = key;
+      undo.textContent = '撤销留用';
+      const box = $('#suggest-' + key);
+      box.readOnly = true;
+      card.classList.add('is-kept');
+      const old = [...actions.childNodes];
+      actions.replaceChildren('已留用 ', undo);
+      $('#discard').textContent = '放弃剩余草稿';
+      change.input.addEventListener('input', () => {
+        undo.disabled = true;
+        undo.textContent = '正文已修改';
+      }, { once: true });
+      undo.onclick = () => {
+        if (change.input.value !== change.after) return;
+        change.input.value = change.before;
+        change.input.dispatchEvent(new Event('input'));
+        changes.splice(changes.indexOf(change), 1);
+        stateByKey[key] = 'pending';
+        box.readOnly = false;
+        card.classList.remove('is-kept');
+        actions.replaceChildren(...old);
+        if (!changes.length) $('#discard').textContent = '放弃';
+      };
     };
   }
   for (const btn of result.querySelectorAll('[data-reject]')) {
@@ -421,16 +508,33 @@ function propose(result, reply, sourceText = '') {
       if (card) card.remove();
     };
   }
-  $('#discard').onclick = () => result.replaceChildren();
-  $('#accept').onclick = () => {
-    for (const key of Object.keys(fields)) applyOne(key);
+  function finishReview(accept) {
+    if (accept) for (const key of Object.keys(fields)) applyOne(key);
     if (!changes.length) {
-      result.textContent = '没有新增内容。';
+      if (accept && result.querySelector('.draft-source')) result.querySelector('.draft-source').scrollIntoView({ block: 'nearest' });
+      else result.replaceChildren();
       return;
     }
-    result.innerHTML =
-      '已填入记录，原文保留。 <button id="undoDraft">撤销本次填入</button>';
-    const undo = $('#undoDraft');
+    result.innerHTML = '已留用 ' + changes.length + ' 项，原文保留。';
+    for (const { input, before, after, key } of changes) {
+      if (input.value !== after) continue;
+      const undo = document.createElement('button');
+      undo.textContent = '撤销' + fields[key];
+      undo.dataset.undo = key;
+      input.addEventListener('input', () => undo.remove(), { once: true });
+      undo.onclick = () => {
+        if (input.value !== after) return;
+        input.value = before;
+        input.dispatchEvent(new Event('input'));
+        result.firstChild.textContent = '已撤销' + fields[key] + '。';
+      };
+      result.append(undo);
+    }
+    if (changes.some(({ input, after }) => input.value !== after)) return;
+    const undo = document.createElement('button');
+    undo.id = 'undoDraft';
+    undo.textContent = '撤销本次填入';
+    result.append(undo);
     for (const { input } of changes)
       input.addEventListener('input', () => undo.remove(), { once: true });
     undo.onclick = () => {
@@ -441,7 +545,9 @@ function propose(result, reply, sourceText = '') {
       }
       result.replaceChildren();
     };
-  };
+  }
+  $('#discard').onclick = () => finishReview(false);
+  $('#accept').onclick = () => finishReview(true);
 }
 
 function assistantPanel(anchor, mode) {
@@ -467,7 +573,7 @@ function assistantPanel(anchor, mode) {
   const input = $(draft ? (quick ? '#quick' : '#note') : '#reflection');
   if (draft && $('#startRecall')) {
     const recall = mountRecallGuide(panel.querySelector('.row'), (reply, rawSrc) =>
-      propose(result, reply, rawSrc),
+      propose(result, reply, rawSrc, true),
     );
     $('#startRecall').onclick = () => recall.toggle();
   }
@@ -524,13 +630,13 @@ function assistantPanel(anchor, mode) {
   }
   function send(excerpt, question, source = input) {
     const before = source.value;
-    requestHelp(ask, progress, mode, excerpt, (reply) => {
+    requestHelp(ask, progress, mode, excerpt, (reply, sent) => {
       if (draft) {
-        propose(result, reply, before);
+        propose(result, reply, sent);
         if (source.value !== before)
           progress.textContent = '这份草稿基于修改前的内容。';
       } else {
-        (session.dialogue ||= []).push({ question, reply });
+        (session.dialogue ||= []).push({ question: sent === excerpt ? question : sent, reply });
         save();
         showDialogue();
         followUp();

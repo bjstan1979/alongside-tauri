@@ -6,6 +6,7 @@ use tauri::Manager;
 
 fn main() {
     let mut context = tauri::generate_context!();
+    context.config_mut().app.windows[0].title.push_str(concat!(" · ", env!("CARGO_PKG_VERSION")));
     // Keep test runs separate from an installed instance and its WebView2 store.
     if let Some(profile) = std::env::var_os("WEBVIEW2_USER_DATA_FOLDER") {
         let path = std::path::PathBuf::from(profile);
@@ -21,12 +22,14 @@ fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             finish_close,
+            counselor_version,
             local_assist,
             records::private_read,
             records::private_exists,
             records::private_write,
             records::private_backup,
             records::private_info,
+            records::private_snapshot,
             provider::login_start,
             provider::login_status,
             discovery::discover_models,
@@ -48,6 +51,11 @@ fn main() {
         })
         .run(context)
         .expect("failed to launch Alongside Counselor");
+}
+
+#[tauri::command]
+fn counselor_version() -> &'static str {
+    env!("CARGO_PKG_VERSION")
 }
 
 #[tauri::command]
@@ -77,7 +85,7 @@ async fn local_assist(
         return Err("请检查端口、模型名称与材料长度（最多 12000 字）".into());
     }
     let instruction = match mode.as_str() {
-        "draft" => r#"把会谈材料整理成可直接使用的中文记录。只输出一个 JSON 对象：{"note":"按来访者陈述、咨询师观察、工作与回应组织自然段","summary":"用一两句话概括本次主题和变化","follow":"仅提取明确约定或提到下次要继续的事","sources":{"note":"简短标明主要来自材料的哪句或哪几行","summary":"标明摘要依据","follow":"标明跟进依据"}}。没有依据的内容省略，空字段用空字符串。严格保留发言归属、原话和不确定语气。不要补造干预、风险、原因或计划。"#,
+        "draft" => r#"把会谈材料整理成可直接使用的中文记录。只输出一个 JSON 对象：{"note":"按来访者陈述、咨询师观察、工作与回应组织自然段","summary":"用一两句话概括本次主题和变化","follow":"仅提取明确约定或提到下次要继续的事","sources":{"note":"逐字摘录一段材料原文作为依据","summary":"逐字摘录摘要依据","follow":"逐字摘录跟进依据"}}。没有依据的内容省略，空字段用空字符串。sources 只能写材料中连续的原文，无法摘录就留空。推测必须明确标注为推测。严格保留发言归属、原话和不确定语气。不要补造干预、风险、原因或计划。"#,
         "review" => "为即将开始会谈的咨询师写一张简短回顾卡。根据给出的摘要和跟进，提炼贯穿的主题、最近的变化、上次留下的具体问题或约定。每条标出会谈次数，保留不确定性，省略没有依据的项目。最多三条，纯文本。",
         "reflect" => "陪伴咨询师反思，仅依据本次提供的文字，先简短复述咨询师表达的体验，再温和提出一个具体开放问题。区分观察和推测，不分析来访者，不代替督导。",
         "recall" => "陪伴咨询师在会后回忆并整理刚才的会谈。只依据咨询师已写下的片断、上次约定或已回答的内容，一次只提出一个具体、温和、不带诱导的开放回忆问题，帮咨询师自然想起关键事实（开场状态、某个触动瞬间或原话、自己的观察与回应、收尾约定）。不替咨询师编造未发生的细节，不分析来访者，问题控制在 60 字以内，只输出这一个问题。",

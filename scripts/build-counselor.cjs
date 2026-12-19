@@ -10,6 +10,7 @@ const read = (name) =>
 const hash = (value) =>
   "'sha256-" + crypto.createHash('sha256').update(value).digest('base64') + "'";
 const css = read('style.css');
+const version = fs.readFileSync(path.join(__dirname, '../counselor-desktop/Cargo.toml'), 'utf8').match(/^version = "([^"]+)"/m)[1];
 const js =
   read('vault.js') +
   '\n' +
@@ -17,7 +18,9 @@ const js =
   '\n' +
   read('models.js') +
   '\n' +
-  read('privacy.js') +
+  read('privacy.js').replace('离线版', version) +
+  '\n' +
+  read('recall.js') +
   '\n' +
   read('practice.js') +
   '\n' +

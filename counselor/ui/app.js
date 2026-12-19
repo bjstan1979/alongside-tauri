@@ -30,6 +30,10 @@ function report(message, failed = false) {
   statusText.textContent = message;
   statusText.toggleAttribute('data-failed', failed);
 }
+const MiB = 1024 * 1024;
+function capacity(bytes) {
+  return (bytes / MiB).toFixed(1) + ' MiB';
+}
 function save(recover = false) {
   if (trying) return Promise.resolve();
   const number = ++revision;
@@ -40,13 +44,16 @@ function save(recover = false) {
       if (number !== revision) return;
       const next = await store.seal(snapshot);
       if (privateMode) {
+        if (next.length > 128 * MiB) throw Error('128 MiB');
         diskRevision = await native('private_write', {
           raw: next,
           revision: diskRevision,
           recover,
         });
         saved = number;
-        if (number === revision) report('已加密保存');
+        if (number === revision) report(next.length >= 50 * MiB
+          ? '已加密保存 · ' + capacity(next.length) + '，建议备份并精简记录'
+          : '已加密保存');
         return;
       }
       await navigator.locks.request(storageKey, () => {
@@ -58,7 +65,13 @@ function save(recover = false) {
         if (number === revision) report('已加密保存');
       });
     })
-    .catch(() => report('未保存，请检查空间或其他窗口，先备份', true));
+    .catch((error) => {
+      if (number === revision) report(String(error).includes('128 MiB')
+        ? '未保存 · 超过应急上限 128 MiB，请返回编辑并精简内容'
+        : String(error).includes('64 MiB')
+        ? '未保存 · 已超过 64 MiB，请导出应急备份或减少内容'
+        : '未保存，请检查空间或其他窗口，先备份', true);
+    });
   return pending;
 }
 window.onbeforeunload = (event) => {
@@ -74,11 +87,15 @@ function resetTimer() {
 for (const event of ['keydown', 'pointerdown', 'input', 'wheel'])
   document.addEventListener(event, resetTimer);
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && !$('#modelDialog')) lock();
+  if (event.key === 'Escape' && !$('dialog[open]')) lock();
 });
 $('#lock').onclick = lock;
 async function lock() {
   if (!store || closing || $('form.gate')) return;
+  for (const dialog of document.querySelectorAll('dialog.workspace')) {
+    dialog.close();
+    dialog.remove();
+  }
   if (trying) {
     closeModels();
     updateSelection(null);
@@ -102,8 +119,30 @@ async function lock() {
   await pending;
   if (saved !== revision) {
     main.innerHTML =
-      '<section class="gate">保存失败，尚未锁定。请先备份更改。<p><button id="rescue">加密备份</button> <button id="retry">重试锁定</button></p></section>';
+      '<section class="gate">保存失败，仍有未写入的更改。请先备份。<p><button id="rescue">导出加密备份</button> <button id="retry">重试锁定</button></p><p id="rescueStatus" role="status"></p><label>输入当前口令返回编辑<input id="resumePass" type="password" autocomplete="off"></label><button id="resumeEdit">返回编辑</button><button id="leaveBackup" hidden>保留备份，放弃未写入的更改并锁定</button></section>';
+    $('#rescueStatus').textContent = statusText.textContent;
     $('#rescue').onclick = backup;
+    $('#leaveBackup').onclick = () => {
+      revision = saved;
+      closing = false;
+      lock();
+    };
+    $('#resumeEdit').onclick = async () => {
+      const owner = store, resume = $('#resumeEdit'), pass = $('#resumePass').value;
+      $('#resumePass').value = '';
+      try {
+        const proof = await owner.seal(JSON.stringify({ cases: [], reflections: {} }));
+        await vault.open(pass, proof, privateMode);
+        if (owner !== store || !closing || !resume.isConnected) return;
+        closing = false;
+        $('nav').hidden = false;
+        report('仍有未保存更改，请备份并调整内容', true);
+        render();
+        resetTimer();
+      } catch {
+        if ($('#rescueStatus')) $('#rescueStatus').textContent = '口令验证失败';
+      }
+    };
     $('#retry').onclick = () => {
       closing = false;
       save();
@@ -117,14 +156,33 @@ async function lock() {
 }
 async function backup() {
   const current = store;
-  const raw = await current.seal(JSON.stringify(current.data));
+  const number = revision;
+  let raw;
+  try {
+    raw = await current.seal(JSON.stringify(current.data));
+  } catch {
+    const msg = '备份加密失败，请检查可用内存。';
+    if ($('#rescueStatus')) $('#rescueStatus').textContent = msg;
+    else report(msg, true);
+    return;
+  }
   if (current !== store) return;
   if (privateMode) {
     try {
       const written = await native('private_backup', { raw });
-      if (current === store && written) report('加密备份已写入并回读校验');
+      if (current === store && written && number === revision) {
+        const msg = '加密备份已写入并回读校验';
+        report(saved === revision ? msg : msg + ' · 当前库仍未保存', saved !== revision);
+        if ($('#rescueStatus')) {
+          $('#rescueStatus').textContent = msg;
+          $('#leaveBackup').hidden = false;
+        }
+      }
     } catch (e) {
-      if (current === store) report(String(e), true);
+      if (current === store) {
+        report(String(e), true);
+        if ($('#rescueStatus')) $('#rescueStatus').textContent = String(e);
+      }
     }
     return;
   }
@@ -136,6 +194,26 @@ async function backup() {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
+$('#dataInfo').onclick = async () => {
+  const owner = store;
+  if (!privateMode || !owner) return;
+  const dlg = document.createElement('dialog');
+  dlg.className = 'workspace';
+  dlg.innerHTML = '<h2>数据与恢复</h2><p role="status">读取中…</p><p>每日快照保留最近 14 个有保存记录的日期，按 UTC 分日。锁定后可在「恢复受损记录库」中选择快照。请另存加密备份到其他设备。</p><button>关闭</button>';
+  dlg.querySelector('button').onclick = () => dlg.close();
+  dlg.onclose = () => dlg.remove();
+  document.body.append(dlg);
+  dlg.showModal();
+  const status = dlg.querySelector('[role=status]');
+  try {
+    await pending;
+    const info = await native('private_info');
+    if (store !== owner || !dlg.open) return;
+    status.textContent = '磁盘记录库 ' + capacity(info.size_bytes) +
+      ' · 常规上限 64 MiB · 应急备份上限 128 MiB。快照日期（UTC）' +
+      (info.days.map(dayLabel).join('、') || '暂无');
+  } catch { status.textContent = '无法读取快照信息'; }
+};
 $('#models').onclick = openModels;
 $('#backup').onclick = backup;
 window.closeWorkspace = async () => {

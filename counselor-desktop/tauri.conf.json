@@ -5,7 +5,7 @@
   "app": {
     "withGlobalTauri": true,
     "windows": [{
-      "title": "并肩 · 咨询师版 · 0.7.0",
+      "title": "并肩 · 咨询师版",
       "width": 1240, "height": 820, "minWidth": 760, "minHeight": 540,
       "contentProtected": true, "center": true, "dragDropEnabled": false
     }]

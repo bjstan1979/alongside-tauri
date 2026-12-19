@@ -1,5 +1,6 @@
 'use strict';
 const native = window.__TAURI__?.core?.invoke;
+let appVersion = '离线版';
 let privateMode = false,
   diskRevision = null;
 let trying = false;
@@ -72,12 +73,13 @@ function tryExample() {
   selectCase(sample);
 }
 async function start() {
+  if (native) appVersion = await native('counselor_version').catch(() => appVersion);
   if (native) {
     try {
       const demo = localStorage.getItem(storageKey);
       const hasPrivate = await native('private_exists');
       if (!demo && !hasPrivate) {
-        $('header span').textContent = '0.7.0';
+        $('header span').textContent = appVersion;
         main.innerHTML = `<section class="welcome"><small>并肩 · 咨询师版</small><h1>上周谈到哪儿了？</h1>
         <p>上次，小林说她总是来不及想，就答应了同事的请求。<br>今天，她带来了一个新发现。</p>
         <button id="try" class="primary">体验小林的第 3 次会谈 →</button>
@@ -98,7 +100,29 @@ async function start() {
   }
   gate();
 }
+const dayLabel = (day) => new Date(day * 86400000).toISOString().slice(0, 10);
+function confirmRecovery(data, bytes) {
+  const count = data.cases.reduce((n, item) => n + item.sessions.length, 0);
+  const dialog = document.createElement('dialog');
+  dialog.className = 'workspace';
+  dialog.innerHTML = '<h2>核对恢复内容</h2><p></p><p>替换前会保留当前库的加密副本。请确认已保管好原口令。</p><div class="row"><button>取消</button><button class="primary end" id="applyRecovery">确认替换</button></div>';
+  dialog.querySelector('p').textContent = data.cases.length + ' 个个案 · ' + count +
+    ' 次会谈 · ' + capacity(bytes) + (bytes > 64 * MiB ? '。已超过常规容量，恢复后请尽快精简。' : '');
+  document.body.append(dialog);
+  return new Promise((resolve) => {
+    const timeout = setTimeout(() => dialog.close(), 60000);
+    dialog.querySelector('button').onclick = () => dialog.close();
+    $('#applyRecovery').onclick = () => dialog.close('apply');
+    dialog.onclose = () => {
+      clearTimeout(timeout);
+      dialog.remove();
+      resolve(dialog.returnValue === 'apply');
+    };
+    dialog.showModal();
+  });
+}
 async function gate() {
+  $('#dataInfo').hidden = true;
   let existing;
   $('header span').textContent = privateMode
     ? '个案库 · 单人使用'
@@ -120,7 +144,7 @@ async function gate() {
   const create = existing === null;
   const minimum = privateMode ? 14 : 10;
   main.innerHTML = `<form class="gate" autocomplete="off">
-    <small>并肩 · 咨询师版 0.7.0</small>
+    <small>并肩 · 咨询师版 ${escapeText(appVersion)}</small>
     ${native ? '<div class="row"><button type="button" id="demo">演示库</button><button type="button" id="private">个案库</button></div>' : ''}
     <h1>${create ? '创建' : '解锁'}${privateMode ? '个案库' : '演示库'}</h1>
     <button id="try" type="button">免设置体验示例</button>
@@ -129,7 +153,7 @@ async function gate() {
     <label>口令<input type="password" id="pass" minlength="${minimum}" required autocomplete="new-password"></label>
     ${create ? '<label>再次输入口令<input type="password" id="repeat" required autocomplete="new-password"></label><p class="muted">至少 ' + minimum + ' 位，遗失无法找回。恢复时输入原口令。</p>' : ''}
     <p class="error" role="alert"></p><button type="submit" class="primary">${create ? '创建或恢复' : '解锁'}</button>
-    ${privateMode && !create ? '<details><summary>恢复受损记录库</summary><p>先验证备份口令，再替换当前库。原密文保存在同目录的 before-restore 文件中。</p><input id="file" type="file" accept=".json,.enc"><label>输入「恢复」确认<input id="restoreText"></label><button type="button" id="restore">用上方口令恢复备份</button></details>' : ''}
+    ${privateMode && !create ? '<details><summary>恢复受损记录库</summary><p>先验证备份口令，再替换当前库。原密文保存在同目录的 before-restore 文件中。</p><label hidden>每日快照（UTC）<select id="snapshot"><option value="">使用下方备份文件</option></select></label><input id="file" type="file" accept=".json,.enc"><label>输入「恢复」确认<input id="restoreText"></label><button type="button" id="restore">用上方口令恢复备份</button></details>' : ''}
   </form>`;
   if (native) {
     $(privateMode ? '#private' : '#demo').className = 'selected';
@@ -144,10 +168,20 @@ async function gate() {
   }
   $('#try').onclick = tryExample;
   const form = $('form');
+  const snapshots = $('#snapshot');
+  if (snapshots) {
+    native('private_info').then((info) => {
+      if (!snapshots.isConnected || !info?.days?.length) return;
+      for (const day of info.days) snapshots.add(new Option(dayLabel(day), String(day)));
+      snapshots.parentElement.hidden = false;
+      snapshots.onchange = () => { $('#file').disabled = !!snapshots.value; };
+    }).catch(() => {});
+  }
   async function unlock(recover) {
     if (form.inert || !form.isConnected) return;
     const password = $('#pass').value;
-    const file = $('#file')?.files[0];
+    const day = recover && snapshots?.value;
+    const file = !day && $('#file')?.files[0];
     if (password.length < minimum) {
       $('.error').textContent = '口令长度不足';
       return;
@@ -156,21 +190,25 @@ async function gate() {
       $('.error').textContent = '两次口令不一致';
       return;
     }
-    if (recover && (!file || $('#restoreText').value !== '恢复')) {
+    if (recover && ((!file && !day) || $('#restoreText').value !== '恢复')) {
       $('.error').textContent = '请选择文件并确认恢复';
       return;
     }
     form.inert = true;
     try {
-      if (file && file.size > (privateMode ? 67108864 : 8000000)) throw Error();
-      store = await vault.open(
-        password,
-        file && (create || recover) ? await file.text() : existing,
-        privateMode,
-      );
+      if (file && file.size > (privateMode ? 134217728 : 8000000)) throw Error();
+      const raw = day ? await native('private_snapshot', { day: Number(day) }) :
+        file && (create || recover) ? await file.text() : existing;
+      const opened = await vault.open(password, raw, privateMode);
+      if (recover && !await confirmRecovery(opened.data, raw.length)) {
+        form.inert = false;
+        $('#pass').value = '';
+        return;
+      }
+      store = opened;
       lastRaw = existing;
       if (create || recover) {
-        await save(recover);
+        await save(recover || !!file);
         if (saved !== revision) throw Error();
       }
     } catch {
@@ -182,7 +220,9 @@ async function gate() {
       return;
     }
     $('nav').hidden = false;
-    report('本地已解锁');
+    $('#dataInfo').hidden = !privateMode;
+    if (!privateMode || (!create && !recover)) report(privateMode && existing?.length >= 50 * MiB
+      ? '容量接近或超过 64 MiB，请备份并精简记录' : '本地已解锁');
     resetTimer();
     selectCase(store.data.cases[0]);
   }

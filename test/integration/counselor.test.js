@@ -145,6 +145,8 @@ test('咨询师独立工作台 · 速记、版本回退、反思、隔离、锁�
     await p.click('#useLocal');
     await p.locator('#reflection').evaluate((el) => el.setSelectionRange(0, 2));
     await p.click('#ask');
+    await p.click('#sendMaterial');
+    await p.waitForFunction(() => !!window.selectedText);
     assert.equal(await p.evaluate(() => window.selectedText), '反思');
     await add(p, 'A018');
     await p.evaluate(() => window.complete('迟到回复'));
@@ -242,7 +244,7 @@ test('导入模型、直接整理与撤销、跨会谈回顾及恢复', async ()
             if (command === 'local_assist') {
               window.requests.push(args);
               return args.provider === 'api'
-                ? '```json\n{"note":"草稿","summary":"主题一","follow":"下次一"}\n```'
+                ? '```json\n{"note":"草稿","summary":"主题一","follow":"下次一","sources":{"note":"小林","summary":"未发送的引用"}}\n```'
                 : '演示回复';
             }
             if (command === 'forget_credentials') return;
@@ -290,10 +292,16 @@ test('导入模型、直接整理与撤销、跨会谈回顾及恢复', async ()
       await p.evaluate(() => window.imported.key),
       'test-fixture-123',
     );
+    assert.equal(await p.inputValue('#material'), '小林 12345678');
+    assert.equal(await p.evaluate(() => window.requests.length), 0);
+    await p.fill('#material', '小林 已删减');
+    await p.click('#sendMaterial');
     await p.waitForSelector('#proposal textarea');
+    assert.equal(await p.textContent('[data-draft-card=note] mark'), '小林');
+    assert.doesNotMatch(await p.innerHTML('#proposal'), /12345678|未发送的引用/);
     const [req] = await p.evaluate(() => window.requests);
     assert.equal(req.provider, 'api');
-    assert.equal(req.excerpt, '小林 12345678');
+    assert.equal(req.excerpt, '小林 已删减');
     assert.doesNotMatch(JSON.stringify(req), /不能自动发送的正文|EX123/);
     assert.equal(await p.inputValue('#note'), '不能自动发送的正文');
     await p.fill('#suggest-note', '编辑过的草稿');
@@ -319,6 +327,10 @@ test('导入模型、直接整理与撤销、跨会谈回顾及恢复', async ()
 
     await p.click('#finish');
     await p.click('#askNote');
+    await p.click('#cancelSend');
+    assert.equal(await p.evaluate(() => window.requests.length), 1);
+    await p.click('#askNote');
+    await p.click('#sendMaterial');
     await p.waitForFunction(() => window.requests.length === 2);
     assert.equal(
       await p.evaluate(() => window.requests[1].excerpt),
@@ -340,6 +352,7 @@ test('导入模型、直接整理与撤销、跨会谈回顾及恢复', async ()
     await p.click('#new');
     await p.fill('#follow', '跟进二');
     await p.click('#recap');
+    await p.click('#sendMaterial');
     await p.waitForFunction(() => window.requests.length === 3);
     const review = await p.evaluate(() => window.requests[2]);
     assert.equal(review.mode, 'review');
@@ -370,7 +383,11 @@ test('导入模型、直接整理与撤销、跨会谈回顾及恢复', async ()
         buffer: Buffer.from(data),
       });
       await p.click('#restore');
-      if (data !== backup) {
+      if (data === backup) {
+        await p.waitForSelector('#applyRecovery');
+        assert.equal(await p.evaluate(() => window.disk), original);
+        await p.click('#applyRecovery');
+      } else {
         await p.waitForSelector('.gate .error:not(:empty)');
         assert.equal(await p.evaluate(() => window.disk), original);
       }
@@ -494,7 +511,18 @@ test('引导回忆、逐项留用退回、概念化双轨滑块与反例回查',
     await p.locator('.draft-card .draft-source').first().waitFor();
     await p.click('[data-keep="note"]');
     assert.match(await p.inputValue('#note'), /主动拒绝了同事/);
+    await p.click('[data-undo=note]');
+    assert.equal(await p.inputValue('#note'), '');
+    await p.click('[data-keep=note]');
+    await p.fill('#suggest-summary', '');
+    await p.click('[data-keep=summary]');
+    assert.match(await p.innerText('[data-draft-card=summary]'), /内容为空/);
+    assert.equal(await p.locator('[data-undo=summary]').count(), 0);
     await p.click('[data-reject="summary"]');
+    await p.click('#discard');
+    await p.click('[data-undo=note]');
+    assert.equal(await p.inputValue('#note'), '');
+    await p.fill('#note', '但是今天TA主动拒绝了同事的临时加活');
     assert.equal(await p.inputValue('#summary'), '');
     // 2. 概念化双轨滑块 + 反例回查
     await p.click('[data-tab="概念化"]');
@@ -510,6 +538,12 @@ test('引导回忆、逐项留用退回、概念化双轨滑块与反例回查',
     await p.locator('.concept-scrubber').waitFor();
     await p.click('#cPrev');
     assert.match(await p.locator('.concept-dual').innerText(), /总是难以拒绝他人/);
+    await p.click('[data-tab="主题回顾"]');
+    await p.click('#timeline summary');
+    await p.waitForSelector('#timeline [data-source]');
+    assert.match(await p.innerText('#timeline'), /难以拒绝他人[\s\S]*开始尝试设立边界/);
+    await p.click('#timeline [data-source]');
+    assert.match(await p.inputValue('#note'), /主动拒绝/);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
