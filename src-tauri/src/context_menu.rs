@@ -69,6 +69,7 @@ pub fn show_context_menu(
     let sa_id = if p.reader_select_all { "edit:select_all_reader" } else { "edit:select_all" };
     let menu = b
         .item(&MenuItemBuilder::with_id("edit:cut", "剪切").enabled(p.editable && p.can_cut).build(app).map_err(err)?)
+        .item(&MenuItemBuilder::with_id("edit:scrap_cut", "剪入废稿箱").enabled(p.editable && p.can_cut).build(app).map_err(err)?)
         .item(&MenuItemBuilder::with_id("edit:copy", "复制").enabled(p.can_copy).build(app).map_err(err)?)
         .item(&MenuItemBuilder::with_id("edit:paste", "粘贴").enabled(p.editable && p.can_paste).build(app).map_err(err)?)
         .item(&MenuItemBuilder::with_id("edit:paste_plain", "粘贴为纯文本").enabled(p.editable && p.can_paste).build(app).map_err(err)?)
@@ -98,6 +99,7 @@ pub fn dispatch_menu_event(app: &AppHandle, window: &WebviewWindow, id: &str) {
             format!("window.__alongsideSelectionMenu?.run({},{})", q(&t), q(&i[4..]))
         }),
         "edit:cut" => Some("document.execCommand('cut')".into()),
+        "edit:scrap_cut" => Some("window.__alongsideCutToScrap?.()".into()),
         "edit:copy" => Some("document.execCommand('copy')".into()),
         "edit:paste" => Some("window.__alongsidePasteFromClipboard?.(false)".into()),
         "edit:paste_plain" => Some("window.__alongsidePasteFromClipboard?.(true)".into()),

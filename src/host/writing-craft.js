@@ -472,7 +472,7 @@ function buildStatusPill() {
   });
   const cutScrapBtn = el('button', 'wc-scrap-cut-btn', t('剪入废稿'));
   cutScrapBtn.type = 'button';
-  cutScrapBtn.title = t('将选中文本剪入废稿箱（Ctrl+Shift+X）');
+  cutScrapBtn.title = t('将选中文本剪入废稿箱（Ctrl+Shift+X / Alt+X）');
   cutScrapBtn.addEventListener('mousedown', e => e.preventDefault());
   cutScrapBtn.addEventListener('click', () => cutToScrap());
   scrapRow.append(openScrapBtn, cutScrapBtn);
@@ -828,6 +828,7 @@ export function cutToScrap() {
 }
 
 export function bindWritingCraft() {
+  if (typeof window !== 'undefined') window.__alongsideCutToScrap = cutToScrap;
   bindDocZoom();
   buildFindBar();
   buildOutline();

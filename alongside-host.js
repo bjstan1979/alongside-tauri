@@ -1872,7 +1872,7 @@
         "\u53E5\u5B50": "Sentence",
         "\u5E9F\u7A3F\u7BB1": "Scrap Box",
         "\u526A\u5165\u5E9F\u7A3F": "Cut to Scrap",
-        "\u5C06\u9009\u4E2D\u6587\u672C\u526A\u5165\u5E9F\u7A3F\u7BB1\uFF08Ctrl+Shift+X\uFF09": "Cut selection to Scrap Box (Ctrl+Shift+X)",
+        "\u5C06\u9009\u4E2D\u6587\u672C\u526A\u5165\u5E9F\u7A3F\u7BB1\uFF08Ctrl+Shift+X / Alt+X\uFF09": "Cut selection to Scrap Box (Ctrl+Shift+X / Alt+X)",
         "\u9009\u4E2D\u4E0D\u60F3\u5F7B\u5E95\u5220\u6389\u7684\u6BB5\u843D\uFF0C\u6309 Ctrl+Shift+X \u526A\u5165\u6B64\u5904\u6682\u5B58\u3002": "Select text you might reuse later and press Ctrl+Shift+X to stash it here.",
         "\u63D2\u56DE\u5149\u6807\u5904": "Insert at cursor",
         "\u5DF2\u63D2\u56DE\u6B63\u6587": "Inserted into note",
@@ -36561,7 +36561,7 @@ ${d.content || ""}` };
     });
     const cutScrapBtn = el("button", "wc-scrap-cut-btn", t("\u526A\u5165\u5E9F\u7A3F"));
     cutScrapBtn.type = "button";
-    cutScrapBtn.title = t("\u5C06\u9009\u4E2D\u6587\u672C\u526A\u5165\u5E9F\u7A3F\u7BB1\uFF08Ctrl+Shift+X\uFF09");
+    cutScrapBtn.title = t("\u5C06\u9009\u4E2D\u6587\u672C\u526A\u5165\u5E9F\u7A3F\u7BB1\uFF08Ctrl+Shift+X / Alt+X\uFF09");
     cutScrapBtn.addEventListener("mousedown", (e) => e.preventDefault());
     cutScrapBtn.addEventListener("click", () => cutToScrap());
     scrapRow.append(openScrapBtn, cutScrapBtn);
@@ -36952,6 +36952,7 @@ ${d.content || ""}` };
     return true;
   }
   function bindWritingCraft() {
+    if (typeof window !== "undefined") window.__alongsideCutToScrap = cutToScrap;
     bindDocZoom();
     buildFindBar();
     buildOutline();
@@ -37045,7 +37046,7 @@ ${d.content || ""}` };
         [`${MOD} + Shift + T`, "\u5C55\u5F00 / \u6536\u8D77\u6587\u6863\u5927\u7EB2"],
         [`${MOD} + + / - / 0`, "\u89C6\u56FE\u653E\u5927 / \u7F29\u5C0F / \u5B9E\u9645\u5927\u5C0F\uFF08\u4E0D\u6539\u5B57\u53F7\uFF09"],
         [`${MOD} + Shift + /`, "\u5207\u6362 Markdown \u6E90\u7801 / \u9884\u89C8\u6A21\u5F0F"],
-        [`${MOD} + Shift + X`, "\u526A\u5165\u5E9F\u7A3F\u7BB1\uFF08\u4FDD\u7559\u53EF\u968F\u65F6\u56DE\u63D2\uFF09"],
+        [`${MOD} + Shift + X / Alt + X`, "\u526A\u5165\u5E9F\u7A3F\u7BB1\uFF08\u4FDD\u7559\u53EF\u968F\u65F6\u56DE\u63D2\uFF09"],
         [`${MOD} + Shift + C`, "\u6253\u5F00\u53D1\u5E03\u6392\u7248\u4E0E\u4E00\u952E\u590D\u5236"],
         [`${MOD} + A`, "\u5206\u533A\u5168\u9009\uFF08\u4E3B\u9875\u9762\u4EC5\u9009\u5F53\u524D\u9875\uFF0C\u6309 Delete \u53EF\u6E05\u7A7A\uFF09"],
         [`${MOD} + Z / ${MOD} + Shift + Z`, "\u64A4\u9500 / \u91CD\u505A"],
@@ -37225,6 +37226,13 @@ ${d.content || ""}` };
           e.stopPropagation();
           return;
         }
+      }
+      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && ((e.key || "").toLowerCase() === "x" || e.code === "KeyX")) {
+        if (isAnyField(e.target) || isSourceMode() || hasBlockingDialog()) return;
+        e.preventDefault();
+        e.stopPropagation();
+        cutToScrap();
+        return;
       }
       const mod = IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
       if (!mod) return;

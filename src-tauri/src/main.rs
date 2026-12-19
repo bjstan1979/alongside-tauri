@@ -319,6 +319,7 @@ fn main() {
                 .min_inner_size(980.0, 640.0)
                 .initialization_script(&init_js)
                 .additional_browser_args("--autoplay-policy=no-user-gesture-required")
+                .browser_accelerator_keys(false)
                 .on_navigation(move |url| {
                     if is_app_origin(url, &base_guard) { return true; }
                     if matches!(url.scheme(), "http" | "https") { let _ = open::that_detached(url.as_str()); }

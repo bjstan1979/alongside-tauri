@@ -34,7 +34,7 @@ const SHORTCUT_GROUPS = [
       [`${MOD} + Shift + T`, '展开 / 收起文档大纲'],
       [`${MOD} + + / - / 0`, '视图放大 / 缩小 / 实际大小（不改字号）'],
       [`${MOD} + Shift + /`, '切换 Markdown 源码 / 预览模式'],
-      [`${MOD} + Shift + X`, '剪入废稿箱（保留可随时回插）'],
+      [`${MOD} + Shift + X / Alt + X`, '剪入废稿箱（保留可随时回插）'],
       [`${MOD} + Shift + C`, '打开发布排版与一键复制'],
       [`${MOD} + A`, '分区全选（主页面仅选当前页，按 Delete 可清空）'],
       [`${MOD} + Z / ${MOD} + Shift + Z`, '撤销 / 重做'],
@@ -182,6 +182,10 @@ export function bindShortcuts() {
         e.stopPropagation();
         return;
       }
+    }
+    if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && ((e.key || '').toLowerCase() === 'x' || e.code === 'KeyX')) {
+      if (isAnyField(e.target) || isSourceMode() || hasBlockingDialog()) return;
+      e.preventDefault(); e.stopPropagation(); cutToScrap(); return;
     }
     const mod = IS_MAC ? (e.metaKey && !e.ctrlKey) : (e.ctrlKey && !e.metaKey);
     if (!mod) return;

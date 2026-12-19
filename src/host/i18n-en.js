@@ -1699,7 +1699,7 @@ export const EN = {
   '句子': 'Sentence',
   '废稿箱': 'Scrap Box',
   '剪入废稿': 'Cut to Scrap',
-  '将选中文本剪入废稿箱（Ctrl+Shift+X）': 'Cut selection to Scrap Box (Ctrl+Shift+X)',
+  '将选中文本剪入废稿箱（Ctrl+Shift+X / Alt+X）': 'Cut selection to Scrap Box (Ctrl+Shift+X / Alt+X)',
   '选中不想彻底删掉的段落，按 Ctrl+Shift+X 剪入此处暂存。': 'Select text you might reuse later and press Ctrl+Shift+X to stash it here.',
   '插回光标处': 'Insert at cursor',
   '已插回正文': 'Inserted into note',
