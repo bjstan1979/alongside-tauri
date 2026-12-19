@@ -41,7 +41,9 @@
 .chat-history-search[hidden]{display:none!important}
 .b-msg-meta,.msg-time{color:var(--ink-3)}
 :where(button,summary,select,input,textarea):focus-visible{outline:2px solid var(--riso-indigo);outline-offset:3px}
-::selection{background:var(--accent-soft);color:var(--ink)}
+::selection,#pmHost ::selection{background:#9ecbff;color:#111827}
+body[data-theme="night"] ::selection,body[data-theme="night"] #pmHost ::selection{background:#2b5f9e;color:#ffffff}
+@media(prefers-color-scheme:dark){body:not([data-theme]) ::selection,body:not([data-theme]) #pmHost ::selection{background:#2b5f9e;color:#ffffff}}
 @media(max-width:900px){
  .bubble{top:auto!important;right:8px;bottom:8px;left:8px!important;width:auto!important;height:auto!important;max-height:38vh!important}
  .bubble .b-thread{min-height:0;max-height:calc(38vh - 84px);overflow:auto}

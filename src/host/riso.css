@@ -130,10 +130,10 @@ body{
 #pmHost .bn-block-group > .bn-block-outer:first-child > .bn-block > .bn-block-content[data-content-type="heading"]{
   border-bottom:1px solid var(--line);
 }
-#pmHost .bn-block-content[data-selected]{background:color-mix(in srgb,var(--accent) 5%,transparent)}
+#pmHost .bn-block-content[data-selected]{background:color-mix(in srgb,var(--accent) 18%,transparent)}
 .editor hr{background:var(--line)}
 .editor blockquote{border-left:2.5px solid var(--accent-line);background:color-mix(in srgb,var(--accent-soft) 45%,transparent)}
-::selection{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--ink)}
+::selection{background:#9ecbff;color:#111827}
 
 /* Companion container (fallback floating mode + shared classes) */
 .orb,.bubble{

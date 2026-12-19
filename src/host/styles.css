@@ -182,7 +182,7 @@ body.page-tail-off #backlinks, body.page-tail-off #pageInsights{ display: none !
   0%,70%{ background: color-mix(in srgb, var(--accent) 20%, transparent); }
   100%{ background: transparent; }
 }
-::selection{ background: color-mix(in srgb, var(--accent) 22%, transparent); }
+::selection{ background: #9ecbff; color: #111827; }
 
 /* ---------- 悬浮气泡 ---------- */
 .orb{

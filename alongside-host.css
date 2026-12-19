@@ -553,7 +553,8 @@ body.page-tail-off #pageInsights {
   }
 }
 ::selection {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  background: #9ecbff;
+  color: #111827;
 }
 .orb {
   position: fixed;
@@ -8583,7 +8584,7 @@ body {
   border-bottom: 1px solid var(--line);
 }
 #pmHost .bn-block-content[data-selected] {
-  background: color-mix(in srgb, var(--accent) 5%, transparent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 .editor hr {
   background: var(--line);
@@ -8593,8 +8594,8 @@ body {
   background: color-mix(in srgb, var(--accent-soft) 45%, transparent);
 }
 ::selection {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
-  color: var(--ink);
+  background: #9ecbff;
+  color: #111827;
 }
 .orb,
 .bubble {
@@ -9011,9 +9012,22 @@ ul.note-list.mm,
   outline: 2px solid var(--riso-indigo);
   outline-offset: 3px;
 }
-::selection {
-  background: var(--accent-soft);
-  color: var(--ink);
+::selection,
+#pmHost ::selection {
+  background: #9ecbff;
+  color: #111827;
+}
+body[data-theme=night] ::selection,
+body[data-theme=night] #pmHost ::selection {
+  background: #2b5f9e;
+  color: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  body:not([data-theme]) ::selection,
+  body:not([data-theme]) #pmHost ::selection {
+    background: #2b5f9e;
+    color: #ffffff;
+  }
 }
 @media (max-width: 900px) {
   .bubble {
