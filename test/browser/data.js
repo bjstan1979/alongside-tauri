@@ -301,7 +301,7 @@ const check=(name,fn)=>{fn();results.push(name);fs.writeFileSync(path.join(tmp,'
     await tb(page,token);await page.addInitScript(()=>localStorage.setItem('alongside.mode','quiet'));
     await page.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
     await page.goto(base,{waitUntil:'domcontentloaded'});await tb.waitSettled(page);
-    assert.equal(await page.locator('#newNoteBtn + #archiveNoteBtn').count(),1);
+    assert.equal(await page.locator('#newNoteBtn').count(),1); assert.equal(await page.locator('#archiveNoteBtn').count(),1);
     await page.evaluate(async()=>{await setEditorHTML('<h1>手动存档测试</h1><p>不等自动保存</p>');clearTimeout(dbSaveTimer);});
     let releaseSave,saveArrived;
     const arrived=new Promise(r=>saveArrived=r),held=new Promise(r=>releaseSave=r);

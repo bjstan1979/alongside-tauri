@@ -377,8 +377,10 @@ async function portOpen(port) {
       for (const selector of ['#fmtBar > .hl-dot[data-cmd="hl-green"]', '#fmtBar > .hl-dot[data-cmd="hl-blue"]',
         '#fmtBar > .hl-dot[data-cmd="hl-pink"]', '#fontMinus', '#fontPlus', '#pageJumpSelect']) await reachable(selector);
       assert.equal(await page.locator('#tailBtn').isVisible(), false, 'low-frequency page controls stay in document menu');
+      assert.equal(await page.locator('#newNoteBtn').isVisible(), true, 'new page button stays visible with page switcher');
+      assert.equal(await page.locator('#zoomResetBtn').isVisible(), true, 'view zoom reset button stays visible in toolbar');
       assert.equal(await page.locator('#pageDeleteBtn').isVisible(), true, 'page deletion stays visible with page switcher');
-      const names = { newNoteBtn: '在当前笔记新建页', archiveNoteBtn: '立即保存', historyBtn: '来路 · 修改与对话', beautifyBtn: '整理排版', focusBtn: '专注写作' };
+      const names = { archiveNoteBtn: '立即保存', historyBtn: '来路 · 修改与对话', beautifyBtn: '整理排版', focusBtn: '专注写作' };
       for (const id of Object.keys(names)) assert.equal(await page.locator('#' + id).isVisible(), false, id + ' hidden until document menu opens');
       await page.locator('.document-actions > summary').click();
       for (const [id, name] of Object.entries(names)) {

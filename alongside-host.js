@@ -1799,7 +1799,15 @@
         "\u6BB5\u843D/\u5757\u6570": "Blocks",
         "\u9884\u8BA1\u9605\u8BFB": "Reading time",
         "\u5F53\u524D\u9875\u67E5\u627E / \u67E5\u627E\u5E76\u66FF\u6362": "Find / Find & Replace in page",
-        "\u5C55\u5F00 / \u6536\u8D77\u6587\u6863\u5927\u7EB2": "Toggle document outline"
+        "\u5C55\u5F00 / \u6536\u8D77\u6587\u6863\u5927\u7EB2": "Toggle document outline",
+        "\u6587\u6863\u89C6\u56FE\u7F29\u653E\uFF08\u4E0D\u6539\u53D8\u539F\u59CB\u5B57\u53F7\uFF09": "Document view zoom (keeps original font size)",
+        "\u7F29\u5C0F\u89C6\u56FE\uFF08Ctrl+-\uFF09": "Zoom out view (Ctrl+-)",
+        "\u7F29\u5C0F\u89C6\u56FE": "Zoom out view",
+        "\u6062\u590D\u5B9E\u9645\u5927\u5C0F 100%\uFF08Ctrl+0\uFF09": "Reset to actual size 100% (Ctrl+0)",
+        "\u5B9E\u9645\u5927\u5C0F": "Actual size",
+        "\u653E\u5927\u89C6\u56FE\uFF08Ctrl++\uFF09": "Zoom in view (Ctrl++)",
+        "\u653E\u5927\u89C6\u56FE": "Zoom in view",
+        "\u89C6\u56FE\u653E\u5927 / \u7F29\u5C0F / \u5B9E\u9645\u5927\u5C0F\uFF08\u4E0D\u6539\u5B57\u53F7\uFF09": "Zoom view in / out / actual size (keeps font size)"
       };
     }
   });
@@ -30770,7 +30778,7 @@ ${d.content || ""}` };
     bar.append($("#undoEditBtn"));
     const secondary = document.createElement("div");
     secondary.className = "writing-secondary";
-    secondary.append($("#fontCtl"), $("#pageJumpSelect"), $("#pageDeleteBtn"));
+    secondary.append($("#fontCtl"), $("#zoomCtl"), $("#newNoteBtn"), $("#pageJumpSelect"), $("#pageDeleteBtn"));
     bar.append(secondary);
     const menu = $(".document-actions-menu");
     const group = document.createElement("section");
@@ -30778,7 +30786,7 @@ ${d.content || ""}` };
     const heading2 = document.createElement("h3");
     heading2.textContent = "\u7B14\u8BB0\u4E0E\u5199\u4F5C";
     group.append(heading2);
-    const names = { newNoteBtn: "\u5728\u5F53\u524D\u7B14\u8BB0\u65B0\u5EFA\u9875", archiveNoteBtn: "\u7ACB\u5373\u4FDD\u5B58", historyBtn: "\u6765\u8DEF \xB7 \u4FEE\u6539\u4E0E\u5BF9\u8BDD", beautifyBtn: "\u6574\u7406\u6392\u7248", focusBtn: "\u4E13\u6CE8\u5199\u4F5C", tailBtn: "\u53CC\u5411\u94FE\u63A5" };
+    const names = { archiveNoteBtn: "\u7ACB\u5373\u4FDD\u5B58", historyBtn: "\u6765\u8DEF \xB7 \u4FEE\u6539\u4E0E\u5BF9\u8BDD", beautifyBtn: "\u6574\u7406\u6392\u7248", focusBtn: "\u4E13\u6CE8\u5199\u4F5C", tailBtn: "\u53CC\u5411\u94FE\u63A5" };
     for (const [id, text2] of Object.entries(names)) {
       const button4 = $("#" + id);
       button4.classList.remove("icon-btn", "history-btn");
@@ -34899,6 +34907,9 @@ ${d.content || ""}` };
   init_dom();
   init_i18n();
   var TW_KEY = "alongside.typewriter";
+  var ZOOM_KEY = "alongside.docZoom";
+  var ZOOM_STEPS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.75, 2];
+  var curZoom = 1;
   var findBar = null;
   var findInput = null;
   var replaceRow = null;
@@ -35268,7 +35279,57 @@ ${d.content || ""}` };
       }
     });
   }
+  function applyDocZoom(val, persist = true) {
+    const clamped = Math.max(0.5, Math.min(2, Math.round(Number(val || 1) * 100) / 100));
+    curZoom = clamped;
+    document.documentElement.style.setProperty("--doc-zoom", String(clamped));
+    const btn = $("#zoomResetBtn");
+    if (btn) {
+      btn.textContent = `${Math.round(clamped * 100)}%`;
+      btn.classList.toggle("zoomed", Math.abs(clamped - 1) > 5e-3);
+    }
+    if (persist) {
+      try {
+        localStorage.setItem(ZOOM_KEY, String(clamped));
+      } catch {
+      }
+    }
+    return clamped;
+  }
+  function zoomIn() {
+    const next = ZOOM_STEPS.find((z) => z > curZoom + 5e-3) ?? ZOOM_STEPS[ZOOM_STEPS.length - 1];
+    return applyDocZoom(next, true);
+  }
+  function zoomOut() {
+    let prev = ZOOM_STEPS[0];
+    for (const z of ZOOM_STEPS) {
+      if (z < curZoom - 5e-3) prev = z;
+    }
+    return applyDocZoom(prev, true);
+  }
+  function zoomReset() {
+    return applyDocZoom(1, true);
+  }
+  function bindDocZoom() {
+    try {
+      const saved = Number(localStorage.getItem(ZOOM_KEY));
+      if (Number.isFinite(saved) && saved >= 0.5 && saved <= 2) curZoom = saved;
+    } catch {
+    }
+    applyDocZoom(curZoom, false);
+    $("#zoomInBtn")?.addEventListener("click", () => zoomIn());
+    $("#zoomOutBtn")?.addEventListener("click", () => zoomOut());
+    $("#zoomResetBtn")?.addEventListener("click", () => zoomReset());
+    const col = getNoteColumn();
+    col?.addEventListener("wheel", (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      e.preventDefault();
+      if (e.deltaY < 0) zoomIn();
+      else if (e.deltaY > 0) zoomOut();
+    }, { passive: false });
+  }
   function bindWritingCraft() {
+    bindDocZoom();
     buildFindBar();
     buildOutline();
     buildStatusPill();
@@ -35341,6 +35402,7 @@ ${d.content || ""}` };
       items: [
         [`${MOD} + F / ${MOD} + H`, "\u5F53\u524D\u9875\u67E5\u627E / \u67E5\u627E\u5E76\u66FF\u6362"],
         [`${MOD} + Shift + T`, "\u5C55\u5F00 / \u6536\u8D77\u6587\u6863\u5927\u7EB2"],
+        [`${MOD} + + / - / 0`, "\u89C6\u56FE\u653E\u5927 / \u7F29\u5C0F / \u5B9E\u9645\u5927\u5C0F\uFF08\u4E0D\u6539\u5B57\u53F7\uFF09"],
         [`${MOD} + A`, "\u5206\u533A\u5168\u9009\uFF08\u4E3B\u9875\u9762\u4EC5\u9009\u5F53\u524D\u9875\uFF0C\u6309 Delete \u53EF\u6E05\u7A7A\uFF09"],
         [`${MOD} + Z / ${MOD} + Shift + Z`, "\u64A4\u9500 / \u91CD\u505A"],
         [`${MOD} + B / I / U`, "\u52A0\u7C97 / \u659C\u4F53 / \u4E0B\u5212\u7EBF"]
@@ -35537,6 +35599,21 @@ ${d.content || ""}` };
         return;
       }
       if (hasBlockingDialog()) return;
+      if ((key === "=" || key === "+" || e.code === "Equal" || e.code === "NumpadAdd") && !e.altKey) {
+        e.preventDefault();
+        zoomIn();
+        return;
+      }
+      if ((key === "-" || key === "_" || e.code === "Minus" || e.code === "NumpadSubtract") && !e.altKey) {
+        e.preventDefault();
+        zoomOut();
+        return;
+      }
+      if ((key === "0" || e.code === "Digit0" || e.code === "Numpad0") && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        zoomReset();
+        return;
+      }
       if (key === "f" && !e.shiftKey && !e.altKey) {
         e.preventDefault();
         openFindBar(false);

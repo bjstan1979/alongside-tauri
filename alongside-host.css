@@ -11575,3 +11575,51 @@ body[data-theme=night] #pmHost .alongside-find-match.current {
     display: none !important;
   }
 }
+#pmHost {
+  zoom: var(--doc-zoom, 1);
+}
+.writing-secondary .zoom-ctl {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 8px;
+  border-left: 1px solid var(--line);
+}
+.writing-secondary .zoom-ctl button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  min-width: 32px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: background-color .12s ease, color .12s ease;
+}
+.writing-secondary .zoom-ctl button:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--ink);
+}
+.writing-secondary .zoom-ctl .zoom-val {
+  min-width: 44px;
+  padding: 0 6px;
+  font: 500 12px/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+.writing-secondary .zoom-ctl .zoom-val.zoomed {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  font-weight: 600;
+}
+.writing-secondary #newNoteBtn {
+  margin-left: 4px;
+}
+@media print {
+  #pmHost {
+    zoom: 1 !important;
+  }
+}

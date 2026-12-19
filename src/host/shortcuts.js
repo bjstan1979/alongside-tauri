@@ -5,7 +5,7 @@ import { t } from './i18n.js';
 import { state } from './state.js';
 import { toggleBubble } from './bubble.js';
 import { turnNotePage } from './note-pages.js';
-import { openFindBar, toggleOutline } from './writing-craft.js';
+import { openFindBar, toggleOutline, zoomIn, zoomOut, zoomReset } from './writing-craft.js';
 
 const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
 const MOD = IS_MAC ? '⌘' : 'Ctrl';
@@ -28,6 +28,7 @@ const SHORTCUT_GROUPS = [
     items: [
       [`${MOD} + F / ${MOD} + H`, '当前页查找 / 查找并替换'],
       [`${MOD} + Shift + T`, '展开 / 收起文档大纲'],
+      [`${MOD} + + / - / 0`, '视图放大 / 缩小 / 实际大小（不改字号）'],
       [`${MOD} + A`, '分区全选（主页面仅选当前页，按 Delete 可清空）'],
       [`${MOD} + Z / ${MOD} + Shift + Z`, '撤销 / 重做'],
       [`${MOD} + B / I / U`, '加粗 / 斜体 / 下划线'],
@@ -190,6 +191,9 @@ export function bindShortcuts() {
       e.preventDefault(); toggleShortcutsHelp(); return;
     }
     if (hasBlockingDialog()) return;
+    if ((key === '=' || key === '+' || e.code === 'Equal' || e.code === 'NumpadAdd') && !e.altKey) { e.preventDefault(); zoomIn(); return; }
+    if ((key === '-' || key === '_' || e.code === 'Minus' || e.code === 'NumpadSubtract') && !e.altKey) { e.preventDefault(); zoomOut(); return; }
+    if ((key === '0' || e.code === 'Digit0' || e.code === 'Numpad0') && !e.shiftKey && !e.altKey) { e.preventDefault(); zoomReset(); return; }
     if (key === 'f' && !e.shiftKey && !e.altKey) { e.preventDefault(); openFindBar(false); return; }
     if (key === 'h' && !e.shiftKey && !e.altKey) { e.preventDefault(); openFindBar(true); return; }
     if (key === 's' && !e.shiftKey && !e.altKey) { e.preventDefault(); $('#archiveNoteBtn')?.click(); return; }

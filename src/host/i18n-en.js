@@ -1626,4 +1626,12 @@ export const EN = {
   "预计阅读": "Reading time",
   "当前页查找 / 查找并替换": "Find / Find & Replace in page",
   "展开 / 收起文档大纲": "Toggle document outline",
+  "文档视图缩放（不改变原始字号）": "Document view zoom (keeps original font size)",
+  "缩小视图（Ctrl+-）": "Zoom out view (Ctrl+-)",
+  "缩小视图": "Zoom out view",
+  "恢复实际大小 100%（Ctrl+0）": "Reset to actual size 100% (Ctrl+0)",
+  "实际大小": "Actual size",
+  "放大视图（Ctrl++）": "Zoom in view (Ctrl++)",
+  "放大视图": "Zoom in view",
+  "视图放大 / 缩小 / 实际大小（不改字号）": "Zoom view in / out / actual size (keeps font size)",
 };

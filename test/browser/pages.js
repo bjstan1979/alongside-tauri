@@ -1779,7 +1779,22 @@ const harness=require('./_harness');
       const twActive = await page.evaluate(() => localStorage.getItem('alongside.typewriter') === '1');
       assert.equal(twActive, true, 'typewriter mode toggle should persist');
 
-      console.log('PASS scoped-select-all-and-shortcuts: scoped select-all + Delete + shortcuts + find/replace + outline + code-copy + word-count/typewriter verified');
+      // 5e. 新建页按钮直接在顶栏可见；视图放大/缩小/实际大小独立于字号
+      const newPageVisible = await page.locator('.writing-secondary #newNoteBtn').isVisible();
+      assert.equal(newPageVisible, true, '#newNoteBtn should be directly visible in top writing toolbar');
+      const fontBefore = await page.locator('#fontVal').textContent();
+      await page.locator('#zoomInBtn').click();
+      assert.equal((await page.locator('#zoomResetBtn').textContent()).trim(), '110%', 'zoom in should set 110%');
+      assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--doc-zoom').trim()), '1.1');
+      assert.equal(await page.locator('#fontVal').textContent(), fontBefore, 'view zoom must NOT alter document font size');
+      await page.keyboard.press('Control+0');
+      assert.equal((await page.locator('#zoomResetBtn').textContent()).trim(), '100%', 'Ctrl+0 should reset zoom to 100%');
+      await page.locator('#zoomOutBtn').click();
+      assert.equal((await page.locator('#zoomResetBtn').textContent()).trim(), '90%', 'zoom out should set 90%');
+      await page.locator('#zoomResetBtn').click();
+      assert.equal((await page.locator('#zoomResetBtn').textContent()).trim(), '100%', 'clicking zoom label should reset to 100%');
+
+      console.log('PASS scoped-select-all-and-shortcuts: scoped select-all + Delete + shortcuts + find/replace + outline + code-copy + word-count/typewriter + toolbar new-page & view zoom verified');
     } finally {
       await browser?.close();
       if (h.child && h.child.exitCode === null) { const d = new Promise(r => h.child.once('exit', r)); h.child.kill('SIGTERM'); await d; }

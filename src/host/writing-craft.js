@@ -4,6 +4,9 @@ import { $, el, showToast } from './dom.js';
 import { t } from './i18n.js';
 
 const TW_KEY = 'alongside.typewriter';
+const ZOOM_KEY = 'alongside.docZoom';
+const ZOOM_STEPS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.75, 2];
+let curZoom = 1;
 
 let findBar = null;
 let findInput = null;
@@ -403,7 +406,58 @@ function buildStatusPill() {
   });
 }
 
+function applyDocZoom(val, persist = true) {
+  const clamped = Math.max(0.5, Math.min(2, Math.round(Number(val || 1) * 100) / 100));
+  curZoom = clamped;
+  document.documentElement.style.setProperty('--doc-zoom', String(clamped));
+  const btn = $('#zoomResetBtn');
+  if (btn) {
+    btn.textContent = `${Math.round(clamped * 100)}%`;
+    btn.classList.toggle('zoomed', Math.abs(clamped - 1) > 0.005);
+  }
+  if (persist) {
+    try { localStorage.setItem(ZOOM_KEY, String(clamped)); } catch {}
+  }
+  return clamped;
+}
+
+export function zoomIn() {
+  const next = ZOOM_STEPS.find(z => z > curZoom + 0.005) ?? ZOOM_STEPS[ZOOM_STEPS.length - 1];
+  return applyDocZoom(next, true);
+}
+
+export function zoomOut() {
+  let prev = ZOOM_STEPS[0];
+  for (const z of ZOOM_STEPS) {
+    if (z < curZoom - 0.005) prev = z;
+  }
+  return applyDocZoom(prev, true);
+}
+
+export function zoomReset() {
+  return applyDocZoom(1, true);
+}
+
+function bindDocZoom() {
+  try {
+    const saved = Number(localStorage.getItem(ZOOM_KEY));
+    if (Number.isFinite(saved) && saved >= 0.5 && saved <= 2) curZoom = saved;
+  } catch {}
+  applyDocZoom(curZoom, false);
+  $('#zoomInBtn')?.addEventListener('click', () => zoomIn());
+  $('#zoomOutBtn')?.addEventListener('click', () => zoomOut());
+  $('#zoomResetBtn')?.addEventListener('click', () => zoomReset());
+  const col = getNoteColumn();
+  col?.addEventListener('wheel', e => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    e.preventDefault();
+    if (e.deltaY < 0) zoomIn();
+    else if (e.deltaY > 0) zoomOut();
+  }, { passive: false });
+}
+
 export function bindWritingCraft() {
+  bindDocZoom();
   buildFindBar();
   buildOutline();
   buildStatusPill();
