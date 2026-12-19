@@ -36020,8 +36020,11 @@ ${d.content || ""}` };
         </div>
       </div>
       <div class="pub-foot">
-        <button type="button" id="pubCopyWechat" class="pub-primary">${escapeHtml2(t("\u590D\u5236\u5230\u516C\u4F17\u53F7"))}</button>
-        <button type="button" id="pubCopyClean" class="pub-secondary">${escapeHtml2(t("\u590D\u5236\u7ED9\u77E5\u4E4E / Substack"))}</button>
+        <span id="pubCopyStatus" class="pub-status" role="status" aria-live="polite"></span>
+        <div class="pub-foot-actions">
+          <button type="button" id="pubCopyWechat" class="pub-primary">${escapeHtml2(t("\u590D\u5236\u5230\u516C\u4F17\u53F7"))}</button>
+          <button type="button" id="pubCopyClean" class="pub-secondary">${escapeHtml2(t("\u590D\u5236\u7ED9\u77E5\u4E4E / Substack"))}</button>
+        </div>
       </div>
     </div>
   `;
@@ -36047,17 +36050,29 @@ ${d.content || ""}` };
       darkSim = e.target.checked;
       renderPreview2();
     });
+    let statusTimer = null;
+    const flashCopyStatus = (ok, msg) => {
+      const st = modalEl?.querySelector("#pubCopyStatus");
+      if (st) {
+        st.textContent = (ok ? "\u2713 " : "\u2715 ") + msg;
+        st.classList.toggle("is-err", !ok);
+        st.classList.add("show");
+        clearTimeout(statusTimer);
+        statusTimer = setTimeout(() => st.classList.remove("show"), 2800);
+      }
+      showToast(msg);
+    };
     modalEl.querySelector("#pubCopyWechat").addEventListener("click", async () => {
       const { html } = buildStyledHtml("wechat");
       const plain = docToMarkdown() || "";
       const ok = await copyRichHtml(html, plain);
-      showToast(ok ? t("\u5DF2\u590D\u5236\u516C\u4F17\u53F7\u6392\u7248\uFF0C\u53EF\u76F4\u63A5\u7C98\u8D34") : t("\u590D\u5236\u5931\u8D25\uFF0C\u8BF7\u624B\u52A8\u9009\u4E2D\u9884\u89C8\u5185\u5BB9"));
+      flashCopyStatus(ok, ok ? t("\u5DF2\u590D\u5236\u516C\u4F17\u53F7\u6392\u7248\uFF0C\u53EF\u76F4\u63A5\u7C98\u8D34") : t("\u590D\u5236\u5931\u8D25\uFF0C\u8BF7\u624B\u52A8\u9009\u4E2D\u9884\u89C8\u5185\u5BB9"));
     });
     modalEl.querySelector("#pubCopyClean").addEventListener("click", async () => {
       const { html } = buildStyledHtml("clean");
       const plain = docToMarkdown() || "";
       const ok = await copyRichHtml(html, plain);
-      showToast(ok ? t("\u5DF2\u590D\u5236\u7EAF\u51C0\u6392\u7248\uFF0C\u53EF\u76F4\u63A5\u7C98\u8D34\u5230\u77E5\u4E4E\u6216 Substack") : t("\u590D\u5236\u5931\u8D25\uFF0C\u8BF7\u624B\u52A8\u9009\u4E2D\u9884\u89C8\u5185\u5BB9"));
+      flashCopyStatus(ok, ok ? t("\u5DF2\u590D\u5236\u7EAF\u51C0\u6392\u7248\uFF0C\u53EF\u76F4\u63A5\u7C98\u8D34\u5230\u77E5\u4E4E\u6216 Substack") : t("\u590D\u5236\u5931\u8D25\uFF0C\u8BF7\u624B\u52A8\u9009\u4E2D\u9884\u89C8\u5185\u5BB9"));
     });
     return modalEl;
   }

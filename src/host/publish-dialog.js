@@ -289,8 +289,11 @@ function ensureModal() {
         </div>
       </div>
       <div class="pub-foot">
-        <button type="button" id="pubCopyWechat" class="pub-primary">${escapeHtml(t('复制到公众号'))}</button>
-        <button type="button" id="pubCopyClean" class="pub-secondary">${escapeHtml(t('复制给知乎 / Substack'))}</button>
+        <span id="pubCopyStatus" class="pub-status" role="status" aria-live="polite"></span>
+        <div class="pub-foot-actions">
+          <button type="button" id="pubCopyWechat" class="pub-primary">${escapeHtml(t('复制到公众号'))}</button>
+          <button type="button" id="pubCopyClean" class="pub-secondary">${escapeHtml(t('复制给知乎 / Substack'))}</button>
+        </div>
       </div>
     </div>
   `;
@@ -305,17 +308,29 @@ function ensureModal() {
   modalEl.querySelector('#pubPangu').addEventListener('change', (e) => { panguEnabled = e.target.checked; renderPreview(); });
   modalEl.querySelector('#pubFootnotes').addEventListener('change', (e) => { footnotesEnabled = e.target.checked; renderPreview(); });
   modalEl.querySelector('#pubDarkSim').addEventListener('change', (e) => { darkSim = e.target.checked; renderPreview(); });
+  let statusTimer = null;
+  const flashCopyStatus = (ok, msg) => {
+    const st = modalEl?.querySelector('#pubCopyStatus');
+    if (st) {
+      st.textContent = (ok ? '✓ ' : '✕ ') + msg;
+      st.classList.toggle('is-err', !ok);
+      st.classList.add('show');
+      clearTimeout(statusTimer);
+      statusTimer = setTimeout(() => st.classList.remove('show'), 2800);
+    }
+    showToast(msg);
+  };
   modalEl.querySelector('#pubCopyWechat').addEventListener('click', async () => {
     const { html } = buildStyledHtml('wechat');
     const plain = editorAdapter.docToMarkdown() || '';
     const ok = await copyRichHtml(html, plain);
-    showToast(ok ? t('已复制公众号排版，可直接粘贴') : t('复制失败，请手动选中预览内容'));
+    flashCopyStatus(ok, ok ? t('已复制公众号排版，可直接粘贴') : t('复制失败，请手动选中预览内容'));
   });
   modalEl.querySelector('#pubCopyClean').addEventListener('click', async () => {
     const { html } = buildStyledHtml('clean');
     const plain = editorAdapter.docToMarkdown() || '';
     const ok = await copyRichHtml(html, plain);
-    showToast(ok ? t('已复制纯净排版，可直接粘贴到知乎或 Substack') : t('复制失败，请手动选中预览内容'));
+    flashCopyStatus(ok, ok ? t('已复制纯净排版，可直接粘贴到知乎或 Substack') : t('复制失败，请手动选中预览内容'));
   });
   return modalEl;
 }

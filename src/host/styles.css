@@ -679,7 +679,7 @@ ul.note-list.mm ul{ list-style: none; padding-left: 18px; }
   font-size: var(--fs-sm); font-weight: 500; padding: 9px 18px; border-radius: 10px;
   box-shadow: var(--shadow-md, 0 8px 24px rgba(0,0,0,.18));
   opacity:0; pointer-events:none; transition: opacity .22s ease;
-  z-index: 60;
+  z-index: 200;
 }
 .toast.show{ opacity: 1; }
 
