@@ -1815,7 +1815,7 @@ const harness=require('./_harness');
       await page.locator('#sourceModeBtn').click();
       await page.waitForTimeout(100);
       assert.equal(await page.locator('.wc-source-wrap').isVisible(), true, 'source mode editor should be visible');
-      const mathMd = '# 数学与源码测试\n\n行内公式 $E = mc^2$ 渲染正常。\n\n$$\\frac{a}{b} = c$$\n\n尾行文字。';
+      const mathMd = '# 数学与源码测试\n\n行内公式 $E = mc^2$ 渲染正常。\n\n$$\\frac{a}{b} = c$$\n\n$$\n\n\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}\n\n$$\n\n尾行文字。';
       await page.locator('.wc-source-textarea').fill(mathMd);
       await page.waitForTimeout(80);
       const srcHighlight = await page.evaluate(() => ({
@@ -1836,7 +1836,7 @@ const harness=require('./_harness');
         md: window.__alongsidePM.docToMarkdown(window.pmView) || '',
       }));
       assert.equal(mathCheck.inlineCount >= 1, true, 'inline KaTeX should render: ' + JSON.stringify(mathCheck));
-      assert.equal(mathCheck.blockCount >= 1, true, 'block KaTeX should render: ' + JSON.stringify(mathCheck));
+      assert.equal(mathCheck.blockCount >= 2, true, 'both single-line and multi-line block KaTeX should render: ' + JSON.stringify(mathCheck));
       assert.equal(mathCheck.md.includes('$E = mc^2$'), true, 'markdown round-trip should preserve inline math');
 
       // 5h. Ctrl+Shift+/ 快捷键切换源码模式并 Esc 返回
