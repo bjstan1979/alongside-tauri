@@ -413,21 +413,28 @@ route("POST", "/api/notes", async ({ req, res, USER }) => {
     while(db.prepare('SELECT 1 FROM bookshelves WHERE bookshelf_uid=?').get(shelfUid))shelfUid=createBookshelfUid();
     noteSession=createSessionId();
     const fallbackShelfTitle=typeof b.bookshelf_title==='string'&&b.bookshelf_title.trim()?b.bookshelf_title.trim().slice(0,300):'未命名书架';
-    db.prepare('INSERT INTO bookshelves(user,bookshelf_uid,title,icon,session) VALUES (?,?,?,?,?)').run(USER,shelfUid,fallbackShelfTitle,'books',noteSession);
-    recordShelfSession(db,USER,shelfUid,noteSession);
-    shelf=db.prepare('SELECT * FROM bookshelves WHERE user=? AND bookshelf_uid=?').get(USER,shelfUid);
+    shelf={bookshelf_uid:shelfUid,title:fallbackShelfTitle,session:noteSession,_pendingInsert:true};
   }
   const icon=b.icon||'notebook';
   const noteTitle = (typeof b.note_title === 'string' && b.note_title.trim()) ? b.note_title.trim().slice(0, 300) : title;
   const initPage1Title = typeof b.page1_title === 'string' ? b.page1_title.trim().slice(0, 300) : title;
-  const r = db.prepare("INSERT INTO notes (user, note_uid, bookshelf_uid, session, title, page1_title, icon, content_md, content_html, content_json, words, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)")
-    .run(USER, uid, shelf.bookshelf_uid, noteSession, noteTitle, initPage1Title, icon, contentMd, contentHtml, contentJson, words);
-  const foreignSessionShelf=requestedShelf?db.prepare(`
-    SELECT bookshelf_uid FROM context_scope_bindings WHERE user=? AND session=? AND bookshelf_uid<>?
-    UNION ALL SELECT bookshelf_uid FROM notes WHERE user=? AND session=? AND bookshelf_uid<>? LIMIT 1
-  `).get(USER,session,requestedShelf,USER,session,requestedShelf):null;
-  if(b.session && b.session!==noteSession && !foreignSessionShelf)
-    db.prepare('UPDATE messages SET session=? WHERE user=? AND session=?').run(noteSession,USER,b.session);
+  let r;
+  db.exec('BEGIN IMMEDIATE');
+  try{
+    if(shelf._pendingInsert){
+      db.prepare('INSERT INTO bookshelves(user,bookshelf_uid,title,icon,session) VALUES (?,?,?,?,?)').run(USER,shelf.bookshelf_uid,shelf.title,'books',noteSession);
+      recordShelfSession(db,USER,shelf.bookshelf_uid,noteSession);
+    }
+    r = db.prepare("INSERT INTO notes (user, note_uid, bookshelf_uid, session, title, page1_title, icon, content_md, content_html, content_json, words, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)")
+      .run(USER, uid, shelf.bookshelf_uid, noteSession, noteTitle, initPage1Title, icon, contentMd, contentHtml, contentJson, words);
+    const foreignSessionShelf=requestedShelf?db.prepare(`
+      SELECT bookshelf_uid FROM context_scope_bindings WHERE user=? AND session=? AND bookshelf_uid<>?
+      UNION ALL SELECT bookshelf_uid FROM notes WHERE user=? AND session=? AND bookshelf_uid<>? LIMIT 1
+    `).get(USER,session,requestedShelf,USER,session,requestedShelf):null;
+    if(b.session && session!==noteSession && !foreignSessionShelf)
+      db.prepare('UPDATE messages SET session=? WHERE user=? AND session=?').run(noteSession,USER,session);
+    db.exec('COMMIT');
+  }catch(e){try{db.exec('ROLLBACK');}catch{}throw e;}
   log("笔记保存:", uid, noteTitle.slice(0, 30), words + "字");
   return json(res, 200, { ok:true, id:Number(r.lastInsertRowid), note_uid:uid, bookshelf_uid:shelf.bookshelf_uid, icon, session:noteSession, version:1, note_title:noteTitle, pages:[{page_id:'page-1',position:1,title:initPage1Title,words}], updated:false });
 });
@@ -881,6 +888,7 @@ route("POST", "/api/search", async ({ req, res, USER }) => {
     const raw = await webSearch(input,5,controller.signal,USER);
     return json(res, 200, { raw,result:JSON.parse(raw) });
   }catch(err){
+    if(req?.abortedBody&&(err?.status===413||err?.status===408))throw err;
     if(!controller.signal.aborted)return json(res,err.status||502,{error:err.message,code:err.code||'SEARCH_FAILED'});
   }finally{res.off('close',abort);}
 });
@@ -893,6 +901,7 @@ route("POST", "/api/extract", async ({ req, res, USER }) => {
     const raw = await webExtract(input,controller.signal,USER);
     return json(res, 200, { raw,result:JSON.parse(raw) });
   }catch(err){
+    if(req?.abortedBody&&(err?.status===413||err?.status===408))throw err;
     if(!controller.signal.aborted)return json(res,err.status||502,{error:err.message,code:err.code||'SEARCH_FAILED'});
   }finally{res.off('close',abort);}
 });
@@ -910,6 +919,7 @@ route("POST", "/api/image", async ({ req, res, USER }) => {
     log("image OK:",model);
     return json(res,200,{url,model});
   }catch(err){
+    if(req?.abortedBody&&(err?.status===413||err?.status===408))throw err;
     if(controller.signal.aborted)return;
     const message=err instanceof ProviderError?err.message:'OpenAI 图片生成未完成，请重试。';
     return json(res,err instanceof ProviderError||err instanceof HttpError?err.status:err instanceof SyntaxError?400:502,{error:message});

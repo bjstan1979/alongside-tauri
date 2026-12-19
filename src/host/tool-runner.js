@@ -191,8 +191,12 @@ async function handleToolCalls(toolCalls, context = null){
     /* OCR：renderVoiceList 是追加式的——同一运行在 run_command 返回与后续
        command_status 轮询都携带 audio 数组，同一活动盒里会叠出重复列表；
        按 run id 去重，已渲染过就跳过 */
-    if(result?.audio?.length && ctx.toolUI?.box && !ctx.toolUI.box.querySelector(`.voice-list[data-run="${result.id}"]`))
-      try{ const vl=renderVoiceList(ctx.toolUI.box, result.audio, result.id, ctx.noteUid); vl?.setAttribute('data-run',String(result.id)); }catch(e){ dlogErr('tools', '语音控件渲染失败: ' + e.message); }
+    if(result?.audio?.length && ctx.toolUI?.box)
+      try{
+        const runKey=String(result.id);
+        const already=[...ctx.toolUI.box.querySelectorAll('.voice-list')].some(el=>el.dataset.run===runKey);
+        if(!already){ const vl=renderVoiceList(ctx.toolUI.box, result.audio, result.id, ctx.noteUid); vl?.setAttribute('data-run',runKey); }
+      }catch(e){ dlogErr('tools', '语音控件渲染失败: ' + e.message); }
     // Image bytes are transient model input, not JSON text in SQLite or logs.
     const {imageContent,...storedResult}=result;
     results.push({ tc, result:storedResult, imageContent });

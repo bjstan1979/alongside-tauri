@@ -166,7 +166,7 @@ function installReferences({db,route,readBody,json,semanticReferences=null,root=
   }
   const metadata=row=>({id:row.id,name:row.name,kind:row.kind,mime:row.mime,size:row.size,title:row.document?JSON.parse(row.document).title:row.name,shared:!!row.shared,chapter:row.chapter||0,block:row.block||0,origin_task_run:row.origin_task_run||null,source_url:row.source_url||null});
   const register=(method,url,fn)=>route(method,'/api/references'+url,async ctx=>{
-    try{return json(ctx.res,200,await fn(ctx));}catch(e){return json(ctx.res,e.status||400,{error:e.status?e.message:'资料处理失败，请检查文件格式后重试。'});}
+    try{return json(ctx.res,200,await fn(ctx));}catch(e){if(ctx.req?.abortedBody&&(e?.status===413||e?.status===408))throw e;return json(ctx.res,e.status||400,{error:e.status?e.message:'资料处理失败，请检查文件格式后重试。'});}
   });
   register('GET','',({USER,u})=>{
     const shelf=scope(USER,u.searchParams.get('note_uid'));

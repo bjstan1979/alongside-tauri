@@ -30,22 +30,26 @@ pub struct BridgeServer {
     pub ready: BridgeReady,
 }
 
+fn kill_child_tree(mut c: Child) {
+    #[cfg(windows)]
+    {
+        let pid = c.id().to_string();
+        let mut tk = Command::new("taskkill");
+        tk.args(["/PID", &pid, "/T", "/F"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .creation_flags(0x08000000);
+        let _ = tk.status();
+    }
+    let _ = c.kill();
+    let _ = c.wait();
+}
+
 impl BridgeServer {
     pub fn stop(&self) {
         if let Ok(mut guard) = self.child.lock() {
-            if let Some(mut c) = guard.take() {
-                #[cfg(windows)]
-                {
-                    let pid = c.id().to_string();
-                    let mut tk = Command::new("taskkill");
-                    tk.args(["/PID", &pid, "/T", "/F"])
-                        .stdout(Stdio::null())
-                        .stderr(Stdio::null())
-                        .creation_flags(0x08000000);
-                    let _ = tk.status();
-                }
-                let _ = c.kill();
-                let _ = c.wait();
+            if let Some(c) = guard.take() {
+                kill_child_tree(c);
             }
         }
     }
@@ -250,9 +254,8 @@ pub fn start_server(
 
     let tail = stderr_tail.lock().map(|s| s.clone()).unwrap_or_default();
     if let Ok(mut guard) = child_arc.lock() {
-        if let Some(mut c) = guard.take() {
-            let _ = c.kill();
-            let _ = c.wait();
+        if let Some(c) = guard.take() {
+            kill_child_tree(c);
         }
     }
     Err(format!("桥接服务未在 45000ms 内就绪：\n{tail}"))

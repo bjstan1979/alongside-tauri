@@ -207,7 +207,7 @@ export function bindShortcuts() {
     if ((key === '0' || e.code === 'Digit0' || e.code === 'Numpad0') && !e.shiftKey && !e.altKey) { e.preventDefault(); zoomReset(); return; }
     if (key === 'f' && !e.shiftKey && !e.altKey) { e.preventDefault(); openFindBar(false); return; }
     if (key === 'h' && !e.shiftKey && !e.altKey) { e.preventDefault(); openFindBar(true); return; }
-    if (key === 's' && !e.shiftKey && !e.altKey) { e.preventDefault(); syncSourceModeIfOpen(); $('#archiveNoteBtn')?.click(); return; }
+    if (key === 's' && !e.shiftKey && !e.altKey) { e.preventDefault(); if (syncSourceModeIfOpen()) editorAdapter.settle().then(() => $('#archiveNoteBtn')?.click(), () => {}); else $('#archiveNoteBtn')?.click(); return; }
     if (key === 'n' && !e.shiftKey && !e.altKey) { e.preventDefault(); $('#newNoteBtn')?.click(); return; }
     if ((e.altKey && !e.shiftKey && e.key === 'ArrowLeft') || (!e.altKey && !e.shiftKey && e.key === 'PageUp')) { e.preventDefault(); stepPage(-1); return; }
     if ((e.altKey && !e.shiftKey && e.key === 'ArrowRight') || (!e.altKey && !e.shiftKey && e.key === 'PageDown')) { e.preventDefault(); stepPage(1); return; }

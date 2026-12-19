@@ -153,7 +153,7 @@ function installContext({db,route,json,readBody,isBusy=()=>false}){
     if(!shelfUid)return store.epoch(user,scopeUid,'chat:'+session);
     return db.prepare(`SELECT max(version) n FROM context_archive_epochs ea WHERE ea.user=? AND ea.scope=? AND (${scopedFilter('ea',shelfUid)})`).get(user,'chat:'+session,shelfUid,shelfUid)?.n||0;
   };
-  const reg=(method,path,fn)=>route(method,'/api/context'+path,async c=>{c.res.setHeader('Cache-Control','no-store');try{return json(c.res,200,await fn(c));}catch(e){if(!e.status)console.error('[context]',method,'/api/context'+path,e);return json(c.res,e.status||400,{error:e.status?e.message:'阅读记忆操作失败，请重试。'});}});
+  const reg=(method,path,fn)=>route(method,'/api/context'+path,async c=>{c.res.setHeader('Cache-Control','no-store');try{return json(c.res,200,await fn(c));}catch(e){if(c.req?.abortedBody&&(e?.status===413||e?.status===408))throw e;if(!e.status)console.error('[context]',method,'/api/context'+path,e);return json(c.res,e.status||400,{error:e.status?e.message:'阅读记忆操作失败，请重试。'});}});
   reg('GET','',({USER,u})=>{
     const uid=u.searchParams.get('note_uid'),session=u.searchParams.get('session');
     const {scopeUid,shelfUid}=scopeInfo(USER,uid,session);

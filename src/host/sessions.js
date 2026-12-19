@@ -90,7 +90,7 @@ function clearBubbleThread(hint){
   const frag=document.createRange().createContextualFragment(String(hint??''));
   for(const n of [...frag.querySelectorAll('*')]){
     for(const a of [...n.attributes])
-      if(/^on/i.test(a.name)||/^(javascript|data):/i.test(a.value))n.removeAttribute(a.name);
+      if(/^on/i.test(a.name)||/^(xlink:href|formaction|srcdoc)$/i.test(a.name)||/^(javascript|vbscript|data):/i.test(String(a.value||'').replace(/^[\s\u0000-\u001f]+/,'')))n.removeAttribute(a.name);
     if(/^script$/i.test(n.tagName))n.replaceWith(document.createTextNode(n.textContent));
     else if(/^(iframe|object|embed|link|meta|base|form)$/i.test(n.tagName))n.remove();
   }

@@ -450,7 +450,7 @@ export async function abortFreshProposal(){
   activeProposal=null;setEditGuard(null);hideProposalBar();
   forgetProposal(p);
   if(p.proposal_id){
-    try{await proposalRequest(null,{action:'undo',note_uid:p.note_uid,page_id:p.page_id,proposal_id:p.proposal_id,expected_proposal_version:p.proposal_version});}catch{}
+    try{await proposalRequest(null,{action:'discard',note_uid:p.note_uid,page_id:p.page_id,proposal_id:p.proposal_id,expected_proposal_version:p.proposal_version});}catch{}
   }
 }
 export function suspendProposalGuard(){ setEditGuard(null); }

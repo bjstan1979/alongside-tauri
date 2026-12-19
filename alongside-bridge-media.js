@@ -37,7 +37,7 @@ function saveDataUrlImage(dataUrl,user){
       if(e1) return reject(e1);
       fs.writeFile(path.join(IMG_DIR, name), buf, {flag:'wx',mode:0o600}, (e2) => {
         if(e2) return reject(e2);
-        try{db.prepare('INSERT INTO image_owners VALUES(?,?)').run(name,user);}catch(e){return reject(e);}
+        try{db.prepare('INSERT INTO image_owners VALUES(?,?)').run(name,user);}catch(e){fs.unlink(path.join(IMG_DIR, name), () => {});return reject(e);}
         resolve("/images/" + name);
       });
     });

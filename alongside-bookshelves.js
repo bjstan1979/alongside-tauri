@@ -253,10 +253,19 @@ function listShelfSessions(db,user,bookshelfUid){
   return {bookshelf:shelf,sessions};
 }
 
+function shelfOwnsSession(db,user,bookshelfUid,session){
+  if(typeof session!=='string'||!session)return false;
+  const shelf=db.prepare('SELECT session FROM bookshelves WHERE user=? AND bookshelf_uid=?').get(user,bookshelfUid);
+  if(!shelf)return false;
+  if(shelf.session===session)return true;
+  if(db.prepare('SELECT 1 FROM notes WHERE user=? AND bookshelf_uid=? AND session=? LIMIT 1').get(user,bookshelfUid,session))return true;
+  if(hasTable(db,'context_scope_bindings')&&db.prepare('SELECT 1 FROM context_scope_bindings WHERE user=? AND bookshelf_uid=? AND session=? LIMIT 1').get(user,bookshelfUid,session))return true;
+  if(hasTable(db,'context_bindings')&&db.prepare('SELECT 1 FROM context_bindings b JOIN notes n ON n.user=b.user AND n.note_uid=b.note_uid WHERE b.user=? AND n.bookshelf_uid=? AND b.session=? LIMIT 1').get(user,bookshelfUid,session))return true;
+  return false;
+}
+
 function deleteShelfSession(db,user,bookshelfUid,session,expectedVersion){
-  const candidates=listShelfSessions(db,user,bookshelfUid);
-  const target=candidates?.sessions.find(row=>row.session===session);
-  if(!target)throw Object.assign(new Error('会话不属于这个书架'),{status:409});
+  if(!shelfOwnsSession(db,user,bookshelfUid,session))throw Object.assign(new Error('会话不属于这个书架'),{status:409});
   db.exec('BEGIN IMMEDIATE');
   try{
     const shelf=db.prepare('SELECT * FROM bookshelves WHERE user=? AND bookshelf_uid=?').get(user,bookshelfUid);
@@ -350,8 +359,7 @@ function installBookshelves({db,route,readBody,json,root=null}){
     const shelf=db.prepare('SELECT * FROM bookshelves WHERE user=? AND bookshelf_uid=?').get(USER,uid);
     if(!shelf)return bad(res,404,'书架不存在');
     if(shelf.version!==b.expected_version)return json(res,409,{error:'书架已在其他窗口更新，请重新读取',bookshelf:shelf});
-    const candidates=listShelfSessions(db,USER,uid);
-    if(!candidates?.sessions.some(row=>row.session===session))return bad(res,409,'会话不属于这个书架');
+    if(!shelfOwnsSession(db,USER,uid,session))return bad(res,409,'会话不属于这个书架');
     if(shelf.session===session)return json(res,200,{ok:true,unchanged:true,bookshelf:shelf,notes:db.prepare('SELECT note_uid,title,session,version FROM notes WHERE user=? AND bookshelf_uid=?').all(USER,uid)});
     db.exec('BEGIN IMMEDIATE');
     try{

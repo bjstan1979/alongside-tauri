@@ -25,17 +25,18 @@ function setStatusMessage(msg) {
 function sanitizeSplitHtml(rawHtml) {
   const wrap = document.createElement('div');
   wrap.innerHTML = String(rawHtml || '');
-  wrap.querySelectorAll('script, iframe, object, embed, style, link, meta, base').forEach(n => n.remove());
+  wrap.querySelectorAll('script, iframe, object, embed, style, link, meta, base, form, textarea, select, input:not([type="checkbox"])').forEach(n => n.remove());
   wrap.querySelectorAll('*').forEach(n => {
+    if (n.tagName === 'INPUT') n.setAttribute('disabled', '');
     for (const attr of Array.from(n.attributes)) {
       const name = attr.name.toLowerCase();
       const val = (attr.value || '').trim();
-      if (name.startsWith('on') || name === 'srcdoc') {
+      if (name.startsWith('on') || name === 'srcdoc' || name === 'formaction' || name === 'action' || name === 'srcset' || name === 'xlink:href') {
         n.removeAttribute(attr.name);
       } else if (name === 'href' && !/^(https?:|mailto:|#)/i.test(val)) {
         n.removeAttribute(attr.name);
       } else if (name === 'src') {
-        if (n.tagName === 'IMG' && /^(https?:|data:image\/|\/api\/media\/)/i.test(val)) continue;
+        if (n.tagName === 'IMG' && /^(https?:|data:image\/(?:png|jpe?g|gif|webp|avif|bmp);base64,|\/api\/media\/|\/images\/)/i.test(val)) continue;
         n.removeAttribute(attr.name);
       }
     }

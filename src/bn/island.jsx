@@ -852,8 +852,9 @@ const api = {
     let tr = v.state.tr.delete(srcFrom, srcTo);
     const mappedInsert = tr.mapping.map(insertPos);
     tr = tr.replace(mappedInsert, mappedInsert, slice);
+    const prevDoc = v.state.doc;
     v.dispatch(tr.scrollIntoView());
-    return true;
+    return v.state.doc !== prevDoc;
   }, false),
   pmCutSelectionText: () => withEditor(editor => {
     const v = viewOf(editor);
@@ -928,7 +929,18 @@ const api = {
     };
     const insertInBlock = (blk, insertOff) => {
       const cs = blk.tbPos + 1;
+      const tbEnd = cs + blk.tb.content.size;
       const pmPos = posAtTextOffset(blk.tb, cs, insertOff);
+      if (paras.length > 1 && typeof editor.insertBlocks === "function" && blk.id && pmPos < tbEnd) {
+        const tail = v.state.doc.textBetween(pmPos, tbEnd, "", "\n");
+        const tr = v.state.tr.delete(pmPos, tbEnd).insertText(paras[0], pmPos);
+        v.dispatch(tr.scrollIntoView());
+        const rest = paras.slice(1);
+        rest[rest.length - 1] = rest[rest.length - 1] + tail;
+        try { editor.insertBlocks(rest.map(p => ({ type: "paragraph", content: p })), blk.id, "after"); } catch {}
+        v.focus();
+        return { ok: true, mode: "origin" };
+      }
       const firstText = paras.length > 1 ? paras[0] : raw;
       const tr = v.state.tr.insertText(firstText, pmPos);
       tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(pmPos + firstText.length, tr.doc.content.size))));

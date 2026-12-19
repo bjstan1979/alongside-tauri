@@ -46,7 +46,7 @@ function installProtection({db,route,readBody,json,root,workerFile,now=Date.now,
     },timeoutMs);timeout.unref();
     worker.on('message',msg=>{
       if(child!==worker)return;
-      if(msg.kind==='local'){localDone=true;status.local=msg.record;status.records=msg.records;status.checkedAt=now();status.error='';status.failures=0;}
+      if(msg.kind==='local'){localDone=true;if(runConfig===configuration){status.local=msg.record;status.records=msg.records;status.checkedAt=now();status.error='';status.failures=0;}}
       if(msg.kind==='nas'&&runConfig===configuration){status.nas=msg.record;status.nasCheckedAt=now();status.nasError='';}
       if(msg.kind==='nasError'&&runConfig===configuration){status.nasError=msg.error;status.nasFailedAt=now();}
       if(msg.kind==='error')fail(msg.error);

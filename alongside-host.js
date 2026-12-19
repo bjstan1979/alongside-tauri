@@ -2496,7 +2496,7 @@
     return [...all2];
   }
   function entries(user, session) {
-    return storedEntries().filter(([, e]) => e.user === user && (!session || e.body.session === session)).sort((a, b) => a[1].time - b[1].time);
+    return storedEntries().filter(([, e]) => (user == null ? e.user == null : e.user === user) && (!session || e.body.session === session)).sort((a, b) => a[1].time - b[1].time);
   }
   function serialize(fn) {
     const next = chain.then(fn, fn);
@@ -25416,10 +25416,14 @@ ${d.content || ""}` };
         result = { ok: false, tool: tc.function?.name || "unknown", error: "\u5DE5\u5177\u5185\u90E8\u9519\u8BEF\uFF1A" + (err?.message || String(err)) };
       }
       ln?.done(result.ok !== false, result.summary || result.error || "");
-      if (result?.audio?.length && ctx.toolUI?.box && !ctx.toolUI.box.querySelector(`.voice-list[data-run="${result.id}"]`))
+      if (result?.audio?.length && ctx.toolUI?.box)
         try {
-          const vl = renderVoiceList(ctx.toolUI.box, result.audio, result.id, ctx.noteUid);
-          vl?.setAttribute("data-run", String(result.id));
+          const runKey = String(result.id);
+          const already = [...ctx.toolUI.box.querySelectorAll(".voice-list")].some((el2) => el2.dataset.run === runKey);
+          if (!already) {
+            const vl = renderVoiceList(ctx.toolUI.box, result.audio, result.id, ctx.noteUid);
+            vl?.setAttribute("data-run", runKey);
+          }
         } catch (e) {
           dlogErr("tools", "\u8BED\u97F3\u63A7\u4EF6\u6E32\u67D3\u5931\u8D25: " + e.message);
         }
@@ -29675,7 +29679,7 @@ ${d.content || ""}` };
     forgetProposal(p);
     if (p.proposal_id) {
       try {
-        await proposalRequest(null, { action: "undo", note_uid: p.note_uid, page_id: p.page_id, proposal_id: p.proposal_id, expected_proposal_version: p.proposal_version });
+        await proposalRequest(null, { action: "discard", note_uid: p.note_uid, page_id: p.page_id, proposal_id: p.proposal_id, expected_proposal_version: p.proposal_version });
       } catch {
       }
     }
@@ -30779,7 +30783,7 @@ ${d.content || ""}` };
     const frag = document.createRange().createContextualFragment(String(hint ?? ""));
     for (const n of [...frag.querySelectorAll("*")]) {
       for (const a of [...n.attributes])
-        if (/^on/i.test(a.name) || /^(javascript|data):/i.test(a.value)) n.removeAttribute(a.name);
+        if (/^on/i.test(a.name) || /^(xlink:href|formaction|srcdoc)$/i.test(a.name) || /^(javascript|vbscript|data):/i.test(String(a.value || "").replace(/^[\s\u0000-\u001f]+/, ""))) n.removeAttribute(a.name);
       if (/^script$/i.test(n.tagName)) n.replaceWith(document.createTextNode(n.textContent));
       else if (/^(iframe|object|embed|link|meta|base|form)$/i.test(n.tagName)) n.remove();
     }
@@ -35264,17 +35268,18 @@ ${d.content || ""}` };
   function sanitizeSplitHtml(rawHtml) {
     const wrap = document.createElement("div");
     wrap.innerHTML = String(rawHtml || "");
-    wrap.querySelectorAll("script, iframe, object, embed, style, link, meta, base").forEach((n) => n.remove());
+    wrap.querySelectorAll('script, iframe, object, embed, style, link, meta, base, form, textarea, select, input:not([type="checkbox"])').forEach((n) => n.remove());
     wrap.querySelectorAll("*").forEach((n) => {
+      if (n.tagName === "INPUT") n.setAttribute("disabled", "");
       for (const attr of Array.from(n.attributes)) {
         const name50 = attr.name.toLowerCase();
         const val = (attr.value || "").trim();
-        if (name50.startsWith("on") || name50 === "srcdoc") {
+        if (name50.startsWith("on") || name50 === "srcdoc" || name50 === "formaction" || name50 === "action" || name50 === "srcset" || name50 === "xlink:href") {
           n.removeAttribute(attr.name);
         } else if (name50 === "href" && !/^(https?:|mailto:|#)/i.test(val)) {
           n.removeAttribute(attr.name);
         } else if (name50 === "src") {
-          if (n.tagName === "IMG" && /^(https?:|data:image\/|\/api\/media\/)/i.test(val)) continue;
+          if (n.tagName === "IMG" && /^(https?:|data:image\/(?:png|jpe?g|gif|webp|avif|bmp);base64,|\/api\/media\/|\/images\/)/i.test(val)) continue;
           n.removeAttribute(attr.name);
         }
       }
@@ -35808,18 +35813,18 @@ ${d.content || ""}` };
     return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
   function sanitizeDomTree(root) {
-    root.querySelectorAll("script, iframe, object, embed, style, link, meta, base, .diagram-toolbar, .bn-block-handle, button").forEach((el2) => el2.remove());
+    root.querySelectorAll("script, iframe, object, embed, style, link, meta, base, form, input, textarea, select, .diagram-toolbar, .bn-block-handle, button").forEach((el2) => el2.remove());
     root.querySelectorAll("*").forEach((el2) => {
       for (const attr of Array.from(el2.attributes)) {
         const name50 = attr.name.toLowerCase();
         const val = (attr.value || "").trim();
-        if (name50.startsWith("on") || name50 === "srcdoc") {
+        if (name50.startsWith("on") || name50 === "srcdoc" || name50 === "formaction" || name50 === "action" || name50 === "srcset" || name50 === "xlink:href") {
           el2.removeAttribute(attr.name);
         } else if (name50 === "href") {
           if (!/^(https?:|mailto:|#)/i.test(val)) el2.removeAttribute(attr.name);
         } else if (name50 === "src") {
           if (el2.tagName === "IMG") {
-            if (!/^(https?:|data:image\/|\/api\/media\/)/i.test(val)) el2.removeAttribute(attr.name);
+            if (!/^(https?:|data:image\/(?:png|jpe?g|gif|webp|avif|bmp);base64,|\/api\/media\/|\/images\/)/i.test(val)) el2.removeAttribute(attr.name);
           } else {
             el2.removeAttribute(attr.name);
           }
@@ -35878,7 +35883,7 @@ ${d.content || ""}` };
     hydrateSpecialBlocks(wrap, p);
     const localImages = Array.from(wrap.querySelectorAll("img[src]")).filter((img) => {
       const src = (img.getAttribute("src") || "").trim();
-      return src.startsWith("/api/media/") || src.startsWith("blob:") || src.startsWith("file:");
+      return src.startsWith("/api/media/") || src.startsWith("/images/") || src.startsWith("blob:") || src.startsWith("file:");
     }).length;
     if (panguEnabled) {
       walkTextNodes(wrap, (node) => {
@@ -36843,7 +36848,7 @@ ${d.content || ""}` };
     const md2 = sourceTextarea.value;
     if (md2 === sourceInitialMd) return false;
     const html = typeof window.mdToNoteHTMLSafe === "function" ? window.mdToNoteHTMLSafe(md2) : md2;
-    setEditorHTML(html);
+    if (!setEditorHTML(html)) return false;
     sourceInitialMd = md2;
     return true;
   }
@@ -37345,8 +37350,9 @@ ${d.content || ""}` };
       }
       if (key === "s" && !e.shiftKey && !e.altKey) {
         e.preventDefault();
-        syncSourceModeIfOpen();
-        $("#archiveNoteBtn")?.click();
+        if (syncSourceModeIfOpen()) settle().then(() => $("#archiveNoteBtn")?.click(), () => {
+        });
+        else $("#archiveNoteBtn")?.click();
         return;
       }
       if (key === "n" && !e.shiftKey && !e.altKey) {

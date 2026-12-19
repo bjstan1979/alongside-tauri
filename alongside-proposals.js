@@ -114,7 +114,7 @@ function installProposals({db,route,readBody,json,pages}){
         return {note:pages.view(note(USER,b.note_uid),b.page_id),...(op==='apply'?{revision_seq}:{})};
       });
       return json(res,200,result);
-    }catch(e){if(e.status)return json(res,e.status,{error:e.message});throw e;}
+    }catch(e){if(req?.abortedBody&&(e?.status===413||e?.status===408))throw e;if(e.status)return json(res,e.status,{error:e.message});throw e;}
   };
   route('POST','/api/note-proposals',post());
   for(const op of ['stage','apply','discard'])route('POST','/api/note-proposals/'+op,post(op));

@@ -264,45 +264,52 @@ pub fn read_local_image_data_url(base_md_path: &Path, raw_ref: &str) -> Option<S
     }
 
     if lower.starts_with("file://") {
-        let u = Url::parse(s).ok()?;
-        let fp = u.to_file_path().ok()?;
-        return try_read_image_file(&fp);
+        return None;
     }
 
     let decoded = percent_decode_utf8(s);
     let normalized = decoded.replace('\\', "/");
-    let mut candidates: Vec<PathBuf> = Vec::new();
-
     let direct_path = PathBuf::from(&decoded);
-    if direct_path.is_absolute() {
-        candidates.push(direct_path);
-    } else if let Some(base_dir) = base_md_path.parent() {
-        let rel = normalized.trim_start_matches("./");
-        candidates.push(base_dir.join(rel));
-        if decoded != normalized {
-            candidates.push(base_dir.join(&decoded));
-        }
-        // Common Obsidian / Typora attachment folder fallbacks
-        let file_name = Path::new(rel).file_name().map(PathBuf::from);
-        let stem = base_md_path.file_stem().and_then(|x| x.to_str()).unwrap_or("");
-        let mut fallback_dirs: Vec<PathBuf> = Vec::new();
-        if !stem.is_empty() {
-            fallback_dirs.push(base_dir.join(format!("{stem}.assets")));
-            fallback_dirs.push(base_dir.join(stem));
-        }
-        for d in ["assets", "images", "img", "attachments", "media"] {
-            fallback_dirs.push(base_dir.join(d));
-        }
-        for dir in fallback_dirs {
-            candidates.push(dir.join(rel));
-            if let Some(ref fname) = file_name {
-                candidates.push(dir.join(fname));
-            }
+    if direct_path.is_absolute() || normalized.starts_with('/') {
+        return None;
+    }
+    let rel = normalized.trim_start_matches("./");
+    let has_unsafe = |p: &Path| p.components().any(|c| matches!(c, std::path::Component::ParentDir | std::path::Component::RootDir | std::path::Component::Prefix(_)));
+    if has_unsafe(Path::new(rel)) {
+        return None;
+    }
+
+    let base_dir = base_md_path.parent()?;
+    let canon_base = std::fs::canonicalize(base_dir).ok()?;
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    candidates.push(base_dir.join(rel));
+    if decoded != normalized && !has_unsafe(Path::new(&decoded)) {
+        candidates.push(base_dir.join(&decoded));
+    }
+    // Common Obsidian / Typora attachment folder fallbacks
+    let file_name = Path::new(rel).file_name().map(PathBuf::from);
+    let stem = base_md_path.file_stem().and_then(|x| x.to_str()).unwrap_or("");
+    let mut fallback_dirs: Vec<PathBuf> = Vec::new();
+    if !stem.is_empty() {
+        fallback_dirs.push(base_dir.join(format!("{stem}.assets")));
+        fallback_dirs.push(base_dir.join(stem));
+    }
+    for d in ["assets", "images", "img", "attachments", "media"] {
+        fallback_dirs.push(base_dir.join(d));
+    }
+    for dir in fallback_dirs {
+        candidates.push(dir.join(rel));
+        if let Some(ref fname) = file_name {
+            candidates.push(dir.join(fname));
         }
     }
 
     for cand in candidates {
-        if let Some(data_url) = try_read_image_file(&cand) {
+        let Ok(canon_cand) = std::fs::canonicalize(&cand) else { continue; };
+        if !canon_cand.starts_with(&canon_base) {
+            continue;
+        }
+        if let Some(data_url) = try_read_image_file(&canon_cand) {
             return Some(data_url);
         }
     }
@@ -341,9 +348,16 @@ mod tests {
         let r2 = read_local_image_data_url(&md_path, "shot.png");
         assert!(r2.as_deref().unwrap_or("").starts_with("data:image/png;base64,"));
 
-        // Non-image files must always be rejected
+        // Non-image files and path traversal / absolute / file:// refs must always be rejected
         assert_eq!(read_local_image_data_url(&md_path, "secret.txt"), None);
         assert_eq!(read_local_image_data_url(&md_path, "https://example.com/a.png"), None);
+        let outside_img = dir.parent().unwrap().join(format!("alongside_outside_{}.png", std::process::id()));
+        fs::write(&outside_img, TINY_PNG).unwrap();
+        let outside_name = outside_img.file_name().unwrap().to_string_lossy();
+        assert_eq!(read_local_image_data_url(&md_path, &format!("../{outside_name}")), None);
+        assert_eq!(read_local_image_data_url(&md_path, &outside_img.to_string_lossy()), None);
+        assert_eq!(read_local_image_data_url(&md_path, &format!("file://{}", outside_img.to_string_lossy())), None);
+        let _ = fs::remove_file(&outside_img);
 
         let _ = fs::remove_dir_all(&dir);
     }

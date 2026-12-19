@@ -742,7 +742,7 @@ export function syncSourceModeIfOpen() {
   const md = sourceTextarea.value;
   if (md === sourceInitialMd) return false;
   const html = typeof window.mdToNoteHTMLSafe === 'function' ? window.mdToNoteHTMLSafe(md) : md;
-  editorAdapter.setEditorHTML(html);
+  if (!editorAdapter.setEditorHTML(html)) return false;
   sourceInitialMd = md;
   return true;
 }

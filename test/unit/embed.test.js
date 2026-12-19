@@ -172,3 +172,22 @@ test('相关段落只排除本篇同名块，修订序号可触发同秒重建�
   db.exec("UPDATE note_embed_chunks SET model='obsolete' WHERE note_uid='b'");
   assert.deepEqual((await related()).results, []);
 });
+
+test('extractUnits extracts BlockNote table rows with cells objects', () => {
+  const { extractUnits } = require('../../alongside-embed.js');
+  const tableDoc = doc([{
+    id: 'tbl-1',
+    type: 'table',
+    content: {
+      type: 'tableContent',
+      rows: [
+        { cells: [[{ type: 'text', text: 'ColA' }], [{ type: 'text', text: 'ColB' }]] },
+        { cells: [{ type: 'tableCell', content: [{ type: 'text', text: 'AlphaCell' }] }, 'BetaCell'] },
+      ],
+    },
+  }]);
+  const units = extractUnits(tableDoc);
+  assert.equal(units.length, 1);
+  assert.match(units[0].text, /ColA ColB/);
+  assert.match(units[0].text, /AlphaCell BetaCell/);
+});

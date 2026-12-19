@@ -59,7 +59,10 @@ function inlineText(content){
 }
 function tableText(content){
   const rows=content&&Array.isArray(content.rows)?content.rows:[];
-  return rows.map(r=>(Array.isArray(r)?r:[]).map(cell=>typeof cell==='string'?cell:inlineText(Array.isArray(cell)?cell:[cell])).join(' ')).filter(Boolean).join('\n');
+  return rows.map(r=>{
+    const cells=Array.isArray(r)?r:(Array.isArray(r?.cells)?r.cells:[]);
+    return cells.map(cell=>typeof cell==='string'?cell:inlineText(Array.isArray(cell)?cell:(Array.isArray(cell?.content)?cell.content:[cell]))).join(' ');
+  }).filter(Boolean).join('\n');
 }
 function blockText(b){
   if(!b||typeof b!=='object')return '';
@@ -468,7 +471,7 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
   };
   const reg=(method,path,fn)=>route(method,path,async ctx=>{ctx.res.setHeader('Cache-Control','no-store');
     try{return json(ctx.res,200,await fn(ctx));}
-    catch(e){if(!e.status)log('[embed] 端点异常',method,path,e?.stack||e?.message||e);
+    catch(e){if(ctx.req?.abortedBody&&(e?.status===413||e?.status===408))throw e;if(!e.status)log('[embed] 端点异常',method,path,e?.stack||e?.message||e);
       return json(ctx.res,e.status||400,{error:e.status?e.message:'嵌入检索操作失败，请重试。'});}});
   reg('GET','/api/embed/status',({USER})=>{
     const chunks=db.prepare('SELECT count(*) c FROM note_embed_chunks WHERE user=?').get(USER)?.c||0;

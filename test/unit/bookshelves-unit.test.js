@@ -258,3 +258,20 @@ test("listShelfSessions 按最新消息 id 降序排列历史会话", () => {
   const res = bk.listShelfSessions(db, USER, shelfUid);
   assert.deepEqual(res.sessions.map(s => s.session), ["s-cur", "s-new", "s-mid", "s-old"]);
 });
+
+test("deleteShelfSession 允许删除超出前 100 条 UI 列表的旧书架会话", () => {
+  const db = freshDb();
+  const shelfUid = bk.createBookshelfUid();
+  db.prepare("INSERT INTO bookshelves(user,bookshelf_uid,title,icon,session,created_at,updated_at,version) VALUES(?,?,?,'books','s-cur','1','1',1)").run(USER, shelfUid, "Shelf");
+  for (let i = 0; i < 105; i++) {
+    const sid = `s-${String(i).padStart(3, "0")}`;
+    db.prepare("INSERT INTO context_scope_bindings(user,session,bookshelf_uid) VALUES(?,?,?)").run(USER, sid, shelfUid);
+    db.prepare("INSERT INTO messages(user,session,role,text) VALUES(?,?,'user',?)").run(USER, sid, `msg-${i}`);
+  }
+  const listed = bk.listShelfSessions(db, USER, shelfUid);
+  assert.equal(listed.sessions.length, 100);
+  assert.equal(listed.sessions.some(s => s.session === "s-000"), false);
+  const res = bk.deleteShelfSession(db, USER, shelfUid, "s-000", 1);
+  assert.ok(res.bookshelf);
+  assert.equal(db.prepare("SELECT 1 FROM context_scope_bindings WHERE user=? AND bookshelf_uid=? AND session=?").get(USER, shelfUid, "s-000"), undefined);
+});

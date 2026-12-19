@@ -409,7 +409,7 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
   const timer=interval?setInterval(()=>tick().catch(e=>console.error('[tasks] 调度异常',e?.stack||e)),interval):null;timer?.unref();
   const handlers=new Map(),internalBodies=new WeakMap();
   const readTaskBody=async(req,limit=32768)=>{const b=internalBodies.get(req)||JSON.parse(await readBody(req,limit));if(!b||typeof b!=='object'||Array.isArray(b))bad('任务参数无效。');return b;};
-  const reg=(method,suffix,fn)=>{handlers.set(method+' '+suffix,fn);route(method,'/api/tasks'+suffix,async ctx=>{ctx.res.setHeader('Cache-Control','no-store');try{return json(ctx.res,200,await fn(ctx));}catch(e){return json(ctx.res,e.status||400,{error:e.status?e.message:'任务操作失败，请重试。'});}});};
+  const reg=(method,suffix,fn)=>{handlers.set(method+' '+suffix,fn);route(method,'/api/tasks'+suffix,async ctx=>{ctx.res.setHeader('Cache-Control','no-store');try{return json(ctx.res,200,await fn(ctx));}catch(e){if(ctx.req?.abortedBody&&(e?.status===413||e?.status===408))throw e;return json(ctx.res,e.status||400,{error:e.status?e.message:'任务操作失败，请重试。'});}});};
   reg('POST','/foreground',async({USER,req})=>companion.foreground(USER,await readTaskBody(req,4096)));
   reg('GET','/preferences',({USER,u})=>companion.preferences(USER,u.searchParams.get('note_uid')));
   reg('POST','/preferences',async({USER,req})=>{const b=await readTaskBody(req,4096);return companion.preferences(USER,b.note_uid,b.allow_ai_wake);});

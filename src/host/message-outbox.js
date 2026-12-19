@@ -32,7 +32,7 @@ function storedEntries(){
   return [...all];
 }
 function entries(user,session){
-  return storedEntries().filter(([,e])=>e.user===user&&(!session||e.body.session===session)).sort((a,b)=>a[1].time-b[1].time);
+  return storedEntries().filter(([,e])=>(user==null?e.user==null:e.user===user)&&(!session||e.body.session===session)).sort((a,b)=>a[1].time-b[1].time);
 }
 function serialize(fn){const next=chain.then(fn,fn);chain=next.catch(()=>{});return next;}
 async function deliver(who,session){

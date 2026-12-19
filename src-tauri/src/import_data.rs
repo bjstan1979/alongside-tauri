@@ -96,22 +96,28 @@ pub fn adopt_imported_data(data_dir: &Path) -> ImportResult {
                 failed += 1;
                 continue;
             }
+            let mut dir_failed = false;
             match fs::read_dir(&from) {
                 Ok(imgs) => {
                     for img in imgs {
                         let Ok(img) = img else {
                             failed += 1;
+                            dir_failed = true;
                             continue;
                         };
                         let target = images_dst.join(img.file_name());
                         if !missing(&target) || fs::rename(img.path(), target).is_err() {
                             failed += 1;
+                            dir_failed = true;
                         }
                     }
                 }
-                Err(_) => failed += 1,
+                Err(_) => {
+                    failed += 1;
+                    dir_failed = true;
+                }
             }
-            if failed == 0 && fs::remove_dir(&from).is_err() {
+            if !dir_failed && fs::remove_dir(&from).is_err() {
                 failed += 1;
             }
         } else {

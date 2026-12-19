@@ -68,18 +68,18 @@ function escapeHtml(s) {
 }
 
 function sanitizeDomTree(root) {
-  root.querySelectorAll('script, iframe, object, embed, style, link, meta, base, .diagram-toolbar, .bn-block-handle, button').forEach((el) => el.remove());
+  root.querySelectorAll('script, iframe, object, embed, style, link, meta, base, form, input, textarea, select, .diagram-toolbar, .bn-block-handle, button').forEach((el) => el.remove());
   root.querySelectorAll('*').forEach((el) => {
     for (const attr of Array.from(el.attributes)) {
       const name = attr.name.toLowerCase();
       const val = (attr.value || '').trim();
-      if (name.startsWith('on') || name === 'srcdoc') {
+      if (name.startsWith('on') || name === 'srcdoc' || name === 'formaction' || name === 'action' || name === 'srcset' || name === 'xlink:href') {
         el.removeAttribute(attr.name);
       } else if (name === 'href') {
         if (!/^(https?:|mailto:|#)/i.test(val)) el.removeAttribute(attr.name);
       } else if (name === 'src') {
         if (el.tagName === 'IMG') {
-          if (!/^(https?:|data:image\/|\/api\/media\/)/i.test(val)) el.removeAttribute(attr.name);
+          if (!/^(https?:|data:image\/(?:png|jpe?g|gif|webp|avif|bmp);base64,|\/api\/media\/|\/images\/)/i.test(val)) el.removeAttribute(attr.name);
         } else {
           el.removeAttribute(attr.name);
         }
@@ -146,7 +146,7 @@ function buildStyledHtml(mode) {
 
   const localImages = Array.from(wrap.querySelectorAll('img[src]')).filter((img) => {
     const src = (img.getAttribute('src') || '').trim();
-    return src.startsWith('/api/media/') || src.startsWith('blob:') || src.startsWith('file:');
+    return src.startsWith('/api/media/') || src.startsWith('/images/') || src.startsWith('blob:') || src.startsWith('file:');
   }).length;
 
   if (panguEnabled) {
