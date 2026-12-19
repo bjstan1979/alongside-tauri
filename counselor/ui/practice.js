@@ -18,8 +18,13 @@ function sourceLink(item) {
 }
 function formulation(body) {
   const versions = (active.versions ||= []);
-  const last = versions.at(-1);
-  const draft = (active.hypothesis ||= {});
+  const model = continuity.current(active, session);
+  const last = model.previous;
+  if (active.hypothesis && active.sessions.length) {
+    active.sessions.at(-1).conceptDraft ||= active.hypothesis;
+    delete active.hypothesis;
+  }
+  const draft = (session.conceptDraft ||= {});
   const labels = {
     idea: '当前理解（暂定假设）',
     evidence: '支持材料（记录原文）',
@@ -29,6 +34,8 @@ function formulation(body) {
     openQuestion: '尚待了解',
   };
   body.innerHTML = `<h2>个案概念化</h2><p class="muted">记录自己如何理解这个人。保存新版本会关联当前选中的会谈，之前的版本仍可回看。</p>
+    <details id="corrections" class="review-basis"></details>
+    ${!last && model.versions.length ? '<p>前版已停用或依据有更正，请根据当前材料重新评估。</p>' : ''}
     ${last ? '<button id="reuse">沿用上一版作为起点</button>' : ''}
     ${Object.entries(labels)
       .map(([key, label]) => field(key, label, draft[key], 2))
@@ -38,6 +45,7 @@ function formulation(body) {
     <button class="primary" id="publish">保存第 ${versions.length + 1} 版</button><small role="alert"></small>
     <hr><h2>理解演变（双轨对照）</h2><div id="conceptDualHost"></div>`;
   for (const key of Object.keys(labels)) bind(key, draft);
+  correctionPanel($('#corrections'), model);
   $('#basis').innerHTML = reviewBasis(draft);
   mountCounterReview($('#counterBox'), {
     draft,
@@ -50,7 +58,7 @@ function formulation(body) {
       box.dispatchEvent(new Event('input'));
     },
   });
-  renderConceptDualView($('#conceptDualHost'), versions, labels, sourceLink, sourceButtons);
+  renderConceptDualView($('#conceptDualHost'), model.versions, labels, sourceLink, sourceButtons);
   if (last)
     $('#reuse').onclick = () => {
       for (const key of Object.keys(labels))
@@ -66,10 +74,11 @@ function formulation(body) {
     }
     versions.push({
       ...draft,
+      exclusionCount: active.exclusions?.length || 0,
       time: new Date().toLocaleString(),
       source: session.id,
     });
-    active.hypothesis = {};
+    session.conceptDraft = {};
     save();
     formulation(body);
   };

@@ -20,6 +20,8 @@ const js =
   '\n' +
   read('privacy.js').replace('离线版', version) +
   '\n' +
+  read('continuity.js') +
+  '\n' +
   read('case-review.js') +
   '\n' +
   read('recall.js') +

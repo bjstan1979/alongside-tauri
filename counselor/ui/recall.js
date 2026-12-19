@@ -192,7 +192,7 @@ function renderConceptDualView(host, versions, labels, sourceLink, sourceButtons
     host.innerHTML = `${scrubber}
       <div class="concept-dual">
         <div class="concept-track">
-          <h3>第 ${idx + 1} 版理解（咨询师视角）</h3>
+          <h3>第 ${idx + 1} 版理解（咨询师视角）</h3><small>${escapeText(v.changes?.at(-1)?.state || '暂定假设')}</small>
           ${Object.entries(labels)
             .map(([k, label]) => (v[k] ? '<small>' + label + '</small><p>' + escapeText(v[k]) + '</p>' : ''))
             .join('')}
@@ -221,9 +221,8 @@ function mountCounterReview(host, { draft, versions, sourceLink, sourceButtons, 
     <label class="choice" id="previousChoice" hidden><input type="checkbox" id="withPrevious" checked>带上前版假设、理由和待了解问题（以预览为准）</label>
     <p id="counterStatus" class="muted" role="status"></p>
     <div id="counterHits"></div>`;
-  const scope = active.sessions.slice(0, active.sessions.indexOf(session) + 1);
-  const ids = new Set(scope.map(s => s.id));
-  const previous = versions.findLast(v => ids.has(v.source));
+  const model = continuity.current(active, session);
+  const { usable: scope, previous } = model;
   const hits = $('#counterHits'), status = $('#counterStatus');
   $('#previousChoice').hidden = !previous;
   const includePrevious = $('#withPrevious');
@@ -254,7 +253,7 @@ function mountCounterReview(host, { draft, versions, sourceLink, sourceButtons, 
         for (const line of String(text || '').split(/\r?\n/)) {
           const clean = line.trim();
           if (clean.length < 4) continue;
-          if (contrastRe.test(clean)) matches.push({ session: s, index: i, kind, line: clean });
+          if (contrastRe.test(clean)) matches.push({ session: model.scope[i], index: i, kind, line: clean });
         }
       }
     });
@@ -291,7 +290,9 @@ function mountCounterReview(host, { draft, versions, sourceLink, sourceButtons, 
     hits.replaceChildren();
     let pack;
     try {
+      if (model.blocked(draft.idea)) throw Error('当前假设含已排除的材料，请先修改。');
       pack = caseReview.prepare(scope, draft.idea, includePrevious.checked ? previous : null);
+      for (const row of pack.rows) row.item = model.scope[scope.indexOf(row.item)];
     } catch (error) {
       status.textContent = error.message;
       return;
