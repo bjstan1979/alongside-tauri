@@ -65,6 +65,29 @@ export function buildRevisionScrubber({chrono, currentRev, onJump, current}){
   return scrubber;
 }
 
+// Windows can split a single serialized message. Decode it once its closing
+// boundary arrives, keeping only the unfinished part between requests.
+function archiveReader(uid,session,id){
+  let offset=0, pending='';
+  return async ()=>{
+    const q=new URLSearchParams({note_uid:uid,session:session||'default',id,offset:String(offset)});
+    const r=await apiFetch('/api/context/read?'+q);
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const d=await r.json();
+    const base=offset-pending.length, raw=pending+d.text;
+    const rows=[];
+    let rest='';
+    for(const span of d.source_spans){
+      const start=span.start-base, end=span.end-base;
+      if(end>raw.length) rest=raw.slice(start);
+      else rows.push(JSON.parse(raw.slice(start,end)));
+    }
+    pending=rest;
+    offset=d.next;
+    return {rows,more:offset!=null};
+  };
+}
+
 export function renderEvolutionSegmentDetail({seg, idx, total, uid, session, detail, revisionDialog, chosen, revisionButton}){
   revisionDialog.dataset.selected='true';
   detail.classList.remove('has-conversation');
@@ -86,19 +109,19 @@ export function renderEvolutionSegmentDetail({seg, idx, total, uid, session, det
   }
   if(seg._context){
     const origWrap=el('div','evolution-raw-wrap');
-    let offset=0;
+    const readPage=archiveReader(uid,session,seg._context);
     const readBtn=revisionButton(t('回查压缩前原话'),async()=>{
       readBtn.disabled=true;
       try{
-        const q=new URLSearchParams({note_uid:uid,session:session||'default',id:seg._context,offset:String(offset),view:'readable'});
-        const r=await apiFetch('/api/context/read?'+q);
-        if(!r.ok) throw new Error('HTTP '+r.status);
-        const d=await r.json();
+        const {rows,more}=await readPage();
         if(!chosen()) return;
         let pre=origWrap.querySelector('pre');
         if(!pre){ pre=el('pre','evolution-raw-text',''); origWrap.append(pre); }
-        pre.textContent+=(pre.textContent?'\n':'')+(d.readable||d.text||'');
-        if(d.next!=null){ offset=d.next; readBtn.textContent=t('继续读取原话'); readBtn.disabled=false; }
+        for(const m of rows){
+          const text=typeof m.content==='string'?m.content:JSON.stringify(m.content??m.tool_calls??'');
+          pre.textContent+=(pre.textContent?'\n\n':'')+(m.role||'')+' · '+text;
+        }
+        if(more){ readBtn.textContent=t('继续读取原话'); readBtn.disabled=false; }
         else readBtn.remove();
       }catch(e){
         if(chosen()){ readBtn.disabled=false; showToast(e.message||t('读取原话失败')); }
@@ -122,7 +145,7 @@ export async function loadEvolutionList({uid, session, list, detail, revisionDia
     const hist=Array.isArray(data.history)?data.history:[];
     const segs=hist.filter(m=>m&&m._context&&!m._contextPaged);
     const paged=hist.find(m=>m&&m._contextPaged);
-    if(!segs.length){
+    if(!segs.length && !paged){
       list.append(el('p','revision-state',t('当前讨论尚未触发长对话记忆归档。')));
       list.append(revisionButton(t('查看关键转折'),onBackMilestones,'revision-cursor'));
       const emptyBox=el('div','revision-body');
@@ -136,8 +159,9 @@ export async function loadEvolutionList({uid, session, list, detail, revisionDia
       detail.replaceChildren(emptyBox);
       return;
     }
-    if(paged) list.append(el('p','revision-day',t('更早的讨论记忆已分页归档（未再压缩）')));
-    segs.forEach((seg,idx)=>{
+    const archived=[];
+    const archiveList=el('div','evolution-archive');
+    function appendSegment(seg,idx,group,target,select){
       const clean=String(seg.content||'').replace(/^\[[^\]]*\]\s*/,'').trim();
       const row=el('button','revision-row is-evolution-seg');
       row.type='button';
@@ -150,12 +174,35 @@ export async function loadEvolutionList({uid, session, list, detail, revisionDia
         list.querySelectorAll('[aria-current]').forEach(x=>x.removeAttribute('aria-current'));
         row.setAttribute('aria-current','true');
         const chosen=nextSelection();
-        renderEvolutionSegmentDetail({seg,idx,total:segs.length,uid,session,detail,revisionDialog,chosen,revisionButton});
+        renderEvolutionSegmentDetail({seg,idx,total:group.length,uid,session,detail,revisionDialog,chosen,revisionButton});
       };
       row.addEventListener('click',openSeg);
-      list.append(row);
-      if(idx===segs.length-1) openSeg();
-    });
+      target.append(row);
+      if(select) openSeg();
+    }
+    if(paged){
+      const readPage=archiveReader(uid,session,paged._context);
+      const moreBtn=revisionButton(t('读取早期讨论'),async()=>{
+        moreBtn.disabled=true;
+        try{
+          const {rows,more}=await readPage();
+          if(!current() || !archiveList.isConnected) return;
+          const first=archived.length;
+          archived.push(...rows);
+          rows.forEach((seg,i)=>appendSegment(seg,first+i,archived,archiveList,!segs.length && !first && !i));
+          if(more){
+            moreBtn.disabled=false;
+            moreBtn.textContent=t('继续读取早期讨论');
+          }else moreBtn.remove();
+        }catch(e){
+          if(current()){ moreBtn.disabled=false; showToast(e.message); }
+        }
+      },'evolution-more');
+      list.append(el('p','revision-day',t('更早的讨论记忆已分页归档（未再压缩）')),archiveList,moreBtn);
+      if(!segs.length) revisionState(detail,t('读取早期讨论'));
+      else list.append(el('p','revision-day',t('最近的讨论')));
+    }
+    segs.forEach((seg,idx)=>appendSegment(seg,idx,segs,list,idx===segs.length-1));
   }catch(e){
     if(!current()) return;
     revisionState(detail,t('暂时无法读取讨论脉络（')+(e.message||'')+t('）。'));

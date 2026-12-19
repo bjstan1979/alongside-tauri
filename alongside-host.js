@@ -1042,6 +1042,9 @@
         "\u5171 ": "Total ",
         " \u6BB5 \xB7 \u539F\u59CB\u6458\u8981\u672A\u4E8C\u6B21\u538B\u7F29\uFF0C\u6309\u9700\u53CD\u5582\u7ED9\u5E76\u80A9 AI": " segments \xB7 Never re-compressed, recalled on demand by Alongside AI",
         "\u56DE\u67E5\u538B\u7F29\u524D\u539F\u8BDD": "Inspect original messages",
+        "\u8BFB\u53D6\u65E9\u671F\u8BA8\u8BBA": "Load earlier discussion",
+        "\u7EE7\u7EED\u8BFB\u53D6\u65E9\u671F\u8BA8\u8BBA": "Load more earlier discussion",
+        "\u6700\u8FD1\u7684\u8BA8\u8BBA": "Recent discussion",
         "\u7EE7\u7EED\u8BFB\u53D6\u539F\u8BDD": "Load more original messages",
         "\u8BFB\u53D6\u539F\u8BDD\u5931\u8D25": "Failed to load original messages",
         "\u6B63\u5728\u8BFB\u53D6\u8BA8\u8BBA\u8109\u7EDC\u2026": "Loading discussion evolution\u2026",
@@ -22184,6 +22187,26 @@
     scrubber.append(prevBtn, range, nextBtn, readout);
     return scrubber;
   }
+  function archiveReader(uid, session, id) {
+    let offset = 0, pending7 = "";
+    return async () => {
+      const q = new URLSearchParams({ note_uid: uid, session: session || "default", id, offset: String(offset) });
+      const r = await apiFetch("/api/context/read?" + q);
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const d = await r.json();
+      const base2 = offset - pending7.length, raw = pending7 + d.text;
+      const rows = [];
+      let rest = "";
+      for (const span of d.source_spans) {
+        const start = span.start - base2, end = span.end - base2;
+        if (end > raw.length) rest = raw.slice(start);
+        else rows.push(JSON.parse(raw.slice(start, end)));
+      }
+      pending7 = rest;
+      offset = d.next;
+      return { rows, more: offset != null };
+    };
+  }
   function renderEvolutionSegmentDetail({ seg, idx, total, uid, session, detail, revisionDialog: revisionDialog2, chosen, revisionButton: revisionButton2 }) {
     revisionDialog2.dataset.selected = "true";
     detail.classList.remove("has-conversation");
@@ -22207,23 +22230,22 @@
     }
     if (seg._context) {
       const origWrap = el("div", "evolution-raw-wrap");
-      let offset = 0;
+      const readPage = archiveReader(uid, session, seg._context);
       const readBtn = revisionButton2(t("\u56DE\u67E5\u538B\u7F29\u524D\u539F\u8BDD"), async () => {
         readBtn.disabled = true;
         try {
-          const q = new URLSearchParams({ note_uid: uid, session: session || "default", id: seg._context, offset: String(offset), view: "readable" });
-          const r = await apiFetch("/api/context/read?" + q);
-          if (!r.ok) throw new Error("HTTP " + r.status);
-          const d = await r.json();
+          const { rows, more } = await readPage();
           if (!chosen()) return;
           let pre = origWrap.querySelector("pre");
           if (!pre) {
             pre = el("pre", "evolution-raw-text", "");
             origWrap.append(pre);
           }
-          pre.textContent += (pre.textContent ? "\n" : "") + (d.readable || d.text || "");
-          if (d.next != null) {
-            offset = d.next;
+          for (const m of rows) {
+            const text2 = typeof m.content === "string" ? m.content : JSON.stringify(m.content ?? m.tool_calls ?? "");
+            pre.textContent += (pre.textContent ? "\n\n" : "") + (m.role || "") + " \xB7 " + text2;
+          }
+          if (more) {
             readBtn.textContent = t("\u7EE7\u7EED\u8BFB\u53D6\u539F\u8BDD");
             readBtn.disabled = false;
           } else readBtn.remove();
@@ -22243,6 +22265,25 @@
   async function loadEvolutionList({ uid, session, list: list2, detail, revisionDialog: revisionDialog2, current: current5, nextSelection, revisionButton: revisionButton2, revisionState: revisionState2, onBackMilestones }) {
     revisionState2(detail, t("\u6B63\u5728\u8BFB\u53D6\u8BA8\u8BBA\u8109\u7EDC\u2026"));
     try {
+      let appendSegment = function(seg, idx, group, target, select) {
+        const clean = String(seg.content || "").replace(/^\[[^\]]*\]\s*/, "").trim();
+        const row = el("button", "revision-row is-evolution-seg");
+        row.type = "button";
+        row.append(
+          el("strong", "", t("\u7B2C ") + (idx + 1) + t(" \u6BB5\u8BA8\u8BBA\u8BB0\u5FC6")),
+          el("span", "", firstChars(clean, 54)),
+          el("small", "", t("\u672A\u518D\u538B\u7F29 \xB7 \u53EF\u56DE\u67E5\u539F\u8BDD"))
+        );
+        const openSeg = () => {
+          list2.querySelectorAll("[aria-current]").forEach((x) => x.removeAttribute("aria-current"));
+          row.setAttribute("aria-current", "true");
+          const chosen = nextSelection();
+          renderEvolutionSegmentDetail({ seg, idx, total: group.length, uid, session, detail, revisionDialog: revisionDialog2, chosen, revisionButton: revisionButton2 });
+        };
+        row.addEventListener("click", openSeg);
+        target.append(row);
+        if (select) openSeg();
+      };
       const q = new URLSearchParams({ note_uid: uid, session: session || "default" });
       const res = await apiFetch("/api/context?" + q);
       if (!res.ok) throw new Error("HTTP " + res.status);
@@ -22251,7 +22292,7 @@
       const hist = Array.isArray(data.history) ? data.history : [];
       const segs = hist.filter((m) => m && m._context && !m._contextPaged);
       const paged = hist.find((m) => m && m._contextPaged);
-      if (!segs.length) {
+      if (!segs.length && !paged) {
         list2.append(el("p", "revision-state", t("\u5F53\u524D\u8BA8\u8BBA\u5C1A\u672A\u89E6\u53D1\u957F\u5BF9\u8BDD\u8BB0\u5FC6\u5F52\u6863\u3002")));
         list2.append(revisionButton2(t("\u67E5\u770B\u5173\u952E\u8F6C\u6298"), onBackMilestones, "revision-cursor"));
         const emptyBox = el("div", "revision-body");
@@ -22265,26 +22306,34 @@
         detail.replaceChildren(emptyBox);
         return;
       }
-      if (paged) list2.append(el("p", "revision-day", t("\u66F4\u65E9\u7684\u8BA8\u8BBA\u8BB0\u5FC6\u5DF2\u5206\u9875\u5F52\u6863\uFF08\u672A\u518D\u538B\u7F29\uFF09")));
-      segs.forEach((seg, idx) => {
-        const clean = String(seg.content || "").replace(/^\[[^\]]*\]\s*/, "").trim();
-        const row = el("button", "revision-row is-evolution-seg");
-        row.type = "button";
-        row.append(
-          el("strong", "", t("\u7B2C ") + (idx + 1) + t(" \u6BB5\u8BA8\u8BBA\u8BB0\u5FC6")),
-          el("span", "", firstChars(clean, 54)),
-          el("small", "", t("\u672A\u518D\u538B\u7F29 \xB7 \u53EF\u56DE\u67E5\u539F\u8BDD"))
-        );
-        const openSeg = () => {
-          list2.querySelectorAll("[aria-current]").forEach((x) => x.removeAttribute("aria-current"));
-          row.setAttribute("aria-current", "true");
-          const chosen = nextSelection();
-          renderEvolutionSegmentDetail({ seg, idx, total: segs.length, uid, session, detail, revisionDialog: revisionDialog2, chosen, revisionButton: revisionButton2 });
-        };
-        row.addEventListener("click", openSeg);
-        list2.append(row);
-        if (idx === segs.length - 1) openSeg();
-      });
+      const archived = [];
+      const archiveList = el("div", "evolution-archive");
+      if (paged) {
+        const readPage = archiveReader(uid, session, paged._context);
+        const moreBtn = revisionButton2(t("\u8BFB\u53D6\u65E9\u671F\u8BA8\u8BBA"), async () => {
+          moreBtn.disabled = true;
+          try {
+            const { rows, more } = await readPage();
+            if (!current5() || !archiveList.isConnected) return;
+            const first = archived.length;
+            archived.push(...rows);
+            rows.forEach((seg, i) => appendSegment(seg, first + i, archived, archiveList, !segs.length && !first && !i));
+            if (more) {
+              moreBtn.disabled = false;
+              moreBtn.textContent = t("\u7EE7\u7EED\u8BFB\u53D6\u65E9\u671F\u8BA8\u8BBA");
+            } else moreBtn.remove();
+          } catch (e) {
+            if (current5()) {
+              moreBtn.disabled = false;
+              showToast(e.message);
+            }
+          }
+        }, "evolution-more");
+        list2.append(el("p", "revision-day", t("\u66F4\u65E9\u7684\u8BA8\u8BBA\u8BB0\u5FC6\u5DF2\u5206\u9875\u5F52\u6863\uFF08\u672A\u518D\u538B\u7F29\uFF09")), archiveList, moreBtn);
+        if (!segs.length) revisionState2(detail, t("\u8BFB\u53D6\u65E9\u671F\u8BA8\u8BBA"));
+        else list2.append(el("p", "revision-day", t("\u6700\u8FD1\u7684\u8BA8\u8BBA")));
+      }
+      segs.forEach((seg, idx) => appendSegment(seg, idx, segs, list2, idx === segs.length - 1));
     } catch (e) {
       if (!current5()) return;
       revisionState2(detail, t("\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u8BA8\u8BBA\u8109\u7EDC\uFF08") + (e.message || "") + t("\uFF09\u3002"));
