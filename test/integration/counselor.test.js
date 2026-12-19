@@ -742,3 +742,149 @@ test('旧版个案草稿迁移至最近会谈，错误的跨个案纠错引用�
     assert.deepEqual(result,['','旧草稿',true]);
   } finally {await browser.close();}
 });
+
+test('引导回忆保留原问答、未完输入和审阅修改，隔离不同会谈', async () => {
+  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
+  try {
+    const p = await browser.newPage();
+    p.setDefaultTimeout(5000);
+    const errors = [];
+    p.on('pageerror', e => errors.push(e.message));
+    await p.goto(url);
+    async function unlock() {
+      await p.fill('#pass', password);
+      if (await p.locator('#repeat').count()) await p.fill('#repeat', password);
+      await p.click('form button.primary');
+      await p.waitForSelector('.rail');
+    }
+    await unlock();
+    await p.fill('#caseName', '虚构测试');
+    await p.click('.rail form button');
+    await p.evaluate(() => {
+      window.__TAURI__ = {core:{invoke:async(cmd, args) => {
+        if (cmd === 'discover_models') return [{model:'fixture',port:11434}];
+        if (cmd === 'local_assist') {
+          window.sent = args.excerpt;
+          if (window.failRecall) throw Error('模拟断线');
+          return new Promise(resolve => { window.replyRecall = resolve; });
+        }
+      }}};
+    });
+    await p.click('#startRecall');
+    const opening = await p.textContent('.recall-q');
+    const answer = '  第一行\n第二行 <原文>  ';
+    await p.fill('#recallAnswer', answer);
+    await p.click('#recallAskAI');
+    await p.click('#useLocal');
+    await p.click('#cancelSend');
+    assert.equal(await p.inputValue('#recallAnswer'), answer);
+    await p.evaluate(() => { window.failRecall = true; });
+    await p.click('#recallAskAI');
+    await p.click('#sendMaterial');
+    await p.waitForFunction(() => document.querySelector('#recallStatus').textContent.includes('模拟断线'));
+    assert.equal(await p.inputValue('#recallAnswer'), answer);
+    await p.evaluate(() => { window.failRecall = false; });
+    await p.click('#recallAskAI');
+    await p.fill('#material', '已删减');
+    await p.click('#sendMaterial');
+    await p.waitForFunction(() => !!window.replyRecall);
+    assert.equal(await p.evaluate(() => window.sent), '已删减');
+    const updated = answer + '补写';
+    await p.fill('#recallAnswer', updated);
+    await p.evaluate(() => window.replyRecall('那时听到了什么？'));
+    assert.equal(await p.inputValue('[data-edit-recall="0"]'), updated);
+    assert.ok((await p.textContent('.recall-card')).includes(opening));
+    await p.fill('#recallAnswer', '暂时写到这');
+    await p.click('#new');
+    await p.click('#startRecall');
+    assert.equal(await p.inputValue('#recallAnswer'), '');
+    assert.equal(await p.locator('.recall-card').count(), 0);
+    await p.click('[data-session="0"]');
+    await p.click('#startRecall');
+    assert.equal(await p.textContent('.recall-q'), '那时听到了什么？');
+    assert.equal(await p.inputValue('#recallAnswer'), '暂时写到这');
+    await p.click('#recallSkip');
+    await p.fill('[data-edit-recall="0"]', '修改原回答');
+    await p.fill('#recallAnswer', '直接整理这一条');
+    await p.click('#recallApply');
+    assert.match(await p.inputValue('#suggest-note'), /修改原回答.*暂时写到这.*直接整理这一条/s);
+    await p.fill('#suggest-note', '手动改过的草稿');
+    await p.click('[data-keep=summary]');
+    await p.click('#startRecall');
+    await p.click('[data-tab="个人反思"]');
+    await p.fill('#reflection', '虚构反思');
+    await p.click('#ask');
+    await p.evaluate(() => { window.replyRecall = null; });
+    await p.click('#sendMaterial');
+    await p.waitForFunction(() => !!window.replyRecall);
+    await p.evaluate(() => window.replyRecall('虚构回应'));
+    await p.fill('#moreText', '单独的追问草稿');
+    await p.click('[data-tab="记录"]');
+    await p.click('#startRecall');
+    await p.fill('#recallAnswer', '重启前最后一笔');
+    await p.click('#lock');
+    await p.waitForSelector('#pass');
+    assert.doesNotMatch(await p.evaluate(() => JSON.stringify(localStorage)), /最后一笔|修改原回答|手动改过/);
+    await p.reload();
+    await unlock();
+    await p.click('[data-session="0"]');
+    await p.click('[data-tab="个人反思"]');
+    assert.equal(await p.inputValue('#moreText'), '单独的追问草稿');
+    await p.click('[data-tab="记录"]');
+    await p.click('#pendingDrafts button');
+    assert.equal(await p.inputValue('#suggest-note'), '手动改过的草稿');
+    assert.equal(await p.inputValue('#suggest-summary'), '');
+    await p.click('#accept');
+    assert.equal(await p.inputValue('#note'), '手动改过的草稿');
+    await p.click('#startRecall');
+    assert.equal(await p.inputValue('#recallAnswer'), '重启前最后一笔');
+    assert.equal(await p.inputValue('[data-edit-recall="1"]'), '暂时写到这');
+    assert.equal(await p.locator('.recall-card').count(), 3);
+    await p.click('[data-del-recall="0"]');
+    await p.click('[data-del-recall="0"]');
+    assert.equal(await p.locator('.recall-card').count(), 2);
+    assert.equal(await p.inputValue('#recallAnswer'), '重启前最后一笔');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('免设置体验可取消退出或转为加密演示库，已有库不会被覆盖', async () => {
+  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
+  try {
+    const p = await browser.newPage();
+    p.setDefaultTimeout(5000);
+    await p.goto(url);
+    for (const content of ['示例回答', '另一份回答']) {
+      await p.click('#try');
+      await p.click('#startRecall');
+      await p.fill('#recallAnswer', content);
+      await p.click('#lock');
+      await p.click('#stayTrial');
+      assert.equal(await p.inputValue('#recallAnswer'), content);
+      await p.click('#lock');
+      for (const field of await p.locator('#trialExit input').all()) await field.fill(password);
+      await p.click('#saveTrial');
+      if (content === '示例回答') {
+        await p.waitForSelector('#trialExit', {state:'detached'});
+        await p.click('#lock');
+      } else {
+        await p.waitForFunction(() => document.querySelector('#trialExit [role=alert]').textContent.includes('未覆盖'));
+        const exported = p.waitForEvent('download');
+        await p.click('#exportTrial');
+        const raw = await fs.readFile(await (await exported).path(), 'utf8');
+        assert.doesNotMatch(raw, /另一份回答/);
+        const opened = await require('../../counselor/ui/vault.js').open(password, raw);
+        assert.equal(opened.data.cases[0].sessions.at(-1).recall.pending, content);
+        await p.click('#discardTrial');
+      }
+    }
+    await p.fill('#pass', password);
+    await p.click('form button.primary');
+    await p.click('#startRecall');
+    assert.equal(await p.inputValue('#recallAnswer'), '示例回答');
+  } finally {
+    await browser.close();
+  }
+});

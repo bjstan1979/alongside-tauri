@@ -164,7 +164,7 @@ def run(exe, profile, first):
             assert js("!document.querySelector('#adoptReview')")
             assert 'Windows 虚构会谈' in calls[-1] and '反思选段' not in calls[-1]
             print('PASS case review, insufficient material, no automatic edit')
-            if Path(exe).stem.endswith('1.0.0'):
+            if Path(exe).stem.endswith(('1.0.0','1.0.1')):
                 js("""document.querySelector('#new').click();
                      document.querySelector('#note').value='后续虚构材料';
                      document.querySelector('#note').dispatchEvent(new Event('input'));
@@ -178,6 +178,18 @@ def run(exe, profile, first):
                 js("""document.querySelector('[data-session="0"]').click();
                      document.querySelector('[data-tab="概念化"]').click()""")
                 print('PASS independent comparison with two sources')
+            if Path(exe).stem.endswith('1.0.1'):
+                js("""document.querySelector('[data-tab="记录"]').click();
+                      document.querySelector('#startRecall').click();
+                      document.querySelector('#recallAnswer').value='虚构开场原文';
+                      document.querySelector('#recallAnswer').dispatchEvent(new Event('input'));
+                      document.querySelector('#recallAskAI').click()""")
+                wait_for(lambda:js("!!document.querySelector('#sendMaterial')"),proc)
+                js("document.querySelector('#sendMaterial').click()")
+                wait_for(lambda:js("!!document.querySelector('[data-edit-recall]')"),proc)
+                js("""document.querySelector('#recallAnswer').value='未写完的回答';
+                      document.querySelector('#recallAnswer').dispatchEvent(new Event('input'))""")
+                print('PASS recall response')
             js("""document.querySelector('[data-tab="个人反思"]').click()""")
             js("""document.querySelector('#models').click();
                 document.querySelector('[data-method=api]').click();
@@ -203,6 +215,12 @@ def run(exe, profile, first):
             assert js("document.querySelector('#follow').value")=='退出前最后一次输入'
             assert js("""window.__TAURI__.core.invoke('private_read').then(({raw})=>window.__TAURI__.core.invoke('private_write',{raw,revision:'stale',recover:false}).then(()=>false,()=>true))""")
             print('PASS last edit and stale revision refusal')
+            if Path(exe).stem.endswith('1.0.1') and '--upgrade-from' not in sys.argv:
+                js("document.querySelector('#startRecall').click()")
+                assert js("document.querySelector('[data-edit-recall]').value")=='虚构开场原文'
+                assert js("document.querySelector('.recall-q').textContent")=='模拟反思'
+                assert js("document.querySelector('#recallAnswer').value")=='未写完的回答'
+                print('PASS recall answer, model question and unfinished reply after restart')
             js("""document.querySelector('[data-tab="概念化"]').click()""")
             assert '假设测试' in js("document.querySelector('#body').innerText")
             js("""document.querySelector('[data-tab="个人反思"]').click()""")

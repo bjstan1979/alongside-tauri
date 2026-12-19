@@ -1,6 +1,6 @@
 [package]
 name = "alongside-counselor"
-version = "1.0.0"
+version = "1.0.1"
 description = "并肩 · 咨询师版（单人工作台）"
 edition = "2021"
 

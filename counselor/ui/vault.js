@@ -11,6 +11,19 @@ const vault = (() => {
   const decode = (str) => Uint8Array.fromBase64 ? Uint8Array.fromBase64(str) : Uint8Array.from(atob(str), (x) => x.charCodeAt(0));
   const random = (n) => crypto.getRandomValues(new Uint8Array(n));
   const utf8 = new TextEncoder();
+  function validWorkspace(item) {
+    const { recall, moreDraft, reviewDrafts } = item;
+    const question = q => q && ['opening', 'moment', 'observe', 'follow', 'ai'].includes(q.key) &&
+      typeof q.q === 'string' && typeof q.label === 'string';
+    return (moreDraft === undefined || typeof moreDraft === 'string') &&
+      (recall === undefined || (recall && question(recall.current) &&
+        Number.isInteger(recall.step) && recall.step >= 0 && recall.step < 4 &&
+        typeof recall.pending === 'string' && Array.isArray(recall.answers) &&
+        recall.answers.every(a => question(a) && typeof a.text === 'string'))) &&
+      (reviewDrafts === undefined || (Array.isArray(reviewDrafts) &&
+        reviewDrafts.every(r => r && typeof r.local === 'boolean' && typeof r.sourceText === 'string' &&
+          ['note', 'summary', 'follow'].every(k => typeof r.draft?.[k] === 'string'))));
+  }
   async function open(password, raw, privateMode = false) {
     const format = privateMode
       ? 'counselor-private-v1'
@@ -68,6 +81,7 @@ const vault = (() => {
         if (
           !/^[a-f0-9-]{36}$/.test(item.id) ||
           ids.has(item.id) ||
+          !validWorkspace(item) ||
           !Array.isArray(item.additions) ||
           !['note', 'summary', 'follow', 'quick', 'date'].every(
             (k) => typeof item[k] === 'string',

@@ -41,19 +41,39 @@ function mountRecallGuide(anchor, onToProposal) {
   anchor.after(wrap);
 
   const steps = buildRecallSteps();
-  let stepIdx = 0;
-  let customQ = '';
-  const answers = [];
+  const owner = session;
+  const state = owner.recall || { step: 0, current: steps[0], pending: '', answers: [] };
+  const answers = state.answers;
+  const start = $('#startRecall');
+  function updateLabel() {
+    if (owner.recall) start.textContent = '继续回忆 · ' + answers.length + ' 条' + (state.pending ? ' · 有未完回答' : '');
+  }
+  updateLabel();
 
-  function currentQuestion() {
-    if (customQ) return { key: 'ai', label: 'AI 追问', q: customQ };
-    return steps[stepIdx % steps.length];
+  function persist() {
+    owner.recall = state;
+    updateLabel();
+    save();
+  }
+
+  // Commit the question and its latest answer together, including edits made
+  // while the model was running. Never replace the input on cancel or failure.
+  function advance(question) {
+    if (state.pending || state.current.key === 'ai')
+      answers.push({ ...state.current, text: state.pending });
+    state.pending = '';
+    if (!question) state.step = (state.step + 1) % steps.length;
+    state.current = question || steps[state.step];
+    persist();
+    renderRecall();
+    if (!wrap.hidden) $('#recallAnswer').focus();
   }
 
   function composeOfflineDraft() {
     const noteParts = [], summaryParts = [], followParts = [];
     const srcNote = [], srcSummary = [], srcFollow = [];
     answers.forEach((a, i) => {
+      if (!a.text.trim()) return;
       const tag = '回忆第 ' + (i + 1) + ' 条';
       if (a.key === 'follow') {
         followParts.push(a.text);
@@ -67,7 +87,7 @@ function mountRecallGuide(anchor, onToProposal) {
         }
       }
     });
-    return JSON.stringify({
+    return {
       note: noteParts.join('\n\n'),
       summary: summaryParts.slice(0, 2).join('；'),
       follow: followParts.join('\n'),
@@ -76,13 +96,13 @@ function mountRecallGuide(anchor, onToProposal) {
         summary: srcSummary.length ? '来自' + srcSummary.join('、') : '',
         follow: srcFollow.length ? '来自' + srcFollow.join('、') : '',
       },
-    });
+    };
   }
 
   function renderRecall() {
-    const cur = currentQuestion();
+    const cur = state.current;
     wrap.innerHTML = `<div class="row"><h3>引导回忆 · 边答边记</h3>
-      <span class="muted">第 ${answers.length + 1} 步 · 不必写完美，一两句即可</span>
+      <span class="muted">第 ${answers.length + 1} 步 · ${trying ? '临时体验，退出会清空。仅限虚构内容。' : '问答随本次会谈自动加密保存，留用后仍可回看。'}</span>
       <button id="recallClose" class="end" type="button">收起</button></div>
       <div class="recall-q">${escapeText(cur.q)}</div>
       <textarea id="recallAnswer" rows="2" placeholder="想到什么写什么，区分来访者原话与自己的观察…"></textarea>
@@ -90,7 +110,7 @@ function mountRecallGuide(anchor, onToProposal) {
         <button id="recallNext" class="primary" type="button">记下并问下一个</button>
         <button id="recallSkip" type="button">换一个问题</button>
         <button id="recallAskAI" type="button">让 AI 顺着追问</button>
-        ${answers.length ? '<button id="recallApply" type="button">整理为可审阅草稿（' + answers.length + ' 条）</button>' : ''}
+        <button id="recallApply" type="button"></button>
       </div>
       <p id="recallStatus" class="muted" role="status"></p>
       ${
@@ -99,64 +119,85 @@ function mountRecallGuide(anchor, onToProposal) {
             answers
               .map(
                 (a, i) =>
-                  `<div class="recall-card"><small>${escapeText(a.label)} · ${escapeText(a.q)}</small><p>${escapeText(a.text)}</p><button data-del-recall="${i}" type="button">移除</button></div>`,
+                  `<div class="recall-card"><small>${escapeText(a.label)} · ${escapeText(a.q)}</small><textarea rows="2" aria-label="修改第 ${i + 1} 条回答" data-edit-recall="${i}"></textarea><button data-del-recall="${i}" type="button">移除</button></div>`,
               )
               .join('') +
             '</div>'
           : ''
       }`;
-    $('#recallClose').onclick = () => { wrap.hidden = true; };
-    $('#recallSkip').onclick = () => {
-      customQ = '';
-      stepIdx = (stepIdx + 1) % steps.length;
-      renderRecall();
-      $('#recallAnswer').focus();
+    const input = $('#recallAnswer');
+    input.value = state.pending;
+    function updateActions() {
+      const count = answers.filter(a => a.text.trim()).length + Number(!!state.pending.trim());
+      $('#recallApply').disabled = !count;
+      $('#recallApply').textContent = '整理为可审阅草稿（' + count + ' 条）';
+      $('#recallSkip').textContent = state.pending ? '保留回答并换一题' : '换一个问题';
+    }
+    updateActions();
+    input.oninput = () => {
+      state.pending = input.value;
+      persist();
+      updateActions();
     };
+    $('#recallClose').onclick = () => { wrap.hidden = true; };
+    $('#recallSkip').onclick = () => advance();
     $('#recallNext').onclick = () => {
-      const val = $('#recallAnswer').value.trim();
-      if (!val) {
-        $('#recallStatus').textContent = '先写下一两句回忆，或点「换一个问题」。';
-        $('#recallAnswer').focus();
-        return;
-      }
-      answers.push({ key: cur.key, label: cur.label, q: cur.q, text: val });
-      customQ = '';
-      stepIdx = (stepIdx + 1) % steps.length;
-      renderRecall();
-      $('#recallAnswer').focus();
+      if (state.pending.trim()) return advance();
+      $('#recallStatus').textContent = '先写下一两句回忆，或点「换一个问题」。';
+      input.focus();
     };
     $('#recallAskAI').onclick = () => {
       const btn = $('#recallAskAI');
       const status = $('#recallStatus');
+      const answered = answers.filter(a => a.text.trim());
       const ctx = [
-        session.quick?.trim() ? '已有速记：\n' + session.quick.trim() : '',
-        answers.length
-          ? '已回忆内容：\n' + answers.map((a, i) => i + 1 + '. ' + a.q + '\n答：' + a.text).join('\n')
+        owner.quick?.trim() ? '已有速记：\n' + owner.quick.trim() : '',
+        answered.length
+          ? '已回忆内容：\n' + answered.map((a, i) => i + 1 + '. ' + a.q + '\n答：' + a.text).join('\n')
           : '',
-        $('#recallAnswer').value.trim() ? '正在写：' + $('#recallAnswer').value.trim() : '',
+        state.pending.trim() ? '当前问题：' + cur.q + '\n正在写：' + state.pending : '',
       ].filter(Boolean).join('\n\n') || '咨询师刚结束会谈，尚未写下速记，请提出第一个温和的开场回忆问题。';
       requestHelp(btn, status, 'recall', ctx, (q) => {
-        customQ = q.trim();
-        renderRecall();
-        $('#recallAnswer').focus();
+        if (!q.trim()) {
+          status.textContent = '没有收到问题，原回答已保留。';
+          return;
+        }
+        advance({ key: 'ai', label: 'AI 追问', q: q.trim() });
       });
     };
-    if ($('#recallApply')) {
-      $('#recallApply').onclick = () => {
-        onToProposal(composeOfflineDraft(), answers.map((a) => a.text).join('\n'));
-        wrap.hidden = true;
+    $('#recallApply').onclick = () => {
+      if (state.pending) advance();
+      onToProposal(composeOfflineDraft(), answers.map(a => a.q + '\n答：' + a.text).join('\n'));
+      wrap.hidden = true;
+    };
+    for (const box of wrap.querySelectorAll('[data-edit-recall]')) {
+      const answer = answers[Number(box.dataset.editRecall)];
+      box.value = answer.text;
+      box.oninput = () => {
+        answer.text = box.value;
+        persist();
+        updateActions();
       };
     }
     for (const del of wrap.querySelectorAll('[data-del-recall]')) {
-      del.onclick = () => {
-        answers.splice(Number(del.dataset.delRecall), 1);
-        renderRecall();
-      };
+      function confirmDelete() {
+        del.textContent = '确认移除此条问答（已有草稿和正文保留）';
+        del.onclick = () => {
+          answers.splice(Number(del.dataset.delRecall), 1);
+          persist();
+          renderRecall();
+        };
+        del.onblur = () => {
+          del.textContent = '移除';
+          del.onclick = confirmDelete;
+        };
+      }
+      del.onclick = confirmDelete;
     }
   }
 
   return {
-    open() { wrap.hidden = false; renderRecall(); $('#recallAnswer').focus(); },
+    open() { wrap.hidden = false; if (!wrap.childElementCount) renderRecall(); $('#recallAnswer').focus(); },
     toggle() { if (wrap.hidden) this.open(); else wrap.hidden = true; },
   };
 }

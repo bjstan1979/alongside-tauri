@@ -75,7 +75,7 @@ function save(recover = false) {
   return pending;
 }
 window.onbeforeunload = (event) => {
-  if (saved !== revision) {
+  if (saved !== revision || (trying && trialEdited)) {
     event.preventDefault();
     event.returnValue = true;
   }
@@ -92,6 +92,8 @@ document.addEventListener('keydown', (event) => {
 $('#lock').onclick = lock;
 async function lock() {
   if (!store || closing || $('form.gate')) return;
+  if ($('#trialExit')) return;
+  if (trying && trialEdited) return reviewTrialExit();
   for (const dialog of document.querySelectorAll('dialog.workspace')) {
     dialog.close();
     dialog.remove();
@@ -200,6 +202,9 @@ async function writeBackup(button) {
     }
     return;
   }
+  downloadDemoBackup(raw);
+}
+function downloadDemoBackup(raw) {
   const link = document.createElement('a');
   link.href = URL.createObjectURL(
     new Blob([raw], { type: 'application/json' }),
@@ -232,6 +237,7 @@ $('#models').onclick = openModels;
 $('#backup').onclick = backup;
 window.closeWorkspace = async () => {
   if (closing || $('form.gate')?.inert) return;
+  if (trying && trialEdited && !$('#trialExit')) return reviewTrialExit(true);
   if (store) await lock();
   if (!store && saved === revision) await native('finish_close');
 };

@@ -4,7 +4,83 @@ let appVersion = '离线版';
 let privateMode = false,
   diskRevision = null;
 let trying = false;
+let trialEdited = false;
+document.addEventListener('input', event => {
+  if (trying && main.contains(event.target) && event.target.matches('textarea')) trialEdited = true;
+});
+
+function reviewTrialExit(closeWindow = false) {
+  const dialog = document.createElement('dialog');
+  dialog.id = 'trialExit';
+  dialog.innerHTML = `<h2>退出会清空体验中的全部修改</h2>
+    <p>仅限虚构资料。可以把示例和修改一起保存到本机演示库，清理浏览器数据前请备份。不会覆盖已有库。</p>
+    <label>设置演示库口令（至少 10 位，遗失无法找回）<input type="password" autocomplete="new-password"></label>
+    <label>重复口令<input type="password" autocomplete="new-password"></label>
+    <p role="alert"></p><div class="row"><button id="stayTrial">返回继续写</button>
+    <button id="saveTrial" class="primary">加密保存到新演示库</button>
+    <button id="exportTrial">另存加密演示备份</button>
+    <button id="discardTrial">确认清空并退出</button></div>`;
+  document.body.append(dialog);
+  dialog.oncancel = event => { if (dialog.inert) event.preventDefault(); };
+  dialog.onclose = () => dialog.remove();
+  $('#stayTrial').onclick = () => dialog.close();
+  $('#discardTrial').onclick = () => {
+    trialEdited = false;
+    dialog.remove();
+    if (closeWindow) window.closeWorkspace();
+    else lock();
+  };
+  $('#saveTrial').onclick = () => keepTrial(false);
+  $('#exportTrial').onclick = () => keepTrial(true);
+  async function keepTrial(exportOnly) {
+    const [pass, repeat] = dialog.querySelectorAll('input');
+    const status = dialog.querySelector('[role=alert]');
+    if (pass.value.length < 10 || pass.value !== repeat.value) {
+      status.textContent = '请两次输入相同的口令，至少 10 位。';
+      return;
+    }
+    dialog.inert = true;
+    let conflict = false;
+    try {
+      const opened = await vault.open(pass.value, null);
+      const snapshot = JSON.stringify(store.data);
+      const raw = await opened.seal(snapshot);
+      await vault.open(pass.value, raw);
+      if (exportOnly) {
+        downloadDemoBackup(raw);
+        status.textContent = '请确认下载成功后再退出。可在创建演示库时选择该备份恢复。';
+        return;
+      }
+      await navigator.locks.request(storageKey, () => {
+        conflict = localStorage.getItem(storageKey) !== null;
+        if (!conflict) localStorage.setItem(storageKey, raw);
+      });
+      if (conflict) {
+        status.textContent = '已有演示库，未覆盖。可选择「另存加密演示备份」。';
+        return;
+      }
+      opened.data = store.data;
+      store = opened;
+      lastRaw = raw;
+      trying = trialEdited = false;
+      dialog.remove();
+      $('header span').textContent = '演示库 · 仅限虚构个案';
+      $('#backup').hidden = false;
+      $('#lock').textContent = '锁定 Esc';
+      if (snapshot !== JSON.stringify(store.data)) save();
+      else report('已加密保存');
+      resetTimer();
+      render();
+    } catch {
+      status.textContent = '未能保存，请保留窗口并检查可用空间。';
+    } finally {
+      dialog.inert = false;
+    }
+  }
+  dialog.showModal();
+}
 function tryExample() {
+  trialEdited = false;
   privateMode = false;
   trying = true;
   const meeting = (weeks, note, summary, follow, quick = '') => {

@@ -422,8 +422,30 @@ function parseDraft(text) {
   return { note: body, summary: '', follow: '', sources: {} };
 }
 
-function propose(result, reply, sourceText = '', local = false) {
-  const draft = parseDraft(reply);
+function showPendingDrafts() {
+  const list = $('#pendingDrafts');
+  list.replaceChildren();
+  for (const [i, review] of (session.reviewDrafts || []).entries()) {
+    const button = document.createElement('button');
+    const preview = [review.draft.note, review.draft.summary, review.draft.follow].find(Boolean);
+    button.textContent = '继续审阅' + (review.local ? '回忆' : 'AI') + '草稿 ' + (i + 1) + ' · ' + (preview || '空白').slice(0, 22);
+    button.onclick = () => propose($('#proposal'), review);
+    list.append(button);
+  }
+}
+
+function propose(result, review) {
+  const { draft, sourceText, local } = review;
+  const owner = session;
+  function persistReview(saveNow = true) {
+    const reviews = owner.reviewDrafts ||= [];
+    const index = reviews.indexOf(review);
+    const remaining = Object.keys(fields).some(key => draft[key]);
+    if (remaining && index < 0) reviews.push(review);
+    if (!remaining && index >= 0) reviews.splice(index, 1);
+    showPendingDrafts();
+    if (saveNow) save();
+  }
   const fields = {
     note: '会谈记录',
     summary: '本次摘要',
@@ -465,6 +487,16 @@ function propose(result, reply, sourceText = '', local = false) {
       .join('') +
     '<div class="row"><button class="primary" id="accept">全部留用</button> <button id="discard">放弃</button></div>';
 
+  for (const key of Object.keys(fields)) {
+    const box = $('#suggest-' + key);
+    box.value = draft[key];
+    box.oninput = () => {
+      draft[key] = box.value;
+      persistReview();
+    };
+  }
+  if (local && !owner.reviewDrafts?.includes(review)) persistReview();
+
   function applyOne(key) {
     if (stateByKey[key] !== 'pending') return false;
     const input = $('#' + key);
@@ -478,7 +510,9 @@ function propose(result, reply, sourceText = '', local = false) {
       return false;
     }
     input.value = [before, addition].filter(Boolean).join('\n\n');
-    changes.push({ key, input, before, after: input.value });
+    changes.push({ key, input, before, after: input.value, original: box.value });
+    draft[key] = '';
+    persistReview(false);
     input.dispatchEvent(new Event('input'));
     stateByKey[key] = 'kept';
     return true;
@@ -506,6 +540,8 @@ function propose(result, reply, sourceText = '', local = false) {
       }, { once: true });
       undo.onclick = () => {
         if (change.input.value !== change.after) return;
+        draft[key] = change.original;
+        persistReview(false);
         change.input.value = change.before;
         change.input.dispatchEvent(new Event('input'));
         changes.splice(changes.indexOf(change), 1);
@@ -521,6 +557,8 @@ function propose(result, reply, sourceText = '', local = false) {
     btn.onclick = () => {
       const key = btn.dataset.reject;
       stateByKey[key] = 'rejected';
+      draft[key] = '';
+      persistReview();
       const box = $('#suggest-' + key);
       if (box) box.value = '';
       const card = result.querySelector('[data-draft-card="' + key + '"]');
@@ -529,13 +567,17 @@ function propose(result, reply, sourceText = '', local = false) {
   }
   function finishReview(accept) {
     if (accept) for (const key of Object.keys(fields)) applyOne(key);
+    if (!accept) {
+      for (const key of Object.keys(fields)) draft[key] = '';
+      persistReview();
+    }
     if (!changes.length) {
       if (accept && result.querySelector('.draft-source')) result.querySelector('.draft-source').scrollIntoView({ block: 'nearest' });
       else result.replaceChildren();
       return;
     }
     result.innerHTML = '已留用 ' + changes.length + ' 项，原文保留。';
-    for (const { input, before, after, key } of changes) {
+    for (const { input, before, after, key, original } of changes) {
       if (input.value !== after) continue;
       const undo = document.createElement('button');
       undo.textContent = '撤销' + fields[key];
@@ -543,6 +585,8 @@ function propose(result, reply, sourceText = '', local = false) {
       input.addEventListener('input', () => undo.remove(), { once: true });
       undo.onclick = () => {
         if (input.value !== after) return;
+        draft[key] = original;
+        persistReview(false);
         input.value = before;
         input.dispatchEvent(new Event('input'));
         result.firstChild.textContent = '已撤销' + fields[key] + '。';
@@ -558,7 +602,9 @@ function propose(result, reply, sourceText = '', local = false) {
       input.addEventListener('input', () => undo.remove(), { once: true });
     undo.onclick = () => {
       if (changes.some(({ input, after }) => input.value !== after)) return;
-      for (const { input, before } of changes) {
+      for (const { input, before, key, original } of changes) {
+        draft[key] = original;
+        persistReview(false);
         input.value = before;
         input.dispatchEvent(new Event('input'));
       }
@@ -583,7 +629,7 @@ function assistantPanel(anchor, mode) {
   panel.innerHTML = `<div class="row"><button class="primary" id="ask">${title}</button>
     ${draft ? '<button id="startRecall" type="button">提问帮我回忆</button>' : ''}
     <button id="chooseModel"></button></div>
-    <p id="progress" role="status"></p><div id="proposal"></div>`;
+    <p id="progress" role="status"></p><div id="pendingDrafts" class="row"></div><div id="proposal"></div>`;
   $('#chooseModel').onclick = openModels;
   updateSelection(chosen);
   const ask = $('#ask');
@@ -591,8 +637,9 @@ function assistantPanel(anchor, mode) {
   const progress = $('#progress');
   const input = $(draft ? (quick ? '#quick' : '#note') : '#reflection');
   if (draft && $('#startRecall')) {
-    const recall = mountRecallGuide(panel.querySelector('.row'), (reply, rawSrc) =>
-      propose(result, reply, rawSrc, true),
+    showPendingDrafts();
+    const recall = mountRecallGuide(panel.querySelector('.row'), (prepared, rawSrc) =>
+      propose(result, { draft: prepared, sourceText: rawSrc, local: true }),
     );
     $('#startRecall').onclick = () => recall.toggle();
   }
@@ -632,6 +679,8 @@ function assistantPanel(anchor, mode) {
     $('#more').innerHTML =
       field('moreText', '接着聊', '', 2) +
       '<button id="continue">继续</button>';
+    $('#moreText').value = session.moreDraft || '';
+    bind('moreText', session, 'moreDraft');
     $('#continue').onclick = () => {
       const last = session.dialogue.at(-1);
       const question = $('#moreText').value.trim();
@@ -651,16 +700,16 @@ function assistantPanel(anchor, mode) {
     const before = source.value;
     requestHelp(ask, progress, mode, excerpt, (reply, sent) => {
       if (draft) {
-        propose(result, reply, sent);
+        propose(result, { draft: parseDraft(reply), sourceText: sent, local: false });
         if (source.value !== before)
           progress.textContent = '这份草稿基于修改前的内容。';
       } else {
         (session.dialogue ||= []).push({ question: sent === excerpt ? question : sent, reply });
-        save();
         showDialogue();
         followUp();
-        if (excerpt !== question && $('#moreText').value.trim() === question)
-          $('#moreText').value = '';
+        if (excerpt !== question && sent === excerpt && $('#moreText').value.trim() === question)
+          session.moreDraft = $('#moreText').value = '';
+        save();
         $('#moreText').focus();
       }
     });
