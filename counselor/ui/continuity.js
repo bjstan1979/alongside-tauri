@@ -14,7 +14,7 @@ const continuity = (() => {
       return keys.some(k => normalized.includes(k));
     };
     const filter = text => (text || '').split(/\r?\n/).filter(line => !blocked(line)).join('\n');
-    const usable = scope.map(s => ({
+    const usable = !rules.length ? scope : scope.map(s => ({
       ...s, note: filter(s.note), quick: filter(s.quick), summary: filter(s.summary),
       follow: filter(s.follow), additions: s.additions.map(a => ({ ...a, text: filter(a.text) })),
     }));
@@ -25,7 +25,24 @@ const continuity = (() => {
       rules.some(r => (last.exclusionCount || 0) < r.sequence) ||
       [last.idea,last.reason,last.openQuestion].some(blocked) ||
       last.review?.sources?.some(r => !r.correctedBy && blocked(r.line));
-    return { scope, ids, rules, blocked, filter, usable, versions, state, previous: obsolete ? null : last };
+    const threads = [];
+    function question(source, kind, text) {
+      if (!text?.trim() || blocked(text)) return;
+      const key = JSON.stringify([source,kind,text.trim()]);
+      const events = (c.followEvents || []).filter(e => e.key === key && ids.has(e.at));
+      threads.push({source, kind, text, key, events, status: events.at(-1)?.status || '待跟进'});
+    }
+    for (const s of usable.slice(0,-1)) question(s.id,'跟进',s.follow);
+    versions.forEach(v => {
+      if (!['已撤回','已修正'].includes(v.changes?.at(-1)?.state) &&
+          !rules.some(r => (v.exclusionCount || 0) < r.sequence))
+        question(v.source,'理解第 '+(c.versions.indexOf(v)+1)+' 版',v.openQuestion);
+    });
+    const pending = threads.filter(q => q.status === '待跟进');
+    const previous = obsolete ? null : {...last};
+    if (previous && !pending.some(q => q.kind === '理解第 '+(c.versions.indexOf(last)+1)+' 版'))
+      previous.openQuestion = '';
+    return { scope, ids, rules, blocked, filter, usable, versions, state, previous, threads, pending };
   }
   function exclude(c, source, line, reason, at) {
     if (!line.trim() || !reason.trim() || !c.sessions.includes(source) || !c.sessions.includes(at)) return;
@@ -111,5 +128,47 @@ function correctionPanel(host, model) {
       p.append(undo);
     }
     $('#ruleList').append(p);
+  }
+}
+
+function briefing() {
+  const box = $('#brief');
+  const {scope, rules, previous, state, threads, pending, versions} = continuity.current(active,session);
+  const esc = escapeText;
+  const link = id => sourceLink(scope.find(s => s.id === id));
+  let html = '';
+  if (previous) {
+    html += '<details class="brief-card"><summary>上次的理解 · '+esc(state)+'</summary><p>'+
+      esc(previous.idea)+'</p>'+link(previous.source)+
+      (previous.alternative ? '<p>其他可能 · '+esc(previous.alternative)+'</p>' : '')+'</details>';
+  } else if (versions.length) html += '<p>前版已停用或依据已变化，请重新核对。</p>';
+  if (rules.length) html += '<small>已排除 '+rules.length+' 条原文。可在概念化中回查。</small>';
+  if (threads.length) {
+    html += '<details id="followBoard" class="brief-card"><summary>待跟进 · '+pending.length+' 项</summary>';
+    const order = [...pending,...threads.filter(t=>t.status!=='待跟进')];
+    for (const t of order) {
+      const i = threads.indexOf(t);
+      html += '<article><small>'+esc(t.kind)+' · '+esc(t.status)+'</small><p>'+esc(t.text)+'</p>'+link(t.source)+
+        '<details><summary>跟进记录与操作</summary>'+
+        t.events.map(e=>'<p>第 '+(scope.findIndex(s=>s.id===e.at)+1)+' 次 · '+esc(e.status)+'<br>'+esc(e.note)+'</p>').join('')+
+        '<label>本次备注（仅保存在个案库）<textarea rows="2" maxlength="1000"></textarea></label>'+
+        (t.status==='待跟进'?['已回应','暂缓']:['待跟进']).map(action =>
+          '<button data-follow="'+i+'" data-action="'+action+'">'+(action==='待跟进'?'重新跟进':action)+'</button>').join('')+
+        '</details></article>';
+    }
+    html += '</details>';
+  }
+  box.innerHTML = html;
+  sourceButtons(box);
+  for (const button of box.querySelectorAll('[data-follow]')) {
+    button.onclick = () => {
+      const t = threads[Number(button.dataset.follow)];
+      const note = button.closest('details').querySelector('textarea').value.trim();
+      (active.followEvents ||= []).push({key:t.key, status:button.dataset.action, note,
+        at:session.id, time:new Date().toISOString()});
+      save();
+      render();
+      $('#followBoard').open = true;
+    };
   }
 }

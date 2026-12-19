@@ -540,9 +540,9 @@ function render() {
     return;
   }
   const index = active.sessions.indexOf(session);
-  const previous = active.sessions[index - 1];
+  const previous = continuity.current(active, session).usable[index - 1];
   $('aside').innerHTML =
-    '<h2>会前回顾</h2><div id="nextTime"></div>' +
+    '<h2>会前回顾</h2><div id="brief"></div><div id="nextTime"></div>' +
     (previous
       ? `<button id="source">第 ${index} 次 · ${versionName(previous)} ↗</button><hr><h3>上次摘要</h3><p>${escapeText(previous.summary || '未填写')}</p><h3>约定与跟进</h3><p>${escapeText(previous.follow || '未填写')}</p>`
       : '<p class="muted">这是第一次会谈，暂无更早记录。</p>') +
@@ -556,12 +556,12 @@ function render() {
   }
   if (previous)
     $('#source').onclick = () => {
-      session = previous;
+      session = active.sessions[index - 1];
       tab = '记录';
       render();
     };
   bind('goal', active);
-  if (session) recap(index);
+  if (session) { briefing(); recap(index); }
   $('section').innerHTML =
     `<div class="row"><h1><span id="currentName">${escapeText(caseName(active))}</span>${session ? ' · 第 ' + (index + 1) + ' 次' : ''}</h1>
     <button id="rename">改名</button><button class="primary end" id="new">＋ 新会谈</button></div>

@@ -3,7 +3,7 @@
 
 function buildRecallSteps() {
   const idx = active.sessions.indexOf(session);
-  const prev = idx > 0 ? active.sessions[idx - 1] : null;
+  const prev = idx > 0 ? continuity.current(active,session).usable[idx - 1] : null;
   const prevFollow = prev?.follow?.trim();
   return [
     {

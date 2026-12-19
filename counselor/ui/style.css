@@ -454,3 +454,9 @@ dialog.workspace::backdrop { background: #28231f66; }
 }
 .counter-hit { overflow-wrap: anywhere; }
 #adoptReview { margin-bottom: 10px; }
+.brief-card { margin: 0 0 14px; padding: 10px; background: #f3f4ec; border-radius: 10px; }
+.brief-card article { padding: 12px 0; border-top: 1px solid var(--line); }
+.brief-card summary, #corrections summary { cursor: pointer; }
+.brief-card button { font-size: 14px; padding: 5px 8px; margin: 3px 4px 4px 0; }
+#corrections select { width: 100%; max-width: 100%; }
+#corrections { min-width: 0; }

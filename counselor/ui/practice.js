@@ -359,18 +359,19 @@ async function requestHelp(button, progress, mode, excerpt, receive, coverage = 
 function recap(index) {
   const box = $('#nextTime');
   const latest = session === active.sessions.at(-1);
+  const scope = continuity.current(active,session).usable;
+  const now = scope.at(-1);
   box.innerHTML =
-    latest && (session.summary || session.follow)
+    latest && (now.summary || now.follow)
       ? '<h3>下次从这里开始 · 第 ' +
         (index + 1) +
         ' 次</h3><p>' +
         escapeText(
-          [session.summary, session.follow].filter(Boolean).join('\n'),
+          [now.summary, now.follow].filter(Boolean).join('\n'),
         ) +
         '</p><hr>'
       : '';
-  const items = active.sessions
-    .slice(0, index + 1)
+  const items = scope
     .flatMap((s, i) =>
       s.summary?.trim() || s.follow?.trim()
         ? ['第 ' + (i + 1) + ' 次\n摘要：' + s.summary + '\n跟进：' + s.follow]

@@ -29,3 +29,21 @@ for (const [index,[topic]] of scenarios.entries()) {
     assert.equal(flow.current(c,c.sessions[15]).previous,null);
   });
 }
+test('跨次跟进、暂缓、重新打开和问题改写互不覆盖', () => {
+  const c=makeCase(0);
+  const [a,b,d]=c.sessions;
+  a.follow='回顾选择';
+  c.versions=[{source:a.id,idea:'假设',openQuestion:'有没有变化？'}];
+  const before=flow.current(c,b);
+  assert.equal(before.pending.length,2);
+  c.followEvents=before.pending.map(t=>({at:d.id,key:t.key,status:'已回应',note:'只保存在本地'}));
+  assert.equal(flow.current(c,b).pending.length,2);
+  const after=flow.current(c,d);
+  assert.equal(after.pending.length,0);
+  assert.equal(after.previous.openQuestion,'');
+  assert.doesNotMatch(review.prepare(after.usable,'',after.previous).excerpt,/有没有变化|只保存在本地/);
+  c.followEvents.push({...c.followEvents[0],status:'待跟进'});
+  assert.equal(flow.current(c,d).pending.length,1);
+  c.versions[0].openQuestion='有新问题？';
+  assert.equal(flow.current(c,d).pending.length,2);
+});
