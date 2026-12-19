@@ -1,0 +1,14 @@
+{
+  "productName": "Alongside Counselor",
+  "identifier": "io.github.bjstan1979.alongside.counselor",
+  "build": { "frontendDist": "../counselor/ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{
+      "title": "并肩 · 咨询师版 · 0.7.0",
+      "width": 1240, "height": 820, "minWidth": 760, "minHeight": 540,
+      "contentProtected": true, "center": true, "dragDropEnabled": false
+    }]
+  },
+  "bundle": { "active": false, "icon": ["../src-tauri/icons/icon.ico"] }
+}

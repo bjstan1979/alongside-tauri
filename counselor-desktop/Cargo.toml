@@ -1,0 +1,28 @@
+[package]
+name = "alongside-counselor"
+version = "0.8.0"
+description = "并肩 · 咨询师版（单人工作台）"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+tauri = { version = "2", features = ["custom-protocol"] }
+tauri-plugin-single-instance = "2"
+reqwest = {version = "0.12", default-features = false, features = ["json","rustls-tls"]}
+serde_json = "1"
+serde = { version = "1", features = ["derive"] }
+sha2="0.11"
+base64="0.22"
+getrandom="0.3"
+uuid={version="1",features=["v4"]}
+url="2"
+open="5"
+tempfile="3"
+rfd="0.15"
+
+[profile.release]
+panic = "abort"
+strip = true
+opt-level = "s"
