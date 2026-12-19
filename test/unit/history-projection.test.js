@@ -44,3 +44,13 @@ test('畸形内容安全跳过，不抛错',()=>{
   const out=projectHistory(rows,1);
   assert.equal(out.find(m=>m.role==='tool').content,'not-json','非 JSON 原样透传');
 });
+
+test('历史用户消息带 note_uid/note_title/page_id/page_title 时完整投影，区分同书架不同笔记的同名页',()=>{
+  const rows=[
+    {id:1,session:'s',role:'user',text:'整理这页',meta:JSON.stringify({note_uid:'note-a',note_title:'笔记A',page_id:'page-1',page_number:1,page_title:'开篇'}),created_at:'2026-12-19 10:00:00'},
+    {id:2,session:'s',role:'user',text:'旧记录仅带页号',meta:JSON.stringify({page_id:'page-2',page_number:2}),created_at:'2026-12-19 10:05:00'},
+  ];
+  const out=projectHistory(rows,1);
+  assert.match(out[0].content,/【当时所在笔记页，非当前页指令】\{"note_uid":"note-a","note_title":"笔记A","page_id":"page-1","page":1,"page_title":"开篇"\}/);
+  assert.match(out[1].content,/【当时所在笔记页，非当前页指令】\{"page_id":"page-2","page":2\}/);
+});

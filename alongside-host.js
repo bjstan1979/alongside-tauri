@@ -3033,7 +3033,14 @@
             }
             const attached = (meta.attachments || []).map((r) => ({ id: r.id, title: r.title, kind: r.kind }));
             const sources = (meta.sources || []).map((r) => ({ id: r.id, title: r.title, chapter: r.chapter, block: r.block }));
-            out.push({ role: "user", content: m.text + historyTime(m) + (meta.page_id ? "\n\u3010\u5F53\u65F6\u6240\u5728\u7B14\u8BB0\u9875\uFF0C\u975E\u5F53\u524D\u9875\u6307\u4EE4\u3011" + JSON.stringify({ page_id: meta.page_id, page: meta.page_number }) : "") + (attached.length ? "\n\u3010\u5F53\u65F6\u9644\u5E26\u7684\u8D44\u6599\uFF1B\u56FE\u7247\u9700 read_reference \u91CD\u65B0\u8BFB\u53D6\u3011" + JSON.stringify(attached) : "") + (sources.length || m.quote ? "\n\u3010\u5F53\u65F6\u7684\u539F\u6587\u5F15\u7528\u3011" + (sources.length ? JSON.stringify(sources) + "\n" : "") + (m.quote || "") : "") });
+            const loc = {};
+            if (meta.note_uid) loc.note_uid = meta.note_uid;
+            if (meta.note_title) loc.note_title = meta.note_title;
+            if (meta.page_id) loc.page_id = meta.page_id;
+            if (meta.page_number) loc.page = meta.page_number;
+            if (meta.page_title) loc.page_title = meta.page_title;
+            const locTag = Object.keys(loc).length ? "\n\u3010\u5F53\u65F6\u6240\u5728\u7B14\u8BB0\u9875\uFF0C\u975E\u5F53\u524D\u9875\u6307\u4EE4\u3011" + JSON.stringify(loc) : "";
+            out.push({ role: "user", content: m.text + historyTime(m) + locTag + (attached.length ? "\n\u3010\u5F53\u65F6\u9644\u5E26\u7684\u8D44\u6599\uFF1B\u56FE\u7247\u9700 read_reference \u91CD\u65B0\u8BFB\u53D6\u3011" + JSON.stringify(attached) : "") + (sources.length || m.quote ? "\n\u3010\u5F53\u65F6\u7684\u539F\u6587\u5F15\u7528\u3011" + (sources.length ? JSON.stringify(sources) + "\n" : "") + (m.quote || "") : "") });
             continue;
           }
           if (m.role === "assistant" && m.text) {
@@ -25409,7 +25416,19 @@ ${d.content || ""}` };
         const last = history2[history2.length - 1];
         if (last?.role === "user" && typeof last.content === "string" && (last.content === userText || last.content.startsWith(userText + "\n\u3010"))) poppedLast = history2.pop();
       }
-      const contextMsg = (quote ? "\u3010\u672C\u8F6E\u9009\u533A\uFF0C\u4EC5\u4F9B\u672C\u8F6E\u8BF7\u6C42\u3011" + quote + "\n" : "") + "\u3010\u5F53\u524D\u7528\u6237\u8BF7\u6C42\uFF0C\u4F18\u5148\u4E8E\u5168\u90E8\u5386\u53F2\u3011" + userText + (options.resume ? "\n" + options.resume.guidance : "");
+      const curPageIdx = (state2.pageList || []).findIndex((p) => p.page_id === state2.pageId);
+      const curPageNum = curPageIdx >= 0 ? curPageIdx + 1 : 1;
+      const curPageTotal = Math.max(1, (state2.pageList || []).length);
+      const curPageTitle = curPageIdx >= 0 ? state2.pageList[curPageIdx]?.title || "" : "";
+      const curNoteTitle = state2.bookTitle || curPageTitle || "\uFF08\u672A\u547D\u540D\uFF09";
+      const workspaceLocTag = "\u3010\u5F53\u524D\u6240\u5728\u7B14\u8BB0\u4E0E\u9875\uFF08\u5DF2\u5B9E\u65F6\u540C\u6B65\uFF1B\u82E5\u4E0E\u5386\u53F2\u5BF9\u8BDD\u4E2D\u7684\u7B14\u8BB0\u6216\u9875\u4E0D\u540C\uFF0C\u4EE5\u672C\u4F4D\u7F6E\u4E3A\u51C6\uFF09\u3011" + JSON.stringify({
+        note_uid: state2.noteUid,
+        note_title: curNoteTitle,
+        page_id: state2.pageId || "page-1",
+        page: curPageNum + "/" + curPageTotal,
+        ...curPageTitle ? { page_title: curPageTitle } : {}
+      }) + "\n";
+      const contextMsg = workspaceLocTag + (quote ? "\u3010\u672C\u8F6E\u9009\u533A\uFF0C\u4EC5\u4F9B\u672C\u8F6E\u8BF7\u6C42\u3011" + quote + "\n" : "") + "\u3010\u5F53\u524D\u7528\u6237\u8BF7\u6C42\uFF0C\u4F18\u5148\u4E8E\u5168\u90E8\u5386\u53F2\u3011" + userText + (options.resume ? "\n" + options.resume.guidance : "");
       const contextText = contextMsg + (options.attachments?.length ? "\n\u3010\u672C\u8F6E\u9644\u5E26\u8D44\u6599\u3011" + JSON.stringify(options.attachments) : "") + (options.sourceQuote ? "\n\u3010\u9009\u533A\u6765\u81EA\u53C2\u8003\u8D44\u6599\uFF0C\u4E0D\u662F\u7B14\u8BB0\u6B63\u6587\u3011" + JSON.stringify(options.sourceQuote) : "");
       const userContent = options.referenceContent?.length ? [{ type: "text", text: contextText }, ...options.referenceContent] : contextText;
       const prepared = await reduce([{ role: "system", content: sysPrompt + "\n" + MEMORY_RULE }, ...history2, ...options.continuation ? [] : [{ role: "user", content: userContent }]]);
@@ -30366,8 +30385,22 @@ ${d.content || ""}` };
       tool_name: payload.tool_name || null,
       tool_calls: payload.tool_calls || null,
       status: payload.status || null,
-      /* 代际随消息落库（meta JSON，免表结构迁移）：组装上下文时据此识别旧文档状态的消息 */
-      meta: { ...payload.meta, sent_at: (/* @__PURE__ */ new Date()).toISOString(), sent_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, companion_name: companionName(), epoch: state2.docEpoch || 0, ...state2.pageList.length > 1 ? { page_id: state2.pageId, page_number: state2.pageList.findIndex((p) => p.page_id === state2.pageId) + 1 } : {} }
+      /* 代际与当前笔记/页身份随消息落库（meta JSON，免表结构迁移）：同书架切笔记后历史可区分各轮属于哪篇笔记哪一页 */
+      meta: (() => {
+        const curPageIdx = (state2.pageList || []).findIndex((p) => p.page_id === state2.pageId);
+        const curPage = curPageIdx >= 0 ? state2.pageList[curPageIdx] : null;
+        return {
+          ...state2.noteUid ? { note_uid: state2.noteUid } : {},
+          ...state2.bookTitle ? { note_title: String(state2.bookTitle).slice(0, 80) } : {},
+          ...state2.pageId ? { page_id: state2.pageId, page_number: curPageIdx >= 0 ? curPageIdx + 1 : 1 } : {},
+          ...curPage?.title ? { page_title: String(curPage.title).slice(0, 60) } : {},
+          ...payload.meta,
+          sent_at: (/* @__PURE__ */ new Date()).toISOString(),
+          sent_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          companion_name: companionName(),
+          epoch: state2.docEpoch || 0
+        };
+      })()
     });
   }
   function clearBubbleThread(hint) {

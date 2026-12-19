@@ -98,7 +98,14 @@ function projectHistory(rows,epoch=Number.MAX_SAFE_INTEGER){
         let meta={};try{meta=JSON.parse(m.meta||'{}');}catch{}
         const attached=(meta.attachments||[]).map(r=>({id:r.id,title:r.title,kind:r.kind}));
         const sources=(meta.sources||[]).map(r=>({id:r.id,title:r.title,chapter:r.chapter,block:r.block}));
-        out.push({ role: "user", content: m.text+historyTime(m)+(meta.page_id?'\n【当时所在笔记页，非当前页指令】'+JSON.stringify({page_id:meta.page_id,page:meta.page_number}):'')+(attached.length?'\n【当时附带的资料；图片需 read_reference 重新读取】'+JSON.stringify(attached):'')+(sources.length||m.quote?'\n【当时的原文引用】'+(sources.length?JSON.stringify(sources)+'\n':'')+(m.quote||''):'') }); continue;
+        const loc={};
+        if(meta.note_uid)loc.note_uid=meta.note_uid;
+        if(meta.note_title)loc.note_title=meta.note_title;
+        if(meta.page_id)loc.page_id=meta.page_id;
+        if(meta.page_number)loc.page=meta.page_number;
+        if(meta.page_title)loc.page_title=meta.page_title;
+        const locTag=Object.keys(loc).length?'\n【当时所在笔记页，非当前页指令】'+JSON.stringify(loc):'';
+        out.push({ role: "user", content: m.text+historyTime(m)+locTag+(attached.length?'\n【当时附带的资料；图片需 read_reference 重新读取】'+JSON.stringify(attached):'')+(sources.length||m.quote?'\n【当时的原文引用】'+(sources.length?JSON.stringify(sources)+'\n':'')+(m.quote||''):'') }); continue;
       }
       if(m.role === "assistant" && m.text){
         let meta = null;

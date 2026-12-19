@@ -55,8 +55,22 @@ function logExchange(role, payload = {}){
       tool_name: payload.tool_name || null,
       tool_calls: payload.tool_calls || null,
       status: payload.status || null,
-      /* 代际随消息落库（meta JSON，免表结构迁移）：组装上下文时据此识别旧文档状态的消息 */
-      meta: { ...payload.meta, sent_at:new Date().toISOString(), sent_timezone:Intl.DateTimeFormat().resolvedOptions().timeZone, companion_name:companionName(), epoch: state.docEpoch || 0,...(state.pageList.length>1?{page_id:state.pageId,page_number:state.pageList.findIndex(p=>p.page_id===state.pageId)+1}:{}) },
+      /* 代际与当前笔记/页身份随消息落库（meta JSON，免表结构迁移）：同书架切笔记后历史可区分各轮属于哪篇笔记哪一页 */
+      meta: (() => {
+        const curPageIdx = (state.pageList || []).findIndex(p => p.page_id === state.pageId);
+        const curPage = curPageIdx >= 0 ? state.pageList[curPageIdx] : null;
+        return {
+          ...(state.noteUid ? { note_uid: state.noteUid } : {}),
+          ...(state.bookTitle ? { note_title: String(state.bookTitle).slice(0, 80) } : {}),
+          ...(state.pageId ? { page_id: state.pageId, page_number: curPageIdx >= 0 ? curPageIdx + 1 : 1 } : {}),
+          ...(curPage?.title ? { page_title: String(curPage.title).slice(0, 60) } : {}),
+          ...payload.meta,
+          sent_at: new Date().toISOString(),
+          sent_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          companion_name: companionName(),
+          epoch: state.docEpoch || 0,
+        };
+      })(),
     });
 }
 

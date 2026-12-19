@@ -117,7 +117,19 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     const last = history[history.length - 1];
     if(last?.role === "user" && typeof last.content==='string' && (last.content === userText || last.content.startsWith(userText+'\n【'))) poppedLast = history.pop();
   }
-  const contextMsg = (quote ? "【本轮选区，仅供本轮请求】" + quote + "\n" : "") + "【当前用户请求，优先于全部历史】" + userText + (options.resume ? "\n" + options.resume.guidance : "");
+  const curPageIdx = (state.pageList || []).findIndex(p => p.page_id === state.pageId);
+  const curPageNum = curPageIdx >= 0 ? curPageIdx + 1 : 1;
+  const curPageTotal = Math.max(1, (state.pageList || []).length);
+  const curPageTitle = curPageIdx >= 0 ? (state.pageList[curPageIdx]?.title || "") : "";
+  const curNoteTitle = state.bookTitle || curPageTitle || "（未命名）";
+  const workspaceLocTag = "【当前所在笔记与页（已实时同步；若与历史对话中的笔记或页不同，以本位置为准）】" + JSON.stringify({
+    note_uid: state.noteUid,
+    note_title: curNoteTitle,
+    page_id: state.pageId || "page-1",
+    page: curPageNum + "/" + curPageTotal,
+    ...(curPageTitle ? { page_title: curPageTitle } : {}),
+  }) + "\n";
+  const contextMsg = workspaceLocTag + (quote ? "【本轮选区，仅供本轮请求】" + quote + "\n" : "") + "【当前用户请求，优先于全部历史】" + userText + (options.resume ? "\n" + options.resume.guidance : "");
   const contextText=contextMsg+(options.attachments?.length?'\n【本轮附带资料】'+JSON.stringify(options.attachments):'')+(options.sourceQuote?'\n【选区来自参考资料，不是笔记正文】'+JSON.stringify(options.sourceQuote):'');
   const userContent=options.referenceContent?.length?[{type:'text',text:contextText},...options.referenceContent]:contextText;
   /* 初始请求的对话基座（fetchHistory 结果 + 本轮请求消息）。工具续轮的 historyOverride
