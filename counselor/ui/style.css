@@ -432,3 +432,25 @@ dialog.workspace::backdrop { background: #28231f66; }
 }
 .draft-card mark { background: #f6e0a5; }
 .draft-card details { font-size: 14px; margin: 6px 0; }
+
+.review-result, .review-basis {
+  margin: 14px 0;
+  padding: 14px 18px;
+  background: #fffdf9;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.review-result h3 { margin: 0; color: var(--ink); }
+.review-result p, .review-basis p { margin: 8px 0; }
+.review-result b { margin-right: .45em; }
+.review-basis summary { cursor: pointer; }
+.counter-hit blockquote {
+  margin: 12px 0;
+  background: #f0f5ef;
+  border-left: 3px solid #729179;
+  padding: 10px 14px;
+  overflow-wrap: anywhere;
+}
+.counter-hit { overflow-wrap: anywhere; }
+#adoptReview { margin-bottom: 10px; }

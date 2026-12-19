@@ -549,3 +549,84 @@ test('引导回忆、逐项留用退回、概念化双轨滑块与反例回查',
     await browser.close();
   }
 });
+
+test('个案理解按会谈复核，原文与推测分开，撤销和版本回看不污染原记录', async () => {
+  const browser = await chromium.launch({executablePath:'/usr/bin/google-chrome'});
+  try {
+    const p = await browser.newPage();
+    p.setDefaultTimeout(5000);
+    const errors = [];
+    p.on('pageerror', e => errors.push(e.message));
+    await p.goto(url);
+    await p.fill('#pass', password);
+    await p.fill('#repeat', password);
+    await p.click('form button.primary');
+    await p.fill('#caseName','虚构案例');
+    await p.click('.rail form button');
+    await p.fill('#note','答应主管代班');
+    await p.click('[data-tab="个人反思"]');
+    await p.fill('#reflection','不应发送的私人反思');
+    await p.click('[data-tab="概念化"]');
+    await p.fill('#idea','从不拒绝代班');
+    await p.fill('#reason','早期观察');
+    await p.click('#publish');
+    await p.click('#new');
+    await p.fill('#note','我想过答应，后来这次拒绝了同事\n不发送这一行');
+    await p.click('[data-tab="概念化"]');
+    await p.evaluate(() => {
+      window.calls = [];
+      window.__TAURI__ = {core:{invoke:async (cmd,args) => {
+        if (cmd === 'discover_models') return [{model:'fixture',port:11434}];
+        if (cmd !== 'local_assist') return;
+        window.calls.push(args);
+        return JSON.stringify({
+          items:[{id:'S1L1',side:'支持',why:'主管场景'},{id:'S2L1',side:'反例',why:'只适用于本次，不能概括为永久改变'}],
+          decision:'收窄',idea:'目前只在主管情境下观察到答应',reason:'出现一次例外',
+          alternative:'可能与对象有关',question:'两次有什么不同？',refs:['S1L1','S2L1'],
+        });
+      }}};
+    });
+    await p.click('#findCounterAI');
+    await p.click('#useLocal');
+    const material = await p.inputValue('#material');
+    assert.match(material,/早期观察/);
+    assert.doesNotMatch(material,/私人反思|虚构案例/);
+    await p.fill('#material',material.replace('答应','拒绝'));
+    assert.ok(await p.isDisabled('#sendMaterial'));
+    await p.fill('#material',material.split('\n').slice(0,-1).join('\n'));
+    await p.click('#sendMaterial');
+    await p.waitForSelector('#adoptReview');
+    assert.doesNotMatch(await p.evaluate(()=>window.calls[0].excerpt),/不发送这一行/);
+    assert.equal(await p.inputValue('#idea'),'');
+    assert.ok(await p.isDisabled('#adoptReview'));
+    assert.ok(await p.isDisabled('[data-evidence="1"]'));
+    await p.check('[data-verify="1"]');
+    await p.click('[data-evidence="1"]');
+    assert.match(await p.inputValue('#counter'),/我想过答应，后来这次拒绝了同事/);
+    assert.doesNotMatch(await p.inputValue('#counter'),/永久改变/);
+    await p.click('#adoptReview');
+    assert.match(await p.inputValue('#idea'),/主管情境/);
+    await p.click('#adoptReview');
+    assert.equal(await p.inputValue('#idea'),'');
+    await p.click('#findCounterAI');
+    await p.click('#sendMaterial');
+    await p.check('[data-verify="1"]');
+    await p.click('#adoptReview');
+    await p.click('#publish');
+    await p.click('[data-tab="记录"]');
+    assert.equal(await p.inputValue('#note'),'我想过答应，后来这次拒绝了同事\n不发送这一行');
+    await p.fill('#note','更正：当时只是演练');
+    await p.click('#lock');
+    await p.fill('#pass',password);
+    await p.click('form button.primary');
+    await p.click('[data-tab="概念化"]');
+    await p.click('#conceptDualHost summary');
+    assert.match(await p.innerText('#conceptDualHost .review-basis'),/我想过答应，后来这次拒绝了同事/);
+    await p.click('#cPrev');
+    assert.match(await p.innerText('.concept-dual'),/从不拒绝代班/);
+    await p.click('[data-session="0"]');
+    await p.click('[data-tab="概念化"]');
+    assert.doesNotMatch(await p.evaluate(()=>caseReview.prepare(active.sessions.slice(0,1),'假设').excerpt),/演练/);
+    assert.deepEqual(errors,[]);
+  } finally { await browser.close(); }
+});

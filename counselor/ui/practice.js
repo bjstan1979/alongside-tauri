@@ -22,7 +22,8 @@ function formulation(body) {
   const draft = (active.hypothesis ||= {});
   const labels = {
     idea: '当前理解（暂定假设）',
-    evidence: '支持材料',
+    evidence: '支持材料（记录原文）',
+    alternative: '其他可能解释（待核实）',
     counter: '不符合假设的材料',
     reason: '为何形成或修正这个理解',
     openQuestion: '尚待了解',
@@ -32,10 +33,12 @@ function formulation(body) {
     ${Object.entries(labels)
       .map(([key, label]) => field(key, label, draft[key], 2))
       .join('')}
+    <div id="basis"></div>
     <div id="counterBox" class="counter-box"></div>
     <button class="primary" id="publish">保存第 ${versions.length + 1} 版</button><small role="alert"></small>
     <hr><h2>理解演变（双轨对照）</h2><div id="conceptDualHost"></div>`;
   for (const key of Object.keys(labels)) bind(key, draft);
+  $('#basis').innerHTML = reviewBasis(draft);
   mountCounterReview($('#counterBox'), {
     draft,
     versions,
@@ -85,7 +88,7 @@ function caseTimeline() {
     return '<article class="concept-track">' + sourceLink(item) + ' · ' + versionName(item) +
       line('摘要', item.summary) + line('约定与跟进', item.follow) +
       versions.map((v) => '<hr>' + line('当时的假设', v.idea) + line('修正依据', v.reason) +
-        line('反例', v.counter) + line('尚待了解', v.openQuestion)).join('') +
+        line('其他可能解释', v.alternative) + line('反例', v.counter) + line('尚待了解', v.openQuestion)).join('') +
       (!item.summary && !item.follow && !versions.length ? '<p>本次尚无摘要、跟进或已保存的假设。</p>' : '') +
       '</article>';
   }).join('');
@@ -265,12 +268,12 @@ function showDialogue() {
     )
     .join('');
 }
-function reviewMaterial(selection, mode, excerpt) {
+function reviewMaterial(selection, mode, excerpt, coverage) {
   return new Promise((resolve) => {
     const dialog = document.createElement('dialog');
     dialog.className = 'workspace';
     dialog.id = 'materialReview';
-    const labels = { draft: '整理记录', reflect: '个人反思', review: '会前回顾', recall: '引导回忆', counter: '查找反例' };
+    const labels = { draft: '整理记录', reflect: '个人反思', review: '会前回顾', recall: '引导回忆', counter: '复核个案假设' };
     const target = selection.provider === 'local' ? '本机端口 ' + selection.port :
       selection.provider === 'api' ? new URL(selection.base).origin : 'ChatGPT';
     dialog.innerHTML = '<h2>' + labels[mode] + ' · 发送前核对</h2><p></p>' +
@@ -280,11 +283,19 @@ function reviewMaterial(selection, mode, excerpt) {
     dialog.querySelector('p').textContent = target + ' · ' + selection.model;
     const box = dialog.querySelector('textarea');
     const send = dialog.querySelector('#sendMaterial');
+    if (mode === 'counter') {
+      const hint = document.createElement('p');
+      hint.className = 'muted';
+      hint.textContent = coverage + '为保留原文出处，可整行删除编号材料。需要修改假设或原文时，请取消后返回编辑。';
+      box.before(hint);
+    }
     box.value = excerpt;
     box.oninput = () => {
       const length = [...box.value.trim()].length;
       dialog.querySelector('small').textContent = length + ' / 12000 字';
-      send.disabled = !length || length > 12000;
+      const invalid = mode === 'counter' && !caseReview.validSelection(excerpt, box.value.trim());
+      if (invalid) dialog.querySelector('small').textContent += ' · 保留假设与至少一条完整编号材料';
+      send.disabled = invalid || !length || length > 12000;
     };
     box.oninput();
     dialog.querySelector('#cancelSend').onclick = () => dialog.close();
@@ -298,7 +309,7 @@ function reviewMaterial(selection, mode, excerpt) {
   });
 }
 
-async function requestHelp(button, progress, mode, excerpt, receive) {
+async function requestHelp(button, progress, mode, excerpt, receive, coverage = '') {
   if (!excerpt) {
     progress.textContent =
       mode === 'draft' ? '先写几句速记或会谈记录。' : '先写下此刻的想法。';
@@ -313,9 +324,9 @@ async function requestHelp(button, progress, mode, excerpt, receive) {
   const current = () => button.isConnected && owner === session && !closing;
   if (!selection)
     return openModels(() => {
-      if (current()) requestHelp(button, progress, mode, excerpt, receive);
+      if (current()) requestHelp(button, progress, mode, excerpt, receive, coverage);
     });
-  excerpt = await reviewMaterial(selection, mode, excerpt);
+  excerpt = await reviewMaterial(selection, mode, excerpt, coverage);
   if (!excerpt || !current() || chosen !== selection) return;
   button.disabled = true;
   progress.textContent = mode === 'reflect' ? '正在读你的反思…' : '正在整理…';

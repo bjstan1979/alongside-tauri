@@ -26,6 +26,9 @@ class MockModel(BaseHTTPRequestHandler):
         assert payload['model'] == 'fixture'
         calls.append(payload['messages'][1]['content'])
         reply = json.dumps(dict(note='模拟整理', summary='摘要',follow='跟进')) if len(calls)==1 else '模拟反思'
+        if 'correctedBy' in payload['messages'][0]['content']:
+            reply = json.dumps(dict(items=[dict(id='S1L1',side='待核实',why='没有提及代班')],
+                decision='材料不足',idea='',reason='未提及代班',alternative='',question='当时发生了什么？',refs=[]))
         self.send_response(200)
         self.end_headers()
         self.wfile.write(json.dumps({'choices':[{'message':{'content':reply}}]}).encode())
@@ -136,6 +139,21 @@ def run(exe, profile, first):
                 else:
                     assert '模拟反思' in js("document.querySelector('#dialogue').innerText")
             assert calls==['速记选段','反思选段']
+            js("""document.querySelector('[data-tab="概念化"]').click();
+                  document.querySelector('#idea').value='从不拒绝代班';
+                  document.querySelector('#idea').dispatchEvent(new Event('input'));
+                  document.querySelector('#findCounterAI').click()""")
+            wait_for(lambda:js("!!document.querySelector('#material')"),proc)
+            assert '反思选段' not in js("document.querySelector('#material').value")
+            assert len(calls)==2
+            js("document.querySelector('#sendMaterial').click()")
+            wait_for(lambda:js("!!document.querySelector('.review-result')"),proc)
+            assert '材料不足' in js("document.querySelector('.review-result').innerText")
+            assert js("document.querySelector('#idea').value")=='从不拒绝代班'
+            assert js("!document.querySelector('#adoptReview')")
+            assert 'Windows 虚构会谈' in calls[-1] and '反思选段' not in calls[-1]
+            print('PASS case review, insufficient material, no automatic edit')
+            js("""document.querySelector('[data-tab="个人反思"]').click()""")
             js("""document.querySelector('#models').click();
                 document.querySelector('[data-method=api]').click();
                 const files=new DataTransfer();

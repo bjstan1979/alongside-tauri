@@ -182,13 +182,13 @@ function renderConceptDualView(host, versions, labels, sourceLink, sourceButtons
         : `<p class="muted">第 1 版 · ${escapeText(v.time)}</p>`;
     const rightTrack = srcSession
       ? `<div class="concept-track">
-          <div class="row"><h3>对应会谈原材</h3>${sourceLink(srcSession)}</div>
+          <div class="row"><h3>关联会谈（当前内容）</h3>${sourceLink(srcSession)}</div>
           ${srcSession.summary ? '<small>摘要</small><p>' + escapeText(srcSession.summary) + '</p>' : ''}
           ${srcSession.follow ? '<small>约定与跟进</small><p>' + escapeText(srcSession.follow) + '</p>' : ''}
           ${srcSession.quick ? '<small>速记片段</small><p>' + escapeText(srcSession.quick.slice(0, 260)) + '</p>' : ''}
           ${!srcSession.summary && !srcSession.follow && !srcSession.quick ? '<p class="muted">该次会谈暂无摘要或速记。</p>' : ''}
         </div>`
-      : '<div class="concept-track"><h3>对应会谈原材</h3><p class="muted">未关联具体会谈。</p></div>';
+      : '<div class="concept-track"><h3>关联会谈（当前内容）</h3><p class="muted">未关联具体会谈。</p></div>';
     host.innerHTML = `${scrubber}
       <div class="concept-dual">
         <div class="concept-track">
@@ -196,6 +196,7 @@ function renderConceptDualView(host, versions, labels, sourceLink, sourceButtons
           ${Object.entries(labels)
             .map(([k, label]) => (v[k] ? '<small>' + label + '</small><p>' + escapeText(v[k]) + '</p>' : ''))
             .join('')}
+          ${reviewBasis(v)}
           ${prev ? '<hr><small>上一版的理解（第 ' + idx + ' 版）</small><p class="muted">' + escapeText(prev.idea) + '</p>' : ''}
         </div>
         ${rightTrack}
@@ -213,16 +214,36 @@ function renderConceptDualView(host, versions, labels, sourceLink, sourceButtons
 function mountCounterReview(host, { draft, versions, sourceLink, sourceButtons, onAppendCounter }) {
   const contrastRe = /但是|不过|其实|第一次|拒绝|主动|不一样|反而|没再|改变|松了一口气|否认|不想|不同意/;
   host.innerHTML = `<div class="row">
-      <button id="findCounterLocal" type="button">反例回查（扫描本案转折与例外）</button>
-      <button id="findCounterAI" type="button">AI 深度回查本案反例</button>
+      <button id="findCounterLocal" type="button">本地找转折句</button>
+      <button id="findCounterAI" type="button">AI 复核假设与反例</button>
     </div>
+    <p class="muted">复核到第 ${active.sessions.indexOf(session) + 1} 次会谈为止的记录、速记和补充。可先写假设，也可从已有记录初拟。个人反思不参与。</p>
+    <label class="choice" id="previousChoice" hidden><input type="checkbox" id="withPrevious" checked>带上前版假设、理由和待了解问题（以预览为准）</label>
     <p id="counterStatus" class="muted" role="status"></p>
     <div id="counterHits"></div>`;
+  const scope = active.sessions.slice(0, active.sessions.indexOf(session) + 1);
+  const ids = new Set(scope.map(s => s.id));
+  const previous = versions.findLast(v => ids.has(v.source));
+  const hits = $('#counterHits'), status = $('#counterStatus');
+  $('#previousChoice').hidden = !previous;
+  const includePrevious = $('#withPrevious');
+  let ticket = 0;
+  includePrevious.onchange = () => {
+    ticket++;
+    hits.replaceChildren();
+    status.textContent = '';
+  };
+  $('#idea').addEventListener('input', () => {
+    ticket++;
+    hits.replaceChildren();
+    status.textContent = '假设已修改，可重新复核。';
+  });
   $('#findCounterLocal').onclick = () => {
-    const idea = (draft.idea || versions.at(-1)?.idea || '').trim();
-    const hitsBox = $('#counterHits');
+    ticket++;
+    const idea = (draft.idea || previous?.idea || '').trim();
+    const hitsBox = hits;
     const matches = [];
-    active.sessions.forEach((s, i) => {
+    scope.forEach((s, i) => {
       const pool = [
         ['记录', s.note],
         ['摘要', s.summary],
@@ -239,7 +260,7 @@ function mountCounterReview(host, { draft, versions, sourceLink, sourceButtons, 
     });
     if (!matches.length) {
       $('#counterStatus').textContent = idea
-        ? '本案现有记录中未扫描到明显转折或例外句，可尝试「AI 深度回查本案反例」。'
+        ? '本案现有记录中未扫描到明显转折或例外句，可尝试「AI 复核假设与反例」。'
         : '本案现有记录中暂无可比对的转折或例外片段。';
       hitsBox.replaceChildren();
       return;
@@ -266,41 +287,121 @@ function mountCounterReview(host, { draft, versions, sourceLink, sourceButtons, 
     }
   };
   $('#findCounterAI').onclick = () => {
-    const idea = (draft.idea || versions.at(-1)?.idea || '').trim();
-    const status = $('#counterStatus');
-    if (!idea) {
-      status.textContent = '请先填写「当前理解（暂定假设）」，再回查反例。';
+    const run = ++ticket;
+    hits.replaceChildren();
+    let pack;
+    try {
+      pack = caseReview.prepare(scope, draft.idea, includePrevious.checked ? previous : null);
+    } catch (error) {
+      status.textContent = error.message;
       return;
     }
-    const corpus = active.sessions
-      .map((s, i) => {
-        const body = [s.summary, s.note, s.follow].filter(Boolean).join('\n');
-        return body ? '【第 ' + (i + 1) + ' 次会谈 · ' + s.date + '】\n' + body : '';
-      })
-      .filter(Boolean)
-      .join('\n\n')
-      .slice(0, 9500);
-    if (!corpus) {
-      status.textContent = '本案还没有可比对的会谈记录。';
-      return;
+    const coverage = (count) => '本次复核 ' + count + ' / ' + pack.total +
+      ' 条材料。' + (count < pack.total ? '部分材料未纳入，不能据此判断其他会谈。' : '');
+    status.textContent = coverage(pack.rows.length);
+    requestHelp($('#findCounterAI'), status, 'counter', pack.excerpt, (reply, sent) => {
+      if (ticket !== run) return;
+      const result = caseReview.parse(pack, sent, reply);
+      const sentLines = new Set(sent.split('\n'));
+      status.textContent = coverage(pack.rows.filter(r => sentLines.has(r.text)).length);
+      showCaseReview(hits, result, pack, draft, sourceLink, sourceButtons);
+    }, coverage(pack.rows.length));
+  };
+}
+
+function reviewBasis(version) {
+  const basis = version.review;
+  if (!basis || !Array.isArray(basis.sources)) return '';
+  return '<details class="review-basis"><summary>采用时的 AI 建议与原文 · ' +
+    escapeText(basis.decision) + '</summary><p>复核前的假设 · ' +
+    escapeText(basis.target || '未填写') + '</p><p>当时的建议 · ' +
+    escapeText(basis.idea) + '</p>' +
+    (basis.reason ? '<p>当时的理由 · ' + escapeText(basis.reason) + '</p>' : '') +
+    basis.sources.map(s =>
+      '<p><small>' + escapeText(s.label) + ' · ' + escapeText(s.id) +
+      (s.correctedBy ? ' · 已被 ' + escapeText(s.correctedBy) + ' 更正，不作依据' : '') + '</small><br>' +
+      escapeText(s.line) + '</p>').join('') + '</details>';
+}
+
+function showCaseReview(host, result, pack, draft, sourceLink, sourceButtons) {
+  const esc = escapeText;
+  const { decision, idea, reason, alternative, question, refs, items } = result;
+  const guarded = refs.some(row => row.needsCheck);
+  const line = (label, value) => value ? '<p><b>' + label + '</b> ' + esc(value) + '</p>' : '';
+  host.innerHTML = '<article class="review-result"><h3>AI 建议 · ' + esc(decision) + (guarded ? ' · 依据待核实' : '') + '</h3>' +
+    line('复核前', pack.target) + line('暂定理解', idea) + line('判断理由', reason) +
+    line('另一种可能', alternative) + line('下次可问', question) +
+    '<small>原文来自本次发送的记录，分类和解释由 AI 提出，请核对说话人和上下文。</small></article>' +
+    items.map((row, i) => {
+      const usable = row.side === '反例' || row.side === '支持';
+      return '<article class="counter-hit"><div class="row">' + sourceLink(row.item) +
+        '<small>' + esc(row.id) + ' · ' + esc(row.label) + '</small></div>' +
+        '<blockquote>' + esc(row.line) + '</blockquote>' +
+        line(row.needsCheck ? '待核实 · AI 提出的可能反例' : 'AI 判断 · ' + esc(row.side), row.why) +
+        (row.needsCheck ? '<label class="choice"><input type="checkbox" data-verify="' + i +
+          '">已核对原文，确认这条材料确实与假设相反。请区分想法、演练和实际发生的事。</label>' : '') +
+        (row.correctedBy ? line('后续更正', row.correctedBy) : '') +
+        (usable ? '<button data-evidence="' + i + '">仅将原文记入' + row.side + '</button>' : '') +
+        '</article>';
+    }).join('') +
+    (idea ? '<p class="muted">采用会替换草稿的假设、理由、其他解释和待了解问题，并保留本次引用。请自行核对已有的支持和反例，保存版本后才会进入历史。</p><button id="adoptReview">采用为可编辑草稿</button>' : '<p>材料不足，保留原有理解。</p>');
+  sourceButtons(host);
+  const adopt = $('#adoptReview');
+  function checkEvidence() {
+    let ready = true;
+    for (const box of host.querySelectorAll('[data-verify]')) {
+      const index = box.dataset.verify;
+      const button = host.querySelector('[data-evidence="' + index + '"]');
+      button.disabled = !box.checked || !!button.dataset.added;
+      if (!box.checked && refs.includes(items[Number(index)])) ready = false;
     }
-    requestHelp(
-      $('#findCounterAI'),
-      status,
-      'counter',
-      '当前暂定假设：\n' + idea + '\n\n本案历次记录：\n' + corpus,
-      (reply) => {
-        const hitsBox = $('#counterHits');
-        hitsBox.innerHTML = `<div class="counter-hit">
-          <p>${escapeText(reply)}</p>
-          <button id="appendAICounter" type="button">＋ 记入「不符合假设的材料」</button>
-        </div>`;
-        $('#appendAICounter').onclick = () => {
-          onAppendCounter(reply.trim());
-          $('#appendAICounter').disabled = true;
-          $('#appendAICounter').textContent = '已记入';
-        };
-      },
-    );
+    if (adopt) adopt.disabled = !ready;
+  }
+  for (const box of host.querySelectorAll('[data-verify]')) box.onchange = checkEvidence;
+  checkEvidence();
+  for (const button of host.querySelectorAll('[data-evidence]')) {
+    const row = items[Number(button.dataset.evidence)];
+    button.onclick = () => {
+      const box = $(row.side === '支持' ? '#evidence' : '#counter');
+      const quote = row.label + ' · ' + row.line;
+      if (!box.value.split('\n').includes(quote)) {
+        box.value = [box.value, quote].filter(Boolean).join('\n');
+        box.dispatchEvent(new Event('input'));
+      }
+      button.disabled = true;
+      button.dataset.added = 'true';
+      button.textContent = '已记入原文';
+    };
+  }
+  if (!idea) return;
+  adopt.onclick = () => {
+    const next = {
+      idea, reason, alternative, openQuestion: question,
+      review: { decision, target: pack.target, idea, reason,
+        sources: items.filter(row => refs.includes(row) || refs.some(r => r.id === row.correctedBy))
+          .map(({ id, label, line, correctedBy }) => ({ id, label, line, correctedBy })) },
+    };
+    const before = Object.fromEntries(Object.keys(next).map(k => [k, draft[k]]));
+    function apply(values) {
+      Object.assign(draft, values);
+      for (const k of ['idea', 'reason', 'alternative', 'openQuestion']) $('#' + k).value = draft[k] || '';
+      $('#basis').innerHTML = reviewBasis(draft);
+      save();
+    }
+    apply(next);
+    for (const box of host.querySelectorAll('[data-verify]')) {
+      if (refs.includes(items[Number(box.dataset.verify)])) box.disabled = true;
+    }
+    adopt.textContent = '撤销本次采用';
+    adopt.onclick = () => {
+      if (Object.keys(next).some(k => draft[k] !== next[k])) return;
+      apply(before);
+      host.replaceChildren();
+      $('#counterStatus').textContent = '已还原采用前的草稿。';
+    };
+    for (const k of ['reason', 'alternative', 'openQuestion']) {
+      $('#' + k).addEventListener('input', () => adopt.remove(), { once: true });
+    }
+    $('#counterStatus').textContent = '已填入草稿，尚未保存为新版本。';
   };
 }
