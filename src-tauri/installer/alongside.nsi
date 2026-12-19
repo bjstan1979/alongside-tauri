@@ -7,13 +7,20 @@ SetCompressorDictSize 64
 !define APP_NAME "alongside"
 !define APP_DISPLAY "并肩 Alongside"
 !ifndef APP_VERSION
-!define APP_VERSION "1.7.0"
+!define APP_VERSION "1.7.1"
 !endif
 !define APP_PUBLISHER "bjstan1979"
 !define APP_EXE "alongside.exe"
 
 Name "${APP_DISPLAY} ${APP_VERSION}"
 OutFile "${OUT_FILE}"
+VIProductVersion "${APP_VERSION}.0"
+VIAddVersionKey "ProductName" "${APP_DISPLAY}"
+VIAddVersionKey "ProductVersion" "${APP_VERSION}"
+VIAddVersionKey "FileDescription" "${APP_DISPLAY} 安装程序"
+VIAddVersionKey "FileVersion" "${APP_VERSION}"
+VIAddVersionKey "CompanyName" "${APP_PUBLISHER}"
+VIAddVersionKey "LegalCopyright" "Copyright © ${APP_PUBLISHER}"
 InstallDir "$LOCALAPPDATA\Programs\${APP_NAME}"
 InstallDirRegKey HKCU "Software\${APP_NAME}" "InstallDir"
 RequestExecutionLevel user

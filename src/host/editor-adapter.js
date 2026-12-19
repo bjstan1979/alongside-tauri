@@ -34,6 +34,11 @@ export function focusTrailing(){ return pm()?.pmFocusTrailing?.(); }
 export function selectAll(){ return pm()?.pmSelectAll?.() ?? false; }
 export function clearSelection(){ return pm()?.pmClearSelection?.() ?? false; }
 export function clearIfAllSelected(){ return pm()?.pmClearIfAllSelected?.() ?? false; }
+export function findSet(query, opts){ return pm()?.pmFindSet?.(query, opts) ?? { count: 0, index: -1 }; }
+export function findStep(delta){ return pm()?.pmFindStep?.(delta) ?? { count: 0, index: -1 }; }
+export function findReplace(replacement){ return pm()?.pmFindReplace?.(replacement) ?? { count: 0, index: -1, replaced: 0 }; }
+export function findReplaceAll(replacement){ return pm()?.pmFindReplaceAll?.(replacement) ?? { count: 0, index: -1, replaced: 0 }; }
+export function findClear(){ return pm()?.pmFindClear?.() ?? false; }
 export function setWorkspaceLocked(locked, hint){ return pm()?.setWorkspaceLocked?.(locked, hint); }
 export function isWorkspaceLocked(){ return !!pm()?.isWorkspaceLocked?.(); }
 export function supports(name){ return !!pm()?.supports?.(name); }
@@ -44,5 +49,6 @@ export default {
   ready, contractVersion, validateContract, getPM, getBN, getView, setView, getDocument, getTitle, getTitleText, docToHTML,
   docToMarkdown, replaceDocument, setEditorHTML, settle, focus, undo, resetHistory,
   captureSelection, flashByQuote, setFocus, moveCursorToEnd, focusTrailing, selectAll, clearSelection, clearIfAllSelected,
+  findSet, findStep, findReplace, findReplaceAll, findClear,
   setWorkspaceLocked, isWorkspaceLocked, supports, setTitleText, getEditor,
 };

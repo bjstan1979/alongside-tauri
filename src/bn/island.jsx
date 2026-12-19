@@ -24,6 +24,7 @@ import { cellText, htmlTableRows, rowsFromTsv, rowsFromMarkdownTable } from "./c
 import { editGuardKey, editGuardPlugin } from "./core/edit-guard-plugin.js";
 import { proposalHighlightKey, proposalHighlightPlugin } from "./core/proposal-highlight-plugin.js";
 import { focusKey, focusPlugin } from "./core/focus-plugin.js";
+import { findKey, findPlugin, findMatchesInDoc, codeCopyKey, codeCopyPlugin } from "./core/find-plugin.js";
 import { anchorPluginKey, anchorPlugin, blockIdAtPos, findBlockDeep } from "./core/anchor-plugin.js";
 import { normalizeLegacyHTML, htmlToBlocks, blockToPlainText } from "./core/html-normalize.js";
 
@@ -875,6 +876,92 @@ const api = {
     }
     return { ok: false };
   }, { ok: false }),
+
+  /* 页内查找与替换（ProseMirror decoration，原子事务可 Ctrl+Z 撤销） */
+  pmFindSet: (query, opts = {}) => withEditor(editor => {
+    try {
+      const view = editor?._tiptapEditor?.view;
+      if (!view) return { count: 0, index: -1 };
+      const q = String(query || "");
+      const caseSensitive = !!opts.caseSensitive;
+      if (!q) {
+        view.dispatch(view.state.tr.setMeta(findKey, null).setMeta("addToHistory", false));
+        return { count: 0, index: -1 };
+      }
+      const matches = findMatchesInDoc(view.state.doc, q, caseSensitive);
+      let idx = 0;
+      if (matches.length && typeof opts.index === "number") {
+        idx = ((opts.index % matches.length) + matches.length) % matches.length;
+      } else if (matches.length) {
+        const curPos = view.state.selection.from;
+        const near = matches.findIndex(m => m.from >= curPos);
+        idx = near >= 0 ? near : 0;
+      }
+      view.dispatch(view.state.tr.setMeta(findKey, { query: q, caseSensitive, index: idx }).setMeta("addToHistory", false));
+      const st = findKey.getState(view.state);
+      if (st?.matches?.length && opts.scroll !== false) {
+        requestAnimationFrame(() => {
+          view.dom.querySelector(".alongside-find-match.current")?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+        });
+      }
+      return { count: st?.matches?.length || 0, index: st?.index ?? -1 };
+    } catch { return { count: 0, index: -1 }; }
+  }, { count: 0, index: -1 }),
+  pmFindStep: (delta = 1) => withEditor(editor => {
+    try {
+      const view = editor?._tiptapEditor?.view;
+      if (!view) return { count: 0, index: -1 };
+      const st = findKey.getState(view.state);
+      if (!st || !st.query || !st.matches.length) return { count: 0, index: -1 };
+      const next = ((st.index + delta) % st.matches.length + st.matches.length) % st.matches.length;
+      view.dispatch(view.state.tr.setMeta(findKey, { query: st.query, caseSensitive: st.caseSensitive, index: next }).setMeta("addToHistory", false));
+      requestAnimationFrame(() => {
+        view.dom.querySelector(".alongside-find-match.current")?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+      });
+      return { count: st.matches.length, index: next };
+    } catch { return { count: 0, index: -1 }; }
+  }, { count: 0, index: -1 }),
+  pmFindReplace: (replacement) => withEditor(editor => {
+    try {
+      const view = editor?._tiptapEditor?.view;
+      if (!view) return { count: 0, index: -1, replaced: 0 };
+      const st = findKey.getState(view.state);
+      if (!st || !st.query || !st.matches.length || st.index < 0) return { count: 0, index: -1, replaced: 0 };
+      const m = st.matches[st.index];
+      view.dispatch(view.state.tr.insertText(String(replacement ?? ""), m.from, m.to));
+      const after = findKey.getState(view.state);
+      if (after?.matches?.length) {
+        requestAnimationFrame(() => {
+          view.dom.querySelector(".alongside-find-match.current")?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+        });
+      }
+      return { count: after?.matches?.length || 0, index: after?.index ?? -1, replaced: 1 };
+    } catch { return { count: 0, index: -1, replaced: 0 }; }
+  }, { count: 0, index: -1, replaced: 0 }),
+  pmFindReplaceAll: (replacement) => withEditor(editor => {
+    try {
+      const view = editor?._tiptapEditor?.view;
+      if (!view) return { count: 0, index: -1, replaced: 0 };
+      const st = findKey.getState(view.state);
+      if (!st || !st.query || !st.matches.length) return { count: 0, index: -1, replaced: 0 };
+      const rep = String(replacement ?? "");
+      let tr = view.state.tr;
+      for (let i = st.matches.length - 1; i >= 0; i--) {
+        tr = tr.insertText(rep, st.matches[i].from, st.matches[i].to);
+      }
+      view.dispatch(tr);
+      const after = findKey.getState(view.state);
+      return { count: after?.matches?.length || 0, index: after?.index ?? -1, replaced: st.matches.length };
+    } catch { return { count: 0, index: -1, replaced: 0 }; }
+  }, { count: 0, index: -1, replaced: 0 }),
+  pmFindClear: () => withEditor(editor => {
+    try {
+      const view = editor?._tiptapEditor?.view;
+      if (!view) return false;
+      view.dispatch(view.state.tr.setMeta(findKey, null).setMeta("addToHistory", false));
+      return true;
+    } catch { return false; }
+  }, false),
 
   /* 分区全选：仅选中当前笔记页编辑器全部内容并聚焦，确保 Delete / Backspace 可直接删除 */
   pmSelectAll: () => withEditor(editor => {
@@ -1885,6 +1972,8 @@ function EditorIsland({ shell }){
       try{
         const tt = getTiptapEditor(editor);
         if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === focusKey.key)) tt.registerPlugin(focusPlugin);
+        if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === findKey.key)) tt.registerPlugin(findPlugin);
+        if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === codeCopyKey.key)) tt.registerPlugin(codeCopyPlugin);
         if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === collapseKey.key)) tt.registerPlugin(collapsePlugin);
         if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === editGuardKey.key)) tt.registerPlugin(editGuardPlugin);
         if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === anchorPluginKey.key)) tt.registerPlugin(anchorPlugin);

@@ -5,6 +5,7 @@ import { t } from './i18n.js';
 import { state } from './state.js';
 import { toggleBubble } from './bubble.js';
 import { turnNotePage } from './note-pages.js';
+import { openFindBar, toggleOutline } from './writing-craft.js';
 
 const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
 const MOD = IS_MAC ? '⌘' : 'Ctrl';
@@ -25,6 +26,8 @@ const SHORTCUT_GROUPS = [
   {
     title: '编辑与全选',
     items: [
+      [`${MOD} + F / ${MOD} + H`, '当前页查找 / 查找并替换'],
+      [`${MOD} + Shift + T`, '展开 / 收起文档大纲'],
       [`${MOD} + A`, '分区全选（主页面仅选当前页，按 Delete 可清空）'],
       [`${MOD} + Z / ${MOD} + Shift + Z`, '撤销 / 重做'],
       [`${MOD} + B / I / U`, '加粗 / 斜体 / 下划线'],
@@ -160,7 +163,7 @@ export function bindShortcuts() {
   document.addEventListener('pointerdown', e => {
     if (e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey) return;
     const tEl = e.target instanceof Element ? e.target : null;
-    if (!tEl || tEl.closest('#pmHost, button, a, input, textarea, select, [role=button], .topbar, .fmt-bar, dialog')) return;
+    if (!tEl || tEl.closest('#pmHost, button, a, input, textarea, select, [role=button], .topbar, .fmt-bar, dialog, .wc-findbar, .wc-outline-wrap, .wc-status-wrap')) return;
     editorAdapter.clearSelection();
   });
   document.addEventListener('keydown', e => {
@@ -187,6 +190,8 @@ export function bindShortcuts() {
       e.preventDefault(); toggleShortcutsHelp(); return;
     }
     if (hasBlockingDialog()) return;
+    if (key === 'f' && !e.shiftKey && !e.altKey) { e.preventDefault(); openFindBar(false); return; }
+    if (key === 'h' && !e.shiftKey && !e.altKey) { e.preventDefault(); openFindBar(true); return; }
     if (key === 's' && !e.shiftKey && !e.altKey) { e.preventDefault(); $('#archiveNoteBtn')?.click(); return; }
     if (key === 'n' && !e.shiftKey && !e.altKey) { e.preventDefault(); $('#newNoteBtn')?.click(); return; }
     if ((e.altKey && !e.shiftKey && e.key === 'ArrowLeft') || (!e.altKey && !e.shiftKey && e.key === 'PageUp')) { e.preventDefault(); stepPage(-1); return; }
@@ -201,6 +206,7 @@ export function bindShortcuts() {
       if (key === 'f') { e.preventDefault(); if (state.collapsed || bubble?.classList.contains('minimized')) toggleBubble(true); $('#chatSearchToggle')?.click(); return; }
       if (key === 'm') { e.preventDefault(); $('#loadMdBtn')?.click(); return; }
       if (key === 'e') { e.preventDefault(); $('#saveMdBtn')?.click(); return; }
+      if (key === 't') { e.preventDefault(); toggleOutline(); return; }
       if (key === 'd') { e.preventDefault(); $('#focusBtn')?.click(); return; }
     }
   }, true);

@@ -1731,7 +1731,55 @@ const harness=require('./_harness');
       assert.equal(fromSettingsOpen, true, 'Settings -> 快捷键指南 should open shortcuts dialog');
       await page.keyboard.press('Escape');
 
-      console.log('PASS scoped-select-all-and-shortcuts: scoped select-all + Delete + Ctrl+S/N/Alt+Arrow/L// + Settings entry verified');
+      // 5. 写作与阅读手感：页内查找替换（Ctrl+H）、悬浮大纲（Ctrl+Shift+T）、代码块一键复制、字数统计胶囊与打字机模式
+      await page.evaluate(async () => {
+        await window.__alongsidePM.setEditorHTML('<h1>第一章 概述</h1><p>苹果和香蕉，还有另一个苹果。</p><h2>1.1 代码示例</h2><pre><code>const answer = 42;</code></pre>');
+        await window.__alongsidePM.settle();
+      });
+      await page.waitForTimeout(250);
+
+      // 5a. 代码块一键复制按钮已挂载
+      const copyInfo = await page.evaluate(() => {
+        const cb = document.querySelector('#pmHost [data-content-type="codeBlock"]');
+        return {
+          hasBtn: !!document.querySelector('#pmHost .wc-code-copy'),
+          cbClass: cb?.className,
+          cbHtml: cb?.outerHTML?.slice(0, 300),
+          pill: document.querySelector('.wc-status-pill')?.textContent,
+          outlineCount: document.querySelectorAll('.wc-outline-item').length,
+        };
+      });
+      assert.equal(copyInfo.hasBtn, true, 'code block should have one-click copy button: ' + JSON.stringify(copyInfo));
+
+      // 5b. 悬浮大纲自动出现且可展开列出标题
+      await page.keyboard.press('Control+Shift+T');
+      await page.waitForTimeout(100);
+      const outlineTexts = await page.evaluate(() => [...document.querySelectorAll('.wc-outline-item')].map(n => n.textContent.trim()));
+      assert.deepEqual(outlineTexts, ['第一章 概述', '1.1 代码示例'], 'outline should list headings');
+      await page.keyboard.press('Control+Shift+T');
+
+      // 5c. 页内查找与全部替换（Ctrl+H）
+      await page.keyboard.press('Control+h');
+      await page.locator('.wc-findbar .wc-find-input').first().fill('苹果');
+      await page.waitForTimeout(120);
+      const matchBadge = await page.locator('.wc-find-count').textContent();
+      assert.equal(matchBadge.trim(), '1 / 2', 'should find 2 matches for 苹果');
+      await page.locator('.wc-findbar .wc-find-input').nth(1).fill('橙子');
+      await page.locator('.wc-findbar button', { hasText: '全部替换' }).click();
+      await page.waitForTimeout(150);
+      const replacedMd = await page.evaluate(() => window.__alongsidePM.docToMarkdown(window.pmView) || '');
+      assert.equal(replacedMd.includes('橙子') && !replacedMd.includes('苹果'), true, 'replace all should replace 苹果 with 橙子: ' + replacedMd);
+      await page.keyboard.press('Escape');
+
+      // 5d. 字数统计胶囊与打字机居中开关
+      const pillText = (await page.locator('.wc-status-pill').textContent() || '').trim();
+      assert.equal(/\d+\s*字/.test(pillText), true, 'word count pill should show word count, got: ' + pillText);
+      await page.locator('.wc-status-pill').click();
+      await page.locator('.wc-tw-toggle input').check();
+      const twActive = await page.evaluate(() => localStorage.getItem('alongside.typewriter') === '1');
+      assert.equal(twActive, true, 'typewriter mode toggle should persist');
+
+      console.log('PASS scoped-select-all-and-shortcuts: scoped select-all + Delete + shortcuts + find/replace + outline + code-copy + word-count/typewriter verified');
     } finally {
       await browser?.close();
       if (h.child && h.child.exitCode === null) { const d = new Promise(r => h.child.once('exit', r)); h.child.kill('SIGTERM'); await d; }

@@ -1775,7 +1775,31 @@
         "\u5728\u300C\u8FD9\u7BC7\u7684\u7EA6\u5B9A\u300D\u6216\u53F3\u4FA7\u300C\u8D44\u6599\u4E0E\u4EFB\u52A1\u300D\u4E2D\u5B89\u6392\u540E\u53F0\u4E0E\u8BA1\u5212\u4EFB\u52A1\u3002\u5173\u95ED\u4E3B\u7A97\u53E3\u540E\uFF0C\u684C\u9762\u7AEF\u5E38\u9A7B\u7CFB\u7EDF\u6258\u76D8\u7EE7\u7EED\u8FD0\u884C\u4EFB\u52A1\uFF1B\u9519\u8FC7\u6267\u884C\u6309\u4EFB\u52A1\u81EA\u8EAB\u7B56\u7565\u5904\u7406\uFF0C\u6267\u884C\u7ED3\u679C\u7559\u5728\u53F3\u4FA7\u9762\u677F\uFF0C\u4E0D\u4F1A\u672A\u7ECF\u786E\u8BA4\u81EA\u52A8\u6539\u5199\u6B63\u6587\u3002": "Schedule background and recurring tasks in Note Agreement or References & Tasks. Closing the main window keeps the desktop app running in the system tray; missed runs follow each task\u2019s policy, and results stay in the right panel without silently rewriting your note.",
         "\u652F\u6301\u70B9\u51FB\u5BFC\u5165\u6216\u76F4\u63A5\u62D6\u5165\u5916\u90E8 Markdown\uFF08.md\uFF09\u3001\u6253\u5305\u597D\u7684 .zip \u4EE5\u53CA Word\uFF08.docx\uFF09\uFF1A\u5BFC\u5165 .md \u6216 .zip \u65F6\uFF0C\u6587\u6863\u5F15\u7528\u7684\u672C\u5730\u56FE\u7247\u3001ZIP \u5185\u56FE\u7247\u3001\u5185\u8054\u56FE\u7247\u4E0E\u8FDC\u7A0B\u94FE\u63A5\u56FE\u7247\u90FD\u4F1A\u6309\u539F\u4F4D\u7F6E\u81EA\u52A8\u5BFC\u5165\u5F53\u524D\u9875\u3002\u652F\u6301\u5BFC\u51FA\u591A\u9875 Markdown ZIP\u3001Word\uFF08.docx\uFF09\u3001\u7CBE\u7F8E HTML\u3001PNG \u4E0E\u6253\u5370 PDF\u3002\u6309 Ctrl+S \u53EF\u7ACB\u5373\u540C\u6B65\u5230\u672C\u673A\u6570\u636E\u5E93\uFF0C\u5B8C\u6574\u5BF9\u8BDD\u3001\u6765\u8DEF\u4E0E\u8D44\u6599\u7531\u300C\u8BBE\u7F6E \u2192 \u6570\u636E\u4E0E\u5907\u4EFD\u300D\u4E2D\u7684\u6574\u5E93\u5907\u4EFD\u4FDD\u62A4\u3002": "Import or drag-and-drop external Markdown (.md), bundled .zip archives, and Word (.docx) files: importing .md or .zip automatically imports referenced local, zipped, inline, and remote images in place. Export multi-page Markdown ZIP, Word (.docx), styled HTML, PNG, or print PDF. Press Ctrl+S to sync to the local database immediately, and manage full-database backups in Settings -> Data & Backups.",
         "\u6240\u6709\u7B14\u8BB0\u3001\u56FE\u7247\u548C\u5BF9\u8BDD\u5747\u4FDD\u5B58\u5728\u672C\u673A\uFF1B\u8C03\u7528\u6A21\u578B\u65F6\u4EC5\u53D1\u9001\u5FC5\u8981\u7684\u7B14\u8BB0\u7247\u6BB5\u3001\u5BF9\u8BDD\u3001\u8BB0\u5FC6\u4E0E\u6309\u9700\u8BFB\u53D6\u7684\u8D44\u6599\uFF0C\u8BF7\u5148\u786E\u8BA4\u6240\u9009\u6A21\u578B\u670D\u52A1\u9002\u5408\u5904\u7406\u8FD9\u4E9B\u5185\u5BB9\u3002\u5728\u300C\u8FD9\u7BC7\u7684\u7EA6\u5B9A\u300D\u4E2D\u5199\u4E0B\u672C\u7BC7\u5199\u4F5C\u610F\u56FE\uFF0C\u5728\u300C\u8BBE\u7F6E \u2192 \u540D\u5B57\u4E0E\u6027\u683C\u300D\u4E2D\u8C03\u6574\u8868\u8FBE\u98CE\u683C\uFF1B\u5199\u4F5C\u548C\u505C\u987F\u4E0D\u4F1A\u81EA\u52A8\u89E6\u53D1\u8BC4\u8BBA\u3002": "All notes, images, and conversations are stored locally. Calling a model sends only the necessary note excerpts, chat messages, memory, and on-demand references, so verify your chosen model service is appropriate. Set per-note intent in Note Agreement and adjust tone in Settings -> Name & Personality; typing and pauses never trigger automatic comments.",
-        "\u5E38\u7528\u64CD\u4F5C\u5747\u652F\u6301\u952E\u76D8\u5FEB\u6377\u952E\uFF1ACtrl+S \u4FDD\u5B58\u5F53\u524D\u9875\u3001Ctrl+N \u65B0\u5F00\u4E00\u9875\u3001Ctrl+Alt+\u2190/\u2192 \u7FFB\u9875\u3001Ctrl+A \u5206\u533A\u5168\u9009\u5F53\u524D\u9875\u3001Ctrl+L \u805A\u7126\u53F3\u4FA7\u5BF9\u8BDD\u3001Ctrl+\\ \u6536\u8D77\u6216\u5C55\u5F00\u5BF9\u8BDD\u9762\u677F\u3001Ctrl+Shift+M \u5BFC\u5165 Markdown / ZIP\u3002\u968F\u65F6\u6309 Ctrl+/ \u6216\u5728\u8BBE\u7F6E\u4E2D\u70B9\u51FB\u300C\u5FEB\u6377\u952E\u6307\u5357\u300D\u67E5\u770B\u5B8C\u6574\u5217\u8868\u3002": "Common actions have keyboard shortcuts: Ctrl+S saves the current page, Ctrl+N adds a page, Ctrl+Alt+Left/Right flips pages, Ctrl+A selects only the current note page, Ctrl+L focuses Agent chat, Ctrl+\\ toggles the Agent panel, and Ctrl+Shift+M imports Markdown/ZIP. Press Ctrl+/ or click Shortcuts guide in Settings anytime for the full list."
+        "\u5E38\u7528\u64CD\u4F5C\u5747\u652F\u6301\u952E\u76D8\u5FEB\u6377\u952E\uFF1ACtrl+S \u4FDD\u5B58\u5F53\u524D\u9875\u3001Ctrl+N \u65B0\u5F00\u4E00\u9875\u3001Ctrl+Alt+\u2190/\u2192 \u7FFB\u9875\u3001Ctrl+A \u5206\u533A\u5168\u9009\u5F53\u524D\u9875\u3001Ctrl+L \u805A\u7126\u53F3\u4FA7\u5BF9\u8BDD\u3001Ctrl+\\ \u6536\u8D77\u6216\u5C55\u5F00\u5BF9\u8BDD\u9762\u677F\u3001Ctrl+Shift+M \u5BFC\u5165 Markdown / ZIP\u3002\u968F\u65F6\u6309 Ctrl+/ \u6216\u5728\u8BBE\u7F6E\u4E2D\u70B9\u51FB\u300C\u5FEB\u6377\u952E\u6307\u5357\u300D\u67E5\u770B\u5B8C\u6574\u5217\u8868\u3002": "Common actions have keyboard shortcuts: Ctrl+S saves the current page, Ctrl+N adds a page, Ctrl+Alt+Left/Right flips pages, Ctrl+A selects only the current note page, Ctrl+L focuses Agent chat, Ctrl+\\ toggles the Agent panel, and Ctrl+Shift+M imports Markdown/ZIP. Press Ctrl+/ or click Shortcuts guide in Settings anytime for the full list.",
+        "\u65E0\u5339\u914D": "No matches",
+        "\u9875\u5185\u67E5\u627E\u4E0E\u66FF\u6362": "Find & Replace in page",
+        "\u5C55\u5F00/\u6536\u8D77\u66FF\u6362": "Toggle Replace",
+        "\u67E5\u627E\u5F53\u524D\u9875\u2026": "Find in page\u2026",
+        "\u533A\u5206\u5927\u5C0F\u5199": "Match case",
+        "\u66FF\u6362\u4E3A\u2026": "Replace with\u2026",
+        "\u66FF\u6362": "Replace",
+        "\u5168\u90E8\u66FF\u6362": "Replace all",
+        "\u5DF2\u66FF\u6362": "Replaced",
+        "\u5904": "matches",
+        "\u5F53\u524D\u9875\u8FD8\u6CA1\u6709\u6807\u9898": "No headings on this page yet",
+        "\u6587\u6863\u5927\u7EB2": "Outline",
+        "\u5927\u7EB2": "Outline",
+        "\u5206\u949F": "min",
+        "\u6253\u5B57\u673A\u5C45\u4E2D\u4E66\u5199": "Typewriter scrolling",
+        "\u5B57\u6570\u7EDF\u8BA1\u4E0E\u6253\u5B57\u673A\u6A21\u5F0F": "Word count & Typewriter mode",
+        "\u603B\u5B57\u8BCD\u6570": "Total words",
+        "\u4E2D\u6587\u5B57\u6570": "CJK characters",
+        "\u82F1\u6587\u8BCD\u6570": "Latin words",
+        "\u5B57\u7B26\u6570\uFF08\u4E0D\u542B\u7A7A\u683C\uFF09": "Characters (no spaces)",
+        "\u6BB5\u843D/\u5757\u6570": "Blocks",
+        "\u9884\u8BA1\u9605\u8BFB": "Reading time",
+        "\u5F53\u524D\u9875\u67E5\u627E / \u67E5\u627E\u5E76\u66FF\u6362": "Find / Find & Replace in page",
+        "\u5C55\u5F00 / \u6536\u8D77\u6587\u6863\u5927\u7EB2": "Toggle document outline"
       };
     }
   });
@@ -3574,6 +3598,11 @@
     default: () => editor_adapter_default,
     docToHTML: () => docToHTML,
     docToMarkdown: () => docToMarkdown,
+    findClear: () => findClear,
+    findReplace: () => findReplace,
+    findReplaceAll: () => findReplaceAll,
+    findSet: () => findSet,
+    findStep: () => findStep,
     flashByQuote: () => flashByQuote,
     focus: () => focus,
     focusTrailing: () => focusTrailing,
@@ -3689,6 +3718,21 @@
   function clearIfAllSelected() {
     return pm()?.pmClearIfAllSelected?.() ?? false;
   }
+  function findSet(query2, opts) {
+    return pm()?.pmFindSet?.(query2, opts) ?? { count: 0, index: -1 };
+  }
+  function findStep(delta) {
+    return pm()?.pmFindStep?.(delta) ?? { count: 0, index: -1 };
+  }
+  function findReplace(replacement) {
+    return pm()?.pmFindReplace?.(replacement) ?? { count: 0, index: -1, replaced: 0 };
+  }
+  function findReplaceAll(replacement) {
+    return pm()?.pmFindReplaceAll?.(replacement) ?? { count: 0, index: -1, replaced: 0 };
+  }
+  function findClear() {
+    return pm()?.pmFindClear?.() ?? false;
+  }
   function setWorkspaceLocked(locked, hint) {
     return pm()?.setWorkspaceLocked?.(locked, hint);
   }
@@ -3736,6 +3780,11 @@
         selectAll,
         clearSelection,
         clearIfAllSelected,
+        findSet,
+        findStep,
+        findReplace,
+        findReplaceAll,
+        findClear,
         setWorkspaceLocked,
         isWorkspaceLocked,
         supports,
@@ -34844,6 +34893,434 @@ ${d.content || ""}` };
   init_state();
   init_bubble();
   init_note_pages();
+
+  // src/host/writing-craft.js
+  init_editor_adapter();
+  init_dom();
+  init_i18n();
+  var TW_KEY = "alongside.typewriter";
+  var findBar = null;
+  var findInput = null;
+  var replaceRow = null;
+  var replaceInput = null;
+  var findCountEl = null;
+  var caseBtn = null;
+  var caseSensitive = false;
+  var outlineWrap = null;
+  var outlineBtn = null;
+  var outlinePanel = null;
+  var outlineList = null;
+  var outlineHeadings = [];
+  var statusWrap = null;
+  var statusPill = null;
+  var statusText = null;
+  var statusPop = null;
+  var statNodes = null;
+  var typewriterOn = false;
+  function getNoteColumn() {
+    return document.querySelector(".workspace-note-column") || document.querySelector(".page");
+  }
+  function syncFloatingRight() {
+    const col = getNoteColumn();
+    if (!col) return;
+    const r = col.getBoundingClientRect();
+    const visible2 = r.width >= 160 && r.height >= 120;
+    const rightPx = Math.max(14, Math.round(window.innerWidth - r.right + 16));
+    const findTop = Math.max(12, Math.round(r.top + 12));
+    if (findBar) {
+      findBar.style.right = `${rightPx}px`;
+      findBar.style.top = `${findTop}px`;
+      if (!visible2 && !findBar.hidden) closeFindBar();
+    }
+    if (outlineWrap) {
+      outlineWrap.style.right = `${rightPx}px`;
+      outlineWrap.style.top = `${findBar && !findBar.hidden ? findTop + (replaceRow && !replaceRow.hidden ? 84 : 48) : findTop}px`;
+      outlineWrap.style.visibility = visible2 ? "" : "hidden";
+    }
+    if (statusWrap) {
+      statusWrap.style.right = `${rightPx}px`;
+      statusWrap.style.visibility = visible2 ? "" : "hidden";
+    }
+  }
+  function updateFindBadge(res) {
+    if (!findCountEl) return;
+    const q = findInput?.value || "";
+    if (!q) {
+      findCountEl.textContent = "";
+      findCountEl.classList.remove("empty");
+      return;
+    }
+    if (!res || !res.count) {
+      findCountEl.textContent = t("\u65E0\u5339\u914D");
+      findCountEl.classList.add("empty");
+    } else {
+      findCountEl.textContent = `${res.index + 1} / ${res.count}`;
+      findCountEl.classList.remove("empty");
+    }
+  }
+  function runFind(scroll = true) {
+    if (!findInput) return;
+    const res = findSet(findInput.value, { caseSensitive, scroll });
+    updateFindBadge(res);
+  }
+  function closeFindBar() {
+    if (!findBar || findBar.hidden) return;
+    findBar.hidden = true;
+    findClear();
+    syncFloatingRight();
+    focus();
+  }
+  function openFindBar(withReplace = false) {
+    if (!findBar) return;
+    const sel = String(window.getSelection?.() || "").trim();
+    if (sel && sel.length <= 60 && !sel.includes("\n")) {
+      findInput.value = sel;
+    }
+    findBar.hidden = false;
+    if (replaceRow) replaceRow.hidden = !withReplace;
+    syncFloatingRight();
+    findInput.focus();
+    findInput.select();
+    if (findInput.value) runFind(true);
+  }
+  function buildFindBar() {
+    findBar = el("div", "wc-findbar");
+    findBar.hidden = true;
+    findBar.setAttribute("role", "search");
+    findBar.setAttribute("aria-label", t("\u9875\u5185\u67E5\u627E\u4E0E\u66FF\u6362"));
+    const row1 = el("div", "wc-find-row");
+    const toggleRepBtn = el("button", "wc-find-btn", "\u25B8");
+    toggleRepBtn.type = "button";
+    toggleRepBtn.title = t("\u5C55\u5F00/\u6536\u8D77\u66FF\u6362");
+    findInput = el("input", "wc-find-input");
+    findInput.type = "text";
+    findInput.placeholder = t("\u67E5\u627E\u5F53\u524D\u9875\u2026");
+    findCountEl = el("span", "wc-find-count", "");
+    caseBtn = el("button", "wc-find-btn", "Aa");
+    caseBtn.type = "button";
+    caseBtn.title = t("\u533A\u5206\u5927\u5C0F\u5199");
+    caseBtn.setAttribute("aria-pressed", "false");
+    const prevBtn = el("button", "wc-find-btn", "\u2191");
+    prevBtn.type = "button";
+    prevBtn.title = t("\u4E0A\u4E00\u4E2A\u5339\u914D");
+    const nextBtn = el("button", "wc-find-btn", "\u2193");
+    nextBtn.type = "button";
+    nextBtn.title = t("\u4E0B\u4E00\u4E2A\u5339\u914D");
+    const closeBtn = el("button", "wc-find-btn", "\u2715");
+    closeBtn.type = "button";
+    closeBtn.title = t("\u5173\u95ED");
+    row1.append(toggleRepBtn, findInput, findCountEl, caseBtn, prevBtn, nextBtn, closeBtn);
+    replaceRow = el("div", "wc-find-row");
+    replaceRow.hidden = true;
+    replaceInput = el("input", "wc-find-input");
+    replaceInput.type = "text";
+    replaceInput.placeholder = t("\u66FF\u6362\u4E3A\u2026");
+    const repOneBtn = el("button", "wc-find-btn text-btn", t("\u66FF\u6362"));
+    repOneBtn.type = "button";
+    const repAllBtn = el("button", "wc-find-btn text-btn", t("\u5168\u90E8\u66FF\u6362"));
+    repAllBtn.type = "button";
+    replaceRow.append(replaceInput, repOneBtn, repAllBtn);
+    findBar.append(row1, replaceRow);
+    document.body.append(findBar);
+    toggleRepBtn.addEventListener("click", () => {
+      replaceRow.hidden = !replaceRow.hidden;
+      toggleRepBtn.textContent = replaceRow.hidden ? "\u25B8" : "\u25BE";
+      syncFloatingRight();
+      if (!replaceRow.hidden) replaceInput.focus();
+    });
+    findInput.addEventListener("input", () => runFind(true));
+    findInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        updateFindBadge(findStep(e.shiftKey ? -1 : 1));
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        closeFindBar();
+      }
+    });
+    replaceInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        updateFindBadge(findReplace(replaceInput.value));
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        closeFindBar();
+      }
+    });
+    caseBtn.addEventListener("click", () => {
+      caseSensitive = !caseSensitive;
+      caseBtn.setAttribute("aria-pressed", String(caseSensitive));
+      runFind(true);
+    });
+    prevBtn.addEventListener("click", () => updateFindBadge(findStep(-1)));
+    nextBtn.addEventListener("click", () => updateFindBadge(findStep(1)));
+    closeBtn.addEventListener("click", closeFindBar);
+    repOneBtn.addEventListener("click", () => updateFindBadge(findReplace(replaceInput.value)));
+    repAllBtn.addEventListener("click", () => {
+      const res = findReplaceAll(replaceInput.value);
+      updateFindBadge(res);
+      if (res.replaced > 0) showToast(t("\u5DF2\u66FF\u6362") + " " + res.replaced + " " + t("\u5904"));
+    });
+  }
+  function collectHeadings() {
+    const host = $("#pmHost");
+    if (!host) return [];
+    const nodes = host.querySelectorAll('.bn-block-content[data-content-type="heading"]');
+    const list2 = [];
+    for (const node of nodes) {
+      const inline2 = node.querySelector(".bn-inline-content") || node;
+      const clone = inline2.cloneNode(true);
+      clone.querySelectorAll(".alongside-heading-toggle").forEach((b) => b.remove());
+      const text2 = (clone.textContent || "").trim();
+      if (!text2) continue;
+      const level = Math.min(4, Math.max(1, Number(node.getAttribute("data-level")) || 1));
+      list2.push({ node, text: text2, level });
+    }
+    return list2;
+  }
+  function updateActiveOutline() {
+    if (!outlineList || outlinePanel?.hidden || !outlineHeadings.length) return;
+    const col = getNoteColumn();
+    if (!col) return;
+    const colTop = col.getBoundingClientRect().top;
+    let activeIdx = 0;
+    for (let i = 0; i < outlineHeadings.length; i++) {
+      const top = outlineHeadings[i].node.getBoundingClientRect().top - colTop;
+      if (top <= 110) activeIdx = i;
+      else break;
+    }
+    const items = outlineList.children;
+    for (let i = 0; i < items.length; i++) {
+      items[i].classList.toggle("active", i === activeIdx);
+    }
+  }
+  function refreshOutline() {
+    if (!outlineWrap || !outlineList) return;
+    outlineHeadings = collectHeadings();
+    const show = outlineHeadings.length >= 2 || outlineHeadings.length >= 1 && !outlinePanel.hidden;
+    outlineWrap.hidden = !show;
+    if (!show) {
+      outlinePanel.hidden = true;
+      outlineBtn?.setAttribute("aria-expanded", "false");
+      return;
+    }
+    outlineList.textContent = "";
+    outlineHeadings.forEach((h, idx) => {
+      const btn = el("button", "wc-outline-item", h.text);
+      btn.type = "button";
+      btn.dataset.level = String(h.level);
+      btn.title = h.text;
+      btn.addEventListener("click", () => {
+        h.node.scrollIntoView({ behavior: "smooth", block: "start" });
+        h.node.classList.remove("wc-jump-pulse");
+        void h.node.offsetWidth;
+        h.node.classList.add("wc-jump-pulse");
+        for (let i = 0; i < outlineList.children.length; i++) {
+          outlineList.children[i].classList.toggle("active", i === idx);
+        }
+      });
+      outlineList.append(btn);
+    });
+    updateActiveOutline();
+  }
+  function toggleOutline(force) {
+    if (!outlinePanel || !outlineBtn) return;
+    outlineHeadings = collectHeadings();
+    const nextOpen = typeof force === "boolean" ? force : outlinePanel.hidden;
+    if (nextOpen && !outlineHeadings.length) {
+      showToast(t("\u5F53\u524D\u9875\u8FD8\u6CA1\u6709\u6807\u9898"));
+      return;
+    }
+    outlineWrap.hidden = false;
+    outlinePanel.hidden = !nextOpen;
+    outlineBtn.setAttribute("aria-expanded", String(nextOpen));
+    if (nextOpen) refreshOutline();
+  }
+  function buildOutline() {
+    outlineWrap = el("div", "wc-outline-wrap");
+    outlineWrap.hidden = true;
+    outlineBtn = el("button", "wc-outline-btn");
+    outlineBtn.type = "button";
+    outlineBtn.setAttribute("aria-expanded", "false");
+    outlineBtn.title = t("\u6587\u6863\u5927\u7EB2");
+    outlineBtn.innerHTML = '<i class="ph ph-list-bullets" aria-hidden="true"></i><span>' + t("\u5927\u7EB2") + "</span>";
+    outlinePanel = el("div", "wc-outline-panel");
+    outlinePanel.hidden = true;
+    const head = el("div", "wc-outline-head");
+    const title = el("span", "", t("\u6587\u6863\u5927\u7EB2"));
+    const closeBtn = el("button", "wc-find-btn", "\u2715");
+    closeBtn.type = "button";
+    closeBtn.title = t("\u6536\u8D77");
+    closeBtn.addEventListener("click", () => toggleOutline(false));
+    head.append(title, closeBtn);
+    outlineList = el("div", "wc-outline-list");
+    outlinePanel.append(head, outlineList);
+    outlineWrap.append(outlineBtn, outlinePanel);
+    document.body.append(outlineWrap);
+    outlineBtn.addEventListener("click", () => toggleOutline());
+  }
+  function computeStats() {
+    const view2 = getView?.();
+    const raw = view2?.state?.doc?.textContent || $("#pmHost .ProseMirror")?.textContent || "";
+    const cjk = (raw.match(/[\u4E00-\u9FFF\u3400-\u4DBF\uF900-\uFAFF]/g) || []).length;
+    const latinWords = (raw.replace(/[\u4E00-\u9FFF\u3400-\u4DBF\uF900-\uFAFF]/g, " ").match(/[A-Za-z0-9_]+(?:[-'][A-Za-z0-9_]+)*/g) || []).length;
+    const nonSpace = raw.replace(/\s+/g, "").length;
+    const words = cjk + latinWords;
+    const mins = words > 0 ? Math.max(1, Math.round(words / 350)) : 0;
+    const paras = $("#pmHost")?.querySelectorAll(".bn-block-content").length || 0;
+    return { words, cjk, latinWords, nonSpace, mins, paras };
+  }
+  function refreshStats() {
+    if (!statusText) return;
+    const s = computeStats();
+    statusText.textContent = s.words > 0 ? `${s.words.toLocaleString()} ${t("\u5B57")} \xB7 ${s.mins} ${t("\u5206\u949F")}` : `0 ${t("\u5B57")}`;
+    if (statNodes) {
+      statNodes.words.textContent = s.words.toLocaleString();
+      statNodes.cjk.textContent = s.cjk.toLocaleString();
+      statNodes.latin.textContent = s.latinWords.toLocaleString();
+      statNodes.chars.textContent = s.nonSpace.toLocaleString();
+      statNodes.paras.textContent = s.paras.toLocaleString();
+      statNodes.mins.textContent = s.mins ? `${s.mins} ${t("\u5206\u949F")}` : `< 1 ${t("\u5206\u949F")}`;
+    }
+  }
+  function centerCaretInColumn() {
+    if (!typewriterOn) return;
+    const col = getNoteColumn();
+    const pm2 = $("#pmHost .ProseMirror");
+    if (!col || !pm2 || !pm2.contains(document.activeElement)) return;
+    const sel = window.getSelection?.();
+    if (!sel || !sel.rangeCount || !sel.isCollapsed) return;
+    const range = sel.getRangeAt(0);
+    if (!pm2.contains(range.startContainer)) return;
+    const rects = range.getClientRects();
+    const rect = rects.length ? rects[0] : range.getBoundingClientRect();
+    if (!rect || !rect.top && !rect.height) return;
+    const colRect = col.getBoundingClientRect();
+    const targetY = colRect.top + colRect.height * 0.42;
+    const delta = rect.top - targetY;
+    if (Math.abs(delta) > 28) {
+      col.scrollBy({ top: delta, behavior: "smooth" });
+    }
+  }
+  function buildStatusPill() {
+    try {
+      typewriterOn = localStorage.getItem(TW_KEY) === "1";
+    } catch {
+      typewriterOn = false;
+    }
+    statusWrap = el("div", "wc-status-wrap");
+    statusPop = el("div", "wc-status-pop");
+    statusPop.hidden = true;
+    const makeRow = (label2) => {
+      const row = el("div", "wc-stat-row");
+      const val = el("strong", "", "0");
+      row.append(el("span", "", t(label2)), val);
+      statusPop.append(row);
+      return val;
+    };
+    statNodes = {
+      words: makeRow("\u603B\u5B57\u8BCD\u6570"),
+      cjk: makeRow("\u4E2D\u6587\u5B57\u6570"),
+      latin: makeRow("\u82F1\u6587\u8BCD\u6570"),
+      chars: makeRow("\u5B57\u7B26\u6570\uFF08\u4E0D\u542B\u7A7A\u683C\uFF09"),
+      paras: makeRow("\u6BB5\u843D/\u5757\u6570"),
+      mins: makeRow("\u9884\u8BA1\u9605\u8BFB")
+    };
+    const twLabel = el("label", "wc-tw-toggle");
+    const twCheck = el("input");
+    twCheck.type = "checkbox";
+    twCheck.checked = typewriterOn;
+    twLabel.append(el("span", "", t("\u6253\u5B57\u673A\u5C45\u4E2D\u4E66\u5199")), twCheck);
+    statusPop.append(twLabel);
+    statusPill = el("button", "wc-status-pill");
+    statusPill.type = "button";
+    statusPill.setAttribute("aria-expanded", "false");
+    statusPill.title = t("\u5B57\u6570\u7EDF\u8BA1\u4E0E\u6253\u5B57\u673A\u6A21\u5F0F");
+    if (typewriterOn) statusPill.classList.add("tw-on");
+    const dot = el("span", "wc-status-dot");
+    statusText = el("span", "", "0 " + t("\u5B57"));
+    statusPill.append(dot, statusText);
+    statusWrap.append(statusPop, statusPill);
+    document.body.append(statusWrap);
+    statusPill.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const open = statusPop.hidden;
+      statusPop.hidden = !open;
+      statusPill.setAttribute("aria-expanded", String(open));
+      if (open) refreshStats();
+    });
+    twCheck.addEventListener("change", () => {
+      typewriterOn = twCheck.checked;
+      statusPill.classList.toggle("tw-on", typewriterOn);
+      try {
+        localStorage.setItem(TW_KEY, typewriterOn ? "1" : "0");
+      } catch {
+      }
+      if (typewriterOn) centerCaretInColumn();
+    });
+    document.addEventListener("click", (e) => {
+      if (!statusPop.hidden && !statusWrap.contains(e.target)) {
+        statusPop.hidden = true;
+        statusPill.setAttribute("aria-expanded", "false");
+      }
+      if (outlinePanel && !outlinePanel.hidden && !outlineWrap.contains(e.target)) {
+        toggleOutline(false);
+      }
+    });
+  }
+  function bindWritingCraft() {
+    buildFindBar();
+    buildOutline();
+    buildStatusPill();
+    syncFloatingRight();
+    let refreshTimer = null;
+    const scheduleRefresh = () => {
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => {
+        refreshOutline();
+        refreshStats();
+        syncFloatingRight();
+      }, 120);
+    };
+    const attachHostObserver = () => {
+      const host = $("#pmHost");
+      if (!host) return false;
+      const mo = new MutationObserver(scheduleRefresh);
+      mo.observe(host, { childList: true, subtree: true, characterData: true });
+      scheduleRefresh();
+      return true;
+    };
+    if (!attachHostObserver()) {
+      const waitMo = new MutationObserver(() => {
+        if (attachHostObserver()) waitMo.disconnect();
+      });
+      waitMo.observe(document.body, { childList: true, subtree: true });
+    }
+    const col = getNoteColumn();
+    if (col) {
+      if (typeof ResizeObserver === "function") {
+        new ResizeObserver(syncFloatingRight).observe(col);
+      }
+      col.addEventListener("scroll", updateActiveOutline, { passive: true });
+    }
+    window.addEventListener("resize", syncFloatingRight, { passive: true });
+    document.addEventListener("alongside:workspace-view", syncFloatingRight);
+    document.addEventListener("alongside:workspace-revision", scheduleRefresh);
+    let twTimer = null;
+    const scheduleTypewriter = () => {
+      if (!typewriterOn) return;
+      clearTimeout(twTimer);
+      twTimer = setTimeout(centerCaretInColumn, 60);
+    };
+    document.addEventListener("keyup", (e) => {
+      if (e.target?.closest?.("#pmHost .ProseMirror")) scheduleTypewriter();
+    });
+    document.addEventListener("input", (e) => {
+      if (e.target?.closest?.("#pmHost .ProseMirror")) scheduleTypewriter();
+    });
+  }
+
+  // src/host/shortcuts.js
   var IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || "");
   var MOD = IS_MAC ? "\u2318" : "Ctrl";
   var SHORTCUT_GROUPS = [
@@ -34862,6 +35339,8 @@ ${d.content || ""}` };
     {
       title: "\u7F16\u8F91\u4E0E\u5168\u9009",
       items: [
+        [`${MOD} + F / ${MOD} + H`, "\u5F53\u524D\u9875\u67E5\u627E / \u67E5\u627E\u5E76\u66FF\u6362"],
+        [`${MOD} + Shift + T`, "\u5C55\u5F00 / \u6536\u8D77\u6587\u6863\u5927\u7EB2"],
         [`${MOD} + A`, "\u5206\u533A\u5168\u9009\uFF08\u4E3B\u9875\u9762\u4EC5\u9009\u5F53\u524D\u9875\uFF0C\u6309 Delete \u53EF\u6E05\u7A7A\uFF09"],
         [`${MOD} + Z / ${MOD} + Shift + Z`, "\u64A4\u9500 / \u91CD\u505A"],
         [`${MOD} + B / I / U`, "\u52A0\u7C97 / \u659C\u4F53 / \u4E0B\u5212\u7EBF"]
@@ -35029,7 +35508,7 @@ ${d.content || ""}` };
     document.addEventListener("pointerdown", (e) => {
       if (e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey) return;
       const tEl = e.target instanceof Element ? e.target : null;
-      if (!tEl || tEl.closest("#pmHost, button, a, input, textarea, select, [role=button], .topbar, .fmt-bar, dialog")) return;
+      if (!tEl || tEl.closest("#pmHost, button, a, input, textarea, select, [role=button], .topbar, .fmt-bar, dialog, .wc-findbar, .wc-outline-wrap, .wc-status-wrap")) return;
       clearSelection();
     });
     document.addEventListener("keydown", (e) => {
@@ -35058,6 +35537,16 @@ ${d.content || ""}` };
         return;
       }
       if (hasBlockingDialog()) return;
+      if (key === "f" && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        openFindBar(false);
+        return;
+      }
+      if (key === "h" && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        openFindBar(true);
+        return;
+      }
       if (key === "s" && !e.shiftKey && !e.altKey) {
         e.preventDefault();
         $("#archiveNoteBtn")?.click();
@@ -35123,6 +35612,11 @@ ${d.content || ""}` };
         if (key === "e") {
           e.preventDefault();
           $("#saveMdBtn")?.click();
+          return;
+        }
+        if (key === "t") {
+          e.preventDefault();
+          toggleOutline();
           return;
         }
         if (key === "d") {
@@ -35704,6 +36198,7 @@ ${d.content || ""}` };
   bindGuide();
   bindNotePages();
   bindTaskSession();
+  bindWritingCraft();
   bindShortcuts();
   startHost();
   bindTurnControls();

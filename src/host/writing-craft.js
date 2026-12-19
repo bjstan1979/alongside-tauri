@@ -1,0 +1,460 @@
+/* 写作与阅读手感模块：页内查找替换、悬浮文档大纲、代码块一键复制、写作状态胶囊与打字机居中模式 */
+import * as editorAdapter from './editor-adapter.js';
+import { $, el, showToast } from './dom.js';
+import { t } from './i18n.js';
+
+const TW_KEY = 'alongside.typewriter';
+
+let findBar = null;
+let findInput = null;
+let replaceRow = null;
+let replaceInput = null;
+let findCountEl = null;
+let caseBtn = null;
+let caseSensitive = false;
+let outlineWrap = null;
+let outlineBtn = null;
+let outlinePanel = null;
+let outlineList = null;
+let outlineHeadings = [];
+let statusWrap = null;
+let statusPill = null;
+let statusText = null;
+let statusPop = null;
+let statNodes = null;
+let typewriterOn = false;
+
+function getNoteColumn() {
+  return document.querySelector('.workspace-note-column') || document.querySelector('.page');
+}
+
+function syncFloatingRight() {
+  const col = getNoteColumn();
+  if (!col) return;
+  const r = col.getBoundingClientRect();
+  const visible = r.width >= 160 && r.height >= 120;
+  const rightPx = Math.max(14, Math.round(window.innerWidth - r.right + 16));
+  const findTop = Math.max(12, Math.round(r.top + 12));
+  if (findBar) {
+    findBar.style.right = `${rightPx}px`;
+    findBar.style.top = `${findTop}px`;
+    if (!visible && !findBar.hidden) closeFindBar();
+  }
+  if (outlineWrap) {
+    outlineWrap.style.right = `${rightPx}px`;
+    outlineWrap.style.top = `${findBar && !findBar.hidden ? findTop + (replaceRow && !replaceRow.hidden ? 84 : 48) : findTop}px`;
+    outlineWrap.style.visibility = visible ? '' : 'hidden';
+  }
+  if (statusWrap) {
+    statusWrap.style.right = `${rightPx}px`;
+    statusWrap.style.visibility = visible ? '' : 'hidden';
+  }
+}
+
+function updateFindBadge(res) {
+  if (!findCountEl) return;
+  const q = findInput?.value || '';
+  if (!q) {
+    findCountEl.textContent = '';
+    findCountEl.classList.remove('empty');
+    return;
+  }
+  if (!res || !res.count) {
+    findCountEl.textContent = t('无匹配');
+    findCountEl.classList.add('empty');
+  } else {
+    findCountEl.textContent = `${res.index + 1} / ${res.count}`;
+    findCountEl.classList.remove('empty');
+  }
+}
+
+function runFind(scroll = true) {
+  if (!findInput) return;
+  const res = editorAdapter.findSet(findInput.value, { caseSensitive, scroll });
+  updateFindBadge(res);
+}
+
+export function closeFindBar() {
+  if (!findBar || findBar.hidden) return;
+  findBar.hidden = true;
+  editorAdapter.findClear();
+  syncFloatingRight();
+  editorAdapter.focus();
+}
+
+export function openFindBar(withReplace = false) {
+  if (!findBar) return;
+  const sel = String(window.getSelection?.() || '').trim();
+  if (sel && sel.length <= 60 && !sel.includes('\n')) {
+    findInput.value = sel;
+  }
+  findBar.hidden = false;
+  if (replaceRow) replaceRow.hidden = !withReplace;
+  syncFloatingRight();
+  findInput.focus();
+  findInput.select();
+  if (findInput.value) runFind(true);
+}
+
+function buildFindBar() {
+  findBar = el('div', 'wc-findbar');
+  findBar.hidden = true;
+  findBar.setAttribute('role', 'search');
+  findBar.setAttribute('aria-label', t('页内查找与替换'));
+
+  const row1 = el('div', 'wc-find-row');
+  const toggleRepBtn = el('button', 'wc-find-btn', '▸');
+  toggleRepBtn.type = 'button';
+  toggleRepBtn.title = t('展开/收起替换');
+  findInput = el('input', 'wc-find-input');
+  findInput.type = 'text';
+  findInput.placeholder = t('查找当前页…');
+  findCountEl = el('span', 'wc-find-count', '');
+  caseBtn = el('button', 'wc-find-btn', 'Aa');
+  caseBtn.type = 'button';
+  caseBtn.title = t('区分大小写');
+  caseBtn.setAttribute('aria-pressed', 'false');
+  const prevBtn = el('button', 'wc-find-btn', '↑');
+  prevBtn.type = 'button';
+  prevBtn.title = t('上一个匹配');
+  const nextBtn = el('button', 'wc-find-btn', '↓');
+  nextBtn.type = 'button';
+  nextBtn.title = t('下一个匹配');
+  const closeBtn = el('button', 'wc-find-btn', '✕');
+  closeBtn.type = 'button';
+  closeBtn.title = t('关闭');
+
+  row1.append(toggleRepBtn, findInput, findCountEl, caseBtn, prevBtn, nextBtn, closeBtn);
+
+  replaceRow = el('div', 'wc-find-row');
+  replaceRow.hidden = true;
+  replaceInput = el('input', 'wc-find-input');
+  replaceInput.type = 'text';
+  replaceInput.placeholder = t('替换为…');
+  const repOneBtn = el('button', 'wc-find-btn text-btn', t('替换'));
+  repOneBtn.type = 'button';
+  const repAllBtn = el('button', 'wc-find-btn text-btn', t('全部替换'));
+  repAllBtn.type = 'button';
+  replaceRow.append(replaceInput, repOneBtn, repAllBtn);
+
+  findBar.append(row1, replaceRow);
+  document.body.append(findBar);
+
+  toggleRepBtn.addEventListener('click', () => {
+    replaceRow.hidden = !replaceRow.hidden;
+    toggleRepBtn.textContent = replaceRow.hidden ? '▸' : '▾';
+    syncFloatingRight();
+    if (!replaceRow.hidden) replaceInput.focus();
+  });
+  findInput.addEventListener('input', () => runFind(true));
+  findInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      updateFindBadge(editorAdapter.findStep(e.shiftKey ? -1 : 1));
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      closeFindBar();
+    }
+  });
+  replaceInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      updateFindBadge(editorAdapter.findReplace(replaceInput.value));
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      closeFindBar();
+    }
+  });
+  caseBtn.addEventListener('click', () => {
+    caseSensitive = !caseSensitive;
+    caseBtn.setAttribute('aria-pressed', String(caseSensitive));
+    runFind(true);
+  });
+  prevBtn.addEventListener('click', () => updateFindBadge(editorAdapter.findStep(-1)));
+  nextBtn.addEventListener('click', () => updateFindBadge(editorAdapter.findStep(1)));
+  closeBtn.addEventListener('click', closeFindBar);
+  repOneBtn.addEventListener('click', () => updateFindBadge(editorAdapter.findReplace(replaceInput.value)));
+  repAllBtn.addEventListener('click', () => {
+    const res = editorAdapter.findReplaceAll(replaceInput.value);
+    updateFindBadge(res);
+    if (res.replaced > 0) showToast(t('已替换') + ' ' + res.replaced + ' ' + t('处'));
+  });
+}
+
+/* ---- 悬浮文档大纲（TOC） ---- */
+function collectHeadings() {
+  const host = $('#pmHost');
+  if (!host) return [];
+  const nodes = host.querySelectorAll('.bn-block-content[data-content-type="heading"]');
+  const list = [];
+  for (const node of nodes) {
+    const inline = node.querySelector('.bn-inline-content') || node;
+    const clone = inline.cloneNode(true);
+    clone.querySelectorAll('.alongside-heading-toggle').forEach(b => b.remove());
+    const text = (clone.textContent || '').trim();
+    if (!text) continue;
+    const level = Math.min(4, Math.max(1, Number(node.getAttribute('data-level')) || 1));
+    list.push({ node, text, level });
+  }
+  return list;
+}
+
+function updateActiveOutline() {
+  if (!outlineList || outlinePanel?.hidden || !outlineHeadings.length) return;
+  const col = getNoteColumn();
+  if (!col) return;
+  const colTop = col.getBoundingClientRect().top;
+  let activeIdx = 0;
+  for (let i = 0; i < outlineHeadings.length; i++) {
+    const top = outlineHeadings[i].node.getBoundingClientRect().top - colTop;
+    if (top <= 110) activeIdx = i;
+    else break;
+  }
+  const items = outlineList.children;
+  for (let i = 0; i < items.length; i++) {
+    items[i].classList.toggle('active', i === activeIdx);
+  }
+}
+
+function refreshOutline() {
+  if (!outlineWrap || !outlineList) return;
+  outlineHeadings = collectHeadings();
+  const show = outlineHeadings.length >= 2 || (outlineHeadings.length >= 1 && !outlinePanel.hidden);
+  outlineWrap.hidden = !show;
+  if (!show) {
+    outlinePanel.hidden = true;
+    outlineBtn?.setAttribute('aria-expanded', 'false');
+    return;
+  }
+  outlineList.textContent = '';
+  outlineHeadings.forEach((h, idx) => {
+    const btn = el('button', 'wc-outline-item', h.text);
+    btn.type = 'button';
+    btn.dataset.level = String(h.level);
+    btn.title = h.text;
+    btn.addEventListener('click', () => {
+      h.node.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      h.node.classList.remove('wc-jump-pulse');
+      void h.node.offsetWidth;
+      h.node.classList.add('wc-jump-pulse');
+      for (let i = 0; i < outlineList.children.length; i++) {
+        outlineList.children[i].classList.toggle('active', i === idx);
+      }
+    });
+    outlineList.append(btn);
+  });
+  updateActiveOutline();
+}
+
+export function toggleOutline(force) {
+  if (!outlinePanel || !outlineBtn) return;
+  outlineHeadings = collectHeadings();
+  const nextOpen = typeof force === 'boolean' ? force : outlinePanel.hidden;
+  if (nextOpen && !outlineHeadings.length) {
+    showToast(t('当前页还没有标题'));
+    return;
+  }
+  outlineWrap.hidden = false;
+  outlinePanel.hidden = !nextOpen;
+  outlineBtn.setAttribute('aria-expanded', String(nextOpen));
+  if (nextOpen) refreshOutline();
+}
+
+function buildOutline() {
+  outlineWrap = el('div', 'wc-outline-wrap');
+  outlineWrap.hidden = true;
+  outlineBtn = el('button', 'wc-outline-btn');
+  outlineBtn.type = 'button';
+  outlineBtn.setAttribute('aria-expanded', 'false');
+  outlineBtn.title = t('文档大纲');
+  outlineBtn.innerHTML = '<i class="ph ph-list-bullets" aria-hidden="true"></i><span>' + t('大纲') + '</span>';
+
+  outlinePanel = el('div', 'wc-outline-panel');
+  outlinePanel.hidden = true;
+  const head = el('div', 'wc-outline-head');
+  const title = el('span', '', t('文档大纲'));
+  const closeBtn = el('button', 'wc-find-btn', '✕');
+  closeBtn.type = 'button';
+  closeBtn.title = t('收起');
+  closeBtn.addEventListener('click', () => toggleOutline(false));
+  head.append(title, closeBtn);
+  outlineList = el('div', 'wc-outline-list');
+  outlinePanel.append(head, outlineList);
+
+  outlineWrap.append(outlineBtn, outlinePanel);
+  document.body.append(outlineWrap);
+
+  outlineBtn.addEventListener('click', () => toggleOutline());
+}
+
+
+
+/* ---- 字数统计与打字机居中模式 ---- */
+function computeStats() {
+  const view = editorAdapter.getView?.();
+  const raw = view?.state?.doc?.textContent || $('#pmHost .ProseMirror')?.textContent || '';
+  const cjk = (raw.match(/[\u4E00-\u9FFF\u3400-\u4DBF\uF900-\uFAFF]/g) || []).length;
+  const latinWords = (raw.replace(/[\u4E00-\u9FFF\u3400-\u4DBF\uF900-\uFAFF]/g, ' ').match(/[A-Za-z0-9_]+(?:[-'][A-Za-z0-9_]+)*/g) || []).length;
+  const nonSpace = raw.replace(/\s+/g, '').length;
+  const words = cjk + latinWords;
+  const mins = words > 0 ? Math.max(1, Math.round(words / 350)) : 0;
+  const paras = $('#pmHost')?.querySelectorAll('.bn-block-content').length || 0;
+  return { words, cjk, latinWords, nonSpace, mins, paras };
+}
+
+function refreshStats() {
+  if (!statusText) return;
+  const s = computeStats();
+  statusText.textContent = s.words > 0
+    ? `${s.words.toLocaleString()} ${t('字')} · ${s.mins} ${t('分钟')}`
+    : `0 ${t('字')}`;
+  if (statNodes) {
+    statNodes.words.textContent = s.words.toLocaleString();
+    statNodes.cjk.textContent = s.cjk.toLocaleString();
+    statNodes.latin.textContent = s.latinWords.toLocaleString();
+    statNodes.chars.textContent = s.nonSpace.toLocaleString();
+    statNodes.paras.textContent = s.paras.toLocaleString();
+    statNodes.mins.textContent = s.mins ? `${s.mins} ${t('分钟')}` : `< 1 ${t('分钟')}`;
+  }
+}
+
+function centerCaretInColumn() {
+  if (!typewriterOn) return;
+  const col = getNoteColumn();
+  const pm = $('#pmHost .ProseMirror');
+  if (!col || !pm || !pm.contains(document.activeElement)) return;
+  const sel = window.getSelection?.();
+  if (!sel || !sel.rangeCount || !sel.isCollapsed) return;
+  const range = sel.getRangeAt(0);
+  if (!pm.contains(range.startContainer)) return;
+  const rects = range.getClientRects();
+  const rect = rects.length ? rects[0] : range.getBoundingClientRect();
+  if (!rect || (!rect.top && !rect.height)) return;
+  const colRect = col.getBoundingClientRect();
+  const targetY = colRect.top + colRect.height * 0.42;
+  const delta = rect.top - targetY;
+  if (Math.abs(delta) > 28) {
+    col.scrollBy({ top: delta, behavior: 'smooth' });
+  }
+}
+
+function buildStatusPill() {
+  try { typewriterOn = localStorage.getItem(TW_KEY) === '1'; } catch { typewriterOn = false; }
+  statusWrap = el('div', 'wc-status-wrap');
+  statusPop = el('div', 'wc-status-pop');
+  statusPop.hidden = true;
+
+  const makeRow = (label) => {
+    const row = el('div', 'wc-stat-row');
+    const val = el('strong', '', '0');
+    row.append(el('span', '', t(label)), val);
+    statusPop.append(row);
+    return val;
+  };
+  statNodes = {
+    words: makeRow('总字词数'),
+    cjk: makeRow('中文字数'),
+    latin: makeRow('英文词数'),
+    chars: makeRow('字符数（不含空格）'),
+    paras: makeRow('段落/块数'),
+    mins: makeRow('预计阅读'),
+  };
+
+  const twLabel = el('label', 'wc-tw-toggle');
+  const twCheck = el('input');
+  twCheck.type = 'checkbox';
+  twCheck.checked = typewriterOn;
+  twLabel.append(el('span', '', t('打字机居中书写')), twCheck);
+  statusPop.append(twLabel);
+
+  statusPill = el('button', 'wc-status-pill');
+  statusPill.type = 'button';
+  statusPill.setAttribute('aria-expanded', 'false');
+  statusPill.title = t('字数统计与打字机模式');
+  if (typewriterOn) statusPill.classList.add('tw-on');
+  const dot = el('span', 'wc-status-dot');
+  statusText = el('span', '', '0 ' + t('字'));
+  statusPill.append(dot, statusText);
+
+  statusWrap.append(statusPop, statusPill);
+  document.body.append(statusWrap);
+
+  statusPill.addEventListener('click', e => {
+    e.stopPropagation();
+    const open = statusPop.hidden;
+    statusPop.hidden = !open;
+    statusPill.setAttribute('aria-expanded', String(open));
+    if (open) refreshStats();
+  });
+  twCheck.addEventListener('change', () => {
+    typewriterOn = twCheck.checked;
+    statusPill.classList.toggle('tw-on', typewriterOn);
+    try { localStorage.setItem(TW_KEY, typewriterOn ? '1' : '0'); } catch {}
+    if (typewriterOn) centerCaretInColumn();
+  });
+  document.addEventListener('click', e => {
+    if (!statusPop.hidden && !statusWrap.contains(e.target)) {
+      statusPop.hidden = true;
+      statusPill.setAttribute('aria-expanded', 'false');
+    }
+    if (outlinePanel && !outlinePanel.hidden && !outlineWrap.contains(e.target)) {
+      toggleOutline(false);
+    }
+  });
+}
+
+export function bindWritingCraft() {
+  buildFindBar();
+  buildOutline();
+  buildStatusPill();
+  syncFloatingRight();
+
+  let refreshTimer = null;
+  const scheduleRefresh = () => {
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(() => {
+      refreshOutline();
+      refreshStats();
+      syncFloatingRight();
+    }, 120);
+  };
+
+  const attachHostObserver = () => {
+    const host = $('#pmHost');
+    if (!host) return false;
+    const mo = new MutationObserver(scheduleRefresh);
+    mo.observe(host, { childList: true, subtree: true, characterData: true });
+    scheduleRefresh();
+    return true;
+  };
+  if (!attachHostObserver()) {
+    const waitMo = new MutationObserver(() => {
+      if (attachHostObserver()) waitMo.disconnect();
+    });
+    waitMo.observe(document.body, { childList: true, subtree: true });
+  }
+
+  const col = getNoteColumn();
+  if (col) {
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(syncFloatingRight).observe(col);
+    }
+    col.addEventListener('scroll', updateActiveOutline, { passive: true });
+  }
+  window.addEventListener('resize', syncFloatingRight, { passive: true });
+  document.addEventListener('alongside:workspace-view', syncFloatingRight);
+  document.addEventListener('alongside:workspace-revision', scheduleRefresh);
+
+  let twTimer = null;
+  const scheduleTypewriter = () => {
+    if (!typewriterOn) return;
+    clearTimeout(twTimer);
+    twTimer = setTimeout(centerCaretInColumn, 60);
+  };
+  document.addEventListener('keyup', e => {
+    if (e.target?.closest?.('#pmHost .ProseMirror')) scheduleTypewriter();
+  });
+  document.addEventListener('input', e => {
+    if (e.target?.closest?.('#pmHost .ProseMirror')) scheduleTypewriter();
+  });
+}

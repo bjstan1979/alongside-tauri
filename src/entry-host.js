@@ -37,8 +37,10 @@ import './host/workspace-ui.css';
 import './host/workspace-review.css';
 import './host/chat-tidy.css';
 import './host/editor-markdown.css';
+import './host/writing-craft.css';
 import {bindNotePages} from './host/note-pages.js';
 import {bindTaskSession} from './host/task-session.js';
+import {bindWritingCraft} from './host/writing-craft.js';
 import {bindShortcuts} from './host/shortcuts.js';
 
 // Bind after every module is initialized; only then restore the session/editor.
@@ -68,6 +70,7 @@ bindProtection();
 bindGuide();
 bindNotePages();
 bindTaskSession();
+bindWritingCraft();
 bindShortcuts();
 startHost();
 
