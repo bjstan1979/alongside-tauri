@@ -60,3 +60,35 @@ test('独立对照不发送先入判断，至少跨两次、两条不同原文',
   assert.throws(()=>run({...answer,alternative:''}));
   assert.throws(()=>review.prepare(c.sessions.slice(0,1),'',null,true));
 });
+test('只接受与预览完整匹配的带标签编号，错配会谈或标签一律拦截',()=>{
+  const c=makeCase(1);
+  const pack=review.prepare(c.sessions,'',null,true);
+  const reply={decision:'可对照',idea:'两次情况有别',reason:'场景不一',alternative:'人数不同',question:'发生了什么？',
+    items:[{id:'[S1L1 第 1 次 · 记录]',why:'第一次'},{id:'[S13L1]',why:'后一次'}]};
+  assert.equal(review.parse(pack,pack.excerpt,JSON.stringify(reply)).refs[0].id,'S1L1');
+  for (const id of ['[S1L1 第 2 次 · 记录]','[S1L1 第 1 次 · 速记]','[S99L1]']) {
+    reply.items[0].id=id;
+    assert.throws(()=>review.parse(pack,pack.excerpt,JSON.stringify(reply)));
+  }
+});
+test('没有反例的收窄建议仅展示依据，不能把原假设原样作为修正',()=>{
+  const c=makeCase(1);
+  const pack=review.prepare(c.sessions,c.idea);
+  const reply={decision:'收窄',idea:'例会上有时沉默',reason:'只有有限观察',alternative:'人数影响',question:'还有哪些场合？',
+    items:[{id:'S1L1',side:'支持',why:'例会上沉默'}],refs:['S1L1']};
+  assert.equal(review.parse(pack,pack.excerpt,JSON.stringify(reply)).idea,undefined);
+  reply.idea=c.idea;
+  assert.throws(()=>review.parse(pack,pack.excerpt,JSON.stringify(reply)));
+});
+test('否定反例只影响本案同一来源、同一假设，原文仍在',()=>{
+  const c=makeCase(0), s=c.sessions[7], row={item:s,line:s.note};
+  c.dismissals=[{source:s.id,target:c.idea,line:s.note,at:c.sessions[12].id}];
+  const restored=JSON.parse(JSON.stringify(c));
+  assert.ok(flow.rejected(restored,c.idea,row));
+  assert.ok(!flow.rejected(restored,'从不考虑就答应',row));
+  assert.ok(!flow.rejected(makeCase(1),c.idea,row));
+  assert.ok(!flow.rejected(restored,c.idea,{...row,item:c.sessions[0]}));
+  assert.ok(!flow.current(restored,restored.sessions[15]).blocked(s.note));
+  restored.dismissals[0].revoked='now';
+  assert.ok(!flow.rejected(restored,c.idea,row));
+});

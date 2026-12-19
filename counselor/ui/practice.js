@@ -20,10 +20,6 @@ function formulation(body) {
   const versions = (active.versions ||= []);
   const model = continuity.current(active, session);
   const last = model.previous;
-  if (active.hypothesis && active.sessions.length) {
-    active.sessions.at(-1).conceptDraft ||= active.hypothesis;
-    delete active.hypothesis;
-  }
   const draft = (session.conceptDraft ||= {});
   const labels = {
     idea: '当前理解（暂定假设）',
@@ -80,7 +76,7 @@ function formulation(body) {
     });
     session.conceptDraft = {};
     save();
-    formulation(body);
+    render();
   };
   sourceButtons(body);
 }

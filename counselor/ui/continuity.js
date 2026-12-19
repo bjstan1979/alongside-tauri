@@ -40,6 +40,7 @@ const continuity = (() => {
     });
     const pending = threads.filter(q => q.status === '待跟进');
     const previous = obsolete ? null : {...last};
+    if (previous && blocked(previous.alternative)) previous.alternative = '';
     if (previous && !pending.some(q => q.kind === '理解第 '+(c.versions.indexOf(last)+1)+' 版'))
       previous.openQuestion = '';
     return { scope, ids, rules, blocked, filter, usable, versions, state, previous, threads, pending };
@@ -50,7 +51,11 @@ const continuity = (() => {
     list.push({source: source.id, line: line.trim(), reason: reason.trim(), at: at.id,
       sequence: list.length + 1, time: new Date().toISOString()});
   }
-  return { current, exclude, states };
+  function rejected(c, target, row) {
+    return (c.dismissals || []).some(r => !r.revoked && r.source === row.item.id &&
+      key(r.line) === key(row.line) && key(r.target) === key(target));
+  }
+  return { current, exclude, states, rejected };
 })();
 if (typeof module !== 'undefined') module.exports = continuity;
 
@@ -108,7 +113,7 @@ function correctionPanel(host, model) {
     line.onchange();
   };
   line.onchange = () => { $('#linePreview').textContent = line.value || '本次没有可排除的材料'; };
-  select.onchange();
+  host.ontoggle = () => { if (host.open && !line.options.length) select.onchange(); };
   $('#excludeSave').onclick = () => {
     const reason = $('#excludeReason').value.trim();
     if (!line.value || !reason) return notify('请选择有误原文并写下纠错说明。');
@@ -116,6 +121,16 @@ function correctionPanel(host, model) {
     continuity.exclude(active,model.scope[select.selectedIndex],line.value,reason,session);
     refresh();
   };
+  for (const r of active.dismissals || []) {
+    if (r.revoked || !model.ids.has(r.source) || !model.ids.has(r.at)) continue;
+    const p = document.createElement('p');
+    p.textContent = '不作为“'+r.target+'”的反例 · '+r.line+' ';
+    const undo = document.createElement('button');
+    undo.textContent = '重新核对反例';
+    undo.onclick = () => { r.revoked = new Date().toISOString(); refresh(); };
+    p.append(undo);
+    $('#ruleList').append(p);
+  }
   for (const r of active.exclusions || []) {
     if (!model.ids.has(r.source) || !model.ids.has(r.at)) continue;
     const p = document.createElement('p');

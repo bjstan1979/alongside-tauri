@@ -81,6 +81,12 @@ const caseReview = (() => {
     const lines = new Set(sent.split('\n'));
     if (!validSelection(pack.excerpt, sent)) throw Error('假设已变动，请回到概念化页面修改后重新复核。');
     const allowed = new Map(pack.rows.filter(r => lines.has(r.text)).map(r => [r.id, r]));
+    const aliases = new Map();
+    for (const row of allowed.values()) {
+      aliases.set('['+row.id+']', row.id);
+      aliases.set('['+row.id+' '+row.label+']', row.id);
+    }
+    const canonical = id => aliases.get(id) || id;
     let data;
     try { data = JSON.parse(reply.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')); }
     catch { fail(); }
@@ -99,12 +105,13 @@ const caseReview = (() => {
       if (typeof v !== 'string' || v.length > 1200) fail();
       return v.trim();
     };
+    data.refs = data.refs.map(canonical);
     const seen = new Set();
     const items = data.items.map((item) => {
-      const row = allowed.get(item?.id);
+      const row = allowed.get(canonical(item?.id));
       if (!row || seen.has(row.id) || !sides.includes(item.side) || !get(item.why)) fail();
       seen.add(row.id);
-      return { ...row, side: item.side, why: item.why.trim(), correctedBy: get(item.correctedBy ?? '') };
+      return { ...row, side: item.side, why: item.why.trim(), correctedBy: canonical(get(item.correctedBy ?? '')) };
     });
     for (const row of items) {
       if (!row.correctedBy) continue;
@@ -113,11 +120,8 @@ const caseReview = (() => {
           pack.rows.findIndex(r => r.id === correction.id) <= pack.rows.findIndex(r => r.id === row.id)) fail();
       row.side = '已更正';
     }
-    // These cues signal ambiguity, not a verdict about what happened.
-    for (const row of items) {
-      row.needsCheck = row.side === '反例' &&
-        /想过|想要|打算|计划|准备|希望|演练|排练|角色扮演|模拟|假设|假如|如果|本来想|原本想|差点|差一点|没有真的|并未实际|想象|要是|假使|可能会/.test(row.line);
-    }
+    // Verbatim text verifies provenance, not the logical relation to the hypothesis.
+    for (const row of items) row.needsCheck = row.side === '反例';
     const decision = data.decision, reason = get(data.reason), question = get(data.question);
     if (!reason || (!question && decision !== '材料不足') || data.refs.some(id => !seen.has(id))) fail();
     for (const text of [reason, question, data.idea, data.alternative, ...items.map(r => r.why)]) {
@@ -134,8 +138,15 @@ const caseReview = (() => {
     }
     if (!idea || (decision === '初拟') !== !pack.target) fail();
     const required = ['收窄', '修正'].includes(decision) ? '反例' : '支持';
+    if (required === '反例' && single(idea).replace(/[。！.!]$/, '') === single(pack.target).replace(/[。！.!]$/, '')) fail();
     const corrected = refs.some(r => items.some(old => old.correctedBy === r.id));
-    if (!refs.some(r => r.side === required) && !(required === '反例' && corrected)) fail();
+    if (!refs.some(r => r.side === required) && !(required === '反例' && corrected)) {
+      if (required === '反例' && refs.some(r => r.side === '支持')) {
+        return { items, decision:'依据待核对', refs, question,
+          reason:'AI 建议修改，但未引用有效反例或更正。请先核对下面的原文，原假设保持不变。' };
+      }
+      fail();
+    }
     return { items, decision, idea, reason, alternative, question, refs };
   }
   return { prepare, parse, validSelection };

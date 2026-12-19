@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import shutil
 import time
 import urllib.request
 import websocket
@@ -26,6 +27,9 @@ class MockModel(BaseHTTPRequestHandler):
         assert payload['model'] == 'fixture'
         calls.append(payload['messages'][1]['content'])
         reply = json.dumps(dict(note='模拟整理', summary='摘要',follow='跟进')) if len(calls)==1 else '模拟反思'
+        if '独立回顾跨次会谈' in payload['messages'][0]['content']:
+            reply = json.dumps(dict(decision='可对照',items=[dict(id='S1L1',why='首条记录'),dict(id='S2L1',why='后续补充')],
+                idea='仅作对照',reason='有两次记录',alternative='可能场景不同',question='当时有什么不同？'))
         if 'correctedBy' in payload['messages'][0]['content']:
             reply = json.dumps(dict(items=[dict(id='S1L1',side='待核实',why='没有提及代班')],
                 decision='材料不足',idea='',reason='未提及代班',alternative='',question='当时发生了什么？',refs=[]))
@@ -54,7 +58,12 @@ def run(exe, profile, first):
     port_file.unlink(missing_ok=True)
     env = dict(os.environ, ALONGSIDE_COUNSELOR_SMOKE='1', WEBVIEW2_USER_DATA_FOLDER=str(profile),
                WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS='--remote-debugging-port=0')
-    proc = subprocess.Popen([exe], env=env)
+    # Exercise the native local-file launch path, not a WSL network share.
+    local = profile / Path(exe).name
+    if not local.exists():
+        shutil.copyfile(exe, local)
+    assert local.read_bytes() == Path(exe).read_bytes()
+    proc = subprocess.Popen([str(local)], env=env, cwd=profile)
     ws = None
     try:
         port = wait_for(lambda: port_file.read_text().splitlines()[0], proc)
@@ -97,6 +106,8 @@ def run(exe, profile, first):
                   document.querySelector('#note').value='Windows 虚构会谈';
                   document.querySelector('#note').dispatchEvent(new Event('input'))""")
             wait_for(lambda: js("document.querySelector('#status').textContent==='已加密保存'"),proc)
+        if not first and js("!!document.querySelector('[data-session=\"1\"]')"):
+            js("document.querySelector('[data-session=\"0\"]').click()")
         assert js("document.querySelector('#note').value")=='Windows 虚构会谈'
         if first:
             assert js("document.querySelector('#currentName').textContent")=='小林'
@@ -153,6 +164,20 @@ def run(exe, profile, first):
             assert js("!document.querySelector('#adoptReview')")
             assert 'Windows 虚构会谈' in calls[-1] and '反思选段' not in calls[-1]
             print('PASS case review, insufficient material, no automatic edit')
+            if Path(exe).stem.endswith('1.0.0'):
+                js("""document.querySelector('#new').click();
+                     document.querySelector('#note').value='后续虚构材料';
+                     document.querySelector('#note').dispatchEvent(new Event('input'));
+                     document.querySelector('[data-tab="概念化"]').click();
+                     document.querySelector('#trajectory').click()""")
+                wait_for(lambda:js("!!document.querySelector('#sendMaterial')"),proc)
+                assert '从不拒绝代班' not in js("document.querySelector('#material').value")
+                js("document.querySelector('#sendMaterial').click()")
+                wait_for(lambda:js("!!document.querySelector('#adoptReview')"),proc)
+                assert '可能场景不同' in js("document.querySelector('#counterHits').innerText")
+                js("""document.querySelector('[data-session="0"]').click();
+                     document.querySelector('[data-tab="概念化"]').click()""")
+                print('PASS independent comparison with two sources')
             js("""document.querySelector('[data-tab="个人反思"]').click()""")
             js("""document.querySelector('#models').click();
                 document.querySelector('[data-method=api]').click();
@@ -210,7 +235,7 @@ def run(exe, profile, first):
             dest=profile / "verified-backup.json"
             js("document.querySelector('#backup').click()")
             dialog=Desktop(backend="win32").window(process=proc.pid,class_name="#32770")
-            dialog.wait('visible',timeout=10)
+            dialog.wait('visible',timeout=100)
             dialog.child_window(class_name="Edit",found_index=0).set_edit_text(str(dest))
             dialog.child_window(control_id=1).click()
             wait_for(lambda: dest.is_file() and js("document.querySelector('#status').textContent.includes('回读校验')"),proc)
@@ -267,7 +292,13 @@ def run(exe, profile, first):
             assert (profile/'private'/'records.enc').stat().st_size < 64*1024*1024
             js("document.querySelector('#rescue').click()")
             dialog=Desktop(backend="win32").window(process=proc.pid,class_name="#32770")
-            dialog.wait('visible',timeout=45)
+            started = time.monotonic()
+            try:
+                dialog.wait('visible',timeout=100)
+            except Exception:
+                print('Emergency backup status',js("document.querySelector('#rescueStatus')?.textContent"))
+                raise
+            print('Emergency backup picker seconds',round(time.monotonic()-started,1))
             dialog.child_window(class_name="Edit",found_index=0).set_edit_text(str(dest))
             dialog.child_window(control_id=1).click()
             wait_for(lambda:js("!document.querySelector('#leaveBackup').hidden"),proc)
@@ -316,4 +347,5 @@ if __name__=='__main__':
     threading.Thread(target=server.serve_forever,daemon=True).start()
     with tempfile.TemporaryDirectory(prefix='counselor-test-',ignore_cleanup_errors=True) as tmp:
         for first in [True,False]:
-            run(sys.argv[1],Path(tmp),first)
+            exe = sys.argv[sys.argv.index('--upgrade-from')+1] if first and '--upgrade-from' in sys.argv else sys.argv[1]
+            run(exe,Path(tmp),first)

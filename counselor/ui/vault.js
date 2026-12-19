@@ -2,12 +2,13 @@
 // One authenticated envelope, including case codes, templates and reflections.
 const vault = (() => {
   const encode = (bytes) => {
+    if (bytes.toBase64) return bytes.toBase64();
     let text = '';
     for (let i = 0; i < bytes.length; i += 16384)
       text += String.fromCharCode(...bytes.subarray(i, i + 16384));
     return btoa(text);
   };
-  const decode = (str) => Uint8Array.from(atob(str), (x) => x.charCodeAt(0));
+  const decode = (str) => Uint8Array.fromBase64 ? Uint8Array.fromBase64(str) : Uint8Array.from(atob(str), (x) => x.charCodeAt(0));
   const random = (n) => crypto.getRandomValues(new Uint8Array(n));
   const utf8 = new TextEncoder();
   async function open(password, raw, privateMode = false) {
@@ -99,6 +100,30 @@ const vault = (() => {
         )
           throw Error('versions');
         ids.add(item.id);
+      }
+      // Verify links before a restored vault can replace the working file.
+      const own = new Set(c.sessions.map(s => s.id));
+      const list = value => value === undefined ? [] : Array.isArray(value) ? value : [null];
+      const text = value => typeof value === 'string';
+      const validDraft = v => v && typeof v === 'object' && !Array.isArray(v) &&
+        ['idea','evidence','counter','alternative','openQuestion','reason'].every(k => v[k] === undefined || text(v[k])) &&
+        (!v.review || (Array.isArray(v.review.sources) && v.review.sources.every(r => text(r?.line))));
+      if (list(c.exclusions).some((r,i)=> !r || !own.has(r.source) || !own.has(r.at) ||
+          !text(r.line) || !r.line.trim() || !text(r.reason) || r.sequence !== i+1 ||
+          (r.revoked !== undefined && !text(r.revoked))) ||
+          list(c.dismissals).some(r=> !r || !own.has(r.source) || !own.has(r.at) ||
+            !text(r.target) || !text(r.line) || (r.revoked !== undefined && !text(r.revoked))) ||
+          list(c.followEvents).some(e=> !e || !own.has(e.at) || !text(e.key) || !text(e.note) ||
+            !['待跟进','已回应','暂缓'].includes(e.status)) ||
+          list(c.versions).some(v=> !validDraft(v) || !own.has(v.source) || !text(v.idea) ||
+            list(v.changes).some(change=> !change || !own.has(change.at) ||
+              !text(change.reason) || !continuity.states.includes(change.state))) ||
+          c.sessions.some(s=> (s.conceptDraft !== undefined && !validDraft(s.conceptDraft)) ||
+            s.additions.some(a=>!text(a?.text)))) throw Error('case history');
+      if (c.hypothesis && c.sessions.length) {
+        if (!validDraft(c.hypothesis)) throw Error('draft');
+        c.sessions.at(-1).conceptDraft ||= c.hypothesis;
+        delete c.hypothesis;
       }
     }
     async function seal(json) {

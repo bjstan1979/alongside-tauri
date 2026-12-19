@@ -293,6 +293,9 @@ function mountCounterReview(host, { draft, versions, sourceLink, sourceButtons, 
     hits.replaceChildren();
     let pack;
     try {
+      if (!independent && draft.idea?.trim() && model.versions.some(v =>
+          ['已撤回','已修正'].includes(v.changes?.at(-1)?.state) && v.idea.trim() === draft.idea.trim()))
+        throw Error('这条假设已经撤回或修正。请更新草稿，或使用独立对照。');
       if (!independent && model.blocked(draft.idea)) throw Error('当前假设含已排除的材料，请先修改。');
       pack = independent ? caseReview.prepare(scope, '', null, true) :
         caseReview.prepare(scope, draft.idea, includePrevious.checked ? previous : null);
@@ -308,6 +311,17 @@ function mountCounterReview(host, { draft, versions, sourceLink, sourceButtons, 
       independent ? 'trajectory' : 'counter', pack.excerpt, (reply, sent) => {
       if (ticket !== run) return;
       const result = caseReview.parse(pack, sent, reply);
+      for (const row of result.items) {
+        if (row.side !== '反例' || !continuity.rejected(active,pack.target,row)) continue;
+        row.side = '咨询师已否定此反例';
+        row.needsCheck = false;
+        row.why = '保留材料供回查，不再据此修改同一假设。';
+        if (result.refs.includes(row)) {
+          result.decision = '沿用核对结果';
+          result.reason = '建议依赖已被你否定的反例，未采用。可在「假设状态与纠错」中重新核对。';
+          result.idea = result.alternative = result.question = '';
+        }
+      }
       const sentLines = new Set(sent.split('\n'));
       status.textContent = coverage(pack.rows.filter(r => sentLines.has(r.text)).length);
       showCaseReview(hits, result, pack, draft, sourceLink, sourceButtons);
@@ -345,12 +359,12 @@ function showCaseReview(host, result, pack, draft, sourceLink, sourceButtons) {
         '<blockquote>' + esc(row.line) + '</blockquote>' +
         line(row.needsCheck ? '待核实 · AI 提出的可能反例' : 'AI 判断 · ' + esc(row.side), row.why) +
         (row.needsCheck ? '<label class="choice"><input type="checkbox" data-verify="' + i +
-          '">已核对原文，确认这条材料确实与假设相反。请区分想法、演练和实际发生的事。</label>' : '') +
+          '">已核对原文，确认这条材料确实与假设相反。请区分想法、演练、推迟决定和实际行为。</label><button data-dismiss-ref="' + i + '">这条原文不构成当前假设的反例</button>' : '') +
         (row.correctedBy ? line('后续更正', row.correctedBy) : '') +
         (usable ? '<button data-evidence="' + i + '">仅将原文记入' + row.side + '</button>' : '') +
         '</article>';
     }).join('') +
-    (idea ? '<p class="muted">采用会替换草稿的假设、理由、其他解释和待了解问题，并保留本次引用。请自行核对已有的支持和反例，保存版本后才会进入历史。</p><button id="adoptReview">采用为可编辑草稿</button>' : '<p>材料不足，保留原有理解。</p>');
+    (idea ? '<p class="muted">采用会替换草稿的假设、理由、其他解释和待了解问题，并保留本次引用。请自行核对已有的支持和反例，保存版本后才会进入历史。</p><button id="adoptReview">采用为可编辑草稿</button>' : '<p>未采用新判断，保留原有理解。</p>');
   sourceButtons(host);
   const adopt = $('#adoptReview');
   function checkEvidence() {
@@ -365,6 +379,16 @@ function showCaseReview(host, result, pack, draft, sourceLink, sourceButtons) {
   }
   for (const box of host.querySelectorAll('[data-verify]')) box.onchange = checkEvidence;
   checkEvidence();
+  for (const button of host.querySelectorAll('[data-dismiss-ref]')) {
+    const row = items[Number(button.dataset.dismissRef)];
+    button.onclick = () => {
+      (active.dismissals ||= []).push({target:pack.target,source:row.item.id,line:row.line,
+        at:session.id,time:new Date().toISOString()});
+      save();
+      render();
+      $('#counterStatus').textContent = '已记住你的核对结果。原文仍保留，先前手动写入的内容请自行核对。';
+    };
+  }
   for (const button of host.querySelectorAll('[data-evidence]')) {
     const row = items[Number(button.dataset.evidence)];
     button.onclick = () => {
@@ -375,6 +399,7 @@ function showCaseReview(host, result, pack, draft, sourceLink, sourceButtons) {
         box.dispatchEvent(new Event('input'));
       }
       button.disabled = true;
+      button.closest('article').querySelector('[data-dismiss-ref]')?.remove();
       button.dataset.added = 'true';
       button.textContent = '已记入原文';
     };
@@ -395,6 +420,7 @@ function showCaseReview(host, result, pack, draft, sourceLink, sourceButtons) {
       save();
     }
     apply(next);
+    for (const button of host.querySelectorAll('[data-dismiss-ref]')) button.remove();
     for (const box of host.querySelectorAll('[data-verify]')) {
       if (refs.includes(items[Number(box.dataset.verify)])) box.disabled = true;
     }

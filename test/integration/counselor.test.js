@@ -600,6 +600,17 @@ test('个案理解按会谈复核，原文与推测分开，撤销和版本回�
     assert.equal(await p.inputValue('#idea'),'');
     assert.ok(await p.isDisabled('#adoptReview'));
     assert.ok(await p.isDisabled('[data-evidence="1"]'));
+    await p.click('[data-dismiss-ref="1"]');
+    await p.click('#findCounterAI');
+    await p.click('#sendMaterial');
+    await p.waitForSelector('.review-result');
+    assert.match(await p.innerText('#counterHits'), /沿用核对结果/);
+    assert.equal(await p.locator('#adoptReview').count(),0);
+    assert.equal(await p.locator('[data-evidence="1"]').count(),0);
+    await p.click('#corrections summary');
+    await p.click('#ruleList button');
+    await p.click('#findCounterAI');
+    await p.click('#sendMaterial');
     await p.check('[data-verify="1"]');
     await p.click('[data-evidence="1"]');
     assert.match(await p.inputValue('#counter'),/我想过答应，后来这次拒绝了同事/);
@@ -629,4 +640,105 @@ test('个案理解按会谈复核，原文与推测分开，撤销和版本回�
     assert.doesNotMatch(await p.evaluate(()=>caseReview.prepare(active.sessions.slice(0,1),'假设').excerpt),/演练/);
     assert.deepEqual(errors,[]);
   } finally { await browser.close(); }
+});
+
+test('持续理解 · 跟进、撤回、排除、独立对照与加密重开', async () => {
+  const browser = await chromium.launch({executablePath:'/usr/bin/google-chrome'});
+  try {
+    const p = await browser.newPage({viewport:{width:1050,height:820}});
+    p.setDefaultTimeout(5500);
+    const errors=[];
+    p.on('pageerror', e=>errors.push(e.message));
+    await p.goto(url);
+    async function unlock() {
+      await p.fill('#pass', password);
+      if (await p.locator('#repeat').count()) await p.fill('#repeat',password);
+      await p.click('form button.primary');
+      await p.waitForSelector('.rail');
+    }
+    await unlock();
+    await p.fill('#caseName','虚构长期案例');
+    await p.click('.rail form button');
+    await p.fill('#note','曾拒绝代班\n主管提出代班，我答应了');
+    await p.fill('#follow','再看一次实际回应');
+    await p.click('[data-tab="概念化"]');
+    await p.fill('#idea','可以拒绝同事');
+    await p.fill('#reason','上次描述');
+    await p.fill('#openQuestion','实际发生了吗？');
+    await p.click('#publish');
+    await p.click('#new');
+    await p.fill('#note','上次是演练。这周我先问了日期。');
+    await p.click('#followBoard > summary');
+    assert.match(await p.innerText('#followBoard'),/实际发生了吗/);
+    await p.click('#followBoard article:first-of-type summary');
+    await p.fill('#followBoard article:first-of-type textarea','内部跟进备注');
+    await p.click('[data-follow="0"][data-action="已回应"]');
+    assert.match(await p.innerText('#followBoard > summary'),/1 项/);
+    await p.click('[data-tab="概念化"]');
+    await p.click('#corrections > summary');
+    await p.selectOption('#trackState','已撤回');
+    await p.fill('#trackWhy','咨询师内部判断');
+    await p.click('#trackSave');
+    assert.equal(await p.locator('#reuse').count(),0);
+    await p.selectOption('#excludeSession','0');
+    await p.selectOption('#excludeLine','曾拒绝代班');
+    await p.fill('#excludeReason','只是演练');
+    await p.click('#excludeSave');
+    await p.waitForSelector('#ruleList button');
+    await p.click('#lock');
+    await unlock();
+    await p.click('[data-tab="概念化"]');
+    assert.match(await p.innerText('#corrections summary'),/1 条排除/);
+    assert.match(await p.innerText('#conceptDualHost'),/已撤回/);
+    await p.fill('#idea','不应发送的先入看法');
+    await p.evaluate(()=>{
+      window.__TAURI__={core:{invoke:async (cmd,args)=>{
+        if(cmd==='discover_models') return [{model:'fixture',port:11434}];
+        window.request=args;
+        return JSON.stringify({decision:'可对照',items:[{id:'S1L1',why:'直接答应'},{id:'S2L1',why:'先问日期'}],
+          idea:'回应过程有差异',reason:'不等同于拒绝',alternative:'也许对象不同',question:'当时怎么考虑的？'});
+      }}};
+    });
+    await p.click('#trajectory');
+    await p.click('#useLocal');
+    const input=await p.inputValue('#material');
+    assert.doesNotMatch(input,/曾拒绝代班|内部|实际发生了吗|先入看法|可以拒绝/);
+    assert.match(input,/主管提出代班/);
+    await p.fill('#material',input.split('\n').slice(0,-1).join('\n'));
+    assert.ok(await p.isDisabled('#sendMaterial'));
+    await p.fill('#material',input);
+    await p.click('#sendMaterial');
+    await p.waitForSelector('#adoptReview');
+    assert.equal(await p.evaluate(()=>window.request.mode),'trajectory');
+    assert.match(await p.innerText('#counterHits'),/也许对象不同/);
+    await p.click('#adoptReview');
+    await p.click('#publish');
+    assert.match(await p.innerText('#brief'),/可|理解/);
+    await p.click('#corrections > summary');
+    await p.click('#ruleList button');
+    await p.click('#lock');
+    await unlock();
+    await p.click('[data-tab="概念化"]');
+    assert.match(await p.innerText('#corrections summary'),/0 条排除/);
+    assert.match(await p.innerText('#conceptDualHost'),/回应过程有差异/);
+    assert.deepEqual(errors,[]);
+  } finally {await browser.close();}
+});
+
+test('旧版个案草稿迁移至最近会谈，错误的跨个案纠错引用无法导入', async()=>{
+  const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome'});
+  try {
+    const p=await browser.newPage();
+    await p.goto(url);
+    const result=await p.evaluate(async password=>{
+      const {seal}=await vault.open(password,null);
+      const s=()=>({id:crypto.randomUUID(),note:'原文',quick:'',date:'2026-12-19',follow:'',summary:'',additions:[]});
+      const data={cases:[{code:'AA',sessions:[s(),s()],hypothesis:{idea:'旧草稿'}},{code:'BB',sessions:[s()]}],reflections:{}};
+      const open=async()=>vault.open(password,await seal(JSON.stringify(data)));
+      const restored=(await open()).data.cases[0];
+      data.cases[0].exclusions=[{sequence:1,source:data.cases[1].sessions[0].id,at:data.cases[0].sessions[1].id,line:'原文',reason:'勘误'}];
+      return [restored.sessions[0].conceptDraft?.idea || '',restored.sessions[1].conceptDraft?.idea,await open().then(()=>false,()=>true)];
+    },password);
+    assert.deepEqual(result,['','旧草稿',true]);
+  } finally {await browser.close();}
 });

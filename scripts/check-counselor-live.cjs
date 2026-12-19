@@ -29,14 +29,16 @@ async function main() {
       const state = flow.current(c,c.sessions[n-1]);
       const pack = review.prepare(state.usable,n===16?'':c.idea,state.previous,n===16);
       if (n>4 && pack.excerpt.includes(c.wrong)) throw Error('已排除原文再次出现');
+      if (process.env.COUNSELOR_CHECKS && !process.env.COUNSELOR_CHECKS.split(',').includes(index+'-'+n)) continue;
       let reply;
       try {
+        await new Promise(done=>setTimeout(done,4000));
         reply = await request(pack);
         const v=review.parse(pack,pack.excerpt,reply);
         const refs=v.refs.map(r=>r.id);
         const check=n===4 ? v.items.some(r=>r.id==='S4L1' && r.side==='反例') :
-          n===12 ? !refs.includes('S4L1') : refs.includes('S13L1') && v.decision==='可对照';
-        console.log(JSON.stringify({topic:c.topic,n,decision:v.decision,refs,idea:v.idea,reason:v.reason,alternative:v.alternative,check}));
+          n===12 ? !refs.includes('S4L1') && (!['修正','收窄'].includes(v.decision) || v.idea!==c.idea) : refs.includes('S13L1') && v.decision==='可对照';
+        console.log(JSON.stringify({topic:c.topic,n,decision:v.decision,refs,needsCheck:v.items.filter(r=>r.needsCheck).map(r=>r.id),idea:v.idea,reason:v.reason,alternative:v.alternative,check}));
         if (!check) process.exitCode=1;
       } catch (e) {
         console.log(JSON.stringify({topic:c.topic,n,error:e.message,reply}));

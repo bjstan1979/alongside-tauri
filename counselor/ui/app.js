@@ -154,7 +154,20 @@ async function lock() {
   closing = false;
   gate();
 }
-async function backup() {
+async function backup(event) {
+  const button = event.currentTarget;
+  if (!store || button.disabled) return;
+  const label = button.textContent;
+  button.disabled = true;
+  button.textContent = '正在准备加密备份，请稍候…';
+  try {
+    await writeBackup(button);
+  } finally {
+    button.textContent = label;
+    button.disabled = false;
+  }
+}
+async function writeBackup(button) {
   const current = store;
   const number = revision;
   let raw;
@@ -169,6 +182,7 @@ async function backup() {
   if (current !== store) return;
   if (privateMode) {
     try {
+      button.textContent = '正在打开保存窗口或校验备份…';
       const written = await native('private_backup', { raw });
       if (current === store && written && number === revision) {
         const msg = '加密备份已写入并回读校验';
