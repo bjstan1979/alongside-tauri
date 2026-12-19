@@ -1463,4 +1463,151 @@ const harness=require('./_harness');
  }finally{await browser?.close();await h.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
 }},
+'md-zip-image-import': {
+  origin: 'regression-md-zip-image-import.js',
+  run: async (require) => {
+    const assert = require('node:assert/strict');
+    const fs = require('node:fs');
+    const harness = require('./_harness');
+    const tb = require('./_tb');
+    const { zip } = require('./reference-fixtures.cjs');
+    const TINY_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    const DATA_PNG = 'data:image/png;base64,' + TINY_PNG.toString('base64');
+
+    const tmp = harness.fixtureDir({ kind: 'full', prefix: 'alongside-md-zip-import-' });
+    const token = 'md-zip-import-fixture';
+    const h = await harness.startBridge({ cwd: tmp, token, stdio: 'ignore' });
+    let browser, page;
+    try {
+      browser = await harness.launchBrowser();
+      page = await browser.newPage({ viewport: { width: 1280, height: 840 } });
+      await tb(page, token);
+      await page.goto(h.base + '/alongside-notes.html', { waitUntil: 'commit' });
+      await tb.waitSettled(page);
+
+      // Mock remote image fetcher to test remote https image import deterministically without internet
+      await page.evaluate((dataPng) => {
+        window.__alongsideFetchImage = async (url) => url === 'https://cdn.example.test/remote.png' ? dataPng : null;
+      }, DATA_PNG);
+
+      // 1) Drag-and-drop a ZIP containing nested md + relative image + HTML <img> + remote https image + inline data:image
+      const mdInZip = [
+        '# 导入测试标题',
+        '',
+        '第一段文字',
+        '',
+        '![本地图](./images/%E5%9B%BE%201.png)',
+        '',
+        '第二段文字',
+        '',
+        '<img src="assets/second.png" alt="HTML图" />',
+        '',
+        '第三段文字',
+        '',
+        '![远程图](https://cdn.example.test/remote.png)',
+        '',
+        '第四段文字',
+        '',
+        '![内嵌图](' + DATA_PNG + ')',
+      ].join('\n');
+
+      const zipBuf = zip({
+        'bundle/note.md': mdInZip,
+        'bundle/images/图 1.png': TINY_PNG,
+        'bundle/assets/second.png': TINY_PNG,
+      }, { deflate: true });
+
+      await page.evaluate((zipB64) => {
+        const bin = atob(zipB64);
+        const u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        const file = new File([u8], 'note-bundle.zip', { type: 'application/zip' });
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        const col = document.querySelector('.workspace-note-column') || document.querySelector('.page');
+        col.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      }, zipBuf.toString('base64'));
+
+      // Confirm overwrite dialog if workspace wasn't empty
+      const confirmBtn = page.locator('.ask-confirm-dialog .ask-confirm-yes');
+      if (await confirmBtn.isVisible({ timeout: 1500 }).catch(() => false)) {
+        await confirmBtn.click();
+      }
+
+      await page.waitForFunction(() => {
+        const doc = window.__alongsideBN?.getDocument?.() || [];
+        return doc.filter(b => b.type === 'image').length === 4;
+      }, null, { timeout: 10000 });
+
+      const blocks = await page.evaluate(() => (window.__alongsideBN.getDocument() || []).map(b => ({
+        type: b.type,
+        url: b.props?.url || '',
+        text: Array.isArray(b.content) ? b.content.map(c => c.text || '').join('') : String(b.content || ''),
+      })));
+
+      const summary = blocks.filter(b => b.type !== 'paragraph' || b.text.trim()).map(b => b.type === 'image' ? 'IMG:' + b.url : b.type + ':' + b.text.trim());
+      assert.equal(summary[0], 'heading:导入测试标题');
+      assert.equal(summary[1], 'paragraph:第一段文字');
+      assert.match(summary[2], /^IMG:\/images\/img-[a-f0-9-]+\.png$/);
+      assert.equal(summary[3], 'paragraph:第二段文字');
+      assert.match(summary[4], /^IMG:\/images\/img-[a-f0-9-]+\.png$/);
+      assert.equal(summary[5], 'paragraph:第三段文字');
+      assert.match(summary[6], /^IMG:\/images\/img-[a-f0-9-]+\.png$/);
+      assert.equal(summary[7], 'paragraph:第四段文字');
+      assert.match(summary[8], /^IMG:\/images\/img-[a-f0-9-]+\.png$/);
+
+      // Verify uploaded images are actually served by bridge with HTTP 200 and image/png
+      for (const b of blocks.filter(x => x.type === 'image')) {
+        const check = await page.evaluate(async (u) => {
+          const r = await fetch(u);
+          return { status: r.status, ct: r.headers.get('content-type') || '' };
+        }, b.url);
+        assert.equal(check.status, 200, 'uploaded image must be served: ' + b.url);
+        assert.ok(check.ct.startsWith('image/png'), 'unexpected content-type: ' + check.ct);
+      }
+
+      // 2) Test Tauri desktop local-md drop hook (__alongsideDesktopDrop + readLocalImage)
+      const desktopRes = await page.evaluate(async (dataPng) => {
+        window.alongsideDesktop = {
+          readImportFile: async (fp) => ({
+            name: 'local-doc.md',
+            path: fp,
+            kind: 'md',
+            size: 120,
+            text: '# 本地导入\n\n前文\n\n![桌面图](./pics/local.png)\n\n后文',
+            bytesBase64: null,
+          }),
+          readLocalImage: async (base, ref) => (base === '/tmp/local-doc.md' && ref === './pics/local.png') ? dataPng : null,
+        };
+        const p = window.__alongsideDesktopDrop(['/tmp/local-doc.md']);
+        await new Promise(r => setTimeout(r, 100));
+        const okBtn = document.querySelector('.ask-confirm-dialog .ask-confirm-yes');
+        if (okBtn) okBtn.click();
+        return await p;
+      }, DATA_PNG);
+      assert.equal(desktopRes, true);
+
+      await page.waitForFunction(() => {
+        const doc = window.__alongsideBN?.getDocument?.() || [];
+        return doc.some(b => b.type === 'heading' && JSON.stringify(b.content).includes('本地导入')) &&
+               doc.filter(b => b.type === 'image').length === 1;
+      }, null, { timeout: 10000 });
+
+      const localBlocks = await page.evaluate(() => (window.__alongsideBN.getDocument() || []).filter(b => b.type !== 'paragraph' || (Array.isArray(b.content) && b.content.length)).map(b => ({
+        type: b.type,
+        url: b.props?.url || '',
+        text: Array.isArray(b.content) ? b.content.map(c => c.text || '').join('') : String(b.content || ''),
+      })));
+      assert.equal(localBlocks[0].text, '本地导入');
+      assert.equal(localBlocks[1].text, '前文');
+      assert.match(localBlocks[2].url, /^\/images\/img-[a-f0-9-]+\.png$/);
+      assert.equal(localBlocks[3].text, '后文');
+      console.log('PASS md-zip-image-import: ZIP + remote + data + Tauri local-md image import preserve exact positions');
+    } finally {
+      await browser?.close();
+      if (h.child && h.child.exitCode === null) { const d = new Promise(r => h.child.once('exit', r)); h.child.kill('SIGTERM'); await d; }
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  },
+},
 });

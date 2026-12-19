@@ -1,16 +1,64 @@
-//! OCR#27：md 资料导入期图片抓取（替代 electron/image-fetch.js）。
+//! OCR#27：md 资料与笔记导入期图片抓取（替代 electron/image-fetch.js）。
 //! 防 SSRF：仅允许 http/https、DNS 解析校验公网 IP、禁用自动重定向并逐跳复核、
-//! 限制 Content-Type 为 image/*、体积上限 10 MB。
+//! 校验图片 Content-Type 或魔数头、体积上限 10 MB。
+//! 本地图片读取：仅读取魔数头为合法图片的本地文件（上限 20 MB），支持相对路径、
+//! URL 编码、file:// 与常见附件目录回退。
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
 use reqwest::redirect::Policy;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, ToSocketAddrs};
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 use url::Url;
 
-pub const MAX_BYTES: usize = 2 * 1024 * 1024;
+pub const MAX_BYTES: usize = 10 * 1024 * 1024;
+pub const MAX_LOCAL_IMAGE_BYTES: usize = 20 * 1024 * 1024;
 const MAX_HOPS: usize = 5;
 const TIMEOUT_SECS: u64 = 15;
+
+pub fn sniff_image_mime(buf: &[u8]) -> Option<&'static str> {
+    if buf.len() >= 8
+        && buf[0] == 0x89
+        && buf[1] == 0x50
+        && buf[2] == 0x4e
+        && buf[3] == 0x47
+        && buf[4] == 0x0d
+        && buf[5] == 0x0a
+        && buf[6] == 0x1a
+        && buf[7] == 0x0a
+    {
+        return Some("image/png");
+    }
+    if buf.len() >= 3 && buf[0] == 0xff && buf[1] == 0xd8 && buf[2] == 0xff {
+        return Some("image/jpeg");
+    }
+    if buf.len() >= 6
+        && buf[0] == 0x47
+        && buf[1] == 0x49
+        && buf[2] == 0x46
+        && buf[3] == 0x38
+        && (buf[4] == 0x37 || buf[4] == 0x39)
+        && buf[5] == 0x61
+    {
+        return Some("image/gif");
+    }
+    if buf.len() >= 12
+        && &buf[0..4] == b"RIFF"
+        && &buf[8..12] == b"WEBP"
+    {
+        return Some("image/webp");
+    }
+    if buf.len() >= 2 && buf[0] == 0x42 && buf[1] == 0x4d {
+        return Some("image/bmp");
+    }
+    if buf.len() >= 12
+        && &buf[4..8] == b"ftyp"
+        && (&buf[8..12] == b"avif" || &buf[8..12] == b"avis")
+    {
+        return Some("image/avif");
+    }
+    None
+}
 
 pub fn is_public_ip(ip: IpAddr) -> bool {
     match ip {
@@ -21,9 +69,6 @@ pub fn is_public_ip(ip: IpAddr) -> bool {
 
 fn is_public_ipv4(ip: Ipv4Addr) -> bool {
     let o = ip.octets();
-    // 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10 (CGNAT), 127.0.0.0/8, 169.254.0.0/16,
-    // 172.16.0.0/12, 192.0.0.0/24, 192.0.2.0/24, 192.168.0.0/16, 198.18.0.0/15,
-    // 198.51.100.0/24, 203.0.113.0/24, >=224.0.0.0 (multicast/reserved)
     if o[0] == 0 || o[0] == 10 || o[0] == 127 || o[0] >= 224 {
         return false;
     }
@@ -56,18 +101,15 @@ fn is_public_ipv6(ip: Ipv6Addr) -> bool {
         return is_public_ipv4(v4);
     }
     let seg = ip.segments();
-    // IPv4-compatible ::/96 and SIIT ::ffff:0:0:0/96
     if seg[0] == 0 && seg[1] == 0 && seg[2] == 0 && seg[3] == 0 && seg[4] == 0 && (seg[5] == 0 || seg[5] == 0xffff) {
         return false;
     }
-    // NAT64 64:ff9b::/96, Teredo 2001::/32, 6to4 2002::/16, documentation 2001:db8::/32
     if (seg[0] == 0x0064 && seg[1] == 0xff9b)
         || (seg[0] == 0x2001 && (seg[1] == 0x0000 || seg[1] == 0x0db8))
         || seg[0] == 0x2002
     {
         return false;
     }
-    // Unique local fc00::/7, link-local fe80::/10, deprecated site-local fec0::/10
     if (seg[0] & 0xfe00) == 0xfc00 || (seg[0] & 0xffc0) == 0xfe80 || (seg[0] & 0xffc0) == 0xfec0 {
         return false;
     }
@@ -79,7 +121,7 @@ fn vet_url(raw: &str) -> Option<(Url, Vec<std::net::SocketAddr>)> {
         return None;
     }
     let url = Url::parse(raw).ok()?;
-    if url.scheme() != "https" {
+    if !matches!(url.scheme(), "https" | "http") {
         return None;
     }
     if !url.username().is_empty() || url.password().is_some() {
@@ -129,7 +171,7 @@ pub async fn fetch_image_data_url(raw: String) -> Option<String> {
         if !resp.status().is_success() {
             return None;
         }
-        let ct = resp
+        let ct_raw = resp
             .headers()
             .get(reqwest::header::CONTENT_TYPE)
             .and_then(|v| v.to_str().ok())
@@ -139,9 +181,16 @@ pub async fn fetch_image_data_url(raw: String) -> Option<String> {
             .unwrap_or("")
             .trim()
             .to_ascii_lowercase();
-        if !matches!(ct.as_str(), "image/png" | "image/jpeg" | "image/gif" | "image/webp") {
-            return None;
-        }
+        let header_mime: Option<&'static str> = match ct_raw.as_str() {
+            "image/png" => Some("image/png"),
+            "image/jpeg" | "image/jpg" => Some("image/jpeg"),
+            "image/gif" => Some("image/gif"),
+            "image/webp" => Some("image/webp"),
+            "image/avif" => Some("image/avif"),
+            "image/bmp" => Some("image/bmp"),
+            "" | "application/octet-stream" | "binary/octet-stream" => None,
+            _ => return None,
+        };
         if let Some(cl) = resp.content_length() {
             if cl as usize > MAX_BYTES {
                 return None;
@@ -158,7 +207,144 @@ pub async fn fetch_image_data_url(raw: String) -> Option<String> {
         if buf.is_empty() {
             return None;
         }
-        return Some(format!("data:{ct};base64,{}", BASE64.encode(&buf)));
+        let mime = sniff_image_mime(&buf).or(header_mime)?;
+        return Some(format!("data:{mime};base64,{}", BASE64.encode(&buf)));
     }
     None
+}
+
+fn percent_decode_utf8(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let (Some(h), Some(l)) = (
+                (bytes[i + 1] as char).to_digit(16),
+                (bytes[i + 2] as char).to_digit(16),
+            ) {
+                out.push(((h << 4) | l) as u8);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8(out).unwrap_or_else(|_| input.to_string())
+}
+
+fn try_read_image_file(path: &Path) -> Option<String> {
+    let meta = std::fs::metadata(path).ok()?;
+    if !meta.is_file() || meta.len() == 0 || meta.len() as usize > MAX_LOCAL_IMAGE_BYTES {
+        return None;
+    }
+    let buf = std::fs::read(path).ok()?;
+    let mime = sniff_image_mime(&buf)?;
+    Some(format!("data:{mime};base64,{}", BASE64.encode(&buf)))
+}
+
+pub fn read_local_image_data_url(base_md_path: &Path, raw_ref: &str) -> Option<String> {
+    let mut s = raw_ref.trim();
+    if s.starts_with('<') && s.ends_with('>') && s.len() >= 2 {
+        s = s[1..s.len() - 1].trim();
+    }
+    let s = s.split('#').next()?.split('?').next()?.trim();
+    if s.is_empty() || s.len() > 2048 {
+        return None;
+    }
+    let lower = s.to_ascii_lowercase();
+    if lower.starts_with("http://")
+        || lower.starts_with("https://")
+        || lower.starts_with("data:")
+        || lower.starts_with("javascript:")
+        || lower.starts_with("mailto:")
+    {
+        return None;
+    }
+
+    if lower.starts_with("file://") {
+        let u = Url::parse(s).ok()?;
+        let fp = u.to_file_path().ok()?;
+        return try_read_image_file(&fp);
+    }
+
+    let decoded = percent_decode_utf8(s);
+    let normalized = decoded.replace('\\', "/");
+    let mut candidates: Vec<PathBuf> = Vec::new();
+
+    let direct_path = PathBuf::from(&decoded);
+    if direct_path.is_absolute() {
+        candidates.push(direct_path);
+    } else if let Some(base_dir) = base_md_path.parent() {
+        let rel = normalized.trim_start_matches("./");
+        candidates.push(base_dir.join(rel));
+        if decoded != normalized {
+            candidates.push(base_dir.join(&decoded));
+        }
+        // Common Obsidian / Typora attachment folder fallbacks
+        let file_name = Path::new(rel).file_name().map(PathBuf::from);
+        let stem = base_md_path.file_stem().and_then(|x| x.to_str()).unwrap_or("");
+        let mut fallback_dirs: Vec<PathBuf> = Vec::new();
+        if !stem.is_empty() {
+            fallback_dirs.push(base_dir.join(format!("{stem}.assets")));
+            fallback_dirs.push(base_dir.join(stem));
+        }
+        for d in ["assets", "images", "img", "attachments", "media"] {
+            fallback_dirs.push(base_dir.join(d));
+        }
+        for dir in fallback_dirs {
+            candidates.push(dir.join(rel));
+            if let Some(ref fname) = file_name {
+                candidates.push(dir.join(fname));
+            }
+        }
+    }
+
+    for cand in candidates {
+        if let Some(data_url) = try_read_image_file(&cand) {
+            return Some(data_url);
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    const TINY_PNG: &[u8] = &[
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+        0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+    ];
+
+    #[test]
+    fn sniff_and_local_image_resolution() {
+        assert_eq!(sniff_image_mime(TINY_PNG), Some("image/png"));
+        assert_eq!(sniff_image_mime(b"not an image"), None);
+
+        let dir = std::env::temp_dir().join(format!("alongside_img_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("images")).unwrap();
+        fs::create_dir_all(dir.join("note.assets")).unwrap();
+
+        let md_path = dir.join("note.md");
+        fs::write(&md_path, "# hello").unwrap();
+        fs::write(dir.join("images").join("图 1.png"), TINY_PNG).unwrap();
+        fs::write(dir.join("note.assets").join("shot.png"), TINY_PNG).unwrap();
+        fs::write(dir.join("secret.txt"), b"top-secret").unwrap();
+
+        let r1 = read_local_image_data_url(&md_path, "./images/%E5%9B%BE%201.png");
+        assert!(r1.as_deref().unwrap_or("").starts_with("data:image/png;base64,"));
+
+        let r2 = read_local_image_data_url(&md_path, "shot.png");
+        assert!(r2.as_deref().unwrap_or("").starts_with("data:image/png;base64,"));
+
+        // Non-image files must always be rejected
+        assert_eq!(read_local_image_data_url(&md_path, "secret.txt"), None);
+        assert_eq!(read_local_image_data_url(&md_path, "https://example.com/a.png"), None);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

@@ -26,6 +26,9 @@
   window.alongsideDesktop = {
     selectionMenu: true,
     pickFolder: (title) => invoke('pick_folder', { title: typeof title === 'string' ? title : null }),
+    pickImportFile: (title) => invoke('pick_import_file', { title: typeof title === 'string' ? title : null }),
+    readImportFile: (filePath) => invoke('read_import_file', { filePath: String(filePath || '') }),
+    readLocalImage: (basePath, imageRef) => invoke('read_local_image', { basePath: String(basePath || ''), imageRef: String(imageRef || '') }),
     openFolder: (dirPath) => invoke('open_folder', { dirPath: String(dirPath || '') }),
     relaunch: () => invoke('relaunch_app'),
   };

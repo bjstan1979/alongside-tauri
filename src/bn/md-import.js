@@ -11,7 +11,7 @@ const cjkFriendlyMod = require("markdown-it-cjk-friendly");
 const cjkFriendly = cjkFriendlyMod.default || cjkFriendlyMod;
 
 const SAFE_LINK_RE = /^(?:https?:|mailto:|\/(?!\/)|#)/i;
-const SAFE_IMG_RE = /^(?:https?:\/\/|\/(?!\/)|data:image\/(?:png|jpe?g|gif|webp);base64,)/i;
+const SAFE_IMG_RE = /^(?:https?:\/\/|\/(?!\/)|data:image\/(?:png|jpe?g|gif|webp|avif|bmp);base64,)/i;
 const UNSAFE_URL_CHARS_RE = /[\u0000-\u0020\\]|%(?:0[0-9a-f]|1[0-9a-f]|5c)/i;
 
 function isSafeLink(url){
@@ -99,11 +99,11 @@ function inlineMD(s, opts){
     raw = raw.replace(/<br\s*\/?>/gi, () => stashHtml("<br>"));
   }
 
-  raw = raw.replace(/(!?)\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, (full, bang, label, url) => {
-    if(bang){
-      if(isSafeImage(url)) return stashHtml('<img src="' + escT(url) + '" alt="' + escT(label) + '">');
-      return escT(label);
-    }
+  raw = raw.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+(?:"[^"]*"|'[^']*'))?\)/g, (full, label, url) => {
+    if(isSafeImage(url)) return stashHtml('<img src="' + escT(url) + '" alt="' + escT(label) + '">');
+    return escT(label);
+  });
+  raw = raw.replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+(?:"[^"]*"|'[^']*'))?\)/g, (full, label, url) => {
     if(!isSafeLink(url)) return stashHtml(escT(label) + "（" + escT(url) + "）");
     return full;
   });
@@ -402,7 +402,7 @@ function mdToNoteHTML(md){
       out.push(listHTML);
       continue;
     }
-    const imgM = L.trim().match(/^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)$/);
+    const imgM = L.trim().match(/^!\[([^\]]*)\]\(([^)\s]+)(?:\s+(?:"[^"]*"|'[^']*'))?\)$/);
     if(imgM && isSafeImage(imgM[2])){
       out.push('<img src="' + escT(imgM[2]) + '" alt="' + escT(imgM[1]) + '">');
       i++; continue;

@@ -5,6 +5,14 @@ import { t } from './i18n.js';
 import { NOTE_NAME, saveAll, setEditorHTML, updateWatch, workspaceHTML } from './workspace.js';
 import {noteMarkdownPages} from './note-pages.js';
 import {markdownZip,safeExportName} from './zip.js';
+import {
+  base64ToUint8Array,
+  buildSiblingImageResolver,
+  extractMarkdownFromZip,
+  fetchRemoteImageDataUrl,
+  resolveMarkdownImages,
+  uploadImageDataUrl,
+} from './md-import-bundle.js';
 
 /* ---------- 存储：笔记存为 / 读取 .md（需求3） ---------- */
 const MD_HEAD = "<!-- alongside-notes v1 -->\n";
@@ -34,8 +42,10 @@ async function downloadMD(){
   }catch(e){showToast(t('导出失败：')+e.message);}
 }
 
-const MD_DROP_ACCEPT = /\.(?:md|markdown)$/i;
-const MAX_MD_DROP_BYTES = 5 * 1024 * 1024;
+const MD_DROP_ACCEPT = /\.(?:md|markdown|zip)$/i;
+const ZIP_ACCEPT = /\.zip$/i;
+const MAX_MD_DROP_BYTES = 10 * 1024 * 1024;
+const MAX_ZIP_IMPORT_BYTES = 100 * 1024 * 1024;
 
 function isWorkspaceEmpty(){
   const text = editorAdapter.getView()?.state?.doc?.textContent || "";
@@ -52,39 +62,140 @@ function readFileAsText(file){
   });
 }
 
-async function importMarkdownFile(file, { confirmIfNonEmpty = true } = {}){
-  if(!file) return false;
+async function readFileAsBytes(file){
+  if(file instanceof Uint8Array) return file;
+  if(typeof file.arrayBuffer === "function") return new Uint8Array(await file.arrayBuffer());
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(new Uint8Array(r.result));
+    r.onerror = () => reject(new Error("read failed"));
+    r.readAsArrayBuffer(file);
+  });
+}
+
+function isZipFile(file, preloaded){
+  if(preloaded && preloaded.kind) return preloaded.kind === "zip";
+  const name = String(file?.name || "");
+  const type = String(file?.type || "").toLowerCase();
+  return ZIP_ACCEPT.test(name) || type === "application/zip" || type === "application/x-zip-compressed";
+}
+
+function formatImportImageSuffix({ importedCount, missingCount, failedRemoteCount }){
+  const parts = [];
+  if(importedCount > 0) parts.push("含 " + importedCount + " 张图片");
+  if(missingCount > 0) parts.push(missingCount + " 张本地图片未找到");
+  if(failedRemoteCount > 0) parts.push(failedRemoteCount + " 张远程图片保留原链接");
+  return parts.length ? "（" + parts.join("，") + "）" : "";
+}
+
+async function importMarkdownFile(file, { confirmIfNonEmpty = true, localPath = null, siblingFiles = [], preloaded = null } = {}){
+  if(!file && !preloaded) return false;
   if(editorAdapter.isWorkspaceLocked()){
     showToast(t("当前正文区已锁定，请稍后再导入"));
     return false;
   }
-  if(typeof file.size === "number" && file.size > MAX_MD_DROP_BYTES){
-    showToast(t("Markdown 文件过大（上限 5 MB），无法导入"));
+  const fileName = String(preloaded?.name || file?.name || "document.md");
+  const fileSize = typeof preloaded?.size === "number" ? preloaded.size : file?.size;
+  const zipMode = isZipFile(file, preloaded);
+  const maxBytes = zipMode ? MAX_ZIP_IMPORT_BYTES : MAX_MD_DROP_BYTES;
+  if(typeof fileSize === "number" && fileSize > maxBytes){
+    showToast(zipMode ? t("ZIP 压缩包过大（上限 100 MB），无法导入") : t("Markdown 文件过大（上限 10 MB），无法导入"));
     return false;
   }
   const hasContent = !isWorkspaceEmpty();
   if(confirmIfNonEmpty && hasContent){
     if(!await askConfirm(t("导入 Markdown 会覆盖当前工作区内容（会先在本浏览器创建一份本地备份），继续吗？"))) return false;
   }
-  let raw;
-  try{ raw = await readFileAsText(file); }
-  catch{ showToast(t("文件读取失败，请重试")); return false; }
-  const text = String(raw || "").replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+
+  let finalText;
+  let totalStats = { importedCount: 0, missingCount: 0, failedRemoteCount: 0 };
+
+  if(zipMode){
+    let bytes;
+    try{
+      bytes = preloaded?.bytesBase64 ? base64ToUint8Array(preloaded.bytesBase64) : await readFileAsBytes(file);
+    }catch{
+      showToast(t("文件读取失败，请重试"));
+      return false;
+    }
+    try{
+      const { docs, resolveZipImage } = await extractMarkdownFromZip(bytes);
+      const renderedDocs = [];
+      for(const doc of docs){
+        const r = await resolveMarkdownImages(doc.text, {
+          resolveLocalImage: ref => resolveZipImage(doc.baseDir, ref),
+          fetchRemoteImage: fetchRemoteImageDataUrl,
+          uploadDataUrl: uploadImageDataUrl,
+        });
+        renderedDocs.push(r.markdown);
+        totalStats.importedCount += r.importedCount;
+        totalStats.missingCount += r.missingCount;
+        totalStats.failedRemoteCount += r.failedRemoteCount;
+      }
+      finalText = renderedDocs.join("\n\n---\n\n");
+    }catch(e){
+      showToast(t("ZIP 导入失败：") + (e && e.message || e));
+      return false;
+    }
+  } else {
+    let raw;
+    try{
+      raw = preloaded?.text != null ? preloaded.text : await readFileAsText(file);
+    }catch{
+      showToast(t("文件读取失败，请重试"));
+      return false;
+    }
+    const text = String(raw || "").replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+    const desktopReader = localPath && typeof window !== "undefined" && typeof window.alongsideDesktop?.readLocalImage === "function"
+      ? (ref => window.alongsideDesktop.readLocalImage(localPath, ref))
+      : null;
+    const siblingReader = !desktopReader && siblingFiles && siblingFiles.length
+      ? buildSiblingImageResolver(siblingFiles)
+      : null;
+    const r = await resolveMarkdownImages(text, {
+      resolveLocalImage: desktopReader || siblingReader,
+      fetchRemoteImage: fetchRemoteImageDataUrl,
+      uploadDataUrl: uploadImageDataUrl,
+    });
+    finalText = r.markdown;
+    totalStats = { importedCount: r.importedCount, missingCount: r.missingCount, failedRemoteCount: r.failedRemoteCount };
+  }
+
   if(hasContent){
     try{ localStorage.setItem("alongside.note.backup." + Date.now(), workspaceHTML()); }
     catch{ showToast(t("无法创建本地备份，已取消导入")); return false; }
   }
-  const ok = await setEditorHTML(mdToNoteHTMLSafe(text), "导入 Markdown");
+  const ok = await setEditorHTML(mdToNoteHTMLSafe(finalText), "导入 Markdown");
   if(!ok) return false;
   saveAll(); updateWatch();
-  showToast(hasContent ? ("已读入「" + file.name + "」；原内容已本地备份") : (t("已导入 Markdown：") + file.name));
+  const imgSuffix = formatImportImageSuffix(totalStats);
+  showToast(hasContent
+    ? ("已读入「" + fileName + "」" + imgSuffix + "；原内容已本地备份")
+    : (t("已导入 Markdown：") + fileName + imgSuffix));
   return true;
 }
 
 async function loadMDFile(){
+  $(".document-actions")?.removeAttribute("open");
   if(!await askConfirm(t("导入 Markdown 会覆盖当前工作区内容（会先在本浏览器创建一份本地备份），继续吗？"))) return;
+  if(typeof window !== "undefined" && typeof window.alongsideDesktop?.pickImportFile === "function" && typeof window.alongsideDesktop?.readImportFile === "function"){
+    try{
+      const picked = await window.alongsideDesktop.pickImportFile(t("选择要导入的 Markdown 或 ZIP 文件"));
+      if(!picked) return;
+      const loaded = await window.alongsideDesktop.readImportFile(picked);
+      if(!loaded){ showToast(t("文件读取失败，请重试")); return; }
+      await importMarkdownFile({ name: loaded.name, size: loaded.size }, {
+        confirmIfNonEmpty: false,
+        localPath: loaded.path || picked,
+        preloaded: loaded,
+      });
+    }catch(e){
+      showToast(t("文件读取失败，请重试") + (e && e.message ? "：" + e.message : ""));
+    }
+    return;
+  }
   const inp = document.createElement("input");
-  inp.type = "file"; inp.accept = ".md,.markdown,.txt";
+  inp.type = "file"; inp.accept = ".md,.markdown,.txt,.zip";
   inp.onchange = async () => {
     const f = inp.files[0];
     if(!f) return;
@@ -107,7 +218,7 @@ function bindMarkdownDrop(){
   if(!noteColumn) return;
   const setActive = on => {
     noteColumn.classList.toggle("md-drop-active", on);
-    if(on) noteColumn.dataset.mdDropHint = t("松开鼠标导入 Markdown 到正文区");
+    if(on) noteColumn.dataset.mdDropHint = t("松开鼠标导入 Markdown / ZIP 到正文区");
   };
   const onDragOver = e => {
     if(!hasDraggedFiles(e.dataTransfer) || isImageOnlyDrag(e.dataTransfer)) return;
@@ -128,8 +239,42 @@ function bindMarkdownDrop(){
     if(!mdFile) return;
     e.preventDefault();
     e.stopPropagation();
-    await importMarkdownFile(mdFile, { confirmIfNonEmpty: true });
+    const siblingFiles = files.filter(f => f !== mdFile);
+    await importMarkdownFile(mdFile, { confirmIfNonEmpty: true, siblingFiles });
   }, true);
+
+  if(typeof window !== "undefined"){
+    const pointInColumn = (x, y) => {
+      if(typeof x !== "number" || typeof y !== "number") return true;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = noteColumn.getBoundingClientRect();
+      const hitCss = x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+      const hitPhys = (x / dpr) >= rect.left && (x / dpr) <= rect.right && (y / dpr) >= rect.top && (y / dpr) <= rect.bottom;
+      return hitCss || hitPhys;
+    };
+    window.__alongsideDesktopDragState = (phase, x, y) => {
+      if(phase === "over") setActive(pointInColumn(x, y));
+      else setActive(false);
+    };
+    window.__alongsideDesktopDrop = async (paths, x, y) => {
+      setActive(false);
+      if(!Array.isArray(paths) || !paths.length || !pointInColumn(x, y)) return false;
+      const target = paths.find(fp => MD_DROP_ACCEPT.test(String(fp || "")));
+      if(!target || typeof window.alongsideDesktop?.readImportFile !== "function") return false;
+      try{
+        const loaded = await window.alongsideDesktop.readImportFile(target);
+        if(!loaded) return false;
+        return await importMarkdownFile({ name: loaded.name, size: loaded.size }, {
+          confirmIfNonEmpty: true,
+          localPath: loaded.path || target,
+          preloaded: loaded,
+        });
+      }catch(e){
+        showToast(t("文件读取失败，请重试") + (e && e.message ? "：" + e.message : ""));
+        return false;
+      }
+    };
+  }
 }
 
 /* 导出笔记：精美单文件 HTML 由 HTML/PNG 两条导出共用 */

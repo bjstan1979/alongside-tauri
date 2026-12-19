@@ -1130,6 +1130,12 @@
         "Markdown \u6587\u4EF6\u8FC7\u5927\uFF08\u4E0A\u9650 5 MB\uFF09\uFF0C\u65E0\u6CD5\u5BFC\u5165": "Markdown file is too large (5 MB limit) to import",
         "\u5DF2\u5BFC\u5165 Markdown\uFF1A": "Imported Markdown: ",
         "\u677E\u5F00\u9F20\u6807\u5BFC\u5165 Markdown \u5230\u6B63\u6587\u533A": "Drop to import Markdown into the note",
+        "\u677E\u5F00\u9F20\u6807\u5BFC\u5165 Markdown / ZIP \u5230\u6B63\u6587\u533A": "Drop to import Markdown or ZIP into the note",
+        "Markdown / ZIP": "Markdown / ZIP",
+        "Markdown \u6587\u4EF6\u8FC7\u5927\uFF08\u4E0A\u9650 10 MB\uFF09\uFF0C\u65E0\u6CD5\u5BFC\u5165": "Markdown file is too large (10 MB limit) to import",
+        "ZIP \u538B\u7F29\u5305\u8FC7\u5927\uFF08\u4E0A\u9650 100 MB\uFF09\uFF0C\u65E0\u6CD5\u5BFC\u5165": "ZIP archive is too large (100 MB limit) to import",
+        "ZIP \u5BFC\u5165\u5931\u8D25\uFF1A": "ZIP import failed: ",
+        "\u9009\u62E9\u8981\u5BFC\u5165\u7684 Markdown \u6216 ZIP \u6587\u4EF6": "Choose a Markdown or ZIP file to import",
         "\u65F6\u95F4\u672A\u8BB0\u5F55": "Time not recorded",
         "\u663E\u793A\u66F4\u591A": "Show more",
         "\u6682\u65F6\u65E0\u6CD5\u8BFB\u53D6\u6570\u636E\u5E93\uFF1A": "Temporarily unable to read the database: ",
@@ -30726,6 +30732,677 @@ ${d.content || ""}` };
     return new Blob([...chunks, ...directory, end.bytes], { type: "application/zip" });
   }
 
+  // src/host/md-import-bundle.js
+  var IMAGE_EXT_MIME = {
+    png: "image/png",
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    gif: "image/gif",
+    webp: "image/webp",
+    avif: "image/avif",
+    bmp: "image/bmp"
+  };
+  var DATA_IMAGE_RE = /^data:image\/(?:png|jpe?g|gif|webp|avif|bmp);base64,[A-Za-z0-9+/=\s]+$/i;
+  var REMOTE_URL_RE = /^https?:\/\//i;
+  var ALREADY_LOCAL_MEDIA_RE = /^\/images\/[^\s"'<>]+$/i;
+  var MAX_IMPORT_IMAGES = 100;
+  var MAX_SINGLE_IMAGE_BYTES = 20 * 1024 * 1024;
+  var MAX_ZIP_ENTRIES = 2e3;
+  var MAX_ZIP_ENTRY_BYTES = 25 * 1024 * 1024;
+  var MAX_ZIP_TOTAL_BYTES = 120 * 1024 * 1024;
+  var UPLOAD_CONCURRENCY = 4;
+  var utf8Fatal = new TextDecoder("utf-8", { fatal: true });
+  var gb18030Decoder = null;
+  function decodeTextSmart(bytes, forceUtf8 = false) {
+    if (forceUtf8) return utf8Fatal.decode(bytes);
+    try {
+      return utf8Fatal.decode(bytes);
+    } catch {
+      try {
+        if (!gb18030Decoder) gb18030Decoder = new TextDecoder("gb18030");
+        return gb18030Decoder.decode(bytes);
+      } catch {
+        return new TextDecoder("utf-8").decode(bytes);
+      }
+    }
+  }
+  function extOf2(name50) {
+    const clean = String(name50 || "").split("#")[0].split("?")[0];
+    const m = /\.([a-z0-9]+)$/i.exec(clean);
+    return m ? m[1].toLowerCase() : "";
+  }
+  function baseName2(name50) {
+    const norm = String(name50 || "").replace(/\\/g, "/");
+    return norm.split("/").pop() || norm;
+  }
+  function isJunkEntry(name50) {
+    return String(name50 || "").split("/").some((p) => p === "__MACOSX" || p.startsWith("._") || p === ".DS_Store" || p === "Thumbs.db");
+  }
+  function normalizeZipPath(raw) {
+    const s = String(raw || "").replace(/\\/g, "/");
+    if (!s || s.startsWith("/") || /[\x00-\x1f]/.test(s) || /^[a-z]+:/i.test(s)) {
+      throw new Error("ZIP \u5305\u542B\u4E0D\u5B89\u5168\u7684\u6587\u4EF6\u8DEF\u5F84\u3002");
+    }
+    const parts = s.split("/");
+    if (parts.some((p) => p === "..")) {
+      throw new Error("ZIP \u5305\u542B\u8D8A\u754C\u7684\u6587\u4EF6\u8DEF\u5F84\u3002");
+    }
+    return s;
+  }
+  var CRC_TABLE = Uint32Array.from({ length: 256 }, (_, i) => {
+    let c = i;
+    for (let j = 0; j < 8; j++) c = c & 1 ? 3988292384 ^ c >>> 1 : c >>> 1;
+    return c >>> 0;
+  });
+  function crc323(bytes) {
+    let crc = 4294967295;
+    for (let i = 0; i < bytes.length; i++) {
+      crc = CRC_TABLE[(crc ^ bytes[i]) & 255] ^ crc >>> 8;
+    }
+    return (crc ^ 4294967295) >>> 0;
+  }
+  function sniffImageMime(bytes, fallbackName = "") {
+    if (!bytes || bytes.length < 4) return null;
+    if (bytes.length >= 8 && bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71 && bytes[4] === 13 && bytes[5] === 10 && bytes[6] === 26 && bytes[7] === 10) return "image/png";
+    if (bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return "image/jpeg";
+    if (bytes.length >= 6 && bytes[0] === 71 && bytes[1] === 73 && bytes[2] === 70 && bytes[3] === 56 && (bytes[4] === 55 || bytes[4] === 57) && bytes[5] === 97) return "image/gif";
+    if (bytes.length >= 12 && bytes[0] === 82 && bytes[1] === 73 && bytes[2] === 70 && bytes[3] === 70 && bytes[8] === 87 && bytes[9] === 69 && bytes[10] === 66 && bytes[11] === 80) return "image/webp";
+    if (bytes[0] === 66 && bytes[1] === 77) return "image/bmp";
+    if (bytes.length >= 12 && bytes[4] === 102 && bytes[5] === 116 && bytes[6] === 121 && bytes[7] === 112) {
+      const brand = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]);
+      if (brand === "avif" || brand === "avis") return "image/avif";
+    }
+    const ext = extOf2(fallbackName);
+    return IMAGE_EXT_MIME[ext] || null;
+  }
+  function bytesToDataUrl(bytes, mime) {
+    let binary = "";
+    const chunk = 32768;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    const b64 = typeof btoa === "function" ? btoa(binary) : Buffer.from(bytes).toString("base64");
+    return "data:" + mime + ";base64," + b64;
+  }
+  function base64ToUint8Array(b64) {
+    const clean = String(b64 || "").replace(/\s+/g, "");
+    if (typeof atob === "function") {
+      const bin = atob(clean);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+    return new Uint8Array(Buffer.from(clean, "base64"));
+  }
+  async function readImportZip(inputBytes, {
+    maxEntries = MAX_ZIP_ENTRIES,
+    maxEntryBytes = MAX_ZIP_ENTRY_BYTES,
+    maxTotalBytes = MAX_ZIP_TOTAL_BYTES
+  } = {}) {
+    const bytes = inputBytes instanceof Uint8Array ? inputBytes : new Uint8Array(inputBytes);
+    if (bytes.length < 22) throw new Error("\u4E0D\u662F\u6709\u6548\u7684 ZIP \u6587\u4EF6\u3002");
+    const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const u16 = (p2) => v.getUint16(p2, true);
+    const u32 = (p2) => v.getUint32(p2, true);
+    let end = -1;
+    for (let p2 = bytes.length - 22; p2 >= Math.max(0, bytes.length - 65557); p2--) {
+      if (u32(p2) === 101010256 && p2 + 22 + u16(p2 + 20) === bytes.length) {
+        end = p2;
+        break;
+      }
+    }
+    if (end < 0) throw new Error("\u4E0D\u662F\u5B8C\u6574\u7684 ZIP \u6587\u4EF6\u3002");
+    const count = u16(end + 10);
+    const start = u32(end + 16);
+    const size = u32(end + 12);
+    if (u16(end + 4) || u16(end + 6) || u16(end + 8) !== count || !count || count > maxEntries || start + size !== end) {
+      throw new Error("\u4E0D\u652F\u6301\u8FD9\u79CD ZIP \u538B\u7F29\u683C\u5F0F\u6216\u6587\u4EF6\u6570\u91CF\u8D85\u51FA\u9650\u5236\u3002");
+    }
+    const entries2 = /* @__PURE__ */ new Map();
+    let p = start;
+    let total = 0;
+    for (let n = 0; n < count; n++) {
+      if (p + 46 > end || u32(p) !== 33639248) throw new Error("ZIP \u76EE\u5F55\u635F\u574F\u3002");
+      const flags = u16(p + 8);
+      const method = u16(p + 10);
+      const crc = u32(p + 16);
+      const packed = u32(p + 20);
+      const unpacked = u32(p + 24);
+      const nameLen = u16(p + 28);
+      const extra = u16(p + 30);
+      const comment = u16(p + 32);
+      const offset = u32(p + 42);
+      if (p + 46 + nameLen + extra + comment > end) throw new Error("ZIP \u76EE\u5F55\u635F\u574F\u3002");
+      if (flags & 1) throw new Error("\u6682\u4E0D\u652F\u6301\u52A0\u5BC6 ZIP\uFF0C\u8BF7\u4F7F\u7528\u672A\u52A0\u5BC6\u538B\u7F29\u5305\u3002");
+      const rawNameBytes = bytes.subarray(p + 46, p + 46 + nameLen);
+      const isUtf8 = (flags & 2048) !== 0;
+      const name50 = normalizeZipPath(decodeTextSmart(rawNameBytes, isUtf8));
+      total += unpacked;
+      if (total > maxTotalBytes || unpacked > maxEntryBytes || ![0, 8].includes(method) || offset + 30 > start || u32(offset) !== 67324752) {
+        throw new Error("ZIP \u5185\u5BB9\u8FC7\u5927\u6216\u538B\u7F29\u65B9\u5F0F\u4E0D\u53D7\u652F\u6301\u3002");
+      }
+      const dataStart = offset + 30 + u16(offset + 26) + u16(offset + 28);
+      if (dataStart + packed > start) throw new Error("ZIP \u6587\u4EF6\u6761\u76EE\u635F\u574F\u3002");
+      if (!entries2.has(name50)) {
+        entries2.set(name50, { method, crc, unpacked, data: bytes.subarray(dataStart, dataStart + packed) });
+      }
+      p += 46 + nameLen + extra + comment;
+    }
+    const cache = /* @__PURE__ */ new Map();
+    return {
+      has: (name50) => entries2.has(name50),
+      names: () => [...entries2.keys()],
+      async bytes(name50) {
+        if (cache.has(name50)) return cache.get(name50);
+        const e = entries2.get(name50);
+        if (!e) throw new Error("ZIP \u7F3A\u5C11\u6587\u4EF6\uFF1A" + name50);
+        let out = e.data;
+        if (e.method === 8) {
+          const reader2 = new Blob([e.data]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+          const chunks = [];
+          let sz = 0;
+          try {
+            for (; ; ) {
+              const { done, value } = await reader2.read();
+              if (done) break;
+              sz += value.length;
+              if (sz > e.unpacked || sz > maxEntryBytes) throw new Error("ZIP \u89E3\u538B\u5927\u5C0F\u8D85\u8FC7\u9650\u5236\u3002");
+              chunks.push(value);
+            }
+          } finally {
+            await reader2.cancel().catch(() => {
+            });
+            reader2.releaseLock();
+          }
+          out = new Uint8Array(sz);
+          let pos = 0;
+          for (const c of chunks) {
+            out.set(c, pos);
+            pos += c.length;
+          }
+        }
+        if (out.length !== e.unpacked || crc323(out) !== e.crc) throw new Error("ZIP \u6587\u4EF6\u6821\u9A8C\u5931\u8D25\uFF0C\u538B\u7F29\u5305\u53EF\u80FD\u5DF2\u635F\u574F\u3002");
+        cache.set(name50, out);
+        return out;
+      },
+      async text(name50) {
+        return decodeTextSmart(await this.bytes(name50), false);
+      }
+    };
+  }
+  function normRelParts(parts) {
+    const out = [];
+    for (const part of parts) {
+      if (!part || part === ".") continue;
+      if (part === "..") {
+        if (!out.length) return null;
+        out.pop();
+      } else {
+        out.push(part);
+      }
+    }
+    return out.length ? out.join("/") : null;
+  }
+  function resolveZipImageEntry(namesSet, loweredMap, byBasenameMap, baseDir, rawRef) {
+    if (!rawRef) return null;
+    let ref = String(rawRef).trim();
+    if (ref.startsWith("<") && ref.endsWith(">")) ref = ref.slice(1, -1).trim();
+    ref = ref.split("#")[0].split("?")[0].trim();
+    if (!ref) return null;
+    if (/^(?:https?:|data:|javascript:|mailto:|cid:)/i.test(ref)) return null;
+    let decoded = ref;
+    try {
+      decoded = decodeURIComponent(ref);
+    } catch {
+    }
+    decoded = decoded.replace(/\\/g, "/");
+    if (/[\x00-\x1f]/.test(decoded) || /^[a-z]+:/i.test(decoded)) return null;
+    const candidates = [];
+    const addCand = (c) => {
+      if (c && !candidates.includes(c)) candidates.push(c);
+    };
+    if (decoded.startsWith("/")) {
+      addCand(normRelParts(decoded.slice(1).split("/")));
+    } else {
+      const dir = baseDir ? baseDir.endsWith("/") ? baseDir : baseDir + "/" : "";
+      addCand(normRelParts((dir + decoded).split("/")));
+      addCand(normRelParts(decoded.split("/")));
+    }
+    for (const c of candidates) {
+      if (namesSet.has(c)) return c;
+      const hit = loweredMap.get(c.toLowerCase());
+      if (hit) return hit;
+    }
+    const bn2 = baseName2(decoded).toLowerCase();
+    const hits2 = byBasenameMap.get(bn2);
+    if (hits2 && hits2.length) {
+      if (baseDir) {
+        const prefix2 = baseDir.endsWith("/") ? baseDir : baseDir + "/";
+        const underSame = hits2.find((h) => h.startsWith(prefix2));
+        if (underSame) return underSame;
+      }
+      return hits2[0];
+    }
+    return null;
+  }
+  var collator2 = new Intl.Collator(void 0, { numeric: true, sensitivity: "base" });
+  async function extractMarkdownFromZip(bytes) {
+    const zip = await readImportZip(bytes);
+    const allFiles = zip.names().filter((n) => !n.endsWith("/") && !isJunkEntry(n));
+    const namesSet = new Set(allFiles);
+    const loweredMap = /* @__PURE__ */ new Map();
+    const byBasenameMap = /* @__PURE__ */ new Map();
+    for (const name50 of allFiles) {
+      const low = name50.toLowerCase();
+      if (!loweredMap.has(low)) loweredMap.set(low, name50);
+      if (IMAGE_EXT_MIME[extOf2(name50)]) {
+        const bn2 = baseName2(name50).toLowerCase();
+        if (!byBasenameMap.has(bn2)) byBasenameMap.set(bn2, []);
+        byBasenameMap.get(bn2).push(name50);
+      }
+    }
+    for (const arr of byBasenameMap.values()) {
+      arr.sort((a, b) => a.split("/").length - b.split("/").length || collator2.compare(a, b));
+    }
+    let mdEntries = allFiles.filter((n) => {
+      const ext = extOf2(n);
+      return ext === "md" || ext === "markdown";
+    });
+    if (!mdEntries.length) mdEntries = allFiles.filter((n) => extOf2(n) === "txt");
+    if (!mdEntries.length) throw new Error("ZIP \u538B\u7F29\u5305\u91CC\u6CA1\u6709\u627E\u5230 Markdown\uFF08.md\uFF09\u6587\u4EF6\u3002");
+    mdEntries.sort((a, b) => a.split("/").length - b.split("/").length || collator2.compare(a, b));
+    const docs = [];
+    for (const entryPath of mdEntries) {
+      const raw = await zip.text(entryPath);
+      const text2 = String(raw || "").replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+      const slash = entryPath.lastIndexOf("/");
+      const baseDir = slash >= 0 ? entryPath.slice(0, slash) : "";
+      docs.push({ path: entryPath, baseDir, text: text2 });
+    }
+    const resolveZipImage = async (baseDir, rawRef) => {
+      const entry = resolveZipImageEntry(namesSet, loweredMap, byBasenameMap, baseDir, rawRef);
+      if (!entry) return null;
+      const data = await zip.bytes(entry);
+      if (!data || !data.length || data.length > MAX_SINGLE_IMAGE_BYTES) return null;
+      const mime = sniffImageMime(data, entry);
+      if (!mime) return null;
+      return bytesToDataUrl(data, mime);
+    };
+    return { docs, zip, resolveZipImage };
+  }
+  function buildSiblingImageResolver(files) {
+    const list2 = Array.from(files || []).filter(Boolean);
+    if (!list2.length) return null;
+    const byRel = /* @__PURE__ */ new Map();
+    const byBase = /* @__PURE__ */ new Map();
+    for (const f of list2) {
+      const rel = String(f.webkitRelativePath || f.name || "").replace(/\\/g, "/").replace(/^\/+/, "");
+      const bn2 = baseName2(f.name || rel).toLowerCase();
+      if (rel) byRel.set(rel.toLowerCase(), f);
+      if (bn2 && !byBase.has(bn2)) byBase.set(bn2, f);
+    }
+    return async (rawRef) => {
+      let ref = String(rawRef || "").trim();
+      if (ref.startsWith("<") && ref.endsWith(">")) ref = ref.slice(1, -1).trim();
+      ref = ref.split("#")[0].split("?")[0].trim();
+      if (!ref) return null;
+      try {
+        ref = decodeURIComponent(ref);
+      } catch {
+      }
+      ref = ref.replace(/\\/g, "/").replace(/^\.\//, "").replace(/^\/+/, "");
+      const hit = byRel.get(ref.toLowerCase()) || byBase.get(baseName2(ref).toLowerCase());
+      if (!hit || hit.size > MAX_SINGLE_IMAGE_BYTES) return null;
+      const buf = typeof hit.arrayBuffer === "function" ? await hit.arrayBuffer() : null;
+      if (!buf) return null;
+      const bytes = new Uint8Array(buf);
+      const mime = sniffImageMime(bytes, hit.name || ref);
+      if (!mime) return null;
+      return bytesToDataUrl(bytes, mime);
+    };
+  }
+  function parseMarkdownImageAt(line, startIdx) {
+    let i = startIdx + 2;
+    let bracketDepth = 1;
+    while (i < line.length && bracketDepth > 0) {
+      const ch = line[i];
+      if (ch === "\\" && i + 1 < line.length) {
+        i += 2;
+        continue;
+      }
+      if (ch === "[") bracketDepth++;
+      else if (ch === "]") bracketDepth--;
+      i++;
+    }
+    if (bracketDepth !== 0) return null;
+    const alt = line.slice(startIdx + 2, i - 1);
+    if (line[i] === "(") {
+      let j = i + 1;
+      while (j < line.length && /\s/.test(line[j])) j++;
+      let dest;
+      if (line[j] === "<") {
+        const closeAngle = line.indexOf(">", j + 1);
+        if (closeAngle < 0) return null;
+        dest = line.slice(j + 1, closeAngle);
+        j = closeAngle + 1;
+      } else {
+        let parenDepth = 0;
+        const destStart = j;
+        while (j < line.length) {
+          const ch = line[j];
+          if (ch === "\\" && j + 1 < line.length) {
+            j += 2;
+            continue;
+          }
+          if (ch === "(") parenDepth++;
+          else if (ch === ")") {
+            if (parenDepth === 0) break;
+            parenDepth--;
+          } else if (/\s/.test(ch)) {
+            break;
+          }
+          j++;
+        }
+        dest = line.slice(destStart, j);
+      }
+      while (j < line.length && /\s/.test(line[j])) j++;
+      if (line[j] === '"' || line[j] === "'") {
+        const q = line[j++];
+        while (j < line.length) {
+          if (line[j] === "\\" && j + 1 < line.length) {
+            j += 2;
+            continue;
+          }
+          if (line[j] === q) {
+            j++;
+            break;
+          }
+          j++;
+        }
+        while (j < line.length && /\s/.test(line[j])) j++;
+      }
+      if (line[j] !== ")" || !dest) return null;
+      return { kind: "inline", start: startIdx, end: j + 1, alt, src: dest };
+    }
+    if (line[i] === "[") {
+      const closeRef = line.indexOf("]", i + 1);
+      if (closeRef < 0) return null;
+      const refLabel = (line.slice(i + 1, closeRef) || alt).trim().toUpperCase();
+      return { kind: "ref", start: startIdx, end: closeRef + 1, alt, refLabel };
+    }
+    return null;
+  }
+  function parseObsidianEmbedAt(line, startIdx) {
+    const close = line.indexOf("]]", startIdx + 3);
+    if (close < 0) return null;
+    const inner = line.slice(startIdx + 3, close).trim();
+    if (!inner) return null;
+    const pipeIdx = inner.indexOf("|");
+    const target = (pipeIdx >= 0 ? inner.slice(0, pipeIdx) : inner).trim();
+    const aliasRaw = pipeIdx >= 0 ? inner.slice(pipeIdx + 1).trim() : "";
+    const alt = /^\d+(?:x\d+)?$/i.test(aliasRaw) ? "" : aliasRaw;
+    if (!IMAGE_EXT_MIME[extOf2(target)]) return null;
+    return { kind: "obsidian", start: startIdx, end: close + 2, alt, src: target };
+  }
+  function parseHtmlImgAt(line, startIdx) {
+    const rest = line.slice(startIdx);
+    const m = /^<img\b([^>]*?)\/?>/i.exec(rest);
+    if (!m) return null;
+    const attrs = m[1];
+    const srcM = /\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s"'=<>`]+))/i.exec(attrs);
+    if (!srcM) return null;
+    const src = (srcM[1] || srcM[2] || srcM[3] || "").trim();
+    if (!src) return null;
+    const altM = /\balt\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs);
+    const alt = altM ? altM[1] ?? altM[2] ?? "" : "";
+    return { kind: "html", start: startIdx, end: startIdx + m[0].length, alt, src };
+  }
+  function extractRefDefs(lines) {
+    const refs = /* @__PURE__ */ new Map();
+    let inFence = false, fenceChar = "", fenceLen = 0;
+    for (const line of lines) {
+      const fm = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+      if (fm) {
+        if (!inFence) {
+          if (!(fm[1][0] === "`" && fm[2].includes("`"))) {
+            inFence = true;
+            fenceChar = fm[1][0];
+            fenceLen = fm[1].length;
+            continue;
+          }
+        } else {
+          if (fm[1][0] === fenceChar && fm[1].length >= fenceLen && /^\s*$/.test(fm[2])) inFence = false;
+          continue;
+        }
+      }
+      if (inFence) continue;
+      const rm = line.match(/^ {0,3}\[([^\]]+)\]:\s*(?:<([^>\n]+)>|([^\s]+))(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*$/);
+      if (rm) {
+        const label2 = rm[1].trim().toUpperCase();
+        const dest = (rm[2] || rm[3] || "").trim();
+        if (label2 && dest && !refs.has(label2)) refs.set(label2, dest);
+      }
+    }
+    return refs;
+  }
+  function scanLineImages(line, refDefs) {
+    const hits2 = [];
+    let i = 0;
+    while (i < line.length) {
+      if (line[i] === "`") {
+        let ticks = 0;
+        while (i + ticks < line.length && line[i + ticks] === "`") ticks++;
+        const marker = "`".repeat(ticks);
+        const close = line.indexOf(marker, i + ticks);
+        i = close >= 0 ? close + ticks : i + ticks;
+        continue;
+      }
+      if (line[i] === "\\" && i + 1 < line.length) {
+        i += 2;
+        continue;
+      }
+      if (line[i] === "!" && line[i + 1] === "[" && line[i + 2] === "[") {
+        const ob = parseObsidianEmbedAt(line, i);
+        if (ob) {
+          hits2.push(ob);
+          i = ob.end;
+          continue;
+        }
+      }
+      if (line[i] === "!" && line[i + 1] === "[") {
+        const mdImg = parseMarkdownImageAt(line, i);
+        if (mdImg) {
+          if (mdImg.kind === "ref") {
+            const dest = refDefs.get(mdImg.refLabel);
+            if (dest) hits2.push({ ...mdImg, src: dest });
+          } else {
+            hits2.push(mdImg);
+          }
+          i = mdImg.end;
+          continue;
+        }
+      }
+      if (line[i] === "<" && /^<img\b/i.test(line.slice(i, i + 5))) {
+        const htmlImg = parseHtmlImgAt(line, i);
+        if (htmlImg) {
+          hits2.push(htmlImg);
+          i = htmlImg.end;
+          continue;
+        }
+      }
+      i++;
+    }
+    return hits2;
+  }
+  function escapeMdAlt(alt) {
+    return String(alt || "").replace(/[\r\n]+/g, " ").replace(/\]/g, "\\]");
+  }
+  async function resolveMarkdownImages(markdown, {
+    resolveLocalImage = null,
+    fetchRemoteImage = null,
+    uploadDataUrl = null,
+    maxImages = MAX_IMPORT_IMAGES
+  } = {}) {
+    const text2 = String(markdown || "").replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+    const lines = text2.split("\n");
+    const refDefs = extractRefDefs(lines);
+    const lineHits = /* @__PURE__ */ new Map();
+    const uniqueSources = [];
+    const seenSource = /* @__PURE__ */ new Set();
+    let inFence = false, fenceChar = "", fenceLen = 0;
+    for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+      const line = lines[lineIdx];
+      const fm = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+      if (fm) {
+        if (!inFence) {
+          if (!(fm[1][0] === "`" && fm[2].includes("`"))) {
+            inFence = true;
+            fenceChar = fm[1][0];
+            fenceLen = fm[1].length;
+            continue;
+          }
+        } else {
+          if (fm[1][0] === fenceChar && fm[1].length >= fenceLen && /^\s*$/.test(fm[2])) inFence = false;
+          continue;
+        }
+      }
+      if (inFence) continue;
+      if (!line.includes("![") && !/<img\b/i.test(line)) continue;
+      const hits2 = scanLineImages(line, refDefs);
+      if (!hits2.length) continue;
+      lineHits.set(lineIdx, hits2);
+      for (const h of hits2) {
+        if (ALREADY_LOCAL_MEDIA_RE.test(h.src)) continue;
+        if (!seenSource.has(h.src) && uniqueSources.length < maxImages) {
+          seenSource.add(h.src);
+          uniqueSources.push(h.src);
+        }
+      }
+    }
+    if (!lineHits.size) {
+      return { markdown: text2, importedCount: 0, missingCount: 0, failedRemoteCount: 0 };
+    }
+    const resolvedMap = /* @__PURE__ */ new Map();
+    let cursor = 0;
+    const resolveOne = async (src) => {
+      try {
+        let dataUrl = null;
+        const isRemote = REMOTE_URL_RE.test(src);
+        const isData = DATA_IMAGE_RE.test(src);
+        if (isData) {
+          dataUrl = src.replace(/\s+/g, "");
+        } else if (isRemote) {
+          if (typeof fetchRemoteImage === "function") dataUrl = await fetchRemoteImage(src);
+          if (!dataUrl) {
+            resolvedMap.set(src, { url: src, status: "remote-fallback" });
+            return;
+          }
+        } else {
+          if (typeof resolveLocalImage === "function") dataUrl = await resolveLocalImage(src);
+          if (!dataUrl) {
+            resolvedMap.set(src, { url: null, status: "missing" });
+            return;
+          }
+        }
+        if (typeof uploadDataUrl === "function") {
+          const uploadedUrl = await uploadDataUrl(dataUrl);
+          if (uploadedUrl) {
+            resolvedMap.set(src, { url: uploadedUrl, status: "imported" });
+            return;
+          }
+        } else {
+          resolvedMap.set(src, { url: dataUrl, status: "imported" });
+          return;
+        }
+        resolvedMap.set(src, {
+          url: isRemote ? src : null,
+          status: isRemote ? "remote-fallback" : "missing"
+        });
+      } catch {
+        const isRemote = REMOTE_URL_RE.test(src);
+        resolvedMap.set(src, {
+          url: isRemote ? src : null,
+          status: isRemote ? "remote-fallback" : "missing"
+        });
+      }
+    };
+    const workers = Array.from(
+      { length: Math.min(UPLOAD_CONCURRENCY, uniqueSources.length) },
+      async () => {
+        while (cursor < uniqueSources.length) {
+          const src = uniqueSources[cursor++];
+          await resolveOne(src);
+        }
+      }
+    );
+    await Promise.all(workers);
+    let importedCount = 0;
+    let missingCount = 0;
+    let failedRemoteCount = 0;
+    for (const [lineIdx, hits2] of lineHits.entries()) {
+      const line = lines[lineIdx];
+      let out = "";
+      let last = 0;
+      for (const h of hits2) {
+        out += line.slice(last, h.start);
+        last = h.end;
+        if (ALREADY_LOCAL_MEDIA_RE.test(h.src)) {
+          out += h.kind === "html" || h.kind === "obsidian" ? "![" + escapeMdAlt(h.alt) + "](" + h.src + ")" : line.slice(h.start, h.end);
+          continue;
+        }
+        const res = resolvedMap.get(h.src);
+        if (res && res.status === "imported" && res.url) {
+          importedCount++;
+          out += "![" + escapeMdAlt(h.alt) + "](" + res.url + ")";
+        } else if (res && res.status === "remote-fallback" && res.url) {
+          failedRemoteCount++;
+          out += h.kind === "html" ? "![" + escapeMdAlt(h.alt) + "](" + res.url + ")" : line.slice(h.start, h.end);
+        } else {
+          missingCount++;
+          out += line.slice(h.start, h.end);
+        }
+      }
+      out += line.slice(last);
+      lines[lineIdx] = out;
+    }
+    return { markdown: lines.join("\n"), importedCount, missingCount, failedRemoteCount };
+  }
+  async function uploadImageDataUrl(dataUrl) {
+    const tok = typeof localStorage !== "undefined" ? localStorage.getItem("alongside_bridge_token") || "" : "";
+    const res = await fetch("/api/upload_image", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Alongside-Token": tok },
+      signal: AbortSignal.timeout(6e4),
+      body: JSON.stringify({ dataUrl })
+    });
+    if (!res.ok) return null;
+    const data = await res.json().catch(() => null);
+    return data && typeof data.url === "string" && data.url ? data.url : null;
+  }
+  async function fetchRemoteImageDataUrl(url) {
+    if (typeof window !== "undefined" && typeof window.__alongsideFetchImage === "function") {
+      try {
+        const d = await window.__alongsideFetchImage(url);
+        if (d && DATA_IMAGE_RE.test(d)) return d;
+      } catch {
+      }
+    }
+    if (typeof fetch !== "function") return null;
+    try {
+      const res = await fetch(url, { mode: "cors", signal: AbortSignal.timeout(15e3) });
+      if (!res.ok) return null;
+      const buf = await res.arrayBuffer();
+      if (!buf || !buf.byteLength || buf.byteLength > MAX_SINGLE_IMAGE_BYTES) return null;
+      const bytes = new Uint8Array(buf);
+      const headerMime = String(res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+      const mime = sniffImageMime(bytes, url) || (/^image\/(?:png|jpe?g|gif|webp|avif|bmp)$/i.test(headerMime) ? headerMime === "image/jpg" ? "image/jpeg" : headerMime : null);
+      if (!mime) return null;
+      return bytesToDataUrl(bytes, mime);
+    } catch {
+      return null;
+    }
+  }
+
   // src/host/export.js
   var MD_HEAD = "<!-- alongside-notes v1 -->\n";
   async function downloadMD() {
@@ -30751,8 +31428,10 @@ ${d.content || ""}` };
       showToast(t("\u5BFC\u51FA\u5931\u8D25\uFF1A") + e.message);
     }
   }
-  var MD_DROP_ACCEPT = /\.(?:md|markdown)$/i;
-  var MAX_MD_DROP_BYTES = 5 * 1024 * 1024;
+  var MD_DROP_ACCEPT = /\.(?:md|markdown|zip)$/i;
+  var ZIP_ACCEPT = /\.zip$/i;
+  var MAX_MD_DROP_BYTES = 10 * 1024 * 1024;
+  var MAX_ZIP_IMPORT_BYTES = 100 * 1024 * 1024;
   function isWorkspaceEmpty() {
     const text2 = getView()?.state?.doc?.textContent || "";
     return !text2.trim();
@@ -30766,28 +31445,95 @@ ${d.content || ""}` };
       r.readAsText(file);
     });
   }
-  async function importMarkdownFile(file, { confirmIfNonEmpty = true } = {}) {
-    if (!file) return false;
+  async function readFileAsBytes(file) {
+    if (file instanceof Uint8Array) return file;
+    if (typeof file.arrayBuffer === "function") return new Uint8Array(await file.arrayBuffer());
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(new Uint8Array(r.result));
+      r.onerror = () => reject(new Error("read failed"));
+      r.readAsArrayBuffer(file);
+    });
+  }
+  function isZipFile(file, preloaded) {
+    if (preloaded && preloaded.kind) return preloaded.kind === "zip";
+    const name50 = String(file?.name || "");
+    const type = String(file?.type || "").toLowerCase();
+    return ZIP_ACCEPT.test(name50) || type === "application/zip" || type === "application/x-zip-compressed";
+  }
+  function formatImportImageSuffix({ importedCount, missingCount, failedRemoteCount }) {
+    const parts = [];
+    if (importedCount > 0) parts.push("\u542B " + importedCount + " \u5F20\u56FE\u7247");
+    if (missingCount > 0) parts.push(missingCount + " \u5F20\u672C\u5730\u56FE\u7247\u672A\u627E\u5230");
+    if (failedRemoteCount > 0) parts.push(failedRemoteCount + " \u5F20\u8FDC\u7A0B\u56FE\u7247\u4FDD\u7559\u539F\u94FE\u63A5");
+    return parts.length ? "\uFF08" + parts.join("\uFF0C") + "\uFF09" : "";
+  }
+  async function importMarkdownFile(file, { confirmIfNonEmpty = true, localPath = null, siblingFiles = [], preloaded = null } = {}) {
+    if (!file && !preloaded) return false;
     if (isWorkspaceLocked()) {
       showToast(t("\u5F53\u524D\u6B63\u6587\u533A\u5DF2\u9501\u5B9A\uFF0C\u8BF7\u7A0D\u540E\u518D\u5BFC\u5165"));
       return false;
     }
-    if (typeof file.size === "number" && file.size > MAX_MD_DROP_BYTES) {
-      showToast(t("Markdown \u6587\u4EF6\u8FC7\u5927\uFF08\u4E0A\u9650 5 MB\uFF09\uFF0C\u65E0\u6CD5\u5BFC\u5165"));
+    const fileName = String(preloaded?.name || file?.name || "document.md");
+    const fileSize = typeof preloaded?.size === "number" ? preloaded.size : file?.size;
+    const zipMode = isZipFile(file, preloaded);
+    const maxBytes = zipMode ? MAX_ZIP_IMPORT_BYTES : MAX_MD_DROP_BYTES;
+    if (typeof fileSize === "number" && fileSize > maxBytes) {
+      showToast(zipMode ? t("ZIP \u538B\u7F29\u5305\u8FC7\u5927\uFF08\u4E0A\u9650 100 MB\uFF09\uFF0C\u65E0\u6CD5\u5BFC\u5165") : t("Markdown \u6587\u4EF6\u8FC7\u5927\uFF08\u4E0A\u9650 10 MB\uFF09\uFF0C\u65E0\u6CD5\u5BFC\u5165"));
       return false;
     }
     const hasContent = !isWorkspaceEmpty();
     if (confirmIfNonEmpty && hasContent) {
       if (!await askConfirm(t("\u5BFC\u5165 Markdown \u4F1A\u8986\u76D6\u5F53\u524D\u5DE5\u4F5C\u533A\u5185\u5BB9\uFF08\u4F1A\u5148\u5728\u672C\u6D4F\u89C8\u5668\u521B\u5EFA\u4E00\u4EFD\u672C\u5730\u5907\u4EFD\uFF09\uFF0C\u7EE7\u7EED\u5417\uFF1F"))) return false;
     }
-    let raw;
-    try {
-      raw = await readFileAsText(file);
-    } catch {
-      showToast(t("\u6587\u4EF6\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5"));
-      return false;
+    let finalText;
+    let totalStats = { importedCount: 0, missingCount: 0, failedRemoteCount: 0 };
+    if (zipMode) {
+      let bytes;
+      try {
+        bytes = preloaded?.bytesBase64 ? base64ToUint8Array(preloaded.bytesBase64) : await readFileAsBytes(file);
+      } catch {
+        showToast(t("\u6587\u4EF6\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5"));
+        return false;
+      }
+      try {
+        const { docs, resolveZipImage } = await extractMarkdownFromZip(bytes);
+        const renderedDocs = [];
+        for (const doc of docs) {
+          const r = await resolveMarkdownImages(doc.text, {
+            resolveLocalImage: (ref) => resolveZipImage(doc.baseDir, ref),
+            fetchRemoteImage: fetchRemoteImageDataUrl,
+            uploadDataUrl: uploadImageDataUrl
+          });
+          renderedDocs.push(r.markdown);
+          totalStats.importedCount += r.importedCount;
+          totalStats.missingCount += r.missingCount;
+          totalStats.failedRemoteCount += r.failedRemoteCount;
+        }
+        finalText = renderedDocs.join("\n\n---\n\n");
+      } catch (e) {
+        showToast(t("ZIP \u5BFC\u5165\u5931\u8D25\uFF1A") + (e && e.message || e));
+        return false;
+      }
+    } else {
+      let raw;
+      try {
+        raw = preloaded?.text != null ? preloaded.text : await readFileAsText(file);
+      } catch {
+        showToast(t("\u6587\u4EF6\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5"));
+        return false;
+      }
+      const text2 = String(raw || "").replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+      const desktopReader = localPath && typeof window !== "undefined" && typeof window.alongsideDesktop?.readLocalImage === "function" ? ((ref) => window.alongsideDesktop.readLocalImage(localPath, ref)) : null;
+      const siblingReader = !desktopReader && siblingFiles && siblingFiles.length ? buildSiblingImageResolver(siblingFiles) : null;
+      const r = await resolveMarkdownImages(text2, {
+        resolveLocalImage: desktopReader || siblingReader,
+        fetchRemoteImage: fetchRemoteImageDataUrl,
+        uploadDataUrl: uploadImageDataUrl
+      });
+      finalText = r.markdown;
+      totalStats = { importedCount: r.importedCount, missingCount: r.missingCount, failedRemoteCount: r.failedRemoteCount };
     }
-    const text2 = String(raw || "").replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
     if (hasContent) {
       try {
         localStorage.setItem("alongside.note.backup." + Date.now(), workspaceHTML());
@@ -30796,18 +31542,39 @@ ${d.content || ""}` };
         return false;
       }
     }
-    const ok = await setEditorHTML2(mdToNoteHTMLSafe(text2), "\u5BFC\u5165 Markdown");
+    const ok = await setEditorHTML2(mdToNoteHTMLSafe(finalText), "\u5BFC\u5165 Markdown");
     if (!ok) return false;
     saveAll();
     updateWatch();
-    showToast(hasContent ? "\u5DF2\u8BFB\u5165\u300C" + file.name + "\u300D\uFF1B\u539F\u5185\u5BB9\u5DF2\u672C\u5730\u5907\u4EFD" : t("\u5DF2\u5BFC\u5165 Markdown\uFF1A") + file.name);
+    const imgSuffix = formatImportImageSuffix(totalStats);
+    showToast(hasContent ? "\u5DF2\u8BFB\u5165\u300C" + fileName + "\u300D" + imgSuffix + "\uFF1B\u539F\u5185\u5BB9\u5DF2\u672C\u5730\u5907\u4EFD" : t("\u5DF2\u5BFC\u5165 Markdown\uFF1A") + fileName + imgSuffix);
     return true;
   }
   async function loadMDFile() {
+    $(".document-actions")?.removeAttribute("open");
     if (!await askConfirm(t("\u5BFC\u5165 Markdown \u4F1A\u8986\u76D6\u5F53\u524D\u5DE5\u4F5C\u533A\u5185\u5BB9\uFF08\u4F1A\u5148\u5728\u672C\u6D4F\u89C8\u5668\u521B\u5EFA\u4E00\u4EFD\u672C\u5730\u5907\u4EFD\uFF09\uFF0C\u7EE7\u7EED\u5417\uFF1F"))) return;
+    if (typeof window !== "undefined" && typeof window.alongsideDesktop?.pickImportFile === "function" && typeof window.alongsideDesktop?.readImportFile === "function") {
+      try {
+        const picked = await window.alongsideDesktop.pickImportFile(t("\u9009\u62E9\u8981\u5BFC\u5165\u7684 Markdown \u6216 ZIP \u6587\u4EF6"));
+        if (!picked) return;
+        const loaded = await window.alongsideDesktop.readImportFile(picked);
+        if (!loaded) {
+          showToast(t("\u6587\u4EF6\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5"));
+          return;
+        }
+        await importMarkdownFile({ name: loaded.name, size: loaded.size }, {
+          confirmIfNonEmpty: false,
+          localPath: loaded.path || picked,
+          preloaded: loaded
+        });
+      } catch (e) {
+        showToast(t("\u6587\u4EF6\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5") + (e && e.message ? "\uFF1A" + e.message : ""));
+      }
+      return;
+    }
     const inp = document.createElement("input");
     inp.type = "file";
-    inp.accept = ".md,.markdown,.txt";
+    inp.accept = ".md,.markdown,.txt,.zip";
     inp.onchange = async () => {
       const f = inp.files[0];
       if (!f) return;
@@ -30827,7 +31594,7 @@ ${d.content || ""}` };
     if (!noteColumn) return;
     const setActive = (on) => {
       noteColumn.classList.toggle("md-drop-active", on);
-      if (on) noteColumn.dataset.mdDropHint = t("\u677E\u5F00\u9F20\u6807\u5BFC\u5165 Markdown \u5230\u6B63\u6587\u533A");
+      if (on) noteColumn.dataset.mdDropHint = t("\u677E\u5F00\u9F20\u6807\u5BFC\u5165 Markdown / ZIP \u5230\u6B63\u6587\u533A");
     };
     const onDragOver = (e) => {
       if (!hasDraggedFiles(e.dataTransfer) || isImageOnlyDrag(e.dataTransfer)) return;
@@ -30848,8 +31615,41 @@ ${d.content || ""}` };
       if (!mdFile) return;
       e.preventDefault();
       e.stopPropagation();
-      await importMarkdownFile(mdFile, { confirmIfNonEmpty: true });
+      const siblingFiles = files.filter((f) => f !== mdFile);
+      await importMarkdownFile(mdFile, { confirmIfNonEmpty: true, siblingFiles });
     }, true);
+    if (typeof window !== "undefined") {
+      const pointInColumn = (x, y) => {
+        if (typeof x !== "number" || typeof y !== "number") return true;
+        const dpr = window.devicePixelRatio || 1;
+        const rect = noteColumn.getBoundingClientRect();
+        const hitCss = x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+        const hitPhys = x / dpr >= rect.left && x / dpr <= rect.right && y / dpr >= rect.top && y / dpr <= rect.bottom;
+        return hitCss || hitPhys;
+      };
+      window.__alongsideDesktopDragState = (phase, x, y) => {
+        if (phase === "over") setActive(pointInColumn(x, y));
+        else setActive(false);
+      };
+      window.__alongsideDesktopDrop = async (paths2, x, y) => {
+        setActive(false);
+        if (!Array.isArray(paths2) || !paths2.length || !pointInColumn(x, y)) return false;
+        const target = paths2.find((fp) => MD_DROP_ACCEPT.test(String(fp || "")));
+        if (!target || typeof window.alongsideDesktop?.readImportFile !== "function") return false;
+        try {
+          const loaded = await window.alongsideDesktop.readImportFile(target);
+          if (!loaded) return false;
+          return await importMarkdownFile({ name: loaded.name, size: loaded.size }, {
+            confirmIfNonEmpty: true,
+            localPath: loaded.path || target,
+            preloaded: loaded
+          });
+        } catch (e) {
+          showToast(t("\u6587\u4EF6\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5") + (e && e.message ? "\uFF1A" + e.message : ""));
+          return false;
+        }
+      };
+    }
   }
   function buildPrettyExportHTML() {
     const bodyStyle = getComputedStyle(document.body);
