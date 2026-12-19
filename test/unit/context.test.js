@@ -356,6 +356,7 @@ test('session compaction preserves identity and complete role-labelled context w
  const out=await compact({messages,mode:'session',maxOutput:smallOutput,archive:async m=>{archived=m;return 'ctx-self';},summarize:async m=>{input=m;return result('用户问月亮；我曾混淆太阳，现已更正。');}});
  assert.deepEqual(input.slice(0,-1),wireMessages(messages));assert.equal(input.at(-1).role,'system');
  assert.match(input.at(-1).content,/ALONGSIDE_SESSION_SUMMARY_V1/);assert.match(input.at(-1).content,/不是用户新发言/);
+  assert.match(input.at(-1).content,/想法变迁与正文转向/);assert.match(input.at(-1).content,/不重复整理或再次压缩已有摘要/);assert.match(input.at(-1).content,/不推断用户心理/);
  const targets=JSON.parse(input.at(-1).content.split('\n').at(-1));assert.deepEqual(archived,targets.map(t=>messages[t.message_index]));
  const memory=out.messages.find(m=>m._context);assert.equal(memory.role,'assistant');assert.match(memory.content,/“我”指助手/);
  assert.ok(out.messages.some(m=>m.content==='请继续'));assert.ok(out.messages.some(m=>m.tool_call_id==='latest'));
