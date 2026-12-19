@@ -88,11 +88,16 @@ export function selectAllInScope(explicitTarget = null) {
 }
 
 let helpDialog = null;
+export function openShortcutsHelp() {
+  if (helpDialog?.open) return;
+  toggleShortcutsHelp();
+}
+
 export function toggleShortcutsHelp() {
   if (helpDialog?.open) { helpDialog.close(); return; }
   if (!helpDialog) {
     helpDialog = el('dialog', 'shortcuts-dialog');
-    helpDialog.setAttribute('aria-label', t('快捷键速查'));
+    helpDialog.setAttribute('aria-label', t('快捷键指南'));
     Object.assign(helpDialog.style, {
       padding: '20px 24px', borderRadius: '14px', border: '1px solid var(--line, #e2e0d8)',
       background: 'var(--surface, #fff)', color: 'var(--ink, #1f1f1f)', maxWidth: '520px',
@@ -100,7 +105,7 @@ export function toggleShortcutsHelp() {
     });
     const head = el('div');
     Object.assign(head.style, { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' });
-    const h = el('strong', '', t('快捷键速查')); h.style.fontSize = '15px';
+    const h = el('strong', '', t('快捷键指南')); h.style.fontSize = '15px';
     const closeBtn = el('button', 'icon-btn', '✕');
     closeBtn.type = 'button'; closeBtn.setAttribute('aria-label', t('关闭'));
     closeBtn.onclick = () => helpDialog.close();
@@ -146,6 +151,11 @@ const hasBlockingDialog = () => { const d = document.querySelector('dialog[open]
 
 export function bindShortcuts() {
   if (typeof window !== 'undefined') window.__alongsideSelectAll = selectAllInScope;
+  const scBtn = $('#shortcutsSettings');
+  if (scBtn) scBtn.addEventListener('click', () => { $('#settings')?.classList.remove('open'); openShortcutsHelp(); });
+  document.addEventListener('alongside:locale', () => {
+    if (helpDialog) { const wasOpen = helpDialog.open; helpDialog.remove(); helpDialog = null; if (wasOpen) openShortcutsHelp(); }
+  });
   document.addEventListener('contextmenu', e => { window.__alongsideContextTarget = e.target || null; }, true);
   document.addEventListener('keydown', e => {
     if (e.isComposing || e.keyCode === 229) return;

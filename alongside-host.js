@@ -1759,7 +1759,23 @@
         "\u6253\u5F00 / \u5173\u95ED\u53C2\u8003\u8D44\u6599": "Toggle references panel",
         "\u5207\u6362\u4E13\u6CE8\u6A21\u5F0F\uFF08Esc \u9000\u51FA\uFF09": "Toggle focus mode (Esc to exit)",
         "\u6253\u5F00 / \u5173\u95ED\u8BBE\u7F6E": "Toggle settings",
-        "\u6253\u5F00 / \u5173\u95ED\u5FEB\u6377\u952E\u901F\u67E5": "Toggle keyboard shortcuts"
+        "\u6253\u5F00 / \u5173\u95ED\u5FEB\u6377\u952E\u901F\u67E5": "Toggle keyboard shortcuts",
+        "\u5FEB\u6377\u952E\u6307\u5357": "Shortcuts guide",
+        "\u5E38\u7528\u64CD\u4F5C\u4E0E\u952E\u76D8\u5FEB\u6377\u952E": "Common actions and keyboard shortcuts",
+        "\u5BFC\u5165\u3001\u5BFC\u51FA\u4E0E\u5907\u4EFD": "Import, export, and backups",
+        "\u6253\u5F00\u540D\u5B57\u4E0E\u6027\u683C": "Open name and personality",
+        "\u6253\u5F00\u5FEB\u6377\u952E\u6307\u5357": "Open shortcuts guide",
+        "\u4E66\u67B6\u662F\u966A\u4F34\u8005\u7684\u89D2\u8272\u8FB9\u754C\uFF1A\u540D\u5B57\u3001\u6027\u683C\u3001\u957F\u671F\u8BB0\u5FC6\u3001\u8D44\u6599\u5E93\u548C\u5F53\u524D\u4F1A\u8BDD\u90FD\u5C5E\u4E8E\u6574\u4E2A\u4E66\u67B6\u3002\u4E66\u67B6\u4E0B\u7684\u6BCF\u672C\u7B14\u8BB0\u662F\u4E00\u4E2A\u4E3B\u9898\uFF0C\u9875\u9762\u5C5E\u4E8E\u5177\u4F53\u7B14\u8BB0\u3002\u5728\u540C\u4E00\u4E66\u67B6\u91CC\u5207\u6362\u7B14\u8BB0\u6216\u7FFB\u9875\u65F6\uFF0C\u5BF9\u8BDD\u81EA\u52A8\u5EF6\u7EED\uFF0C\u5E76\u4F1A\u628A\u5F53\u524D\u6240\u5728\u7684\u7B14\u8BB0\u4E0E\u9875\u7801\u5B9E\u65F6\u540C\u6B65\u7ED9\u52A9\u624B\uFF0C\u4E0D\u4F1A\u4E32\u53F0\uFF1B\u8981\u6362\u966A\u4F34\u8005\u6216\u4E0A\u4E0B\u6587\u65F6\uFF0C\u8BF7\u5207\u6362\u5230\u53E6\u4E00\u4E2A\u4E66\u67B6\uFF0C\u6216\u5728\u4E66\u67B6\u7684\u300C\u4F1A\u8BDD\u300D\u9762\u677F\u91CC\u9009\u62E9\u5386\u53F2\u5206\u652F\u3002": "A bookshelf is the companion\u2019s role boundary: name, personality, long-term memory, reference library, and active session belong to the shelf. Each note on the shelf is a topic, and pages belong to that note. Switching notes or pages on the same shelf continues the conversation and syncs the active note and page to the assistant in real time. To switch companions or contexts, switch to another shelf or pick a past branch in the shelf\u2019s Sessions panel.",
+        "\u5148\u5199\u4E24\u53E5\u8FD8\u4E0D\u6210\u719F\u7684\u60F3\u6CD5\u3002\u9009\u4E2D\u4E00\u6BB5\u6587\u5B57\uFF0C\u70B9\u300C\u8BF4\u4E0D\u6E05\u8FD9\u91CC\u300D\u5373\u53D1\u8D77\u53EA\u8BFB\u8BA8\u8BBA\uFF0C\u8FD9\u4E00\u8F6E\u4E0D\u4F1A\u6539\u5199\u6B63\u6587\uFF1B\u70B9\u300C\u804A\u804A\u8FD9\u53E5\u300D\u5219\u628A\u9009\u4E2D\u5185\u5BB9\u5E26\u5165\u5F15\u7528\uFF0C\u7B49\u4F60\u8865\u5145\u95EE\u9898\u540E\u518D\u53D1\u9001\u3002\u666E\u901A\u5BF9\u8BDD\u53EF\u4F7F\u7528\u7F16\u8F91\u5DE5\u5177\uFF0C\u9ED8\u8BA4\u5148\u5448\u73B0\u5728\u6B63\u6587\u91CC\u5F85\u4F60\u5BA1\u9605\u3002\u4E3B\u9875\u9762\u533A\u53F3\u952E\u300C\u5168\u9009\u300D\u6216\u6309 Ctrl+A \u4EC5\u9009\u4E2D\u5F53\u524D\u7B14\u8BB0\u9875\uFF08\u4E0D\u4F1A\u9009\u4E2D\u53F3\u4FA7\u5BF9\u8BDD\uFF09\uFF0C\u6309 Delete \u53EF\u76F4\u63A5\u6E05\u7A7A\u5E76\u652F\u6301 Ctrl+Z \u64A4\u9500\u3002": 'Start with a couple of rough sentences. Select a passage and click "Not sure here" for a read-only discussion that won\u2019t edit the page, or "Talk about this" to quote it before you ask. Regular chat can use editing tools and shows changes for your review by default. Right-click Select All or Ctrl+A in the main note area selects only the current note page (never the right-hand chat), and Delete clears it with Ctrl+Z undo.',
+        "\u9876\u680F\u7684\u9875\u9009\u62E9\u53EF\u8DF3\u5230\u4EFB\u610F\u9875\uFF1B\u70B9\u9876\u680F\u65B0\u5EFA\u9875\u6309\u94AE\u6216\u6309 Ctrl+N \u53EF\u5728\u5F53\u524D\u7B14\u8BB0\u65B0\u5F00\u4E00\u9875\uFF0C\u6309 Ctrl+Alt+\u2190 / \u2192 \u53EF\u5FEB\u901F\u7FFB\u9875\u3002\u9875\u9762\u5C5E\u4E8E\u5177\u4F53\u7B14\u8BB0\uFF0C\u652F\u6301\u8DE8\u7B14\u8BB0\u8F6C\u79FB\u9875\u9762\uFF0C\u6765\u8DEF\u548C\u53CC\u5411\u94FE\u63A5\u90FD\u4F1A\u7CBE\u786E\u8BB0\u4F4F\u5177\u4F53\u9875\u9762\u3002\u4F60\u4E5F\u53EF\u4EE5\u76F4\u63A5\u8BA9\u52A9\u624B\u300C\u53E6\u8D77\u4E00\u9875\u7EE7\u7EED\u5199\u300D\u6216\u540C\u65F6\u4FEE\u6539\u591A\u9875\uFF0C\u52A9\u624B\u67E5\u9605\u65E7\u9875\u4E0D\u4F1A\u628A\u4F60\u773C\u524D\u7684\u9875\u9762\u7FFB\u8D70\u3002": "Use the top page picker to jump to any page, click the new-page button or press Ctrl+N to add a page, and press Ctrl+Alt+Left/Right to flip pages. Pages belong to the note, can be moved to another note, and are tracked precisely by history and backlinks. You can also ask the assistant to continue on a new page or edit multiple pages; reading older pages won\u2019t turn your current view.",
+        "\u5728\u300C\u8BBE\u7F6E \u2192 \u6A21\u578B\u53C2\u6570\u300D\u4E2D\u4F7F\u7528 Sign in with ChatGPT\uFF08OpenAI OAuth\uFF09\uFF0C\u6216\u586B\u5199 OpenAI \u517C\u5BB9\u63A5\u53E3\u7684 API Key \u5E76\u9009\u62E9\u6A21\u578B\u3002\u4E0D\u63A5\u6A21\u578B\u4E5F\u80FD\u6B63\u5E38\u79BB\u7EBF\u5199\u4F5C\uFF1B\u53EA\u6709\u4F60\u4E3B\u52A8\u53D1\u8D77\u5BF9\u8BDD\u6216\u5F00\u542F\u8BA1\u5212\u4EFB\u52A1\u65F6\u624D\u4F1A\u8C03\u7528\u6A21\u578B\uFF0C\u53EF\u80FD\u4EA7\u751F\u8D39\u7528\u3002\u8FDE\u63A5\u5931\u8D25\u4E0D\u4F1A\u5F71\u54CD\u6216\u5220\u9664\u672C\u5730\u7B14\u8BB0\u3002": "Go to Settings -> Model Settings to use Sign in with ChatGPT (OpenAI OAuth) or enter an OpenAI-compatible API key and pick a model. You can write offline without a model; the model is only called when you chat or run scheduled tasks, which may incur usage costs. Connection failures never delete local notes.",
+        "\u89C9\u5F97\u67D0\u53E5\u56DE\u590D\u503C\u5F97\u4FDD\u7559\uFF0C\u70B9\u56DE\u590D\u4E0B\u65B9\u7684\u7EB8\u7B14\u56FE\u6807\u5373\u53EF\u8FFD\u52A0\u5230\u5F53\u524D\u9875\u6587\u672B\uFF1B\u4E0D\u70B9\u5C31\u4E0D\u4F1A\u6539\u52A8\u6B63\u6587\uFF0C\u52A0\u5165\u540E\u4E5F\u968F\u65F6\u53EF\u64A4\u9500\u3002\u5F00\u542F\u300C\u4FEE\u6539\u5148\u9884\u89C8\u300D\u65F6\uFF0C\u52A9\u624B\u7684\u5355\u9875\u6216\u591A\u9875\u4FEE\u6539\u4F1A\u5148\u4F5C\u4E3A\u5F85\u5BA1\u7A3F\u5448\u73B0\uFF0C\u4F60\u9010\u9875\u786E\u8BA4\u300C\u5E94\u7528\u300D\u540E\u624D\u6B63\u5F0F\u751F\u6548\u3002": "To keep a useful reply, click the note-pencil icon below it to append it to the end of the current page; nothing changes unless you click, and you can undo anytime. With preview-before-apply enabled, single-page or multi-page edits appear as drafts until you apply each page.",
+        "\u300C\u6765\u8DEF\u300D\u8BB0\u5F55\u5F53\u524D\u7B14\u8BB0\u548C\u6BCF\u4E00\u9875\u7684\u4FEE\u8BA2\u5386\u53F2\uFF0C\u53EF\u5206\u522B\u67E5\u770B\u300C\u5F53\u65F6\u6B63\u6587\u300D\u300C\u6539\u4E86\u54EA\u91CC\u300D\u6216\u300C\u76F8\u5173\u5BF9\u8BDD\u300D\uFF0C\u4E5F\u652F\u6301\u5728\u6B63\u6587\u53F3\u952E\u67E5\u770B\u67D0\u4E00\u6BB5\u7684\u6765\u8DEF\u4E0E\u6062\u590D\u5230\u4EFB\u610F\u5386\u53F2\u7248\u672C\u3002\u4F1A\u8BDD\u6309\u4E66\u67B6\u5F52\u6863\uFF1A\u540C\u67B6\u5207\u7B14\u8BB0\u5EF6\u7EED\u5F53\u524D\u5BF9\u8BDD\uFF1B\u5728\u4E66\u67B6\u7684\u300C\u4F1A\u8BDD\u300D\u9762\u677F\u53EF\u968F\u65F6\u9884\u89C8\u5E76\u5207\u6362\u5386\u53F2\u5206\u652F\u3002": "History records revisions for each note and page so you can inspect the text at the time, what changed, or the linked conversation, right-click any paragraph to trace its origin, and restore any past version. Sessions are grouped by bookshelf: switching notes on the same shelf continues the chat, and the Sessions panel lets you preview and switch branches.",
+        "\u5728\u53F3\u4FA7\u300C\u8D44\u6599\u4E0E\u4EFB\u52A1\u300D\u4E2D\u4E0A\u4F20\u56FE\u7247\u3001Markdown\u3001EPUB\u3001PDF \u6216 ZIP\u3002\u8D44\u6599\u3001\u5171\u4EAB\u72B6\u6001\u548C\u9605\u8BFB\u8FDB\u5EA6\u5C5E\u4E8E\u5F53\u524D\u4E66\u67B6\uFF0C\u540C\u67B6\u4EFB\u610F\u7B14\u8BB0\u5171\u4EAB\u540C\u4E00\u8D44\u6599\u5E93\uFF0C\u5176\u4ED6\u4E66\u67B6\u4FDD\u6301\u9694\u79BB\u3002\u8BA8\u8BBA\u65F6\u6A21\u578B\u6309\u9700\u67E5\u9605\u76F8\u5173\u6BB5\u843D\u3001PDF \u9875\u6216\u63D2\u56FE\uFF0C\u4E0A\u4F20\u4E0D\u7B49\u4E8E\u81EA\u52A8\u53D1\u9001\u6574\u672C\u4E66\u3002": "Upload images, Markdown, EPUB, PDF, or ZIP files in References & Tasks on the right. Files, sharing state, and reading progress belong to the current bookshelf and stay isolated from other shelves. During chat, the model reads relevant passages, PDF pages, or illustrations on demand rather than sending the whole book automatically.",
+        "\u5728\u300C\u8FD9\u7BC7\u7684\u7EA6\u5B9A\u300D\u6216\u53F3\u4FA7\u300C\u8D44\u6599\u4E0E\u4EFB\u52A1\u300D\u4E2D\u5B89\u6392\u540E\u53F0\u4E0E\u8BA1\u5212\u4EFB\u52A1\u3002\u5173\u95ED\u4E3B\u7A97\u53E3\u540E\uFF0C\u684C\u9762\u7AEF\u5E38\u9A7B\u7CFB\u7EDF\u6258\u76D8\u7EE7\u7EED\u8FD0\u884C\u4EFB\u52A1\uFF1B\u9519\u8FC7\u6267\u884C\u6309\u4EFB\u52A1\u81EA\u8EAB\u7B56\u7565\u5904\u7406\uFF0C\u6267\u884C\u7ED3\u679C\u7559\u5728\u53F3\u4FA7\u9762\u677F\uFF0C\u4E0D\u4F1A\u672A\u7ECF\u786E\u8BA4\u81EA\u52A8\u6539\u5199\u6B63\u6587\u3002": "Schedule background and recurring tasks in Note Agreement or References & Tasks. Closing the main window keeps the desktop app running in the system tray; missed runs follow each task\u2019s policy, and results stay in the right panel without silently rewriting your note.",
+        "\u652F\u6301\u70B9\u51FB\u5BFC\u5165\u6216\u76F4\u63A5\u62D6\u5165\u5916\u90E8 Markdown\uFF08.md\uFF09\u3001\u6253\u5305\u597D\u7684 .zip \u4EE5\u53CA Word\uFF08.docx\uFF09\uFF1A\u5BFC\u5165 .md \u6216 .zip \u65F6\uFF0C\u6587\u6863\u5F15\u7528\u7684\u672C\u5730\u56FE\u7247\u3001ZIP \u5185\u56FE\u7247\u3001\u5185\u8054\u56FE\u7247\u4E0E\u8FDC\u7A0B\u94FE\u63A5\u56FE\u7247\u90FD\u4F1A\u6309\u539F\u4F4D\u7F6E\u81EA\u52A8\u5BFC\u5165\u5F53\u524D\u9875\u3002\u652F\u6301\u5BFC\u51FA\u591A\u9875 Markdown ZIP\u3001Word\uFF08.docx\uFF09\u3001\u7CBE\u7F8E HTML\u3001PNG \u4E0E\u6253\u5370 PDF\u3002\u6309 Ctrl+S \u53EF\u7ACB\u5373\u540C\u6B65\u5230\u672C\u673A\u6570\u636E\u5E93\uFF0C\u5B8C\u6574\u5BF9\u8BDD\u3001\u6765\u8DEF\u4E0E\u8D44\u6599\u7531\u300C\u8BBE\u7F6E \u2192 \u6570\u636E\u4E0E\u5907\u4EFD\u300D\u4E2D\u7684\u6574\u5E93\u5907\u4EFD\u4FDD\u62A4\u3002": "Import or drag-and-drop external Markdown (.md), bundled .zip archives, and Word (.docx) files: importing .md or .zip automatically imports referenced local, zipped, inline, and remote images in place. Export multi-page Markdown ZIP, Word (.docx), styled HTML, PNG, or print PDF. Press Ctrl+S to sync to the local database immediately, and manage full-database backups in Settings -> Data & Backups.",
+        "\u6240\u6709\u7B14\u8BB0\u3001\u56FE\u7247\u548C\u5BF9\u8BDD\u5747\u4FDD\u5B58\u5728\u672C\u673A\uFF1B\u8C03\u7528\u6A21\u578B\u65F6\u4EC5\u53D1\u9001\u5FC5\u8981\u7684\u7B14\u8BB0\u7247\u6BB5\u3001\u5BF9\u8BDD\u3001\u8BB0\u5FC6\u4E0E\u6309\u9700\u8BFB\u53D6\u7684\u8D44\u6599\uFF0C\u8BF7\u5148\u786E\u8BA4\u6240\u9009\u6A21\u578B\u670D\u52A1\u9002\u5408\u5904\u7406\u8FD9\u4E9B\u5185\u5BB9\u3002\u5728\u300C\u8FD9\u7BC7\u7684\u7EA6\u5B9A\u300D\u4E2D\u5199\u4E0B\u672C\u7BC7\u5199\u4F5C\u610F\u56FE\uFF0C\u5728\u300C\u8BBE\u7F6E \u2192 \u540D\u5B57\u4E0E\u6027\u683C\u300D\u4E2D\u8C03\u6574\u8868\u8FBE\u98CE\u683C\uFF1B\u5199\u4F5C\u548C\u505C\u987F\u4E0D\u4F1A\u81EA\u52A8\u89E6\u53D1\u8BC4\u8BBA\u3002": "All notes, images, and conversations are stored locally. Calling a model sends only the necessary note excerpts, chat messages, memory, and on-demand references, so verify your chosen model service is appropriate. Set per-note intent in Note Agreement and adjust tone in Settings -> Name & Personality; typing and pauses never trigger automatic comments.",
+        "\u5E38\u7528\u64CD\u4F5C\u5747\u652F\u6301\u952E\u76D8\u5FEB\u6377\u952E\uFF1ACtrl+S \u4FDD\u5B58\u5F53\u524D\u9875\u3001Ctrl+N \u65B0\u5F00\u4E00\u9875\u3001Ctrl+Alt+\u2190/\u2192 \u7FFB\u9875\u3001Ctrl+A \u5206\u533A\u5168\u9009\u5F53\u524D\u9875\u3001Ctrl+L \u805A\u7126\u53F3\u4FA7\u5BF9\u8BDD\u3001Ctrl+\\ \u6536\u8D77\u6216\u5C55\u5F00\u5BF9\u8BDD\u9762\u677F\u3001Ctrl+Shift+M \u5BFC\u5165 Markdown / ZIP\u3002\u968F\u65F6\u6309 Ctrl+/ \u6216\u5728\u8BBE\u7F6E\u4E2D\u70B9\u51FB\u300C\u5FEB\u6377\u952E\u6307\u5357\u300D\u67E5\u770B\u5B8C\u6574\u5217\u8868\u3002": "Common actions have keyboard shortcuts: Ctrl+S saves the current page, Ctrl+N adds a page, Ctrl+Alt+Left/Right flips pages, Ctrl+A selects only the current note page, Ctrl+L focuses Agent chat, Ctrl+\\ toggles the Agent panel, and Ctrl+Shift+M imports Markdown/ZIP. Press Ctrl+/ or click Shortcuts guide in Settings anytime for the full list."
       };
     }
   });
@@ -34708,17 +34724,364 @@ ${d.content || ""}` };
 
   // src/host/guide-content.js
   var guideTopics = [
-    { title: "\u4E00\u4E2A\u4E66\u67B6\uFF0C\u4E00\u4F4D\u966A\u4F34\u8005", text: "\u4E66\u67B6\u662F\u966A\u4F34\u8005\u7684\u89D2\u8272\u8FB9\u754C\uFF1A\u540D\u5B57\u3001\u4EBA\u683C\u3001\u957F\u671F\u8BB0\u5FC6\u3001\u8D44\u6599\u5E93\u548C\u5F53\u524D\u4F1A\u8BDD\u90FD\u5C5E\u4E8E\u6574\u4E2A\u4E66\u67B6\u3002\u4E66\u67B6\u4E0B\u7684\u6BCF\u672C\u7B14\u8BB0\u662F\u4E00\u4E2A\u4E3B\u9898\uFF0C\u9875\u9762\u5C5E\u4E8E\u5177\u4F53\u7B14\u8BB0\u3002\u540C\u4E00\u4E66\u67B6\u91CC\u5207\u6362\u7B14\u8BB0\u6216\u7FFB\u9875\u4E0D\u4F1A\u6362\u6389\u8FD9\u4F4D\u966A\u4F34\u8005\uFF1B\u8981\u6362\u4E0A\u4E0B\u6587\u65F6\uFF0C\u5148\u5207\u6362\u5230\u53E6\u4E00\u4E2A\u4E66\u67B6\uFF0C\u6216\u5728\u4E66\u67B6\u7684\u4F1A\u8BDD\u9762\u677F\u91CC\u660E\u786E\u9009\u62E9\u3002", action: "bookshelf", label: "\u6253\u5F00\u4E66\u67B6" },
-    { title: "\u5199\u4E0B\u7B2C\u4E00\u7BC7\u4E3B\u9898\u7B14\u8BB0", text: "\u5148\u5199\u4E24\u53E5\u8FD8\u4E0D\u6210\u719F\u7684\u60F3\u6CD5\u3002\u9009\u4E2D\u5176\u4E2D\u4E00\u6BB5\uFF0C\u70B9\u300C\u8BF4\u4E0D\u6E05\u8FD9\u91CC\u300D\u5373\u53D1\u9001\u4E00\u6B21\u53EA\u8BFB\u8BA8\u8BBA\u8BF7\u6C42\uFF1B\u8FD9\u4E00\u8F6E\u4E0D\u4F1A\u4FEE\u6539\u6B63\u6587\u3002\u300C\u804A\u804A\u8FD9\u53E5\u300D\u5219\u5148\u5E26\u5165\u5F15\u7528\uFF0C\u7B49\u4F60\u8F93\u5165\u95EE\u9898\u540E\u53D1\u9001\u3002\u666E\u901A\u804A\u5929\u53EF\u4EE5\u4F7F\u7528\u7F16\u8F91\u5DE5\u5177\uFF0C\u9ED8\u8BA4\u5148\u7ED9\u4F60\u4FEE\u6539\u9884\u89C8\u3002\u4EC5\u4EC5\u9009\u4E2D\u3001\u590D\u5236\u6216\u632A\u52A8\u6587\u5B57\uFF0C\u4E0D\u4F1A\u628A\u5B83\u53D1\u7ED9\u52A9\u624B\u3002", action: "practice", label: "\u8DDF\u7740\u505A\u4E00\u904D" },
-    { title: "\u7B14\u8BB0\u91CC\u7684\u9875\u9762", text: "\u9876\u680F\u7684\u9875\u9009\u62E9\u7528\u6765\u8DF3\u5230\u4EFB\u610F\u9875\uFF1B\u8BA9\u966A\u4F60\u5199\u300C\u53E6\u8D77\u4E00\u9875\u7EE7\u7EED\u5199\u300D\u4F1A\u65B0\u5EFA\u4E00\u5F20\u7A7A\u767D\u9875\u3002\u9875\u9762\u5C5E\u4E8E\u5F53\u524D\u4E3B\u9898\u7B14\u8BB0\uFF0C\u6765\u8DEF\u548C\u53CC\u5411\u94FE\u63A5\u4F1A\u8BB0\u4F4F\u5177\u4F53\u9875\u9762\u3002\u540C\u4E00\u4E66\u67B6\u91CC\u7684\u7B14\u8BB0\u5171\u4EAB\u966A\u4F34\u4E0A\u4E0B\u6587\uFF1B\u7EA6\u5B9A\u4ECD\u8DDF\u968F\u5177\u4F53\u7B14\u8BB0\uFF0C\u8D44\u6599\u7531\u4E66\u67B6\u5171\u4EAB\u3002\u4E5F\u53EF\u4EE5\u544A\u8BC9\u52A9\u624B\u300C\u53E6\u8D77\u4E00\u9875\u7EE7\u7EED\u5199\u300D\uFF0C\u52A9\u624B\u8BFB\u53D6\u65E7\u9875\u4E0D\u4F1A\u628A\u4F60\u773C\u524D\u7684\u7EB8\u7FFB\u8D70\u3002", action: "chat", label: "\u7EE7\u7EED\u5199\u4E0E\u804A" },
-    { title: "\u8FDE\u63A5\u6A21\u578B", text: "\u5148\u8FDE\u63A5\u5E76\u80A9\u5DE5\u4F5C\u533A\uFF0C\u518D\u5230\u6A21\u578B\u53C2\u6570\u4E2D\u4F7F\u7528 Sign in with ChatGPT\uFF0C\u6216\u586B\u5199\u517C\u5BB9\u63A5\u53E3\u7684 API Key\uFF0C\u5E76\u9009\u62E9\u6A21\u578B\u3002\u6CA1\u6709\u6A21\u578B\u4E5F\u80FD\u5199\u7B14\u8BB0\uFF1B\u53EA\u6709\u4F60\u53D1\u8D77\u5BF9\u8BDD\u6216\u5DF2\u5F00\u542F\u7684\u4E3B\u52A8\u966A\u4F34\u3001\u8BA1\u5212\u4EFB\u52A1\u624D\u4F1A\u8C03\u7528\u6A21\u578B\uFF0C\u53EF\u80FD\u4EA7\u751F\u8D39\u7528\u3002\u8FDE\u63A5\u5931\u8D25\u4E0D\u4F1A\u5220\u9664\u7B14\u8BB0\u3002", action: "model", label: "\u6253\u5F00\u6A21\u578B\u53C2\u6570" },
-    { title: "\u628A\u56DE\u5E94\u5199\u8FDB\u4F5C\u54C1", text: "\u89C9\u5F97\u4E00\u53E5\u56DE\u5E94\u503C\u5F97\u7559\u4E0B\uFF0C\u70B9\u56DE\u590D\u4E0B\u65B9\u7684\u7EB8\u7B14\u56FE\u6807\uFF0C\u5B83\u4F1A\u8FFD\u52A0\u5230\u5F53\u524D\u7B14\u8BB0\u6587\u672B\u3002\u6CA1\u6709\u70B9\u5C31\u4E0D\u4F1A\u52A0\u5165\u3002\u52A0\u5165\u540E\u53EF\u4EE5\u5728\u6B63\u6587\u4E2D\u64A4\u9500\uFF1B\u666E\u901A\u7F16\u8F91\u63D0\u6848\u5219\u8981\u770B\u6E05\u9884\u89C8\u518D\u5E94\u7528\u3002", action: "chat", label: "\u6253\u5F00\u804A\u5929" },
-    { title: "\u6765\u8DEF\u4E0E\u4E66\u67B6\u4F1A\u8BDD", text: "\u300C\u6765\u8DEF\u300D\u4FDD\u5B58\u9875\u9762\u548C\u7B14\u8BB0\u7684\u4FEE\u6539\u8BB0\u5F55\uFF0C\u9009\u62E9\u300C\u5F53\u65F6\u6B63\u6587\u300D\u300C\u6539\u4E86\u54EA\u91CC\u300D\u6216\u300C\u76F8\u5173\u5BF9\u8BDD\u300D\uFF0C\u5206\u522B\u67E5\u770B\u5185\u5BB9\u3001\u5220\u6539\u548C\u8BA8\u8BBA\uFF1B\u67E5\u770B\u4E0D\u4F1A\u66FF\u6362\u6B63\u6587\uFF0C\u6062\u590D\u662F\u53E6\u4E00\u9879\u9700\u8981\u786E\u8BA4\u7684\u64CD\u4F5C\u3002\u4F1A\u8BDD\u6309\u4E66\u67B6\u5F52\u6863\uFF1A\u540C\u67B6\u5207\u7B14\u8BB0\u4ECD\u5EF6\u7EED\u5F53\u524D\u8BA8\u8BBA\uFF1B\u4E66\u67B6\u7684\u300C\u4F1A\u8BDD\u300D\u9762\u677F\u53EF\u9884\u89C8\u5E76\u7EE7\u7EED\u5386\u53F2\u5206\u652F\u3002", action: "history", label: "\u67E5\u770B\u6765\u8DEF" },
-    { title: "\u4E66\u67B6\u8D44\u6599\u5E93", text: "\u5728\u300C\u8D44\u6599\u4E0E\u4EFB\u52A1\u300D\u4E2D\u4E0A\u4F20\u56FE\u7247\u3001MD\u3001EPUB\u3001PDF \u6216 ZIP\u3002\u8D44\u6599\u3001\u5171\u4EAB\u72B6\u6001\u548C\u9605\u8BFB\u8FDB\u5EA6\u5C5E\u4E8E\u5F53\u524D\u4E66\u67B6\uFF1B\u540C\u67B6\u4EFB\u610F\u7B14\u8BB0\u90FD\u80FD\u770B\u5230\u540C\u4E00\u8D44\u6599\u5E93\uFF0C\u5176\u5B83\u4E66\u67B6\u4FDD\u6301\u9694\u79BB\u3002\u8BA8\u8BBA\u56FE\u8868\u65F6\u6A21\u578B\u6309\u9700\u770B PDF \u9875\u6216 EPUB \u63D2\u56FE\uFF1B\u4E0A\u4F20\u4E0D\u7B49\u4E8E\u81EA\u52A8\u53D1\u9001\u6574\u672C\u4E66\u3002\u8BA8\u8BBA\u65F6\uFF0C\u76F8\u5173\u6BB5\u843D\u3001\u6309\u9700\u8BFB\u53D6\u7684\u8D44\u6599\u6216\u56FE\u7247\u4F1A\u4EA4\u7ED9\u4F60\u914D\u7F6E\u7684\u6A21\u578B\u670D\u52A1\u3002", action: "materials", label: "\u6253\u5F00\u8D44\u6599\u4E0E\u4EFB\u52A1" },
-    { title: "\u8BA9\u4EFB\u52A1\u5728\u540E\u53F0\u7EE7\u7EED", text: "\u5728\u300C\u8FD9\u7BC7\u7684\u7EA6\u5B9A\u300D\u91CC\u5B89\u6392\u4EFB\u52A1\uFF0C\u4E5F\u53EF\u4EE5\u5728\u53F3\u4FA7\u8D44\u6599\u4E0E\u4EFB\u52A1\u4E2D\u7BA1\u7406\u3002\u5173\u95ED\u7F51\u9875\u540E\u4EFB\u52A1\u4ECD\u53EF\u8FD0\u884C\uFF0C\u4F46\u7535\u8111\u3001WSL \u548C\u5E76\u80A9\u670D\u52A1\u5FC5\u987B\u4FDD\u6301\u8FD0\u884C\u3002\u9519\u8FC7\u6267\u884C\u6309\u4EFB\u52A1\u81EA\u5DF1\u7684\u8BBE\u7F6E\u5904\u7406\uFF1B\u7ED3\u679C\u7559\u5728\u53F3\u4FA7\uFF0C\u4E0D\u81EA\u52A8\u6539\u6B63\u6587\u3002", action: "materials", label: "\u67E5\u770B\u8D44\u6599\u4E0E\u4EFB\u52A1" },
-    { title: "\u4FDD\u5B58\u3001\u5BFC\u51FA\u4E0E\u5907\u4EFD", text: "\u300C\u672C\u5730\u5DF2\u4FDD\u5B58\u300D\u662F\u5F53\u524D\u6D4F\u89C8\u5668\u7684\u8349\u7A3F\uFF1B\u300C\u6570\u636E\u5E93\u5DF2\u540C\u6B65\u300D\u624D\u8868\u793A\u670D\u52A1\u7AEF\u5DF2\u7ECF\u4FDD\u5B58\u3002\u9047\u5230\u540C\u6B65\u5931\u8D25\u5148\u4FDD\u7559\u8FD9\u4E2A\u6D4F\u89C8\u5668\uFF0C\u4E0D\u8981\u6E05\u7A7A\u7F13\u5B58\uFF0C\u53EF\u4EE5\u91CD\u8BD5\u6216\u5BFC\u51FA Markdown\u3002Markdown \u53EA\u662F\u4E00\u7BC7\u7B14\u8BB0\u7684\u4FBF\u643A\u6587\u672C\uFF0C\u4E0D\u5305\u542B\u5B8C\u6574\u5BF9\u8BDD\u3001\u6765\u8DEF\u3001\u8D44\u6599\u4E0E\u4EFB\u52A1\uFF1B\u8FD9\u4E9B\u7531\u6574\u5E93\u5907\u4EFD\u4FDD\u62A4\u3002\u6D4F\u89C8\u5668\u8349\u7A3F\u548C\u6A21\u578B\u8BBE\u7F6E\u4E0D\u5728\u670D\u52A1\u7AEF\u5907\u4EFD\u91CC\u3002", action: "backups", label: "\u6570\u636E\u4E0E\u5907\u4EFD" },
-    { title: "\u9690\u79C1\u4E0E\u966A\u4F34\u65B9\u5F0F", text: "\u5185\u5BB9\u5728\u672C\u673A\u4FDD\u5B58\uFF0C\u4E0D\u4EE3\u8868 AI \u79BB\u7EBF\u8FD0\u884C\u3002\u6A21\u578B\u8C03\u7528\u4F1A\u53D1\u9001\u5FC5\u8981\u7684\u7B14\u8BB0\u3001\u5BF9\u8BDD\u3001\u8BB0\u5FC6\u548C\u6240\u8BFB\u8D44\u6599\uFF1B\u8BF7\u5148\u786E\u8BA4\u6A21\u578B\u670D\u52A1\u9002\u5408\u5904\u7406\u8FD9\u4E9B\u5185\u5BB9\u3002\u5728\u300C\u8FD9\u7BC7\u7684\u7EA6\u5B9A\u300D\u4E2D\u5199\u4E0B\u610F\u56FE\u3001\u9009\u62E9\u6216\u81EA\u586B\u9700\u8981\u52A9\u624B\u505A\u4EC0\u4E48\uFF1B\u8BBE\u7F6E\u4E2D\u7684\u540D\u5B57\u4E0E\u8BED\u6C14\u53EA\u5F71\u54CD\u8868\u8FBE\u3002\u5199\u4F5C\u548C\u505C\u987F\u4E0D\u4F1A\u81EA\u52A8\u89E6\u53D1\u8BC4\u8BBA\u3002", action: "persona", label: "\u6253\u5F00\u540D\u5B57\u4E0E\u8BED\u6C14" }
+    {
+      title: "\u4E00\u4E2A\u4E66\u67B6\uFF0C\u4E00\u4F4D\u966A\u4F34\u8005",
+      text: "\u4E66\u67B6\u662F\u966A\u4F34\u8005\u7684\u89D2\u8272\u8FB9\u754C\uFF1A\u540D\u5B57\u3001\u6027\u683C\u3001\u957F\u671F\u8BB0\u5FC6\u3001\u8D44\u6599\u5E93\u548C\u5F53\u524D\u4F1A\u8BDD\u90FD\u5C5E\u4E8E\u6574\u4E2A\u4E66\u67B6\u3002\u4E66\u67B6\u4E0B\u7684\u6BCF\u672C\u7B14\u8BB0\u662F\u4E00\u4E2A\u4E3B\u9898\uFF0C\u9875\u9762\u5C5E\u4E8E\u5177\u4F53\u7B14\u8BB0\u3002\u5728\u540C\u4E00\u4E66\u67B6\u91CC\u5207\u6362\u7B14\u8BB0\u6216\u7FFB\u9875\u65F6\uFF0C\u5BF9\u8BDD\u81EA\u52A8\u5EF6\u7EED\uFF0C\u5E76\u4F1A\u628A\u5F53\u524D\u6240\u5728\u7684\u7B14\u8BB0\u4E0E\u9875\u7801\u5B9E\u65F6\u540C\u6B65\u7ED9\u52A9\u624B\uFF0C\u4E0D\u4F1A\u4E32\u53F0\uFF1B\u8981\u6362\u966A\u4F34\u8005\u6216\u4E0A\u4E0B\u6587\u65F6\uFF0C\u8BF7\u5207\u6362\u5230\u53E6\u4E00\u4E2A\u4E66\u67B6\uFF0C\u6216\u5728\u4E66\u67B6\u7684\u300C\u4F1A\u8BDD\u300D\u9762\u677F\u91CC\u9009\u62E9\u5386\u53F2\u5206\u652F\u3002",
+      action: "bookshelf",
+      label: "\u6253\u5F00\u4E66\u67B6"
+    },
+    {
+      title: "\u5199\u4E0B\u7B2C\u4E00\u7BC7\u4E3B\u9898\u7B14\u8BB0",
+      text: "\u5148\u5199\u4E24\u53E5\u8FD8\u4E0D\u6210\u719F\u7684\u60F3\u6CD5\u3002\u9009\u4E2D\u4E00\u6BB5\u6587\u5B57\uFF0C\u70B9\u300C\u8BF4\u4E0D\u6E05\u8FD9\u91CC\u300D\u5373\u53D1\u8D77\u53EA\u8BFB\u8BA8\u8BBA\uFF0C\u8FD9\u4E00\u8F6E\u4E0D\u4F1A\u6539\u5199\u6B63\u6587\uFF1B\u70B9\u300C\u804A\u804A\u8FD9\u53E5\u300D\u5219\u628A\u9009\u4E2D\u5185\u5BB9\u5E26\u5165\u5F15\u7528\uFF0C\u7B49\u4F60\u8865\u5145\u95EE\u9898\u540E\u518D\u53D1\u9001\u3002\u666E\u901A\u5BF9\u8BDD\u53EF\u4F7F\u7528\u7F16\u8F91\u5DE5\u5177\uFF0C\u9ED8\u8BA4\u5148\u5448\u73B0\u5728\u6B63\u6587\u91CC\u5F85\u4F60\u5BA1\u9605\u3002\u4E3B\u9875\u9762\u533A\u53F3\u952E\u300C\u5168\u9009\u300D\u6216\u6309 Ctrl+A \u4EC5\u9009\u4E2D\u5F53\u524D\u7B14\u8BB0\u9875\uFF08\u4E0D\u4F1A\u9009\u4E2D\u53F3\u4FA7\u5BF9\u8BDD\uFF09\uFF0C\u6309 Delete \u53EF\u76F4\u63A5\u6E05\u7A7A\u5E76\u652F\u6301 Ctrl+Z \u64A4\u9500\u3002",
+      action: "practice",
+      label: "\u8DDF\u7740\u505A\u4E00\u904D"
+    },
+    {
+      title: "\u7B14\u8BB0\u91CC\u7684\u9875\u9762",
+      text: "\u9876\u680F\u7684\u9875\u9009\u62E9\u53EF\u8DF3\u5230\u4EFB\u610F\u9875\uFF1B\u70B9\u9876\u680F\u65B0\u5EFA\u9875\u6309\u94AE\u6216\u6309 Ctrl+N \u53EF\u5728\u5F53\u524D\u7B14\u8BB0\u65B0\u5F00\u4E00\u9875\uFF0C\u6309 Ctrl+Alt+\u2190 / \u2192 \u53EF\u5FEB\u901F\u7FFB\u9875\u3002\u9875\u9762\u5C5E\u4E8E\u5177\u4F53\u7B14\u8BB0\uFF0C\u652F\u6301\u8DE8\u7B14\u8BB0\u8F6C\u79FB\u9875\u9762\uFF0C\u6765\u8DEF\u548C\u53CC\u5411\u94FE\u63A5\u90FD\u4F1A\u7CBE\u786E\u8BB0\u4F4F\u5177\u4F53\u9875\u9762\u3002\u4F60\u4E5F\u53EF\u4EE5\u76F4\u63A5\u8BA9\u52A9\u624B\u300C\u53E6\u8D77\u4E00\u9875\u7EE7\u7EED\u5199\u300D\u6216\u540C\u65F6\u4FEE\u6539\u591A\u9875\uFF0C\u52A9\u624B\u67E5\u9605\u65E7\u9875\u4E0D\u4F1A\u628A\u4F60\u773C\u524D\u7684\u9875\u9762\u7FFB\u8D70\u3002",
+      action: "chat",
+      label: "\u7EE7\u7EED\u5199\u4E0E\u804A"
+    },
+    {
+      title: "\u8FDE\u63A5\u6A21\u578B",
+      text: "\u5728\u300C\u8BBE\u7F6E \u2192 \u6A21\u578B\u53C2\u6570\u300D\u4E2D\u4F7F\u7528 Sign in with ChatGPT\uFF08OpenAI OAuth\uFF09\uFF0C\u6216\u586B\u5199 OpenAI \u517C\u5BB9\u63A5\u53E3\u7684 API Key \u5E76\u9009\u62E9\u6A21\u578B\u3002\u4E0D\u63A5\u6A21\u578B\u4E5F\u80FD\u6B63\u5E38\u79BB\u7EBF\u5199\u4F5C\uFF1B\u53EA\u6709\u4F60\u4E3B\u52A8\u53D1\u8D77\u5BF9\u8BDD\u6216\u5F00\u542F\u8BA1\u5212\u4EFB\u52A1\u65F6\u624D\u4F1A\u8C03\u7528\u6A21\u578B\uFF0C\u53EF\u80FD\u4EA7\u751F\u8D39\u7528\u3002\u8FDE\u63A5\u5931\u8D25\u4E0D\u4F1A\u5F71\u54CD\u6216\u5220\u9664\u672C\u5730\u7B14\u8BB0\u3002",
+      action: "model",
+      label: "\u6253\u5F00\u6A21\u578B\u53C2\u6570"
+    },
+    {
+      title: "\u628A\u56DE\u5E94\u5199\u8FDB\u4F5C\u54C1",
+      text: "\u89C9\u5F97\u67D0\u53E5\u56DE\u590D\u503C\u5F97\u4FDD\u7559\uFF0C\u70B9\u56DE\u590D\u4E0B\u65B9\u7684\u7EB8\u7B14\u56FE\u6807\u5373\u53EF\u8FFD\u52A0\u5230\u5F53\u524D\u9875\u6587\u672B\uFF1B\u4E0D\u70B9\u5C31\u4E0D\u4F1A\u6539\u52A8\u6B63\u6587\uFF0C\u52A0\u5165\u540E\u4E5F\u968F\u65F6\u53EF\u64A4\u9500\u3002\u5F00\u542F\u300C\u4FEE\u6539\u5148\u9884\u89C8\u300D\u65F6\uFF0C\u52A9\u624B\u7684\u5355\u9875\u6216\u591A\u9875\u4FEE\u6539\u4F1A\u5148\u4F5C\u4E3A\u5F85\u5BA1\u7A3F\u5448\u73B0\uFF0C\u4F60\u9010\u9875\u786E\u8BA4\u300C\u5E94\u7528\u300D\u540E\u624D\u6B63\u5F0F\u751F\u6548\u3002",
+      action: "chat",
+      label: "\u6253\u5F00\u804A\u5929"
+    },
+    {
+      title: "\u6765\u8DEF\u4E0E\u4E66\u67B6\u4F1A\u8BDD",
+      text: "\u300C\u6765\u8DEF\u300D\u8BB0\u5F55\u5F53\u524D\u7B14\u8BB0\u548C\u6BCF\u4E00\u9875\u7684\u4FEE\u8BA2\u5386\u53F2\uFF0C\u53EF\u5206\u522B\u67E5\u770B\u300C\u5F53\u65F6\u6B63\u6587\u300D\u300C\u6539\u4E86\u54EA\u91CC\u300D\u6216\u300C\u76F8\u5173\u5BF9\u8BDD\u300D\uFF0C\u4E5F\u652F\u6301\u5728\u6B63\u6587\u53F3\u952E\u67E5\u770B\u67D0\u4E00\u6BB5\u7684\u6765\u8DEF\u4E0E\u6062\u590D\u5230\u4EFB\u610F\u5386\u53F2\u7248\u672C\u3002\u4F1A\u8BDD\u6309\u4E66\u67B6\u5F52\u6863\uFF1A\u540C\u67B6\u5207\u7B14\u8BB0\u5EF6\u7EED\u5F53\u524D\u5BF9\u8BDD\uFF1B\u5728\u4E66\u67B6\u7684\u300C\u4F1A\u8BDD\u300D\u9762\u677F\u53EF\u968F\u65F6\u9884\u89C8\u5E76\u5207\u6362\u5386\u53F2\u5206\u652F\u3002",
+      action: "history",
+      label: "\u67E5\u770B\u6765\u8DEF"
+    },
+    {
+      title: "\u4E66\u67B6\u8D44\u6599\u5E93",
+      text: "\u5728\u53F3\u4FA7\u300C\u8D44\u6599\u4E0E\u4EFB\u52A1\u300D\u4E2D\u4E0A\u4F20\u56FE\u7247\u3001Markdown\u3001EPUB\u3001PDF \u6216 ZIP\u3002\u8D44\u6599\u3001\u5171\u4EAB\u72B6\u6001\u548C\u9605\u8BFB\u8FDB\u5EA6\u5C5E\u4E8E\u5F53\u524D\u4E66\u67B6\uFF0C\u540C\u67B6\u4EFB\u610F\u7B14\u8BB0\u5171\u4EAB\u540C\u4E00\u8D44\u6599\u5E93\uFF0C\u5176\u4ED6\u4E66\u67B6\u4FDD\u6301\u9694\u79BB\u3002\u8BA8\u8BBA\u65F6\u6A21\u578B\u6309\u9700\u67E5\u9605\u76F8\u5173\u6BB5\u843D\u3001PDF \u9875\u6216\u63D2\u56FE\uFF0C\u4E0A\u4F20\u4E0D\u7B49\u4E8E\u81EA\u52A8\u53D1\u9001\u6574\u672C\u4E66\u3002",
+      action: "materials",
+      label: "\u6253\u5F00\u8D44\u6599\u4E0E\u4EFB\u52A1"
+    },
+    {
+      title: "\u8BA9\u4EFB\u52A1\u5728\u540E\u53F0\u7EE7\u7EED",
+      text: "\u5728\u300C\u8FD9\u7BC7\u7684\u7EA6\u5B9A\u300D\u6216\u53F3\u4FA7\u300C\u8D44\u6599\u4E0E\u4EFB\u52A1\u300D\u4E2D\u5B89\u6392\u540E\u53F0\u4E0E\u8BA1\u5212\u4EFB\u52A1\u3002\u5173\u95ED\u4E3B\u7A97\u53E3\u540E\uFF0C\u684C\u9762\u7AEF\u5E38\u9A7B\u7CFB\u7EDF\u6258\u76D8\u7EE7\u7EED\u8FD0\u884C\u4EFB\u52A1\uFF1B\u9519\u8FC7\u6267\u884C\u6309\u4EFB\u52A1\u81EA\u8EAB\u7B56\u7565\u5904\u7406\uFF0C\u6267\u884C\u7ED3\u679C\u7559\u5728\u53F3\u4FA7\u9762\u677F\uFF0C\u4E0D\u4F1A\u672A\u7ECF\u786E\u8BA4\u81EA\u52A8\u6539\u5199\u6B63\u6587\u3002",
+      action: "materials",
+      label: "\u67E5\u770B\u8D44\u6599\u4E0E\u4EFB\u52A1"
+    },
+    {
+      title: "\u5BFC\u5165\u3001\u5BFC\u51FA\u4E0E\u5907\u4EFD",
+      text: "\u652F\u6301\u70B9\u51FB\u5BFC\u5165\u6216\u76F4\u63A5\u62D6\u5165\u5916\u90E8 Markdown\uFF08.md\uFF09\u3001\u6253\u5305\u597D\u7684 .zip \u4EE5\u53CA Word\uFF08.docx\uFF09\uFF1A\u5BFC\u5165 .md \u6216 .zip \u65F6\uFF0C\u6587\u6863\u5F15\u7528\u7684\u672C\u5730\u56FE\u7247\u3001ZIP \u5185\u56FE\u7247\u3001\u5185\u8054\u56FE\u7247\u4E0E\u8FDC\u7A0B\u94FE\u63A5\u56FE\u7247\u90FD\u4F1A\u6309\u539F\u4F4D\u7F6E\u81EA\u52A8\u5BFC\u5165\u5F53\u524D\u9875\u3002\u652F\u6301\u5BFC\u51FA\u591A\u9875 Markdown ZIP\u3001Word\uFF08.docx\uFF09\u3001\u7CBE\u7F8E HTML\u3001PNG \u4E0E\u6253\u5370 PDF\u3002\u6309 Ctrl+S \u53EF\u7ACB\u5373\u540C\u6B65\u5230\u672C\u673A\u6570\u636E\u5E93\uFF0C\u5B8C\u6574\u5BF9\u8BDD\u3001\u6765\u8DEF\u4E0E\u8D44\u6599\u7531\u300C\u8BBE\u7F6E \u2192 \u6570\u636E\u4E0E\u5907\u4EFD\u300D\u4E2D\u7684\u6574\u5E93\u5907\u4EFD\u4FDD\u62A4\u3002",
+      action: "backups",
+      label: "\u6570\u636E\u4E0E\u5907\u4EFD"
+    },
+    {
+      title: "\u9690\u79C1\u4E0E\u966A\u4F34\u65B9\u5F0F",
+      text: "\u6240\u6709\u7B14\u8BB0\u3001\u56FE\u7247\u548C\u5BF9\u8BDD\u5747\u4FDD\u5B58\u5728\u672C\u673A\uFF1B\u8C03\u7528\u6A21\u578B\u65F6\u4EC5\u53D1\u9001\u5FC5\u8981\u7684\u7B14\u8BB0\u7247\u6BB5\u3001\u5BF9\u8BDD\u3001\u8BB0\u5FC6\u4E0E\u6309\u9700\u8BFB\u53D6\u7684\u8D44\u6599\uFF0C\u8BF7\u5148\u786E\u8BA4\u6240\u9009\u6A21\u578B\u670D\u52A1\u9002\u5408\u5904\u7406\u8FD9\u4E9B\u5185\u5BB9\u3002\u5728\u300C\u8FD9\u7BC7\u7684\u7EA6\u5B9A\u300D\u4E2D\u5199\u4E0B\u672C\u7BC7\u5199\u4F5C\u610F\u56FE\uFF0C\u5728\u300C\u8BBE\u7F6E \u2192 \u540D\u5B57\u4E0E\u6027\u683C\u300D\u4E2D\u8C03\u6574\u8868\u8FBE\u98CE\u683C\uFF1B\u5199\u4F5C\u548C\u505C\u987F\u4E0D\u4F1A\u81EA\u52A8\u89E6\u53D1\u8BC4\u8BBA\u3002",
+      action: "persona",
+      label: "\u6253\u5F00\u540D\u5B57\u4E0E\u6027\u683C"
+    },
+    {
+      title: "\u5FEB\u6377\u952E\u6307\u5357",
+      text: "\u5E38\u7528\u64CD\u4F5C\u5747\u652F\u6301\u952E\u76D8\u5FEB\u6377\u952E\uFF1ACtrl+S \u4FDD\u5B58\u5F53\u524D\u9875\u3001Ctrl+N \u65B0\u5F00\u4E00\u9875\u3001Ctrl+Alt+\u2190/\u2192 \u7FFB\u9875\u3001Ctrl+A \u5206\u533A\u5168\u9009\u5F53\u524D\u9875\u3001Ctrl+L \u805A\u7126\u53F3\u4FA7\u5BF9\u8BDD\u3001Ctrl+\\ \u6536\u8D77\u6216\u5C55\u5F00\u5BF9\u8BDD\u9762\u677F\u3001Ctrl+Shift+M \u5BFC\u5165 Markdown / ZIP\u3002\u968F\u65F6\u6309 Ctrl+/ \u6216\u5728\u8BBE\u7F6E\u4E2D\u70B9\u51FB\u300C\u5FEB\u6377\u952E\u6307\u5357\u300D\u67E5\u770B\u5B8C\u6574\u5217\u8868\u3002",
+      action: "shortcuts",
+      label: "\u6253\u5F00\u5FEB\u6377\u952E\u6307\u5357"
+    }
   ];
+
+  // src/host/shortcuts.js
+  init_editor_adapter();
+  init_dom();
+  init_i18n();
+  init_state();
+  init_bubble();
+  init_note_pages();
+  var IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || "");
+  var MOD = IS_MAC ? "\u2318" : "Ctrl";
+  var SHORTCUT_GROUPS = [
+    {
+      title: "\u7B14\u8BB0\u4E0E\u9875\u9762",
+      items: [
+        [`${MOD} + S`, "\u4FDD\u5B58\u5F53\u524D\u9875\u5230\u6570\u636E\u5E93"],
+        [`${MOD} + N`, "\u5728\u5F53\u524D\u7B14\u8BB0\u65B0\u5F00\u4E00\u9875"],
+        [`${MOD} + Alt + \u2190 / \u2192`, "\u4E0A\u4E00\u9875 / \u4E0B\u4E00\u9875\uFF08\u4EA6\u652F\u6301 Ctrl+PageUp/Down\uFF09"],
+        [`${MOD} + Shift + O`, "\u6253\u5F00 / \u5173\u95ED\u4E66\u67B6\u7B14\u8BB0"],
+        [`${MOD} + Shift + M`, "\u5BFC\u5165 Markdown / ZIP"],
+        [`${MOD} + Shift + E`, "\u5BFC\u51FA Markdown\uFF08ZIP\uFF09"],
+        [`${MOD} + P`, "\u6253\u5370 / \u5B58\u4E3A PDF"]
+      ]
+    },
+    {
+      title: "\u7F16\u8F91\u4E0E\u5168\u9009",
+      items: [
+        [`${MOD} + A`, "\u5206\u533A\u5168\u9009\uFF08\u4E3B\u9875\u9762\u4EC5\u9009\u5F53\u524D\u9875\uFF0C\u6309 Delete \u53EF\u6E05\u7A7A\uFF09"],
+        [`${MOD} + Z / ${MOD} + Shift + Z`, "\u64A4\u9500 / \u91CD\u505A"],
+        [`${MOD} + B / I / U`, "\u52A0\u7C97 / \u659C\u4F53 / \u4E0B\u5212\u7EBF"]
+      ]
+    },
+    {
+      title: "Agent \u4E0E\u9762\u677F",
+      items: [
+        [`${MOD} + L`, "\u805A\u7126 Agent \u8F93\u5165\u6846\uFF08\u5DF2\u5728\u8F93\u5165\u6846\u65F6\u5207\u56DE\u6B63\u6587\uFF09"],
+        [`${MOD} + \\`, "\u6536\u8D77 / \u5C55\u5F00\u53F3\u4FA7 Agent \u9762\u677F"],
+        [`${MOD} + Shift + F`, "\u641C\u7D22\u5BF9\u8BDD"],
+        [`${MOD} + Shift + H`, "\u6253\u5F00 / \u5173\u95ED\u6765\u8DEF\u5386\u53F2"],
+        [`${MOD} + Shift + R`, "\u6253\u5F00 / \u5173\u95ED\u53C2\u8003\u8D44\u6599"],
+        [`${MOD} + Shift + D`, "\u5207\u6362\u4E13\u6CE8\u6A21\u5F0F\uFF08Esc \u9000\u51FA\uFF09"],
+        [`${MOD} + ,`, "\u6253\u5F00 / \u5173\u95ED\u8BBE\u7F6E"],
+        [`${MOD} + /`, "\u6253\u5F00 / \u5173\u95ED\u5FEB\u6377\u952E\u901F\u67E5"]
+      ]
+    }
+  ];
+  function selectElementContents(node) {
+    if (!node) return false;
+    try {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const sel = window.getSelection();
+      if (!sel) return false;
+      sel.removeAllRanges();
+      sel.addRange(range);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  var isAnyField = (n) => !!(n && /^(INPUT|TEXTAREA)$/i.test(n.tagName) && !n.disabled);
+  function selectAllInScope(explicitTarget = null) {
+    const target = (explicitTarget?.nodeType === 1 ? explicitTarget : null) || (window.__alongsideContextTarget?.nodeType === 1 ? window.__alongsideContextTarget : null) || document.activeElement;
+    const field = target ? target.closest?.("input,textarea") : isAnyField(document.activeElement) ? document.activeElement : null;
+    if (isAnyField(field)) {
+      field.focus();
+      try {
+        field.select();
+        return true;
+      } catch {
+      }
+    }
+    if (target?.closest?.("#referenceReader")) {
+      return selectElementContents(document.querySelector("#referenceReader #readerContent"));
+    }
+    const openDialog = document.querySelector("dialog[open]");
+    if (openDialog && (!target || openDialog.contains(target))) return selectElementContents(openDialog);
+    if (target?.closest?.("#bubble, .bubble, #bThread")) {
+      return selectElementContents(bThread || target.closest("#bubble, .bubble"));
+    }
+    const sidePanel = target?.closest?.("#settings.open, #historyDrawer.open, #materialsPanel:not([hidden]), #bookshelfView:not([hidden])");
+    if (sidePanel) return selectElementContents(sidePanel);
+    if (selectAll()) return true;
+    const pmEl = document.querySelector("#workspace .ProseMirror, .bn-editor .ProseMirror");
+    if (pmEl) {
+      pmEl.focus();
+      return selectElementContents(pmEl);
+    }
+    return false;
+  }
+  var helpDialog = null;
+  function openShortcutsHelp() {
+    if (helpDialog?.open) return;
+    toggleShortcutsHelp();
+  }
+  function toggleShortcutsHelp() {
+    if (helpDialog?.open) {
+      helpDialog.close();
+      return;
+    }
+    if (!helpDialog) {
+      helpDialog = el("dialog", "shortcuts-dialog");
+      helpDialog.setAttribute("aria-label", t("\u5FEB\u6377\u952E\u6307\u5357"));
+      Object.assign(helpDialog.style, {
+        padding: "20px 24px",
+        borderRadius: "14px",
+        border: "1px solid var(--line, #e2e0d8)",
+        background: "var(--surface, #fff)",
+        color: "var(--ink, #1f1f1f)",
+        maxWidth: "520px",
+        width: "calc(100vw - 32px)",
+        boxShadow: "0 18px 48px rgba(0,0,0,0.18)",
+        fontSize: "13px",
+        lineHeight: "1.5"
+      });
+      const head = el("div");
+      Object.assign(head.style, { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "12px" });
+      const h = el("strong", "", t("\u5FEB\u6377\u952E\u6307\u5357"));
+      h.style.fontSize = "15px";
+      const closeBtn = el("button", "icon-btn", "\u2715");
+      closeBtn.type = "button";
+      closeBtn.setAttribute("aria-label", t("\u5173\u95ED"));
+      closeBtn.onclick = () => helpDialog.close();
+      head.append(h, closeBtn);
+      helpDialog.append(head);
+      for (const group of SHORTCUT_GROUPS) {
+        const gt = el("div", "", t(group.title));
+        Object.assign(gt.style, { fontWeight: "600", color: "var(--ink-2, #555)", margin: "12px 0 6px", fontSize: "12px" });
+        helpDialog.append(gt);
+        for (const [key, desc] of group.items) {
+          const row = el("div");
+          Object.assign(row.style, { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", padding: "4px 0", borderBottom: "1px dashed var(--line, #eceae2)" });
+          const k = el("kbd", "", key);
+          Object.assign(k.style, {
+            fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+            fontSize: "11.5px",
+            padding: "2px 7px",
+            borderRadius: "6px",
+            border: "1px solid var(--line, #d8d5cc)",
+            background: "var(--bg-soft, #f6f5f0)",
+            whiteSpace: "nowrap",
+            flexShrink: "0"
+          });
+          row.append(el("span", "", t(desc)), k);
+          helpDialog.append(row);
+        }
+      }
+      helpDialog.addEventListener("click", (e) => {
+        if (e.target === helpDialog) helpDialog.close();
+      });
+      document.body.append(helpDialog);
+    }
+    helpDialog.showModal();
+  }
+  function stepPage(delta) {
+    const list2 = state2.pageList || [];
+    if (list2.length <= 1) return;
+    const idx = list2.findIndex((p) => p.page_id === state2.pageId);
+    const next = idx >= 0 ? list2[idx + delta] : null;
+    if (next) turnNotePage("open", next.page_id);
+  }
+  function focusAgentOrEditor() {
+    if (document.activeElement === bInput) {
+      focus();
+      return;
+    }
+    if (state2.collapsed || bubble?.classList.contains("minimized")) toggleBubble(true);
+    bInput?.focus();
+  }
+  var hasBlockingDialog = () => {
+    const d = document.querySelector("dialog[open]");
+    return !!(d && d !== helpDialog);
+  };
+  function bindShortcuts() {
+    if (typeof window !== "undefined") window.__alongsideSelectAll = selectAllInScope;
+    const scBtn = $("#shortcutsSettings");
+    if (scBtn) scBtn.addEventListener("click", () => {
+      $("#settings")?.classList.remove("open");
+      openShortcutsHelp();
+    });
+    document.addEventListener("alongside:locale", () => {
+      if (helpDialog) {
+        const wasOpen = helpDialog.open;
+        helpDialog.remove();
+        helpDialog = null;
+        if (wasOpen) openShortcutsHelp();
+      }
+    });
+    document.addEventListener("contextmenu", (e) => {
+      window.__alongsideContextTarget = e.target || null;
+    }, true);
+    document.addEventListener("keydown", (e) => {
+      if (e.isComposing || e.keyCode === 229) return;
+      if ((e.key === "Delete" || e.key === "Backspace") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (!isAnyField(e.target) && !hasBlockingDialog() && clearIfAllSelected()) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+      }
+      const mod = IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+      if (!mod) return;
+      const key = (e.key || "").toLowerCase();
+      if (key === "a" && !e.shiftKey && !e.altKey) {
+        if (isAnyField(e.target)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        selectAllInScope(e.target);
+        return;
+      }
+      if ((key === "/" || e.code === "Slash") && !e.shiftKey && !e.altKey) {
+        if (hasBlockingDialog()) return;
+        e.preventDefault();
+        toggleShortcutsHelp();
+        return;
+      }
+      if (hasBlockingDialog()) return;
+      if (key === "s" && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        $("#archiveNoteBtn")?.click();
+        return;
+      }
+      if (key === "n" && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        $("#newNoteBtn")?.click();
+        return;
+      }
+      if (e.altKey && !e.shiftKey && e.key === "ArrowLeft" || !e.altKey && !e.shiftKey && e.key === "PageUp") {
+        e.preventDefault();
+        stepPage(-1);
+        return;
+      }
+      if (e.altKey && !e.shiftKey && e.key === "ArrowRight" || !e.altKey && !e.shiftKey && e.key === "PageDown") {
+        e.preventDefault();
+        stepPage(1);
+        return;
+      }
+      if (key === "l" && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        focusAgentOrEditor();
+        return;
+      }
+      if ((key === "\\" || e.code === "Backslash") && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        toggleBubble();
+        return;
+      }
+      if ((key === "," || e.code === "Comma") && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        $("#settingsBtn")?.click();
+        return;
+      }
+      if (e.shiftKey && !e.altKey) {
+        if (key === "o") {
+          e.preventDefault();
+          $("#bookshelfBtn")?.click();
+          return;
+        }
+        if (key === "h") {
+          e.preventDefault();
+          $("#historyBtn")?.click();
+          return;
+        }
+        if (key === "r") {
+          e.preventDefault();
+          $("#referencesBtn")?.click();
+          return;
+        }
+        if (key === "f") {
+          e.preventDefault();
+          if (state2.collapsed || bubble?.classList.contains("minimized")) toggleBubble(true);
+          $("#chatSearchToggle")?.click();
+          return;
+        }
+        if (key === "m") {
+          e.preventDefault();
+          $("#loadMdBtn")?.click();
+          return;
+        }
+        if (key === "e") {
+          e.preventDefault();
+          $("#saveMdBtn")?.click();
+          return;
+        }
+        if (key === "d") {
+          e.preventDefault();
+          $("#focusBtn")?.click();
+          return;
+        }
+      }
+    }, true);
+  }
 
   // src/host/protection.js
   init_bridge();
@@ -35113,6 +35476,11 @@ ${d.content || ""}` };
   function action(name50) {
     if (name50 === "practice") return practice();
     if (name50 === "model" || name50 === "persona") return settings2(name50);
+    if (name50 === "shortcuts") {
+      closeDialogs();
+      openShortcutsHelp();
+      return;
+    }
     closeDialogs();
     if (name50 === "backups") {
       if (guide?.admin) openBackups();
@@ -35259,282 +35627,6 @@ ${d.content || ""}` };
   // src/entry-host.js
   init_note_pages();
   init_task_session();
-
-  // src/host/shortcuts.js
-  init_editor_adapter();
-  init_dom();
-  init_i18n();
-  init_state();
-  init_bubble();
-  init_note_pages();
-  var IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || "");
-  var MOD = IS_MAC ? "\u2318" : "Ctrl";
-  var SHORTCUT_GROUPS = [
-    {
-      title: "\u7B14\u8BB0\u4E0E\u9875\u9762",
-      items: [
-        [`${MOD} + S`, "\u4FDD\u5B58\u5F53\u524D\u9875\u5230\u6570\u636E\u5E93"],
-        [`${MOD} + N`, "\u5728\u5F53\u524D\u7B14\u8BB0\u65B0\u5F00\u4E00\u9875"],
-        [`${MOD} + Alt + \u2190 / \u2192`, "\u4E0A\u4E00\u9875 / \u4E0B\u4E00\u9875\uFF08\u4EA6\u652F\u6301 Ctrl+PageUp/Down\uFF09"],
-        [`${MOD} + Shift + O`, "\u6253\u5F00 / \u5173\u95ED\u4E66\u67B6\u7B14\u8BB0"],
-        [`${MOD} + Shift + M`, "\u5BFC\u5165 Markdown / ZIP"],
-        [`${MOD} + Shift + E`, "\u5BFC\u51FA Markdown\uFF08ZIP\uFF09"],
-        [`${MOD} + P`, "\u6253\u5370 / \u5B58\u4E3A PDF"]
-      ]
-    },
-    {
-      title: "\u7F16\u8F91\u4E0E\u5168\u9009",
-      items: [
-        [`${MOD} + A`, "\u5206\u533A\u5168\u9009\uFF08\u4E3B\u9875\u9762\u4EC5\u9009\u5F53\u524D\u9875\uFF0C\u6309 Delete \u53EF\u6E05\u7A7A\uFF09"],
-        [`${MOD} + Z / ${MOD} + Shift + Z`, "\u64A4\u9500 / \u91CD\u505A"],
-        [`${MOD} + B / I / U`, "\u52A0\u7C97 / \u659C\u4F53 / \u4E0B\u5212\u7EBF"]
-      ]
-    },
-    {
-      title: "Agent \u4E0E\u9762\u677F",
-      items: [
-        [`${MOD} + L`, "\u805A\u7126 Agent \u8F93\u5165\u6846\uFF08\u5DF2\u5728\u8F93\u5165\u6846\u65F6\u5207\u56DE\u6B63\u6587\uFF09"],
-        [`${MOD} + \\`, "\u6536\u8D77 / \u5C55\u5F00\u53F3\u4FA7 Agent \u9762\u677F"],
-        [`${MOD} + Shift + F`, "\u641C\u7D22\u5BF9\u8BDD"],
-        [`${MOD} + Shift + H`, "\u6253\u5F00 / \u5173\u95ED\u6765\u8DEF\u5386\u53F2"],
-        [`${MOD} + Shift + R`, "\u6253\u5F00 / \u5173\u95ED\u53C2\u8003\u8D44\u6599"],
-        [`${MOD} + Shift + D`, "\u5207\u6362\u4E13\u6CE8\u6A21\u5F0F\uFF08Esc \u9000\u51FA\uFF09"],
-        [`${MOD} + ,`, "\u6253\u5F00 / \u5173\u95ED\u8BBE\u7F6E"],
-        [`${MOD} + /`, "\u6253\u5F00 / \u5173\u95ED\u5FEB\u6377\u952E\u901F\u67E5"]
-      ]
-    }
-  ];
-  function selectElementContents(node) {
-    if (!node) return false;
-    try {
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      const sel = window.getSelection();
-      if (!sel) return false;
-      sel.removeAllRanges();
-      sel.addRange(range);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-  var isAnyField = (n) => !!(n && /^(INPUT|TEXTAREA)$/i.test(n.tagName) && !n.disabled);
-  function selectAllInScope(explicitTarget = null) {
-    const target = (explicitTarget?.nodeType === 1 ? explicitTarget : null) || (window.__alongsideContextTarget?.nodeType === 1 ? window.__alongsideContextTarget : null) || document.activeElement;
-    const field = target ? target.closest?.("input,textarea") : isAnyField(document.activeElement) ? document.activeElement : null;
-    if (isAnyField(field)) {
-      field.focus();
-      try {
-        field.select();
-        return true;
-      } catch {
-      }
-    }
-    if (target?.closest?.("#referenceReader")) {
-      return selectElementContents(document.querySelector("#referenceReader #readerContent"));
-    }
-    const openDialog = document.querySelector("dialog[open]");
-    if (openDialog && (!target || openDialog.contains(target))) return selectElementContents(openDialog);
-    if (target?.closest?.("#bubble, .bubble, #bThread")) {
-      return selectElementContents(bThread || target.closest("#bubble, .bubble"));
-    }
-    const sidePanel = target?.closest?.("#settings.open, #historyDrawer.open, #materialsPanel:not([hidden]), #bookshelfView:not([hidden])");
-    if (sidePanel) return selectElementContents(sidePanel);
-    if (selectAll()) return true;
-    const pmEl = document.querySelector("#workspace .ProseMirror, .bn-editor .ProseMirror");
-    if (pmEl) {
-      pmEl.focus();
-      return selectElementContents(pmEl);
-    }
-    return false;
-  }
-  var helpDialog = null;
-  function toggleShortcutsHelp() {
-    if (helpDialog?.open) {
-      helpDialog.close();
-      return;
-    }
-    if (!helpDialog) {
-      helpDialog = el("dialog", "shortcuts-dialog");
-      helpDialog.setAttribute("aria-label", t("\u5FEB\u6377\u952E\u901F\u67E5"));
-      Object.assign(helpDialog.style, {
-        padding: "20px 24px",
-        borderRadius: "14px",
-        border: "1px solid var(--line, #e2e0d8)",
-        background: "var(--surface, #fff)",
-        color: "var(--ink, #1f1f1f)",
-        maxWidth: "520px",
-        width: "calc(100vw - 32px)",
-        boxShadow: "0 18px 48px rgba(0,0,0,0.18)",
-        fontSize: "13px",
-        lineHeight: "1.5"
-      });
-      const head = el("div");
-      Object.assign(head.style, { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "12px" });
-      const h = el("strong", "", t("\u5FEB\u6377\u952E\u901F\u67E5"));
-      h.style.fontSize = "15px";
-      const closeBtn = el("button", "icon-btn", "\u2715");
-      closeBtn.type = "button";
-      closeBtn.setAttribute("aria-label", t("\u5173\u95ED"));
-      closeBtn.onclick = () => helpDialog.close();
-      head.append(h, closeBtn);
-      helpDialog.append(head);
-      for (const group of SHORTCUT_GROUPS) {
-        const gt = el("div", "", t(group.title));
-        Object.assign(gt.style, { fontWeight: "600", color: "var(--ink-2, #555)", margin: "12px 0 6px", fontSize: "12px" });
-        helpDialog.append(gt);
-        for (const [key, desc] of group.items) {
-          const row = el("div");
-          Object.assign(row.style, { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", padding: "4px 0", borderBottom: "1px dashed var(--line, #eceae2)" });
-          const k = el("kbd", "", key);
-          Object.assign(k.style, {
-            fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
-            fontSize: "11.5px",
-            padding: "2px 7px",
-            borderRadius: "6px",
-            border: "1px solid var(--line, #d8d5cc)",
-            background: "var(--bg-soft, #f6f5f0)",
-            whiteSpace: "nowrap",
-            flexShrink: "0"
-          });
-          row.append(el("span", "", t(desc)), k);
-          helpDialog.append(row);
-        }
-      }
-      helpDialog.addEventListener("click", (e) => {
-        if (e.target === helpDialog) helpDialog.close();
-      });
-      document.body.append(helpDialog);
-    }
-    helpDialog.showModal();
-  }
-  function stepPage(delta) {
-    const list2 = state2.pageList || [];
-    if (list2.length <= 1) return;
-    const idx = list2.findIndex((p) => p.page_id === state2.pageId);
-    const next = idx >= 0 ? list2[idx + delta] : null;
-    if (next) turnNotePage("open", next.page_id);
-  }
-  function focusAgentOrEditor() {
-    if (document.activeElement === bInput) {
-      focus();
-      return;
-    }
-    if (state2.collapsed || bubble?.classList.contains("minimized")) toggleBubble(true);
-    bInput?.focus();
-  }
-  var hasBlockingDialog = () => {
-    const d = document.querySelector("dialog[open]");
-    return !!(d && d !== helpDialog);
-  };
-  function bindShortcuts() {
-    if (typeof window !== "undefined") window.__alongsideSelectAll = selectAllInScope;
-    document.addEventListener("contextmenu", (e) => {
-      window.__alongsideContextTarget = e.target || null;
-    }, true);
-    document.addEventListener("keydown", (e) => {
-      if (e.isComposing || e.keyCode === 229) return;
-      if ((e.key === "Delete" || e.key === "Backspace") && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        if (!isAnyField(e.target) && !hasBlockingDialog() && clearIfAllSelected()) {
-          e.preventDefault();
-          e.stopPropagation();
-          return;
-        }
-      }
-      const mod = IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
-      if (!mod) return;
-      const key = (e.key || "").toLowerCase();
-      if (key === "a" && !e.shiftKey && !e.altKey) {
-        if (isAnyField(e.target)) return;
-        e.preventDefault();
-        e.stopPropagation();
-        selectAllInScope(e.target);
-        return;
-      }
-      if ((key === "/" || e.code === "Slash") && !e.shiftKey && !e.altKey) {
-        if (hasBlockingDialog()) return;
-        e.preventDefault();
-        toggleShortcutsHelp();
-        return;
-      }
-      if (hasBlockingDialog()) return;
-      if (key === "s" && !e.shiftKey && !e.altKey) {
-        e.preventDefault();
-        $("#archiveNoteBtn")?.click();
-        return;
-      }
-      if (key === "n" && !e.shiftKey && !e.altKey) {
-        e.preventDefault();
-        $("#newNoteBtn")?.click();
-        return;
-      }
-      if (e.altKey && !e.shiftKey && e.key === "ArrowLeft" || !e.altKey && !e.shiftKey && e.key === "PageUp") {
-        e.preventDefault();
-        stepPage(-1);
-        return;
-      }
-      if (e.altKey && !e.shiftKey && e.key === "ArrowRight" || !e.altKey && !e.shiftKey && e.key === "PageDown") {
-        e.preventDefault();
-        stepPage(1);
-        return;
-      }
-      if (key === "l" && !e.shiftKey && !e.altKey) {
-        e.preventDefault();
-        focusAgentOrEditor();
-        return;
-      }
-      if ((key === "\\" || e.code === "Backslash") && !e.shiftKey && !e.altKey) {
-        e.preventDefault();
-        toggleBubble();
-        return;
-      }
-      if ((key === "," || e.code === "Comma") && !e.shiftKey && !e.altKey) {
-        e.preventDefault();
-        $("#settingsBtn")?.click();
-        return;
-      }
-      if (e.shiftKey && !e.altKey) {
-        if (key === "o") {
-          e.preventDefault();
-          $("#bookshelfBtn")?.click();
-          return;
-        }
-        if (key === "h") {
-          e.preventDefault();
-          $("#historyBtn")?.click();
-          return;
-        }
-        if (key === "r") {
-          e.preventDefault();
-          $("#referencesBtn")?.click();
-          return;
-        }
-        if (key === "f") {
-          e.preventDefault();
-          if (state2.collapsed || bubble?.classList.contains("minimized")) toggleBubble(true);
-          $("#chatSearchToggle")?.click();
-          return;
-        }
-        if (key === "m") {
-          e.preventDefault();
-          $("#loadMdBtn")?.click();
-          return;
-        }
-        if (key === "e") {
-          e.preventDefault();
-          $("#saveMdBtn")?.click();
-          return;
-        }
-        if (key === "d") {
-          e.preventDefault();
-          $("#focusBtn")?.click();
-          return;
-        }
-      }
-    }, true);
-  }
-
-  // src/entry-host.js
   bindWorkspaceUI();
   bindWorkspaceLayout();
   bindLogging();

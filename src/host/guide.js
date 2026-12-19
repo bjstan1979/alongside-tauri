@@ -4,6 +4,7 @@ import {$,esc,showToast} from './dom.js';
 import {state} from './state.js';
 import {toolNewNote,toolLoadNote} from './notes.js';
 import {guideTopics} from './guide-content.js';
+import {openShortcutsHelp} from './shortcuts.js';
 import {openBackups} from './protection.js';
 import {t} from './i18n.js';
 
@@ -63,6 +64,7 @@ async function practice(){
 function action(name){
   if(name==='practice')return practice();
   if(name==='model'||name==='persona')return settings(name);
+  if(name==='shortcuts'){closeDialogs();openShortcutsHelp();return;}
   closeDialogs();
   if(name==='backups'){if(guide?.admin)openBackups();else showToast('整库备份由管理员管理。你可以使用更多菜单导出自己的 Markdown。');return;}
   const ids={history:'historyBtn',materials:'referencesBtn',chat:'orb'};

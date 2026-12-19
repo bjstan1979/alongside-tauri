@@ -1698,7 +1698,14 @@ const harness=require('./_harness');
       const helpClosed = await page.evaluate(() => !document.querySelector('dialog.shortcuts-dialog[open]'));
       assert.equal(helpClosed, true, 'Escape should close shortcuts help dialog');
 
-      console.log('PASS scoped-select-all-and-shortcuts: scoped select-all + Delete + Ctrl+S/N/Alt+Arrow/L// verified');
+      // 4. 设置里的“快捷键指南”按钮可直接打开快捷键面板
+      await page.locator('#settingsBtn').click();
+      await page.locator('#shortcutsSettings').click();
+      const fromSettingsOpen = await page.evaluate(() => !!document.querySelector('dialog.shortcuts-dialog[open]'));
+      assert.equal(fromSettingsOpen, true, 'Settings -> 快捷键指南 should open shortcuts dialog');
+      await page.keyboard.press('Escape');
+
+      console.log('PASS scoped-select-all-and-shortcuts: scoped select-all + Delete + Ctrl+S/N/Alt+Arrow/L// + Settings entry verified');
     } finally {
       await browser?.close();
       if (h.child && h.child.exitCode === null) { const d = new Promise(r => h.child.once('exit', r)); h.child.kill('SIGTERM'); await d; }
