@@ -80,3 +80,38 @@ test('releaseOwned 关闭时释放租约，重启即可接管', () => {
     assert.equal(restarted.claim({ limit: 1 }).length, 1);
   } finally { db.close(); }
 });
+
+test('同一 worker 连续领取只返回本批任务，扫描不打断退避', t => {
+  const clock = { t: 1000 };
+  const { db, queue } = fixture(clock);
+  t.after(() => db.close());
+  const add = key => queue.enqueue({ kind: 'note', user: 'u', key, reason: 'stale' });
+  add('a');
+  add('b');
+  const [first] = queue.claim({ limit: 1 });
+  assert.deepEqual(queue.claim({ limit: 1 }).map(j => j.key), ['b']);
+  queue.fail(first.id, 'busy');
+  add('a');
+  assert.deepEqual(queue.claim(), []);
+  clock.t += 5000;
+  add('a');
+  assert.equal(queue.claim()[0].attempts, 2);
+});
+
+test('最后一次尝试中断后，租约过期或主动释放都能恢复', t => {
+  const clock = { t: 1000 };
+  const { db, queue } = fixture(clock);
+  t.after(() => db.close());
+  queue.enqueue({ kind: 'note', user: 'u', key: 'n' });
+  for (let i = 1; i < MAX_ATTEMPTS; i++) {
+    queue.fail(queue.claim()[0].id, 'busy', { retryMs: 0 });
+  }
+  assert.equal(queue.claim({ leaseMs: 1000 })[0].attempts, MAX_ATTEMPTS);
+  clock.t += 1000;
+  const other = createIndexQueue({ db, owner: 'worker-b', now: () => clock.t });
+  const [job] = other.claim();
+  assert.equal(job.attempts, MAX_ATTEMPTS);
+  assert.equal(queue.fail(job.id, 'late'), false);
+  other.releaseOwned();
+  assert.equal(queue.claim()[0].attempts, MAX_ATTEMPTS);
+});

@@ -31,7 +31,10 @@ function createIndexQueue({ db, now = Date.now, owner = 'index-' + process.pid +
         next_at=CASE WHEN index_jobs.state='running' THEN index_jobs.next_at ELSE 0 END,
         attempts=CASE WHEN index_jobs.state='running' THEN index_jobs.attempts ELSE 0 END,
         error=CASE WHEN index_jobs.state='running' THEN index_jobs.error ELSE '' END,
-        updated_at=excluded.updated_at`)
+        updated_at=excluded.updated_at
+      WHERE excluded.reason<>'stale' OR index_jobs.state='done'
+        OR (index_jobs.state='failed' AND index_jobs.attempts>=${MAX_ATTEMPTS}
+            AND index_jobs.next_at<=excluded.updated_at)`)
       .run(kind, String(user), String(key), String(reason).slice(0, 120), at, at);
   }
 
@@ -42,18 +45,18 @@ function createIndexQueue({ db, now = Date.now, owner = 'index-' + process.pid +
     const leaseUntil = at + Math.max(1000, Number(leaseMs) || DEFAULT_LEASE_MS);
     const userClause = user ? ' AND user=?' : '';
     const kindClause = kind ? ' AND kind=?' : '';
-    db.prepare(`UPDATE /* tenant:system */ index_jobs
-      SET state='running',lease_owner=?,lease_until=?,attempts=attempts+1,updated_at=?
+    // RETURNING 只取本次抢到的行，避免重复派发同一 worker 尚未完成的任务。
+    return db.prepare(`UPDATE /* tenant:system */ index_jobs
+      SET state='running',lease_owner=?,lease_until=?,attempts=min(attempts+1,${MAX_ATTEMPTS}),updated_at=?
       WHERE id IN (
         SELECT id FROM index_jobs
-        WHERE (state IN ('pending','failed') OR (state='running' AND lease_until<?))
-          AND next_at<=? AND attempts<?
+        WHERE ((state IN ('pending','failed') AND attempts<${MAX_ATTEMPTS})
+          OR (state='running' AND lease_until<=?)) AND next_at<=?
           ${userClause ? userClause.slice(1) : ''}${kindClause ? kindClause : ''}
         ORDER BY next_at ASC,id ASC LIMIT ?
-      )`).run(owner, leaseUntil, at, at, at, MAX_ATTEMPTS, ...(user ? [String(user)] : []), ...(kind ? [String(kind)] : []), n);
-    return db.prepare(`SELECT id,kind,user,key,reason,attempts FROM index_jobs
-      WHERE state='running' AND lease_owner=? AND lease_until>=?${user ? ' AND user=?' : ''}${kind ? ' AND kind=?' : ''}
-      ORDER BY id ASC`).all(owner, at, ...(user ? [String(user)] : []), ...(kind ? [String(kind)] : []));
+      ) RETURNING id,kind,user,key,reason,attempts`)
+      .all(owner, leaseUntil, at, at, at, ...(user ? [String(user)] : []), ...(kind ? [String(kind)] : []), n)
+      .sort((a, b) => a.id - b.id);
   }
 
   function complete(id) {
@@ -71,18 +74,17 @@ function createIndexQueue({ db, now = Date.now, owner = 'index-' + process.pid +
     const exhausted = attempts >= MAX_ATTEMPTS;
     const delay = retryMs != null ? Math.max(0, Number(retryMs) || 0)
       : Math.min(60 * 60 * 1000, 5000 * Math.pow(2, Math.max(0, attempts - 1)));
-    db.prepare(`UPDATE /* tenant:system */ index_jobs
-      SET state=?,lease_owner=NULL,lease_until=NULL,error=?,next_at=?,updated_at=?
-      WHERE id=?`).run(exhausted ? 'failed' : 'failed', String(error || 'index failed').slice(0, 300),
-      exhausted ? now() + 24 * 60 * 60 * 1000 : now() + delay, now(), id);
-    return true;
+    return db.prepare(`UPDATE /* tenant:system */ index_jobs
+      SET state='failed',lease_owner=NULL,lease_until=NULL,error=?,next_at=?,updated_at=?
+      WHERE id=? AND lease_owner=?`).run(String(error || 'index failed').slice(0, 300),
+      exhausted ? now() + 24 * 60 * 60 * 1000 : now() + delay, now(), id, owner).changes > 0;
   }
 
   /* 关闭时释放本进程持有的租约，下一次启动可立即重试而不是等租约过期。 */
   function releaseOwned() {
     table();
     db.prepare(`UPDATE /* tenant:system */ index_jobs
-      SET state='pending',lease_owner=NULL,lease_until=NULL,next_at=0,updated_at=?
+      SET state='pending',attempts=max(0,attempts-1),lease_owner=NULL,lease_until=NULL,next_at=0,updated_at=?
       WHERE lease_owner=?`).run(now(), owner);
   }
 

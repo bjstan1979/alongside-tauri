@@ -19,7 +19,7 @@ const CHUNK_TARGET=500,CHUNK_HARD=1100,TEXT_CAP=4000,BATCH=32,MIN_SCORE=0.22;
 const localMs=s=>{const t=Date.parse(String(s||'').replace(' ','T'));return Number.isFinite(t)?t:0;};
 // 密钥文件支持 KEY=VALUE 行（如 siliconflow.env 的 QMD_OPENAI_API_KEY=…）或整文件即密钥。
 function readKeyFile(file){
-  let raw='';try{raw=fs.readFileSync(file,'utf8');}catch{return '';}
+  let raw;try{raw=fs.readFileSync(file,'utf8');}catch{return '';}
   const lines=raw.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
   const pairs=lines.filter(l=>l.includes('=')&&!l.startsWith('#')).map(l=>{const i=l.indexOf('=');return [l.slice(0,i).trim(),l.slice(i+1).trim()];}).filter(p=>p[1]);
   const hit=pairs.find(([k])=>/API_KEY/i.test(k))||pairs.find(([k])=>/KEY/i.test(k));
@@ -71,7 +71,7 @@ function blockText(b){
   return t.trim();
 }
 function extractUnits(json){ // → [{id,text,heading}] 深度优先（列表子块跟随父块语境）
-  let doc=null;try{doc=typeof json==='string'?JSON.parse(json):json;}catch{return [];}
+  let doc;try{doc=typeof json==='string'?JSON.parse(json):json;}catch{return [];}
   const units=[];
   const walk=(arr,depth)=>{
     for(const b of Array.isArray(arr)?arr:[]){
@@ -84,15 +84,23 @@ function extractUnits(json){ // → [{id,text,heading}] 深度优先（列表子
   walk(doc&&Array.isArray(doc.blocks)?doc.blocks:[],0);
   return units;
 }
+// 按 UTF-16 长度限制请求，切点避开代理对中间。
+function* splitText(text){
+  for(let start=0;start<text.length;){
+    let end=Math.min(start+CHUNK_HARD,text.length);
+    if(end<text.length&&/[\uD800-\uDBFF]/.test(text[end-1]))end--;
+    yield text.slice(start,end);
+    start=end;
+  }
+}
 /* 相邻小段合并成片段（标题必起新段），超长硬切；锚定片段首个块 id，供前端跳转。 */
 function chunkUnits(units){
   const chunks=[];let cur=null;
   const flush=()=>{if(cur&&cur.text.trim())chunks.push({anchorId:cur.anchorId,ord:chunks.length,text:cur.text.trim().slice(0,TEXT_CAP)});cur=null;};
   for(const u of units){
-    const pieces=[];
-    for(let i=0;i<u.text.length;i+=CHUNK_HARD)pieces.push(u.text.slice(i,i+CHUNK_HARD));
+    const pieces=[...splitText(u.text)];
     for(let pi=0;pi<pieces.length;pi++){
-      const piece=(pi?pieces[pi-1].slice(-6)+'…':'')+pieces[pi]; // 续片带少量上文避免孤立歧义
+      const piece=(pi?pieces[pi-1].slice(-6).replace(/^[\uDC00-\uDFFF]/,'')+'…':'')+pieces[pi]; // 续片带少量上文避免孤立歧义
       if(u.heading&&cur)flush();
       if(!cur)cur={anchorId:u.id,text:piece};
       else if(cur.text.length+piece.length+1>CHUNK_HARD){flush();cur={anchorId:u.id,text:piece};}
@@ -109,7 +117,7 @@ function chunkUnitsFromMd(md){
   const paras=String(md||'').split(/\n{2,}/).map(s=>s.trim()).filter(Boolean);
   const chunks=[];let cur=null;
   const flush=()=>{if(cur&&cur.text.trim())chunks.push({anchorId:'',ord:chunks.length,text:cur.text.trim().slice(0,TEXT_CAP)});cur=null;};
-  for(const p of paras){
+  for(const para of paras)for(const p of splitText(para)){
     if(!cur)cur={text:p};
     else if(cur.text.length+p.length+1>CHUNK_HARD){flush();cur={text:p};}
     else cur.text+=' '+p;
@@ -184,7 +192,7 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
   ensureSchema(db, ['embed']);
   const indexQueue=createIndexQueue({db,now,owner:'embed-'+process.pid+'-'+Math.random().toString(16).slice(2,8)});
   function enqueueStaleNotes(user,limit=200){
-    for(const uid of staleNotes(user,limit))indexQueue.enqueue({kind:'note',user,key:uid,reason:'stale'});
+    for(const uid of staleNotes(user,limit,true))indexQueue.enqueue({kind:'note',user,key:uid,reason:'stale'});
   }
   function enqueueStaleRefs(user,limit=200){
     for(const refId of staleRefs(user,limit))indexQueue.enqueue({kind:'ref',user,key:refId,reason:'stale'});
@@ -211,10 +219,9 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
       const blocks=(doc.chapters[ci].blocks||[]);
       for(let bi=0;bi<blocks.length;bi++){
         const text=String(blocks[bi].text||'').trim();
-        if(text)units.push({chapter:ci,block:bi,text});
+        for(const piece of splitText(text))units.push({chapter:ci,block:bi,text:piece});
       }
     }
-    if(!units.length)return {chunks:0,embedded:0};
     /* 块聚合到 CHUNK_TARGET 节奏：连续小块合并，超 CHUNK_HARD 切开（与 chunkUnits 一致）。
        章界强制切新段：跨章合并会污染坐标（chapter/block 归属失真）。 */
     const chunks=[];let cur=null;
@@ -236,8 +243,11 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
     const vi={i:0};
     const vecFor=c=>{const r=reuse.get(c.hash);if(r)return r;const v=vecs[vi.i++];return v?{vec:Buffer.from(v.buffer,v.byteOffset,v.byteLength),dim:v.length}:null;};
     const ins=db.prepare('INSERT OR IGNORE INTO ref_embed_chunks(user,reference_id,chapter,block,ord,text,hash,model,vec,dim) VALUES(?,?,?,?,?,?,?,?,?,?)');
-    db.exec('BEGIN');
+    db.exec('BEGIN IMMEDIATE');
     try{
+      const current=db.prepare('SELECT document FROM reference_assets WHERE user=? AND id=?').get(user,refId);
+      if(!current)bad('资料已删除。',404);
+      if(current.document!==row.document)bad('资料已更改，请重新索引。',409);
       db.prepare('DELETE FROM ref_embed_chunks WHERE user=? AND reference_id=?').run(user,refId);
       for(const c of chunks){
         const v=vecFor(c);
@@ -258,7 +268,9 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
       JOIN note_references nr ON nr.user=a.user AND nr.reference_id=a.id AND nr.shared=1 AND nr.bookshelf_uid<>''
       LEFT JOIN ref_embed_meta m ON m.user=a.user AND m.reference_id=a.id
       WHERE a.user=? AND a.document IS NOT NULL AND (m.indexed_at IS NULL OR m.model<>?)
-      GROUP BY a.id ORDER BY a.size ASC LIMIT ?`).all(user,cfg.model,limit).map(r=>r.id);
+      AND NOT EXISTS (SELECT 1 FROM index_jobs j WHERE j.user=a.user AND j.kind='ref'
+        AND j.key=a.id AND j.state='failed' AND j.next_at>?)
+      GROUP BY a.id ORDER BY a.size ASC LIMIT ?`).all(user,cfg.model,now(),limit).map(r=>r.id);
   };
   let refIndexing=false;
   async function ensureFreshRefs(user,{budget=2}={}){
@@ -278,12 +290,12 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
   /* 检索缓存实例：缓存行不含 text/标题（按 top-K 回查），笔记存在性用 live 集合每次
      查询时新鲜校验——笔记删除/改名即时反映，与旧 JOIN 语义一致。 */
   const noteVecCache=vectorCache(
-    user=>db.prepare('SELECT note_uid,page_id,block_id,ord,vec,dim FROM note_embed_chunks WHERE user=?').all(user)
+    user=>db.prepare('SELECT note_uid,page_id,block_id,ord,vec,dim FROM note_embed_chunks WHERE user=? AND model=?').all(user,cfg.model)
       .map(r=>{const v=toVec(r.vec,r.dim);return {note_uid:r.note_uid,page_id:r.page_id,block_id:r.block_id,ord:r.ord,dim:r.dim,vec:v,norm:v?normOf(v):0};})
       .filter(r=>r.vec),
     user=>cacheRevision.get('note',user)||{revision:0});
   const refVecCache=vectorCache(
-    user=>db.prepare('SELECT reference_id,chapter,block,ord,vec,dim FROM ref_embed_chunks WHERE user=?').all(user)
+    user=>db.prepare('SELECT reference_id,chapter,block,ord,vec,dim FROM ref_embed_chunks WHERE user=? AND model=?').all(user,cfg.model)
       .map(r=>{const v=toVec(r.vec,r.dim);return {reference_id:r.reference_id,chapter:r.chapter,block:r.block,ord:r.ord,dim:r.dim,vec:v,norm:v?normOf(v):0};})
       .filter(r=>r.vec),
     user=>cacheRevision.get('ref',user)||{revision:0});
@@ -346,7 +358,8 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
   async function indexNote(user,uid){
     const pages=pagesOf(user,uid);
     if(!pages)bad('笔记不存在。',404);
-    let chunks=[],embedded=0;
+    const chunks=[];
+    let embedded=0;
     for(const page of pages){
       const fresh=chunkUnits(extractUnits(page.content_json)).map(c=>({...c,hash:hashOf(c.text)}));
       if(!fresh.length&&page.content_md)for(const c of chunkUnitsFromMd(page.content_md))fresh.push({...c,hash:hashOf(c.text)});
@@ -357,27 +370,26 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
       if(missing.length){vecs=await client(missing.map(c=>c.text));embedded+=vecs.length;}
       const vi={i:0};
       const vecFor=c=>{const r=reuse.get(c.hash);if(r)return r;const v=vecs[vi.i++];return v?{vec:Buffer.from(v.buffer,v.byteOffset,v.byteLength),dim:v.length}:null;};
-      /* 删旧与插新同事务：DELETE 在 autocommit 里先跑时，崩溃/插入失败会留下零/半页向量，
-         meta 又未更新——已付费的旧向量永久丢失且检索静默漏页 */
-      const ins=db.prepare('INSERT OR IGNORE INTO note_embed_chunks(user,note_uid,page_id,block_id,ord,text,hash,model,vec,dim) VALUES(?,?,?,?,?,?,?,?,?,?)');
-      db.exec('BEGIN');
-      try{
-        db.prepare('DELETE FROM note_embed_chunks WHERE user=? AND note_uid=? AND page_id=?').run(user,uid,page.page_id);
-        for(const c of fresh){
-          const v=vecFor(c);
-          if(v)ins.run(user,uid,page.page_id,c.anchorId,c.ord,c.text,c.hash,cfg.model,v.vec,v.dim);
-        }
-        db.exec('COMMIT');
-      }catch(e){db.exec('ROLLBACK');throw e;}
-      chunks=chunks.concat(fresh);
+      for(const c of fresh)chunks.push({pageId:page.page_id,chunk:c,vector:vecFor(c)});
     }
-    if(pages.length){
-      const keep=pages.map(p=>p.page_id);
-      db.prepare(`DELETE FROM note_embed_chunks WHERE user=? AND note_uid=? AND page_id NOT IN (${keep.map(()=>'?').join(',')})`).run(user,uid,...keep);
-    }
-    db.prepare(`INSERT INTO note_embed_meta(user,note_uid,indexed_at,model,chunks,error,last_seq,updated_mark) VALUES(?,?,?,?,?,'',?,?)
-      ON CONFLICT(user,note_uid) DO UPDATE SET indexed_at=excluded.indexed_at,model=excluded.model,chunks=excluded.chunks,error='',last_seq=excluded.last_seq,updated_mark=excluded.updated_mark`)
-      .run(user,uid,now(),cfg.model,chunks.length,headSeq(user,uid),db.prepare('SELECT updated_at FROM notes WHERE user=? AND note_uid=?').get(user,uid)?.updated_at||'');
+    // 网络请求期间不持锁。写入前核对正文和页序，整篇与版本标记一起提交。
+    db.exec('BEGIN IMMEDIATE');
+    try{
+      const current=pagesOf(user,uid);
+      if(!current)bad('笔记已删除。',404);
+      if(current.length!==pages.length||current.some((p,i)=>p.page_id!==pages[i].page_id
+        ||p.content_json!==pages[i].content_json||p.content_md!==pages[i].content_md))
+        bad('笔记已更改，请重新索引。',409);
+      db.prepare('DELETE FROM note_embed_chunks WHERE user=? AND note_uid=?').run(user,uid);
+      const ins=db.prepare('INSERT INTO note_embed_chunks(user,note_uid,page_id,block_id,ord,text,hash,model,vec,dim) VALUES(?,?,?,?,?,?,?,?,?,?)');
+      for(const {pageId,chunk:c,vector:v} of chunks){
+        if(v)ins.run(user,uid,pageId,c.anchorId,c.ord,c.text,c.hash,cfg.model,v.vec,v.dim);
+      }
+      db.prepare(`INSERT INTO note_embed_meta(user,note_uid,indexed_at,model,chunks,error,last_seq,updated_mark) VALUES(?,?,?,?,?,'',?,?)
+        ON CONFLICT(user,note_uid) DO UPDATE SET indexed_at=excluded.indexed_at,model=excluded.model,chunks=excluded.chunks,error='',last_seq=excluded.last_seq,updated_mark=excluded.updated_mark`)
+        .run(user,uid,now(),cfg.model,chunks.length,headSeq(user,uid),db.prepare('SELECT updated_at FROM notes WHERE user=? AND note_uid=?').get(user,uid)?.updated_at||'');
+      db.exec('COMMIT');
+    }catch(e){db.exec('ROLLBACK');throw e;}
     return {chunks:chunks.length,embedded};
   }
   /* 过期双信号：①修订账本 seq（客户端保存后必入账，单调递增）；
@@ -387,15 +399,19 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
   const headSeq=(user,uid)=>hasRevisions()
     ?(db.prepare('SELECT max(seq) s FROM note_revisions WHERE user=? AND note_uid=?').get(user,uid)?.s||0):0;
   /* 过期篇目：从未索引过、模型换过、或双信号任一超前。 */
-  const staleNotes=(user,limit)=>{
+  const staleNotes=(user,limit,forQueue=false)=>{
     if(!hasTables())return [];
-    const rows=db.prepare(`SELECT n.note_uid AS note_uid,n.updated_at AS updated_at,m.indexed_at AS indexed_at,m.model AS model,m.last_seq AS last_seq,m.updated_mark AS updated_mark
-      FROM notes n LEFT JOIN note_embed_meta m ON m.user=n.user AND m.note_uid=n.note_uid WHERE n.user=?`).all(user);
-    const out=rows.filter(r=>!r.indexed_at||r.model!==cfg.model
-      ||String(r.updated_at||'')!==String(r.updated_mark||'')
-      ||(hasRevisions()?headSeq(user,r.note_uid)>(r.last_seq||0):false));
-    out.sort((a,b)=>localMs(b.updated_at)-localMs(a.updated_at));
-    return out.slice(0,limit).map(r=>r.note_uid);
+    const newer=hasRevisions()?` OR EXISTS (SELECT 1 FROM note_revisions r
+      WHERE r.user=n.user AND r.note_uid=n.note_uid AND r.seq>m.last_seq)`:'';
+    const available=forQueue?` AND NOT EXISTS (SELECT 1 FROM index_jobs j
+      WHERE j.user=n.user AND j.kind='note' AND j.key=n.note_uid AND j.state='failed' AND j.next_at>?)`:'';
+    const rows=db.prepare(`SELECT n.note_uid,n.updated_at FROM notes n
+      LEFT JOIN note_embed_meta m ON m.user=n.user AND m.note_uid=n.note_uid
+      WHERE n.user=? AND (m.indexed_at IS NULL OR m.indexed_at=0 OR m.model<>?
+        OR COALESCE(n.updated_at,'')<>m.updated_mark${newer})${available}`)
+      .all(user,cfg.model,...(forQueue?[now()]:[]));
+    rows.sort((a,b)=>localMs(b.updated_at)-localMs(a.updated_at));
+    return rows.slice(0,limit).map(r=>r.note_uid);
   };
   let indexing=false;
   async function ensureFresh(user,{budget=3}={}){
@@ -413,7 +429,7 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
     return {indexed,failed};
   }
   /* 向量检索：载入用户全部片段的解码缓存（本地个人库量级），得分=对查询向量组的最大余弦。 */
-  function searchChunks(user,vecs,{noteUid='',excludeNoteUid='',excludeKeys=[],limit=8}={}){
+  function searchChunks(user,vecs,{noteUid='',excludeNoteUid='',excludeKeys=[],excludeKeysUid='',limit=8}={}){
     if(!vecs.length)return [];
     const live=new Set(db.prepare('SELECT note_uid FROM notes WHERE user=?').all(user).map(r=>r.note_uid));
     const rows=noteVecCache(user),qn=vecs.map(normOf);
@@ -423,14 +439,16 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
       if(!live.has(r.note_uid))continue;
       if(noteUid&&r.note_uid!==noteUid)continue;
       if(excludeNoteUid&&r.note_uid===excludeNoteUid)continue;
-      if(exclude.has(r.page_id+'|'+r.block_id))continue;
+      if((!excludeKeysUid||excludeKeysUid===r.note_uid)&&exclude.has(r.page_id+'|'+r.block_id))continue;
       const score=bestScore(vecs,qn,r);
       if(score>=MIN_SCORE)scored.push({...r,score});
     }
     scored.sort((a,b)=>b.score-a.score);
+    if(!scored.length)return [];
+    const pTitleCol=probe.hasColumn('notes','page1_title')?'COALESCE(p.title,n.page1_title,n.title)':'COALESCE(p.title,n.title)';
+    const lookup=db.prepare('SELECT c.text,n.title AS note_title,'+pTitleCol+' AS page_title,p.position AS page_position FROM note_embed_chunks c JOIN notes n ON n.user=c.user AND n.note_uid=c.note_uid LEFT JOIN note_pages p ON p.user=c.user AND p.note_uid=c.note_uid AND p.page_id=c.page_id WHERE c.user=? AND c.note_uid=? AND c.page_id=? AND c.block_id=? AND c.ord=? AND (c.page_id=\'page-1\' OR p.page_id IS NOT NULL)');
     return scored.slice(0,limit).map(hit=>{
-      const pTitleCol=db.prepare('PRAGMA table_info(notes)').all().some(c=>c.name==='page1_title')?'COALESCE(p.title,n.page1_title,n.title)':'COALESCE(p.title,n.title)';
-      const row=db.prepare('SELECT c.text,n.title AS note_title,'+pTitleCol+' AS page_title,p.position AS page_position FROM note_embed_chunks c JOIN notes n ON n.user=c.user AND n.note_uid=c.note_uid LEFT JOIN note_pages p ON p.user=c.user AND p.note_uid=c.note_uid AND p.page_id=c.page_id WHERE c.user=? AND c.note_uid=? AND c.page_id=? AND c.block_id=? AND c.ord=? AND (c.page_id=\'page-1\' OR p.page_id IS NOT NULL)').get(user,hit.note_uid,hit.page_id,hit.block_id,hit.ord);
+      const row=lookup.get(user,hit.note_uid,hit.page_id,hit.block_id,hit.ord);
       return row?{note_uid:hit.note_uid,page_id:hit.page_id,block_id:hit.block_id,
         score:Number(hit.score.toFixed(4)),snippet:String(row.text||'').slice(0,300),
         note_title:row.note_title||'',page_title:row.page_title||'',page:row.page_position||1}:null;
@@ -491,7 +509,7 @@ function installEmbed({db,route,readBody,json,root,log=()=>{},now=Date.now,inter
     if(!cfg.enabled)return {enabled:false,results:[]};
     await Promise.race([ensureFresh(USER,{budget:2}),bounded(3000)]);
     const vecs=await client(texts.map(t=>String(t.text).slice(0,800)));
-    const results=searchChunks(USER,vecs,{excludeKeys:texts.map(t=>({page_id:pageId,block_id:String(t.id||'')})),
+    const results=searchChunks(USER,vecs,{excludeKeysUid:uid,excludeKeys:texts.map(t=>({page_id:pageId,block_id:String(t.id||'')})),
       limit:Math.min(Number(b.limit)||8,20)});
     return {enabled:true,results};
   });

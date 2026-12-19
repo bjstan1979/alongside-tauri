@@ -112,3 +112,63 @@ test("删除笔记后自动清理首页向量与 note_embed_meta，不留孤儿�
     db.close();
   }
 });
+
+test('Markdown 长段落尾部可检索，切片保留完整字符', () => {
+  const input = '甲'.repeat(1099) + '🙂' + '乙'.repeat(5000) + '结尾';
+  const chunks = chunkUnitsFromMd(input);
+  assert.ok(chunks.every(c => c.text.isWellFormed() && c.text.length <= 1100));
+  assert.equal(chunks.map(c => c.text).join(''), input);
+});
+
+test('生成向量期间修改或删除笔记时，旧响应不能写回', async t => {
+  const { DatabaseSync } = require('node:sqlite');
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  require('../../alongside-db-schema.js').ensureSchema(db);
+  db.exec("INSERT INTO notes(user,note_uid,bookshelf_uid,session,title,content_md) VALUES('u','n','b','s','T','old')");
+  let modify = () => db.exec("UPDATE notes SET content_md='new' WHERE user='u' AND note_uid='n'");
+  const embed = require('../../alongside-embed.js').installEmbed({
+    db, route() {}, interval: 0, root: os.tmpdir(),
+    fetchImpl: async () => {
+      modify();
+      return { ok: true, json: async () => ({ data: [{ embedding: [1, 0] }] }) };
+    },
+  });
+  t.after(() => embed.close());
+  await assert.rejects(embed.reindex('u', 'n'), { status: 409 });
+  assert.equal(db.prepare('SELECT count(*) n FROM note_embed_meta').get().n, 0);
+  modify = () => db.exec("DELETE FROM notes WHERE user='u' AND note_uid='n'");
+  await assert.rejects(embed.reindex('u', 'n'), { status: 404 });
+  assert.equal(db.prepare('SELECT count(*) n FROM note_embed_chunks').get().n, 0);
+  assert.equal(db.prepare('SELECT count(*) n FROM note_embed_meta').get().n, 0);
+});
+
+test('相关段落只排除本篇同名块，修订序号可触发同秒重建，旧模型不参与召回', async t => {
+  const { DatabaseSync } = require('node:sqlite');
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  require('../../alongside-db-schema.js').ensureSchema(db);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'embed-related-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(root, 'embedding.json'), JSON.stringify({ key: 'x'.repeat(30) }));
+  const routes = new Map();
+  const embed = require('../../alongside-embed.js').installEmbed({
+    db, root, interval: 0, route: (m, p, fn) => routes.set(p, fn),
+    readBody: async req => JSON.stringify(req), json: (_, status, data) => ({ status, ...data }),
+    fetchImpl: async () => ({ ok: true, json: async () => ({ data: [{ embedding: [1, 0] }] }) }),
+  });
+  t.after(() => embed.close());
+  for (const uid of ['a', 'b']) {
+    db.prepare("INSERT INTO notes(user,note_uid,bookshelf_uid,session,title,content_md,content_json) VALUES('u',?,'b',?,'T','hello',?)")
+      .run(uid, uid, doc([{ id: 'same', type: 'paragraph', content: 'hello' }]));
+  }
+  const related = () => routes.get('/api/related')({
+    USER: 'u', req: { note_uid: 'a', texts: [{ id: 'same', text: 'hello' }] }, res: { setHeader() {} },
+  });
+  assert.deepEqual((await related()).results.map(r => r.note_uid), ['b']);
+  assert.equal((await embed.ensureFresh('u')).indexed, 0);
+  db.exec("INSERT INTO note_revisions(user,note_uid,seq,origin,actor,content_md) VALUES('u','b',1,'save','user','hello')");
+  assert.equal((await embed.ensureFresh('u')).indexed, 1);
+  db.exec("UPDATE note_embed_chunks SET model='obsolete' WHERE note_uid='b'");
+  assert.deepEqual((await related()).results, []);
+});

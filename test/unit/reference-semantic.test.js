@@ -97,3 +97,17 @@ test('未配置嵌入（key 空）时 /search 字面照常、不炸',async t=>{
   const r2=await search('马鞭打');
   assert.equal(r2.data.matches.length,0,'0 命中且语义未启用 → 安静回空');
 });
+
+test('资料长块保留末尾，清空正文后移除旧向量并记录已处理',async t=>{
+  const {db,embed,uploadAndShare}=fixture(t);
+  const id=await uploadAndShare();
+  const update=text=>db.prepare('UPDATE reference_assets SET document=? WHERE user=? AND id=?')
+    .run(JSON.stringify({chapters:[{blocks:[{text}]}]}),'alice',id);
+  update('甲'.repeat(5000)+'马鞭');
+  await embed.reindexReference('alice',id);
+  assert.ok(db.prepare("SELECT text FROM ref_embed_chunks WHERE text LIKE '%马鞭%'").get());
+  update('');
+  await embed.reindexReference('alice',id);
+  assert.equal(db.prepare('SELECT count(*) n FROM ref_embed_chunks').get().n,0);
+  assert.equal(db.prepare('SELECT chunks FROM ref_embed_meta').get().chunks,0);
+});
