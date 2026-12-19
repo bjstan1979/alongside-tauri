@@ -25,6 +25,7 @@ import { editGuardKey, editGuardPlugin } from "./core/edit-guard-plugin.js";
 import { proposalHighlightKey, proposalHighlightPlugin } from "./core/proposal-highlight-plugin.js";
 import { focusKey, focusPlugin } from "./core/focus-plugin.js";
 import { findKey, findPlugin, findMatchesInDoc, codeCopyKey, codeCopyPlugin } from "./core/find-plugin.js";
+import { mathKey, mathPlugin } from "./core/math-plugin.js";
 import { anchorPluginKey, anchorPlugin, blockIdAtPos, findBlockDeep } from "./core/anchor-plugin.js";
 import { normalizeLegacyHTML, htmlToBlocks, blockToPlainText } from "./core/html-normalize.js";
 
@@ -1974,6 +1975,7 @@ function EditorIsland({ shell }){
         if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === focusKey.key)) tt.registerPlugin(focusPlugin);
         if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === findKey.key)) tt.registerPlugin(findPlugin);
         if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === codeCopyKey.key)) tt.registerPlugin(codeCopyPlugin);
+        if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === mathKey.key)) tt.registerPlugin(mathPlugin);
         if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === collapseKey.key)) tt.registerPlugin(collapsePlugin);
         if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === editGuardKey.key)) tt.registerPlugin(editGuardPlugin);
         if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === anchorPluginKey.key)) tt.registerPlugin(anchorPlugin);

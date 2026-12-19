@@ -8,7 +8,7 @@ export function bindWorkspaceUI(){
   // Selection-dependent commands stay visible and never require a disclosure.
   bar.append($('#undoEditBtn'));
   const secondary=document.createElement('div');secondary.className='writing-secondary';
-  secondary.append($('#fontCtl'),$('#zoomCtl'),$('#newNoteBtn'),$('#pageJumpSelect'),$('#pageDeleteBtn'));bar.append(secondary);
+  secondary.append($('#fontCtl'),$('#zoomCtl'),$('#sourceModeBtn'),$('#newNoteBtn'),$('#pageJumpSelect'),$('#pageDeleteBtn'));bar.append(secondary);
   const menu=$('.document-actions-menu');
   const group=document.createElement('section');group.className='document-action-group';
   const heading=document.createElement('h3');heading.textContent='笔记与写作';group.append(heading);

@@ -48,6 +48,7 @@
     "css-tree": "3.2.1",
     "docx": "9.6.1",
     "edge-tts-universal": "^1.4.0",
+    "katex": "^0.19.1",
     "markdown-it": "15.0.2",
     "markdown-it-cjk-friendly": "3.0.0",
     "pdfjs-dist": "6.3.289",

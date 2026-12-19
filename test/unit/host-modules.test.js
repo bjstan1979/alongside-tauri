@@ -46,7 +46,7 @@ const bundleSpecs = [
     options: {
       minify: true,
       jsx: 'automatic',
-      loader: { '.jsx': 'jsx', '.woff': 'file', '.woff2': 'file' },
+      loader: { '.jsx': 'jsx', '.woff': 'file', '.woff2': 'file', '.ttf': 'file' },
       assetNames: 'bn-assets/[name]-[hash]',
       alias: { '@blocknote/react/style.css': './src/bn/empty.css', 'docx': './node_modules/@blocknote/xl-docx-exporter/node_modules/docx' },
     },

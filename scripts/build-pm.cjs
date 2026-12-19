@@ -40,7 +40,7 @@ esbuild.build({
   format: 'iife',
   outfile: path.join(ROOT, 'alongside-pm.js'),
   jsx: 'automatic',
-  loader: { '.jsx': 'jsx', '.woff': 'file', '.woff2': 'file' },
+  loader: { '.jsx': 'jsx', '.woff': 'file', '.woff2': 'file', '.ttf': 'file' },
   assetNames: 'bn-assets/[name]-[hash]',
   alias: {
     '@blocknote/react/style.css': path.join(ROOT, 'src', 'bn', 'empty.css'),

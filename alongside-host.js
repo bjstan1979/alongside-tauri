@@ -1807,7 +1807,23 @@
         "\u5B9E\u9645\u5927\u5C0F": "Actual size",
         "\u653E\u5927\u89C6\u56FE\uFF08Ctrl++\uFF09": "Zoom in view (Ctrl++)",
         "\u653E\u5927\u89C6\u56FE": "Zoom in view",
-        "\u89C6\u56FE\u653E\u5927 / \u7F29\u5C0F / \u5B9E\u9645\u5927\u5C0F\uFF08\u4E0D\u6539\u5B57\u53F7\uFF09": "Zoom view in / out / actual size (keeps font size)"
+        "\u89C6\u56FE\u653E\u5927 / \u7F29\u5C0F / \u5B9E\u9645\u5927\u5C0F\uFF08\u4E0D\u6539\u5B57\u53F7\uFF09": "Zoom view in / out / actual size (keeps font size)",
+        "\u5207\u6362 Markdown \u6E90\u7801 / \u9884\u89C8\u6A21\u5F0F": "Toggle Markdown source / preview mode",
+        "\u5207\u6362 Markdown \u6E90\u7801\u6A21\u5F0F\uFF08Ctrl+Shift+/\uFF09": "Toggle Markdown source mode (Ctrl+Shift+/)",
+        "\u5207\u6362 Markdown \u6E90\u7801\u6A21\u5F0F": "Toggle Markdown source mode",
+        "Markdown \u6E90\u7801\u6A21\u5F0F": "Markdown Source Mode",
+        "Markdown \u6E90\u7801\u7F16\u8F91\u5668": "Markdown source editor",
+        "\u8FD4\u56DE\u9884\u89C8": "Back to preview",
+        "\u5B57\u6570\u7EDF\u8BA1\u3001\u7248\u5F0F\u4E0E\u6253\u5B57\u673A\u6A21\u5F0F": "Word count, layout & typewriter mode",
+        "\u7EB8\u5F20\u5BBD\u5EA6": "Paper width",
+        "\u7A84": "Narrow",
+        "\u6807\u51C6": "Standard",
+        "\u5BBD": "Wide",
+        "\u5168\u5BBD": "Full",
+        "\u6B63\u6587\u884C\u8DDD": "Line height",
+        "\u7D27\u51D1": "Compact",
+        "\u8212\u9002": "Comfort",
+        "\u5BBD\u677E": "Relaxed"
       };
     }
   });
@@ -30778,7 +30794,7 @@ ${d.content || ""}` };
     bar.append($("#undoEditBtn"));
     const secondary = document.createElement("div");
     secondary.className = "writing-secondary";
-    secondary.append($("#fontCtl"), $("#zoomCtl"), $("#newNoteBtn"), $("#pageJumpSelect"), $("#pageDeleteBtn"));
+    secondary.append($("#fontCtl"), $("#zoomCtl"), $("#sourceModeBtn"), $("#newNoteBtn"), $("#pageJumpSelect"), $("#pageDeleteBtn"));
     bar.append(secondary);
     const menu = $(".document-actions-menu");
     const group = document.createElement("section");
@@ -34910,6 +34926,27 @@ ${d.content || ""}` };
   var ZOOM_KEY = "alongside.docZoom";
   var ZOOM_STEPS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.75, 2];
   var curZoom = 1;
+  var WIDTH_KEY = "alongside.paperWidth";
+  var LEADING_KEY = "alongside.paperLeading";
+  var WIDTH_PRESETS = [
+    ["narrow", "\u7A84", "640px"],
+    ["standard", "\u6807\u51C6", "780px"],
+    ["wide", "\u5BBD", "960px"],
+    ["full", "\u5168\u5BBD", "100%"]
+  ];
+  var LEADING_PRESETS = [
+    ["compact", "\u7D27\u51D1", "1.6"],
+    ["comfort", "\u8212\u9002", "1.82"],
+    ["relaxed", "\u5BBD\u677E", "2.1"]
+  ];
+  var curWidth = "standard";
+  var curLeading = "comfort";
+  var widthButtons = {};
+  var leadingButtons = {};
+  var sourceMode = false;
+  var sourceWrap = null;
+  var sourceTextarea = null;
+  var sourceInitialMd = "";
   var findBar = null;
   var findInput = null;
   var replaceRow = null;
@@ -35172,7 +35209,7 @@ ${d.content || ""}` };
   }
   function computeStats() {
     const view2 = getView?.();
-    const raw = view2?.state?.doc?.textContent || $("#pmHost .ProseMirror")?.textContent || "";
+    const raw = sourceMode && sourceTextarea ? sourceTextarea.value : view2?.state?.doc?.textContent || $("#pmHost .ProseMirror")?.textContent || "";
     const cjk = (raw.match(/[\u4E00-\u9FFF\u3400-\u4DBF\uF900-\uFAFF]/g) || []).length;
     const latinWords = (raw.replace(/[\u4E00-\u9FFF\u3400-\u4DBF\uF900-\uFAFF]/g, " ").match(/[A-Za-z0-9_]+(?:[-'][A-Za-z0-9_]+)*/g) || []).length;
     const nonSpace = raw.replace(/\s+/g, "").length;
@@ -35243,10 +35280,27 @@ ${d.content || ""}` };
     twCheck.checked = typewriterOn;
     twLabel.append(el("span", "", t("\u6253\u5B57\u673A\u5C45\u4E2D\u4E66\u5199")), twCheck);
     statusPop.append(twLabel);
+    const makeSegRow = (titleKey, presets, dataAttr, onPick, store2) => {
+      const row = el("div", "wc-seg-row");
+      row.append(el("span", "wc-seg-label", t(titleKey)));
+      const seg = el("div", "wc-seg");
+      for (const [key, labelKey] of presets) {
+        const btn = el("button", "", t(labelKey));
+        btn.type = "button";
+        btn.dataset[dataAttr] = key;
+        btn.addEventListener("click", () => onPick(key));
+        store2[key] = btn;
+        seg.append(btn);
+      }
+      row.append(seg);
+      statusPop.append(row);
+    };
+    makeSegRow("\u7EB8\u5F20\u5BBD\u5EA6", WIDTH_PRESETS, "paperWidth", (k) => setPaperWidth(k), widthButtons);
+    makeSegRow("\u6B63\u6587\u884C\u8DDD", LEADING_PRESETS, "paperLeading", (k) => setPaperLeading(k), leadingButtons);
     statusPill = el("button", "wc-status-pill");
     statusPill.type = "button";
     statusPill.setAttribute("aria-expanded", "false");
-    statusPill.title = t("\u5B57\u6570\u7EDF\u8BA1\u4E0E\u6253\u5B57\u673A\u6A21\u5F0F");
+    statusPill.title = t("\u5B57\u6570\u7EDF\u8BA1\u3001\u7248\u5F0F\u4E0E\u6253\u5B57\u673A\u6A21\u5F0F");
     if (typewriterOn) statusPill.classList.add("tw-on");
     const dot = el("span", "wc-status-dot");
     statusText = el("span", "", "0 " + t("\u5B57"));
@@ -35328,11 +35382,136 @@ ${d.content || ""}` };
       else if (e.deltaY > 0) zoomOut();
     }, { passive: false });
   }
+  function applyPaperWidth(key, persist = true) {
+    const item = WIDTH_PRESETS.find(([k]) => k === key) || WIDTH_PRESETS[1];
+    curWidth = item[0];
+    document.documentElement.style.setProperty("--paper-width", item[2]);
+    for (const [k, btn] of Object.entries(widthButtons)) {
+      btn.classList.toggle("on", k === curWidth);
+    }
+    if (persist) {
+      try {
+        localStorage.setItem(WIDTH_KEY, curWidth);
+      } catch {
+      }
+    }
+    return curWidth;
+  }
+  function applyPaperLeading(key, persist = true) {
+    const item = LEADING_PRESETS.find(([k]) => k === key) || LEADING_PRESETS[1];
+    curLeading = item[0];
+    document.documentElement.style.setProperty("--paper-leading", item[2]);
+    for (const [k, btn] of Object.entries(leadingButtons)) {
+      btn.classList.toggle("on", k === curLeading);
+    }
+    if (persist) {
+      try {
+        localStorage.setItem(LEADING_KEY, curLeading);
+      } catch {
+      }
+    }
+    return curLeading;
+  }
+  function setPaperWidth(key) {
+    return applyPaperWidth(key, true);
+  }
+  function setPaperLeading(key) {
+    return applyPaperLeading(key, true);
+  }
+  function bindPaperPrefs() {
+    try {
+      const w = localStorage.getItem(WIDTH_KEY);
+      if (w) curWidth = w;
+      const l = localStorage.getItem(LEADING_KEY);
+      if (l) curLeading = l;
+    } catch {
+    }
+    applyPaperWidth(curWidth, false);
+    applyPaperLeading(curLeading, false);
+  }
+  function buildSourceEditor() {
+    if (sourceWrap) return;
+    sourceWrap = el("div", "wc-source-wrap");
+    sourceWrap.hidden = true;
+    const inner = el("div", "wc-source-inner");
+    const bar = el("div", "wc-source-bar");
+    const backBtn = el("button", "", t("\u8FD4\u56DE\u9884\u89C8"));
+    backBtn.type = "button";
+    backBtn.addEventListener("click", () => toggleSourceMode(false));
+    bar.append(el("span", "", t("Markdown \u6E90\u7801\u6A21\u5F0F")), backBtn);
+    sourceTextarea = el("textarea", "wc-source-textarea");
+    sourceTextarea.spellcheck = false;
+    sourceTextarea.setAttribute("aria-label", t("Markdown \u6E90\u7801\u7F16\u8F91\u5668"));
+    sourceTextarea.addEventListener("input", () => refreshStats());
+    sourceTextarea.addEventListener("keydown", (e) => {
+      if (e.key === "Tab") {
+        e.preventDefault();
+        const start = sourceTextarea.selectionStart;
+        const end = sourceTextarea.selectionEnd;
+        sourceTextarea.value = sourceTextarea.value.slice(0, start) + "  " + sourceTextarea.value.slice(end);
+        sourceTextarea.selectionStart = sourceTextarea.selectionEnd = start + 2;
+        refreshStats();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        toggleSourceMode(false);
+      }
+    });
+    inner.append(bar, sourceTextarea);
+    sourceWrap.append(inner);
+    const pmHost = $("#pmHost");
+    if (pmHost?.parentNode) pmHost.parentNode.insertBefore(sourceWrap, pmHost.nextSibling);
+    else getNoteColumn()?.append(sourceWrap);
+  }
+  function syncSourceModeIfOpen() {
+    if (!sourceMode || !sourceTextarea) return false;
+    const md2 = sourceTextarea.value;
+    if (md2 === sourceInitialMd) return false;
+    const html = typeof window.mdToNoteHTMLSafe === "function" ? window.mdToNoteHTMLSafe(md2) : md2;
+    setEditorHTML(html);
+    sourceInitialMd = md2;
+    return true;
+  }
+  function toggleSourceMode(force) {
+    const next = typeof force === "boolean" ? force : !sourceMode;
+    if (next === sourceMode) return sourceMode;
+    if (!sourceWrap) buildSourceEditor();
+    const pmHost = $("#pmHost");
+    const btn = $("#sourceModeBtn");
+    if (next) {
+      const md2 = docToMarkdown() || "";
+      sourceInitialMd = md2;
+      sourceTextarea.value = md2;
+      if (pmHost) pmHost.hidden = true;
+      sourceWrap.hidden = false;
+      sourceMode = true;
+      if (btn) {
+        btn.classList.add("on");
+        btn.setAttribute("aria-pressed", "true");
+      }
+      sourceTextarea.focus();
+      refreshStats();
+    } else {
+      syncSourceModeIfOpen();
+      sourceWrap.hidden = true;
+      if (pmHost) pmHost.hidden = false;
+      sourceMode = false;
+      if (btn) {
+        btn.classList.remove("on");
+        btn.setAttribute("aria-pressed", "false");
+      }
+      focus();
+      refreshStats();
+      refreshOutline();
+    }
+    return sourceMode;
+  }
   function bindWritingCraft() {
     bindDocZoom();
     buildFindBar();
     buildOutline();
     buildStatusPill();
+    bindPaperPrefs();
+    $("#sourceModeBtn")?.addEventListener("click", () => toggleSourceMode());
     syncFloatingRight();
     let refreshTimer = null;
     const scheduleRefresh = () => {
@@ -35403,6 +35582,7 @@ ${d.content || ""}` };
         [`${MOD} + F / ${MOD} + H`, "\u5F53\u524D\u9875\u67E5\u627E / \u67E5\u627E\u5E76\u66FF\u6362"],
         [`${MOD} + Shift + T`, "\u5C55\u5F00 / \u6536\u8D77\u6587\u6863\u5927\u7EB2"],
         [`${MOD} + + / - / 0`, "\u89C6\u56FE\u653E\u5927 / \u7F29\u5C0F / \u5B9E\u9645\u5927\u5C0F\uFF08\u4E0D\u6539\u5B57\u53F7\uFF09"],
+        [`${MOD} + Shift + /`, "\u5207\u6362 Markdown \u6E90\u7801 / \u9884\u89C8\u6A21\u5F0F"],
         [`${MOD} + A`, "\u5206\u533A\u5168\u9009\uFF08\u4E3B\u9875\u9762\u4EC5\u9009\u5F53\u524D\u9875\uFF0C\u6309 Delete \u53EF\u6E05\u7A7A\uFF09"],
         [`${MOD} + Z / ${MOD} + Shift + Z`, "\u64A4\u9500 / \u91CD\u505A"],
         [`${MOD} + B / I / U`, "\u52A0\u7C97 / \u659C\u4F53 / \u4E0B\u5212\u7EBF"]
@@ -35626,6 +35806,7 @@ ${d.content || ""}` };
       }
       if (key === "s" && !e.shiftKey && !e.altKey) {
         e.preventDefault();
+        syncSourceModeIfOpen();
         $("#archiveNoteBtn")?.click();
         return;
       }
@@ -35699,6 +35880,11 @@ ${d.content || ""}` };
         if (key === "d") {
           e.preventDefault();
           $("#focusBtn")?.click();
+          return;
+        }
+        if (key === "/" || key === "?" || e.code === "Slash") {
+          e.preventDefault();
+          toggleSourceMode();
           return;
         }
       }

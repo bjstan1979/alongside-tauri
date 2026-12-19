@@ -1794,7 +1794,50 @@ const harness=require('./_harness');
       await page.locator('#zoomResetBtn').click();
       assert.equal((await page.locator('#zoomResetBtn').textContent()).trim(), '100%', 'clicking zoom label should reset to 100%');
 
-      console.log('PASS scoped-select-all-and-shortcuts: scoped select-all + Delete + shortcuts + find/replace + outline + code-copy + word-count/typewriter + toolbar new-page & view zoom verified');
+      // 5f. 纸张宽度与正文行距微调（位于字数统计弹层内并持久化）
+      await page.locator('.wc-status-pill').click();
+      await page.locator('.wc-status-pop button[data-paper-width="wide"]').click();
+      await page.locator('.wc-status-pop button[data-paper-leading="relaxed"]').click();
+      const layoutState = await page.evaluate(() => ({
+        wVar: getComputedStyle(document.documentElement).getPropertyValue('--paper-width').trim(),
+        lVar: getComputedStyle(document.documentElement).getPropertyValue('--paper-leading').trim(),
+        wLs: localStorage.getItem('alongside.paperWidth'),
+        lLs: localStorage.getItem('alongside.paperLeading'),
+      }));
+      assert.equal(layoutState.wVar, '960px', 'paper width should switch to 960px');
+      assert.equal(layoutState.lVar, '2.1', 'paper leading should switch to 2.1');
+      assert.equal(layoutState.wLs, 'wide');
+      assert.equal(layoutState.lLs, 'relaxed');
+      await page.locator('.wc-status-pill').click();
+
+      // 5g. Markdown 源码模式一键切换 + 编辑回写 + KaTeX 数学公式渲染
+      assert.equal(await page.locator('.writing-secondary #sourceModeBtn').isVisible(), true, '#sourceModeBtn should be visible in writing toolbar');
+      await page.locator('#sourceModeBtn').click();
+      await page.waitForTimeout(100);
+      assert.equal(await page.locator('.wc-source-wrap').isVisible(), true, 'source mode editor should be visible');
+      const mathMd = '# 数学与源码测试\n\n行内公式 $E = mc^2$ 渲染正常。\n\n$$\\frac{a}{b} = c$$\n\n尾行文字。';
+      await page.locator('.wc-source-textarea').fill(mathMd);
+      await page.locator('#sourceModeBtn').click();
+      await page.waitForTimeout(250);
+      assert.equal(await page.locator('.wc-source-wrap').isVisible(), false, 'source mode should close back to preview');
+      const mathCheck = await page.evaluate(() => ({
+        inlineCount: document.querySelectorAll('#pmHost .alongside-math-render.inline .katex').length,
+        blockCount: document.querySelectorAll('#pmHost .alongside-math-render.display .katex').length,
+        md: window.__alongsidePM.docToMarkdown(window.pmView) || '',
+      }));
+      assert.equal(mathCheck.inlineCount >= 1, true, 'inline KaTeX should render: ' + JSON.stringify(mathCheck));
+      assert.equal(mathCheck.blockCount >= 1, true, 'block KaTeX should render: ' + JSON.stringify(mathCheck));
+      assert.equal(mathCheck.md.includes('$E = mc^2$'), true, 'markdown round-trip should preserve inline math');
+
+      // 5h. Ctrl+Shift+/ 快捷键切换源码模式并 Esc 返回
+      await page.keyboard.press('Control+Shift+Slash');
+      await page.waitForTimeout(80);
+      assert.equal(await page.locator('.wc-source-wrap').isVisible(), true, 'Ctrl+Shift+/ should open source mode');
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(80);
+      assert.equal(await page.locator('.wc-source-wrap').isVisible(), false, 'Escape should exit source mode');
+
+      console.log('PASS scoped-select-all-and-shortcuts: all writing craft + KaTeX + paper layout + source mode checks verified');
     } finally {
       await browser?.close();
       if (h.child && h.child.exitCode === null) { const d = new Promise(r => h.child.once('exit', r)); h.child.kill('SIGTERM'); await d; }

@@ -5,7 +5,7 @@ import { t } from './i18n.js';
 import { state } from './state.js';
 import { toggleBubble } from './bubble.js';
 import { turnNotePage } from './note-pages.js';
-import { openFindBar, toggleOutline, zoomIn, zoomOut, zoomReset } from './writing-craft.js';
+import { openFindBar, syncSourceModeIfOpen, toggleOutline, toggleSourceMode, zoomIn, zoomOut, zoomReset } from './writing-craft.js';
 
 const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
 const MOD = IS_MAC ? '⌘' : 'Ctrl';
@@ -29,6 +29,7 @@ const SHORTCUT_GROUPS = [
       [`${MOD} + F / ${MOD} + H`, '当前页查找 / 查找并替换'],
       [`${MOD} + Shift + T`, '展开 / 收起文档大纲'],
       [`${MOD} + + / - / 0`, '视图放大 / 缩小 / 实际大小（不改字号）'],
+      [`${MOD} + Shift + /`, '切换 Markdown 源码 / 预览模式'],
       [`${MOD} + A`, '分区全选（主页面仅选当前页，按 Delete 可清空）'],
       [`${MOD} + Z / ${MOD} + Shift + Z`, '撤销 / 重做'],
       [`${MOD} + B / I / U`, '加粗 / 斜体 / 下划线'],
@@ -196,7 +197,7 @@ export function bindShortcuts() {
     if ((key === '0' || e.code === 'Digit0' || e.code === 'Numpad0') && !e.shiftKey && !e.altKey) { e.preventDefault(); zoomReset(); return; }
     if (key === 'f' && !e.shiftKey && !e.altKey) { e.preventDefault(); openFindBar(false); return; }
     if (key === 'h' && !e.shiftKey && !e.altKey) { e.preventDefault(); openFindBar(true); return; }
-    if (key === 's' && !e.shiftKey && !e.altKey) { e.preventDefault(); $('#archiveNoteBtn')?.click(); return; }
+    if (key === 's' && !e.shiftKey && !e.altKey) { e.preventDefault(); syncSourceModeIfOpen(); $('#archiveNoteBtn')?.click(); return; }
     if (key === 'n' && !e.shiftKey && !e.altKey) { e.preventDefault(); $('#newNoteBtn')?.click(); return; }
     if ((e.altKey && !e.shiftKey && e.key === 'ArrowLeft') || (!e.altKey && !e.shiftKey && e.key === 'PageUp')) { e.preventDefault(); stepPage(-1); return; }
     if ((e.altKey && !e.shiftKey && e.key === 'ArrowRight') || (!e.altKey && !e.shiftKey && e.key === 'PageDown')) { e.preventDefault(); stepPage(1); return; }
@@ -212,6 +213,7 @@ export function bindShortcuts() {
       if (key === 'e') { e.preventDefault(); $('#saveMdBtn')?.click(); return; }
       if (key === 't') { e.preventDefault(); toggleOutline(); return; }
       if (key === 'd') { e.preventDefault(); $('#focusBtn')?.click(); return; }
+      if (key === '/' || key === '?' || e.code === 'Slash') { e.preventDefault(); toggleSourceMode(); return; }
     }
   }, true);
 }

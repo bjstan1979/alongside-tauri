@@ -7,6 +7,27 @@ const TW_KEY = 'alongside.typewriter';
 const ZOOM_KEY = 'alongside.docZoom';
 const ZOOM_STEPS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.75, 2];
 let curZoom = 1;
+const WIDTH_KEY = 'alongside.paperWidth';
+const LEADING_KEY = 'alongside.paperLeading';
+const WIDTH_PRESETS = [
+  ['narrow', '窄', '640px'],
+  ['standard', '标准', '780px'],
+  ['wide', '宽', '960px'],
+  ['full', '全宽', '100%'],
+];
+const LEADING_PRESETS = [
+  ['compact', '紧凑', '1.6'],
+  ['comfort', '舒适', '1.82'],
+  ['relaxed', '宽松', '2.1'],
+];
+let curWidth = 'standard';
+let curLeading = 'comfort';
+let widthButtons = {};
+let leadingButtons = {};
+let sourceMode = false;
+let sourceWrap = null;
+let sourceTextarea = null;
+let sourceInitialMd = '';
 
 let findBar = null;
 let findInput = null;
@@ -295,7 +316,7 @@ function buildOutline() {
 /* ---- 字数统计与打字机居中模式 ---- */
 function computeStats() {
   const view = editorAdapter.getView?.();
-  const raw = view?.state?.doc?.textContent || $('#pmHost .ProseMirror')?.textContent || '';
+  const raw = (sourceMode && sourceTextarea) ? sourceTextarea.value : (view?.state?.doc?.textContent || $('#pmHost .ProseMirror')?.textContent || '');
   const cjk = (raw.match(/[\u4E00-\u9FFF\u3400-\u4DBF\uF900-\uFAFF]/g) || []).length;
   const latinWords = (raw.replace(/[\u4E00-\u9FFF\u3400-\u4DBF\uF900-\uFAFF]/g, ' ').match(/[A-Za-z0-9_]+(?:[-'][A-Za-z0-9_]+)*/g) || []).length;
   const nonSpace = raw.replace(/\s+/g, '').length;
@@ -370,10 +391,28 @@ function buildStatusPill() {
   twLabel.append(el('span', '', t('打字机居中书写')), twCheck);
   statusPop.append(twLabel);
 
+  const makeSegRow = (titleKey, presets, dataAttr, onPick, store) => {
+    const row = el('div', 'wc-seg-row');
+    row.append(el('span', 'wc-seg-label', t(titleKey)));
+    const seg = el('div', 'wc-seg');
+    for (const [key, labelKey] of presets) {
+      const btn = el('button', '', t(labelKey));
+      btn.type = 'button';
+      btn.dataset[dataAttr] = key;
+      btn.addEventListener('click', () => onPick(key));
+      store[key] = btn;
+      seg.append(btn);
+    }
+    row.append(seg);
+    statusPop.append(row);
+  };
+  makeSegRow('纸张宽度', WIDTH_PRESETS, 'paperWidth', k => setPaperWidth(k), widthButtons);
+  makeSegRow('正文行距', LEADING_PRESETS, 'paperLeading', k => setPaperLeading(k), leadingButtons);
+
   statusPill = el('button', 'wc-status-pill');
   statusPill.type = 'button';
   statusPill.setAttribute('aria-expanded', 'false');
-  statusPill.title = t('字数统计与打字机模式');
+  statusPill.title = t('字数统计、版式与打字机模式');
   if (typewriterOn) statusPill.classList.add('tw-on');
   const dot = el('span', 'wc-status-dot');
   statusText = el('span', '', '0 ' + t('字'));
@@ -456,11 +495,128 @@ function bindDocZoom() {
   }, { passive: false });
 }
 
+function applyPaperWidth(key, persist = true) {
+  const item = WIDTH_PRESETS.find(([k]) => k === key) || WIDTH_PRESETS[1];
+  curWidth = item[0];
+  document.documentElement.style.setProperty('--paper-width', item[2]);
+  for (const [k, btn] of Object.entries(widthButtons)) {
+    btn.classList.toggle('on', k === curWidth);
+  }
+  if (persist) {
+    try { localStorage.setItem(WIDTH_KEY, curWidth); } catch {}
+  }
+  return curWidth;
+}
+
+function applyPaperLeading(key, persist = true) {
+  const item = LEADING_PRESETS.find(([k]) => k === key) || LEADING_PRESETS[1];
+  curLeading = item[0];
+  document.documentElement.style.setProperty('--paper-leading', item[2]);
+  for (const [k, btn] of Object.entries(leadingButtons)) {
+    btn.classList.toggle('on', k === curLeading);
+  }
+  if (persist) {
+    try { localStorage.setItem(LEADING_KEY, curLeading); } catch {}
+  }
+  return curLeading;
+}
+
+export function setPaperWidth(key) { return applyPaperWidth(key, true); }
+export function setPaperLeading(key) { return applyPaperLeading(key, true); }
+
+function bindPaperPrefs() {
+  try {
+    const w = localStorage.getItem(WIDTH_KEY);
+    if (w) curWidth = w;
+    const l = localStorage.getItem(LEADING_KEY);
+    if (l) curLeading = l;
+  } catch {}
+  applyPaperWidth(curWidth, false);
+  applyPaperLeading(curLeading, false);
+}
+
+function buildSourceEditor() {
+  if (sourceWrap) return;
+  sourceWrap = el('div', 'wc-source-wrap');
+  sourceWrap.hidden = true;
+  const inner = el('div', 'wc-source-inner');
+  const bar = el('div', 'wc-source-bar');
+  const backBtn = el('button', '', t('返回预览'));
+  backBtn.type = 'button';
+  backBtn.addEventListener('click', () => toggleSourceMode(false));
+  bar.append(el('span', '', t('Markdown 源码模式')), backBtn);
+  sourceTextarea = el('textarea', 'wc-source-textarea');
+  sourceTextarea.spellcheck = false;
+  sourceTextarea.setAttribute('aria-label', t('Markdown 源码编辑器'));
+  sourceTextarea.addEventListener('input', () => refreshStats());
+  sourceTextarea.addEventListener('keydown', e => {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const start = sourceTextarea.selectionStart;
+      const end = sourceTextarea.selectionEnd;
+      sourceTextarea.value = sourceTextarea.value.slice(0, start) + '  ' + sourceTextarea.value.slice(end);
+      sourceTextarea.selectionStart = sourceTextarea.selectionEnd = start + 2;
+      refreshStats();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      toggleSourceMode(false);
+    }
+  });
+  inner.append(bar, sourceTextarea);
+  sourceWrap.append(inner);
+  const pmHost = $('#pmHost');
+  if (pmHost?.parentNode) pmHost.parentNode.insertBefore(sourceWrap, pmHost.nextSibling);
+  else getNoteColumn()?.append(sourceWrap);
+}
+
+export function isSourceMode() { return sourceMode; }
+
+export function syncSourceModeIfOpen() {
+  if (!sourceMode || !sourceTextarea) return false;
+  const md = sourceTextarea.value;
+  if (md === sourceInitialMd) return false;
+  const html = typeof window.mdToNoteHTMLSafe === 'function' ? window.mdToNoteHTMLSafe(md) : md;
+  editorAdapter.setEditorHTML(html);
+  sourceInitialMd = md;
+  return true;
+}
+
+export function toggleSourceMode(force) {
+  const next = typeof force === 'boolean' ? force : !sourceMode;
+  if (next === sourceMode) return sourceMode;
+  if (!sourceWrap) buildSourceEditor();
+  const pmHost = $('#pmHost');
+  const btn = $('#sourceModeBtn');
+  if (next) {
+    const md = editorAdapter.docToMarkdown() || '';
+    sourceInitialMd = md;
+    sourceTextarea.value = md;
+    if (pmHost) pmHost.hidden = true;
+    sourceWrap.hidden = false;
+    sourceMode = true;
+    if (btn) { btn.classList.add('on'); btn.setAttribute('aria-pressed', 'true'); }
+    sourceTextarea.focus();
+    refreshStats();
+  } else {
+    syncSourceModeIfOpen();
+    sourceWrap.hidden = true;
+    if (pmHost) pmHost.hidden = false;
+    sourceMode = false;
+    if (btn) { btn.classList.remove('on'); btn.setAttribute('aria-pressed', 'false'); }
+    editorAdapter.focus();
+    refreshStats();
+    refreshOutline();
+  }
+  return sourceMode;
+}
+
 export function bindWritingCraft() {
   bindDocZoom();
   buildFindBar();
   buildOutline();
   buildStatusPill();
+  bindPaperPrefs();
+  $('#sourceModeBtn')?.addEventListener('click', () => toggleSourceMode());
   syncFloatingRight();
 
   let refreshTimer = null;
