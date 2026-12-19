@@ -1774,10 +1774,8 @@ function EditorIsland({ shell }){
         let rows = null;
         const html = dt.types.includes("text/html") ? dt.getData("text/html") : "";
         if (html && /<table[\s>]/i.test(html)) {
-          /* OCR#24：只劫持「表格是剪贴板唯一有效内容」的粘贴（Excel/表格应用）；
-             混合内容（段落+表格、多表格）交还原生/BN 粘贴，避免静默丢段落 */
-          const rest = html.replace(/<table[\s\S]*?<\/table>/gi, "").replace(/<[^>]+>/g, "").replace(/&[a-z#0-9]+;/gi, " ").trim();
-          if (!rest) rows = htmlTableRows(html);
+          rows = htmlTableRows(html);
+          if (!rows) return; // 混合 HTML 交给原生粘贴，不再取纯文本副本覆盖。
         }
         if (!rows) {
           const text = dt.types.includes("text/plain") ? dt.getData("text/plain") : "";
@@ -1804,8 +1802,12 @@ function EditorIsland({ shell }){
           ev.stopPropagation();
           mdToBlocks(editor, plain).then(blocks => {
             if (!blocks || !blocks.length) return;
-            if (empty) editor.replaceBlocks([cur], blocks);
-            else editor.insertBlocks(blocks, cur, "after");
+            // 解析期间可能继续输入，不能用过期的空段落快照覆盖新内容。
+            const live = editor.getBlock(cur.id);
+            if (!live) return;
+            if (empty && live.type === "paragraph" && !live.content?.length && !live.children?.length)
+              editor.replaceBlocks([live], blocks);
+            else editor.insertBlocks(blocks, live, "after");
           }).catch(() => {});
         }
       } catch (e) { /* 预处理失败不阻断原生粘贴 */ }

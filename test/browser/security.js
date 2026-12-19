@@ -550,6 +550,11 @@ const model = http.createServer((req, res) => {
   check("旧表格 HTML 属性被净化", ui.xss.ran === 0 && ui.xss.attr === null && !ui.xss.leakedGlobal, JSON.stringify(ui.xss));
   check("跨文档撤销不穿越", ui.undo.title === "文档B" && ui.undo.text.includes("内容B"), JSON.stringify(ui.undo));
   check("替换与工具操作不产生页面异常", !pageErrors.some(e => /Invalid content for node|BlockNoteError/.test(e)), JSON.stringify(pageErrors.slice(0, 3)));
+  // 让两次保存都在首次创建返回前入队，临时会话会被归并为书架会话。
+  let releaseCreation;
+  const creationGate = new Promise(resolve => { releaseCreation = resolve; });
+  await page.route("**/api/notes", async route => { await creationGate; await route.continue(); });
+  await page.exposeFunction("releaseCreation", releaseCreation);
   const queuedSave = await page.evaluate(async () => {
     clearTimeout(dbSaveTimer);
     state.noteUid = createNoteUid(); state.noteId = null; state.noteVersion = null; state.session = "save-queue-" + Date.now();
@@ -560,12 +565,14 @@ const model = http.createServer((req, res) => {
     setEditorHTML('<p class="note-title">队列</p><p>版本B</p>');
     await new Promise(r => setTimeout(r, 500));
     const second = toolSaveNote(null, true);
+    await window.releaseCreation();
     const results = await Promise.all([first, second]);
     clearTimeout(dbSaveTimer);
     const res = await apiFetch("/api/notes/get", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({id:state.noteId}) });
     const data = await res.json();
     return { results, content:data.note?.content_md || "" };
   });
+  await page.unroute("**/api/notes");
   check("同标签页保存串行且最新版落库", queuedSave.results.every(x => !/^保存冲突/.test(x)) && queuedSave.content.includes("版本B"), JSON.stringify(queuedSave));
 
   // 动态 new/load 后的 continuation 必须重建为屏幕当前 UID/标题，不能沿用来源 session。
@@ -631,10 +638,16 @@ const model = http.createServer((req, res) => {
     await new Promise(r => setTimeout(r, 450));
     clearTimeout(dbSaveTimer);
     const result = await executeToolCall({id:"corrupt-save",type:"function",function:{name:"save_note",arguments:"{}"}});
+    const beacon = navigator.sendBeacon;
+    let sent = 0;
+    navigator.sendBeacon = () => { sent++; return true; };
+    try{ result.unload = flushBeforeUnload(); result.sent = sent; }
+    finally{ navigator.sendBeacon = beacon; }
     await setEditorHTML(before);
     clearTimeout(dbSaveTimer);
     return result;
   });
+  check("损坏图表不能在关闭时绕过保存检查", corruptSaveGuard.unload === false && corruptSaveGuard.sent === 0, JSON.stringify(corruptSaveGuard));
   check("图表损坏拦截会作为工具失败返回", corruptSaveGuard.ok === false && /^保存失败/.test(corruptSaveGuard.summary || ""), JSON.stringify(corruptSaveGuard));
 
   const unloadRace = await page.evaluate(async () => {
@@ -1146,6 +1159,23 @@ const model = http.createServer((req, res) => {
   const stream = await page.evaluate(async modelPort => {
     const set = route => saveModelConfig({base:`http://127.0.0.1:${modelPort}/${route}`,key:"k",model:"m",timeoutMs:3000});
     await set("eof"); const eof = await callRealAPI("x", null, () => {}, { streamIdleMs:1000, historyOverride:[], noTools:true });
+    const originalFetch = window.fetch;
+    let terminal, emptyError;
+    try {
+      const simulated = chunk => {
+        window.fetch = (url, opts) => String(url).includes("chat/completions")
+          ? Promise.resolve(new Response(new ReadableStream({
+              start(controller){ this.timer = setInterval(() => controller.enqueue(new TextEncoder().encode(chunk)), 80); },
+              cancel(){ clearInterval(this.timer); }
+            }), {headers:{"Content-Type":"text/event-stream"}}))
+          : originalFetch(url, opts);
+      };
+      simulated('data: {"choices":[{"delta":{"content":"完成<"}}]}\n\ndata: [DONE]\n\n');
+      terminal = await callRealAPI("x", null, () => {}, {streamIdleMs:1000, historyOverride:[], noTools:true});
+      simulated('data: {"choices":[]}\n\n');
+      try{ await callRealAPI("x", null, () => {}, {streamIdleMs:1000, historyOverride:[], noTools:true}); }
+      catch(e){ emptyError=e.message; }
+    }finally{ window.fetch=originalFetch; }
     await set("len"); const len = await callRealAPI("x", null, () => {}, { streamIdleMs:1000, historyOverride:[], noTools:true });
     await set("hang"); const started = Date.now(); let error = "", elapsed = 0;
     try{ await callRealAPI("x", null, () => {}, { streamIdleMs:1000, historyOverride:[], noTools:true }); }catch(e){ error = e.message; elapsed = Date.now() - started; }
@@ -1155,9 +1185,11 @@ const model = http.createServer((req, res) => {
     await set("stream429");
     try{ await callRealAPI("x", null, () => {}, { streamIdleMs:1000, historyOverride:[], noTools:true }); }catch(e){ stream429 = {message:e.message,status:e.status,retrySafe:e.retrySafe}; }
     const directMessages = ["对话已撤回或恢复，请重新读取上下文。","授权已取消或账号已切换。","OpenAI 响应超时，请重试。","Google 响应超时，请重试。"].map(message => friendlyError(new Error(message)));
-    return { eof, len, error, elapsed, heartbeatError, heartbeatElapsed, stream429, directMessages };
+    return { terminal, emptyError, eof, len, error, elapsed, heartbeatError, heartbeatElapsed, stream429, directMessages };
   }, modelPort);
   const maxTokens = modelRequests.filter(req => req?.max_tokens != null).at(-1)?.max_tokens;
+  check("DONE 不等连接关闭且保留尾字", stream.terminal.body === "完成<", JSON.stringify(stream));
+  check("空 choices 不刷新生成空闲时间", /stream timeout/.test(stream.emptyError), JSON.stringify(stream));
   check("SSE EOF 尾包不丢失", stream.eof.body === "尾包", JSON.stringify(stream));
   check("finish=length 提示截断而非空回复", /长度上限|截断/.test(stream.len.body) && !stream.len.body.includes("模型返回为空"), JSON.stringify(stream.len));
   check("请求默认携带更大 max_tokens", maxTokens >= 8000, String(maxTokens));

@@ -386,3 +386,19 @@ test('openaiGenerate 非流式读取响应体时及时响应 signal 取消，且
   assert.ok(Date.now() - t0 < 800, 'should abort promptly rather than waiting for body timeout');
   assert.equal(cancelled, true);
 });
+
+test('兼容接口持续发心跳和空工具列表仍应超时并取消读取', async () => {
+  let cancelled = false;
+  const fetchImpl = async () => new Response(new ReadableStream({
+    start(controller) {
+      this.timer = setInterval(() => controller.enqueue(new TextEncoder().encode(
+        ': ping\n\ndata: {"choices":[{"delta":{"tool_calls":[]}}]}\n\n'
+      )), 20);
+      this.end = setTimeout(() => { clearInterval(this.timer); controller.close(); }, 1500);
+    },
+    cancel() { cancelled = true; clearInterval(this.timer); clearTimeout(this.end); },
+  }));
+  await assert.rejects(openaiGenerate({base:'https://example.invalid', key:'k', model:'m', timeoutMs:150},
+    {stream:true, messages:[]}, {}, fetchImpl), e => e.status === 504);
+  assert.equal(cancelled, true);
+});

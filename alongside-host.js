@@ -21012,10 +21012,10 @@
         await flushPendingUserRevision();
         const draft = workspaceScope.capture({ revision: true });
         const before = { session: state2.session, rev: state2.workspaceRevision, gen: state2.workspaceGeneration, epoch: state2.docEpoch, uid: state2.noteUid, page: state2.pageId };
-        const saveResult = await toolSaveNote(null, true);
+        const saveResult = await toolSaveNoteResult(null, true);
         const sessionNormalized = before.uid === state2.noteUid && before.page === state2.pageId && before.rev === state2.workspaceRevision && before.gen === state2.workspaceGeneration && before.epoch === state2.docEpoch && before.session !== state2.session;
         if ((!scope2.current() || !draft.current()) && !sessionNormalized) return { ok: false, text: "\u52A0\u8F7D\u5DF2\u53D6\u6D88\uFF1A\u4FDD\u5B58\u671F\u95F4\u5DE5\u4F5C\u533A\u53D1\u751F\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002" };
-        if (/^(保存失败|保存冲突)/.test(saveResult)) return { ok: false, text: saveResult + "\n\u5F53\u524D\u7B14\u8BB0\u4ECD\u4FDD\u7559\u5728\u5DE5\u4F5C\u533A\uFF0C\u672A\u5207\u6362\u3002" };
+        if (!saveResult.ok) return { ok: false, text: saveResult.summary + "\n\u5F53\u524D\u7B14\u8BB0\u4ECD\u4FDD\u7559\u5728\u5DE5\u4F5C\u533A\uFF0C\u672A\u5207\u6362\u3002" };
       }
       const displayTitle = note.note_title || note.title;
       const html = note.content_md ? mdToNoteHTMLSafe(note.content_md) : note.content_html || '<p class="note-title"></p><p></p>';
@@ -21080,13 +21080,13 @@
     })();
     if (!isUnsavedEmptyDraft) {
       const wasUnsavedDraft = state2.noteId == null;
-      const saveResult = await toolSaveNote(null, true);
+      const saveResult = await toolSaveNoteResult(null, true);
       if (!scope2.current()) {
         const onlySessionNormalized = wasUnsavedDraft && state2.noteUid === scope2.noteUid && state2.pageId === scope2.pageId && state2.docEpoch === scope2.docEpoch && state2.workspaceGeneration === scope2.workspaceGeneration && state2.workspaceRevision === scope2.workspaceRevision;
         if (onlySessionNormalized) scope2 = workspaceScope.capture({ lane: "workspace-navigation", revision: true });
         else return { ok: false, text: "\u65B0\u5EFA\u5DF2\u53D6\u6D88\uFF1A\u4FDD\u5B58\u671F\u95F4\u5DE5\u4F5C\u533A\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5\u3002" };
       }
-      if (/^(保存失败|保存冲突)/.test(saveResult)) return { ok: false, text: saveResult + "\n\u5F53\u524D\u8349\u7A3F\u6CA1\u6709\u88AB\u8986\u76D6\uFF1B\u8BF7\u5904\u7406\u4FDD\u5B58\u95EE\u9898\u540E\u91CD\u8BD5\u65B0\u5EFA\u3002" };
+      if (!saveResult.ok) return { ok: false, text: saveResult.summary + "\n\u5F53\u524D\u8349\u7A3F\u6CA1\u6709\u88AB\u8986\u76D6\uFF1B\u8BF7\u5904\u7406\u4FDD\u5B58\u95EE\u9898\u540E\u91CD\u8BD5\u65B0\u5EFA\u3002" };
     }
     if (!activeShelfUid && state2.bookshelfUid) activeShelfUid = state2.bookshelfUid;
     const plannedUid = createNoteUid();
@@ -21133,9 +21133,9 @@
     });
     invalidateCompanionMemory();
     clearTimeout(dbSaveTimer);
-    const initialSave = await toolSaveNote(null, true);
-    if (/^(保存失败|保存冲突)/.test(initialSave))
-      return { ok: false, text: "\u65B0\u5EFA\u5931\u8D25\uFF1A\u65B0\u5DE5\u4F5C\u533A\u5DF2\u5B89\u5168\u4FDD\u5B58\u5728\u672C\u5730\uFF08note_uid=" + state2.noteUid + "\uFF09\uFF0C\u4F46\u6570\u636E\u5E93\u521B\u5EFA\u5931\u8D25\uFF1A" + initialSave };
+    const initialSave = await toolSaveNoteResult(null, true);
+    if (!initialSave.ok)
+      return { ok: false, text: "\u65B0\u5EFA\u5931\u8D25\uFF1A\u65B0\u5DE5\u4F5C\u533A\u5DF2\u5B89\u5168\u4FDD\u5B58\u5728\u672C\u5730\uFF08note_uid=" + state2.noteUid + "\uFF09\uFF0C\u4F46\u6570\u636E\u5E93\u521B\u5EFA\u5931\u8D25\uFF1A" + initialSave.summary };
     if (state2.session !== previousSession) {
       clearBubbleThread("<b>\u5DF2\u5207\u6362\u5230\u8FD9\u4E2A\u4E66\u67B6\u7684\u966A\u4F34\u4E0A\u4E0B\u6587\u3002</b><br>\u5173\u4E8E\u300A" + esc(title) + "\u300B\u60F3\u804A\u4EC0\u4E48\uFF0C\u76F4\u63A5\u8BF4\u3002");
       await restoreHistory();
@@ -25640,6 +25640,7 @@ ${d.content || ""}` };
         if (dirty) onDelta(visible2);
       };
       let buf2 = "", finishReason = null, sseChunks = 0, sseParseFails = 0, toolCalls = null, providerStreamError = null;
+      let streamDone = false;
       const consumeSSELine = (line) => {
         line = line.trim();
         if (!line || line.startsWith(":") || !line.startsWith("data:")) {
@@ -25647,7 +25648,10 @@ ${d.content || ""}` };
           return false;
         }
         const p = line.slice(5).trim();
-        if (p === "[DONE]") return true;
+        if (p === "[DONE]") {
+          streamDone = true;
+          return true;
+        }
         try {
           const j = JSON.parse(p);
           if (j.error) {
@@ -25671,11 +25675,11 @@ ${d.content || ""}` };
             }
           }
           const d = delta?.content;
-          if (d) {
+          if (typeof d === "string" && d) {
             sseChunks++;
             feed(d);
           }
-          return true;
+          return !!(d || delta?.reasoning_content || delta?.reasoning || delta?.tool_calls?.length || j.choices?.[0]?.finish_reason);
         } catch (e) {
           sseParseFails++;
           dlogErr("SSE", "chunk\u89E3\u6790\u5931\u8D25#" + sseParseFails + ": " + p.slice(0, 120));
@@ -25691,15 +25695,13 @@ ${d.content || ""}` };
             packet = await Promise.race([
               reader2.read(),
               new Promise((_, reject) => {
-                timer2 = setTimeout(() => reject(new Error("stream timeout")), idleMs);
+                timer2 = setTimeout(() => reject(new Error("stream timeout")), Math.max(0, idleMs - (Date.now() - lastMeaningfulAt)));
               })
             ]);
           } catch (err) {
-            try {
-              await reader2.cancel(err.message);
-            } catch (e) {
-            }
             requestCtrl.abort(err);
+            reader2.cancel(err.message).catch(() => {
+            });
             throw err;
           } finally {
             clearTimeout(timer2);
@@ -25710,13 +25712,6 @@ ${d.content || ""}` };
             buf2 += dec.decode();
             if (buf2.trim()) consumeSSELine(buf2);
             if (providerStreamError) throw providerStreamError;
-            if (raw) {
-              if (!inThink) {
-                visible2 += raw;
-                onDelta(visible2);
-              } else think(raw);
-              raw = "";
-            }
             break;
           }
           buf2 += dec.decode(value, { stream: true });
@@ -25728,16 +25723,27 @@ ${d.content || ""}` };
               throw providerStreamError;
             }
             buf2 = buf2.slice(nl + 1);
+            if (streamDone) break;
+          }
+          if (streamDone) {
+            reader2.cancel().catch(() => {
+            });
+            break;
           }
           if (Date.now() - lastMeaningfulAt >= idleMs) {
             const err = new Error("stream timeout");
-            try {
-              await reader2.cancel(err.message);
-            } catch (e) {
-            }
             requestCtrl.abort(err);
+            reader2.cancel(err.message).catch(() => {
+            });
             throw err;
           }
+        }
+        if (raw) {
+          if (!inThink) {
+            visible2 += raw;
+            onDelta(visible2);
+          } else think(raw);
+          raw = "";
         }
       } finally {
         if (reasoningFrame !== null) {
@@ -28272,6 +28278,9 @@ ${d.content || ""}` };
     setPageIdentity(note);
     document.dispatchEvent(new Event("alongside:page"));
   }
+  function followsFirstSave(scope2) {
+    return createdSession && scope2.session === createdSession.from && state2.session === createdSession.to && scope2.noteUid === createdSession.uid && scope2.noteUid === state2.noteUid && scope2.workspaceGeneration === createdSession.generation && scope2.workspaceGeneration === state2.workspaceGeneration && scope2.pageId === state2.pageId && state2.noteId === createdSession.id;
+  }
   function renderSaveStatus() {
     const local = saveStatus.local ? t("\u672C\u5730\u5DF2\u4FDD\u5B58") : t("\u672C\u5730\u672A\u4FDD\u5B58");
     const labels = { local: t("\u5F85\u540C\u6B65"), syncing: t("\u6570\u636E\u5E93\u540C\u6B65\u4E2D\u2026"), synced: t("\u6570\u636E\u5E93\u5DF2\u540C\u6B65"), error: t("\u6570\u636E\u5E93\u540C\u6B65\u5931\u8D25"), conflict: t("\u7248\u672C\u51B2\u7A81\uFF0C\u672A\u540C\u6B65") };
@@ -28295,12 +28304,16 @@ ${d.content || ""}` };
   function noteHTML(note) {
     return workspaceEditor.noteHTML(note, mdToNoteHTMLSafe);
   }
+  function hasBrokenDiagram(html) {
+    return /⊞ 图表 \(|◆ Mermaid Diagram/.test(html);
+  }
   function flushBeforeUnload() {
     try {
       if (!can("flush_unload", { hasPmView: !!getView(), systemReplacing: state2.systemReplacing, switchingWorkspace: state2.switchingWorkspace, activeProposal: !!activeProposal }).ok) return false;
       clearTimeout(dbSaveTimer);
       const html = workspaceHTML();
       persistCurrentWorkspace(html);
+      if (hasBrokenDiagram(html)) return false;
       if (!can("flush_unload", { hasPmView: !!getView(), systemReplacing: false, switchingWorkspace: false, activeProposal: false, saveConflictPhase: saveStatus.phase === "conflict", persistenceBlocked: state2.persistenceBlocked, restoringRevision: state2.restoringRevision, savePending }).ok) return false;
       if (!state2.noteUid) state2.noteUid = createNoteUid();
       const payload = JSON.stringify({
@@ -28319,11 +28332,12 @@ ${d.content || ""}` };
         content_json: workspaceDocument()
       });
       if (navigator.sendBeacon) {
-        navigator.sendBeacon(
+        if (navigator.sendBeacon(
           BRIDGE_URL + "/api/notes" + tokenQuery(),
           new Blob([payload], { type: "application/json" })
-        );
-      } else if (typeof fetch === "function") {
+        )) return true;
+      }
+      if (typeof fetch === "function") {
         const tok = bridgeToken();
         fetch(BRIDGE_URL + "/api/notes" + tokenQuery(), {
           method: "POST",
@@ -28450,7 +28464,8 @@ ${d.content || ""}` };
     clearTimeout(dbSaveTimer);
     const scope2 = workspaceScope.capture();
     dbSaveTimer = setTimeout(() => {
-      if (!scope2.current() || saveStatus.phase === "conflict") return;
+      const adopted = followsFirstSave(scope2) && scope2.docEpoch === state2.docEpoch;
+      if (!scope2.current() && !adopted || saveStatus.phase === "conflict") return;
       toolSaveNote(null, true).then((result) => {
         if (/^保存冲突/.test(result)) {
           showToast(t("\u81EA\u52A8\u4FDD\u5B58\u51B2\u7A81\uFF1A\u53E6\u4E00\u7A97\u53E3\u5DF2\u66F4\u65B0\uFF0C\u8BF7\u5237\u65B0\u5904\u7406"));
@@ -28535,6 +28550,15 @@ ${d.content || ""}` };
     return workspaceEditor.markdown((e) => dlogErr("export", "PM \u5E8F\u5217\u5316\u5931\u8D25: " + e.message));
   }
   async function performSaveNote(snapshot2, silent) {
+    if (!snapshot2.id && followsFirstSave(snapshot2.scope)) {
+      snapshot2 = {
+        ...snapshot2,
+        id: state2.noteId,
+        session: state2.session,
+        bookshelfUid: state2.bookshelfUid,
+        scope: workspaceScope.capture({ document: false })
+      };
+    }
     if (snapshot2.scope.current()) setSavePhase("syncing");
     const fail = (message, phase = "error") => {
       if (snapshot2.scope.current()) setSavePhase(phase, message);
@@ -28570,9 +28594,18 @@ ${d.content || ""}` };
       }
       if (!res.ok) return fail("\u4FDD\u5B58\u5931\u8D25\uFF1AHTTP " + res.status);
       const data = await res.json();
-      const canAdoptCreatedNote = !snapshot2.id && data.updated === false && snapshot2.noteUid === state2.noteUid && snapshot2.pageId === state2.pageId && snapshot2.scope.docEpoch === state2.docEpoch && (state2.session === snapshot2.session || state2.session === data.session);
+      const canAdoptCreatedNote = !snapshot2.id && data.updated === false && snapshot2.noteUid === state2.noteUid && snapshot2.pageId === state2.pageId && snapshot2.scope.workspaceGeneration === state2.workspaceGeneration && snapshot2.scope.docEpoch === state2.docEpoch && (state2.session === snapshot2.session || state2.session === data.session);
       if (snapshot2.scope.current() || canAdoptCreatedNote) {
-        if (!snapshot2.id && data.updated === false && data.session) setSession(data.session);
+        if (!snapshot2.id && data.updated === false && data.session) {
+          createdSession = {
+            from: snapshot2.session,
+            to: data.session,
+            uid: snapshot2.noteUid,
+            generation: snapshot2.scope.workspaceGeneration,
+            id: data.id
+          };
+          setSession(data.session);
+        }
         if (!snapshot2.id && data.updated === false && data.bookshelf_uid) state2.bookshelfUid = data.bookshelf_uid;
         syncSessionPointer();
         state2.noteId = data.id;
@@ -28603,7 +28636,7 @@ ${d.content || ""}` };
     });
     if (!state2.noteUid) state2.noteUid = createNoteUid();
     const saveHtml = workspaceHTML();
-    if (/⊞ 图表 \(|◆ Mermaid Diagram/.test(saveHtml)) {
+    if (hasBrokenDiagram(saveHtml)) {
       const msg = "\u4FDD\u5B58\u5931\u8D25\uFF1A\u68C0\u6D4B\u5230\u56FE\u8868\u5757\u5DF2\u88AB\u7834\u574F\u6210\u754C\u9762\u6587\u5B57\uFF0C\u5DF2\u62E6\u622A\u672C\u6B21\u4FDD\u5B58\uFF1B\u8BF7 Ctrl+Z \u64A4\u9500\u6216\u91CD\u65B0\u52A0\u8F7D\u7B14\u8BB0\u6062\u590D\u3002";
       showToast(msg);
       dlogErr("save_guard", msg + " html\u5F00\u5934=" + saveHtml.slice(0, 200));
@@ -28676,7 +28709,7 @@ ${d.content || ""}` };
   function setEditorSeed(value) {
     editorSeed = value;
   }
-  var editorSeed, editorDocumentSeed, editor, NOTE_NAME_DEFAULT, NOTE_NAME, workspaceEditor, workspaceDraft, SEED, dbSaveTimer, saveChain, savePending, saveStatus, lastSnapshot, workspacePersistence, workspaceController;
+  var editorSeed, editorDocumentSeed, editor, NOTE_NAME_DEFAULT, NOTE_NAME, workspaceEditor, workspaceDraft, SEED, dbSaveTimer, saveChain, savePending, createdSession, saveStatus, lastSnapshot, workspacePersistence, workspaceController;
   var init_workspace = __esm({
     "src/host/workspace.js"() {
       init_editor_adapter();
@@ -28714,6 +28747,7 @@ ${d.content || ""}` };
       dbSaveTimer = null;
       saveChain = Promise.resolve();
       savePending = 0;
+      createdSession = null;
       saveStatus = { local: false, phase: "local", error: "" };
       lastSnapshot = null;
       workspacePersistence = createWorkspacePersistence({ adapter: editor_adapter_exports, state: state2, createNoteUid });

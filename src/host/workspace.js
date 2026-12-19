@@ -59,6 +59,16 @@ let saveChain = Promise.resolve();
 
 let savePending = 0;
 
+// 新笔记首次落库时，临时会话可能被归并到书架会话。只让同一工作区的
+// 排队保存和防抖计时器继承这一次归并，不放宽普通会话切换的隔离。
+let createdSession = null;
+function followsFirstSave(scope){
+  return createdSession && scope.session === createdSession.from && state.session === createdSession.to
+    && scope.noteUid === createdSession.uid && scope.noteUid === state.noteUid
+    && scope.workspaceGeneration === createdSession.generation && scope.workspaceGeneration === state.workspaceGeneration
+    && scope.pageId === state.pageId && state.noteId === createdSession.id;
+}
+
 let saveStatus = {local:false, phase:'local', error:''};
 
 function renderSaveStatus(){
@@ -79,6 +89,8 @@ function noteDocument(note){ return workspaceEditor.noteDocument(note); }
 
 function noteHTML(note){ return workspaceEditor.noteHTML(note, mdToNoteHTMLSafe); }
 
+function hasBrokenDiagram(html){ return /⊞ 图表 \(|◆ Mermaid Diagram/.test(html); }
+
 /* 关闭/刷新前总是先同步保存本地身份信封。若已有 CAS 保存排队/在途，则不再发一个
    同 version 的 beacon 与它竞速；最新可见稿由本地信封在下次启动时安全恢复。 */
 function flushBeforeUnload(){
@@ -91,6 +103,7 @@ function flushBeforeUnload(){
     clearTimeout(dbSaveTimer);
     const html = workspaceHTML();
     persistCurrentWorkspace(html);
+    if(hasBrokenDiagram(html)) return false;
     if(!can('flush_unload',{hasPmView:!!editorAdapter.getView(),systemReplacing:false,switchingWorkspace:false,activeProposal:false,saveConflictPhase:saveStatus.phase==='conflict',persistenceBlocked:state.persistenceBlocked,restoringRevision:state.restoringRevision,savePending}).ok) return false;
     if(!state.noteUid) state.noteUid = createNoteUid();
     const payload = JSON.stringify({
@@ -109,11 +122,12 @@ function flushBeforeUnload(){
       content_json: workspaceDocument(),
     });
     if(navigator.sendBeacon){
-      navigator.sendBeacon(BRIDGE_URL + "/api/notes" + tokenQuery(),
-        new Blob([payload], { type: "application/json" }));
-    } else if(typeof fetch==='function'){
+      if(navigator.sendBeacon(BRIDGE_URL + "/api/notes" + tokenQuery(),
+        new Blob([payload], { type: "application/json" }))) return true;
+    }
+    if(typeof fetch==='function'){
       /* 同步 XMLHttpRequest 已被浏览器逐步移除且会阻塞主线程；keepalive fetch
-         仍能在页面卸载期间把请求送出。仅在缺少 sendBeacon 的老环境走这里。 */
+         仍能在页面卸载期间把请求送出。信标缺失或浏览器拒绝排队时尝试发送。 */
       const tok = bridgeToken();
       fetch(BRIDGE_URL + "/api/notes" + tokenQuery(), {
         method: "POST",
@@ -236,7 +250,8 @@ function saveAll(){
   clearTimeout(dbSaveTimer);
   const scope = workspaceScope.capture();
   dbSaveTimer = setTimeout(() => {
-    if(!scope.current() || saveStatus.phase === 'conflict') return;
+    const adopted = followsFirstSave(scope) && scope.docEpoch === state.docEpoch;
+    if((!scope.current() && !adopted) || saveStatus.phase === 'conflict') return;
     // A proposal created during the debounce window is staged by toolSaveNote, never approved.
     toolSaveNote(null, true).then(result => {
       if(/^保存冲突/.test(result)){
@@ -347,6 +362,10 @@ const workspaceController = createWorkspaceController({ adapter:editorAdapter, s
 });
 
 async function performSaveNote(snapshot, silent){
+  if(!snapshot.id && followsFirstSave(snapshot.scope)){
+    snapshot = {...snapshot, id:state.noteId, session:state.session, bookshelfUid:state.bookshelfUid,
+      scope:workspaceScope.capture({document:false})};
+  }
   if(snapshot.scope.current()) setSavePhase('syncing');
   const fail = (message, phase = 'error') => {
     if(snapshot.scope.current()) setSavePhase(phase, message);
@@ -380,10 +399,15 @@ async function performSaveNote(snapshot, silent){
     // not a workspace switch when the UID/page/editor generation still match.
     const canAdoptCreatedNote = !snapshot.id && data.updated === false
       && snapshot.noteUid === state.noteUid && snapshot.pageId === state.pageId
+      && snapshot.scope.workspaceGeneration === state.workspaceGeneration
       && snapshot.scope.docEpoch === state.docEpoch
       && (state.session === snapshot.session || state.session === data.session);
     if(snapshot.scope.current() || canAdoptCreatedNote){
-      if(!snapshot.id && data.updated === false && data.session)setSession(data.session);
+      if(!snapshot.id && data.updated === false && data.session){
+        createdSession = {from:snapshot.session, to:data.session, uid:snapshot.noteUid,
+          generation:snapshot.scope.workspaceGeneration, id:data.id};
+        setSession(data.session);
+      }
       if(!snapshot.id && data.updated === false && data.bookshelf_uid)state.bookshelfUid=data.bookshelf_uid;
       syncSessionPointer();
       state.noteId = data.id;
@@ -418,7 +442,7 @@ function toolSaveNoteResult(_ignoredTitle, silent){
      健康文档的 docToHTML 只含结构化 pre，绝不含这些串；它们出现在文档文本里
      意味着自定义块已被退化序列化/意外破坏（实测事故 2026-09-22 00:12）。
      拦下保存，等用户撤销/恢复，避免坏版本覆盖库中好版本。 */
-  if(/⊞ 图表 \(|◆ Mermaid Diagram/.test(saveHtml)){
+  if(hasBrokenDiagram(saveHtml)){
     const msg = "保存失败：检测到图表块已被破坏成界面文字，已拦截本次保存；请 Ctrl+Z 撤销或重新加载笔记恢复。";
     showToast(msg);
     dlogErr("save_guard", msg + " html开头=" + saveHtml.slice(0, 200));

@@ -11,7 +11,7 @@ import { flushPendingUserRevision, refreshRevisionSeq, writeRevision } from './r
 import { clearBubbleThread, restoreHistory, syncSessionPointer } from './sessions.js';
 import { resetReferences } from './references.js';
 import { createNoteUid, state, workspaceScope } from './state.js';
-import { NOTE_NAME, NOTE_NAME_DEFAULT, SEED, commitWorkspace, dbSaveTimer, deriveNoteName, noteDocument, noteToMarkdown, setDraftName, toolSaveNote, updateWatch } from './workspace.js';
+import { NOTE_NAME, NOTE_NAME_DEFAULT, SEED, commitWorkspace, dbSaveTimer, deriveNoteName, noteDocument, noteToMarkdown, setDraftName, toolSaveNoteResult, updateWatch } from './workspace.js';
 
 /* ---------- 笔记管理工具（数据库后端） ---------- */
 async function readNoteResult(noteUid, offset){
@@ -121,11 +121,11 @@ async function loadNoteResult(noteUid, pageId, { agent = false, skipSave = false
       await flushPendingUserRevision();
       const draft = workspaceScope.capture({revision:true});
       const before={session:state.session,rev:state.workspaceRevision,gen:state.workspaceGeneration,epoch:state.docEpoch,uid:state.noteUid,page:state.pageId};
-      const saveResult = await toolSaveNote(null, true);
+      const saveResult = await toolSaveNoteResult(null, true);
       const sessionNormalized=before.uid===state.noteUid&&before.page===state.pageId&&before.rev===state.workspaceRevision
         &&before.gen===state.workspaceGeneration&&before.epoch===state.docEpoch&&before.session!==state.session;
       if((!scope.current() || !draft.current()) && !sessionNormalized) return {ok:false, text:'加载已取消：保存期间工作区发生变化，请重试。'};
-      if(/^(保存失败|保存冲突)/.test(saveResult)) return {ok:false, text:saveResult + "\n当前笔记仍保留在工作区，未切换。"};
+      if(!saveResult.ok) return {ok:false, text:saveResult.summary + "\n当前笔记仍保留在工作区，未切换。"};
     }
     const displayTitle = note.note_title || note.title;
     const html = note.content_md ? mdToNoteHTMLSafe(note.content_md) : (note.content_html || '<p class="note-title"></p><p></p>');
@@ -183,7 +183,7 @@ async function newNoteResult(title,options={}){
   })();
   if (!isUnsavedEmptyDraft) {
     const wasUnsavedDraft = state.noteId == null;
-    const saveResult = await toolSaveNote(null, true);
+    const saveResult = await toolSaveNoteResult(null, true);
     if(!scope.current()){
       /* 首次保存未入库草稿时，服务端会将临时草稿会话归并到新书架会话（performSaveNote canAdoptCreatedNote）；
          只要 noteUid/pageId/文档代际与修订号均未变化，说明只是本次保存归并了会话，并非工作区切换。 */
@@ -193,7 +193,7 @@ async function newNoteResult(title,options={}){
       if(onlySessionNormalized) scope = workspaceScope.capture({lane:'workspace-navigation', revision:true});
       else return {ok:false, text:'新建已取消：保存期间工作区已变化，请重试。'};
     }
-    if(/^(保存失败|保存冲突)/.test(saveResult)) return {ok:false, text:saveResult + "\n当前草稿没有被覆盖；请处理保存问题后重试新建。"};
+    if(!saveResult.ok) return {ok:false, text:saveResult.summary + "\n当前草稿没有被覆盖；请处理保存问题后重试新建。"};
   }
   if (!activeShelfUid && state.bookshelfUid) activeShelfUid = state.bookshelfUid;
   const plannedUid = createNoteUid();
@@ -235,9 +235,9 @@ async function newNoteResult(title,options={}){
   invalidateCompanionMemory();
   // 工具返回前即创建数据库记录；下一次 continuation 能看到稳定 UID，而不是悬空草稿。
   clearTimeout(dbSaveTimer);
-  const initialSave = await toolSaveNote(null, true);
-  if(/^(保存失败|保存冲突)/.test(initialSave))
-    return {ok:false, text:"新建失败：新工作区已安全保存在本地（note_uid=" + state.noteUid + "），但数据库创建失败：" + initialSave};
+  const initialSave = await toolSaveNoteResult(null, true);
+  if(!initialSave.ok)
+    return {ok:false, text:"新建失败：新工作区已安全保存在本地（note_uid=" + state.noteUid + "），但数据库创建失败：" + initialSave.summary};
   if(state.session!==previousSession){
     clearBubbleThread('<b>已切换到这个书架的陪伴上下文。</b><br>关于《'+esc(title)+'》想聊什么，直接说。');
     await restoreHistory();

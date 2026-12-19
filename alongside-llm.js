@@ -270,6 +270,7 @@ async function openaiGenerate(config, body, { signal, onChunk } = {}, fetchImpl 
   if (!response.body) throw new ProviderError('兼容接口没有返回响应流。', 502);
   const reader = response.body.getReader(), decoder = new TextDecoder();
   let buffer = '', content = '', reasoning = '', finish = null, received = false, total = 0, done = false;
+  let lastProgress = Date.now();
   const calls = [];
   const emit = async delta => { if (onChunk) await onChunk({ choices: [{ index: 0, delta, finish_reason: null }] }); };
   const apply = async choice => {
@@ -278,7 +279,7 @@ async function openaiGenerate(config, body, { signal, onChunk } = {}, fetchImpl 
     if (typeof delta.content === 'string' && delta.content) { content += delta.content; out.content = delta.content; }
     const rs = typeof delta.reasoning_content === 'string' ? delta.reasoning_content : typeof delta.reasoning === 'string' ? delta.reasoning : '';
     if (rs) { reasoning += rs; out.reasoning_content = rs; }
-    if (Array.isArray(delta.tool_calls)) {
+    if (Array.isArray(delta.tool_calls) && delta.tool_calls.length) {
       out.tool_calls = [];
       for (const part of delta.tool_calls) {
         const index = Number.isInteger(part?.index) && part.index >= 0 && part.index < 1000 ? part.index : calls.length;
@@ -290,7 +291,7 @@ async function openaiGenerate(config, body, { signal, onChunk } = {}, fetchImpl 
       }
     }
     if (choice.finish_reason) finish = choice.finish_reason;
-    if (Object.keys(out).length) { received = true; await emit(out); }
+    if (Object.keys(out).length) { received = true; await emit(out); lastProgress = Date.now(); }
   };
   const frame = async text => {
     for (const line of text.split(/\r?\n/)) {
@@ -307,7 +308,10 @@ async function openaiGenerate(config, body, { signal, onChunk } = {}, fetchImpl 
   try {
     for (;;) {
       if (signal?.aborted) signal.throwIfAborted();
-      const packet = await readWithIdleTimeout(reader, signal, bodyTimeoutMs);
+      // 注释心跳和空增量不延长生成期限，否则后台任务可能一直占用执行槽。
+      const remaining = bodyTimeoutMs - (Date.now() - lastProgress);
+      if (remaining <= 0) throw new ProviderError('兼容接口响应超时，请重试。', 504);
+      const packet = await readWithIdleTimeout(reader, signal, remaining);
       if (packet.done) { buffer += decoder.decode(); if (buffer.trim()) await frame(buffer); break; }
       total += packet.value.length;
       if (total > MAX_RESPONSE_BYTES) throw new ProviderError('兼容接口响应超出大小限制。', 502);

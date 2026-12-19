@@ -9,7 +9,11 @@ export function htmlTableRows(html){
   try {
     const doc = new DOMParser().parseFromString(html, "text/html");
     const table = doc.querySelector("table");
-    if (!table) return null;
+    if (!table || doc.querySelectorAll("table").length !== 1) return null;
+    // 只接管单表格，保留剪贴板中的其他段落、媒体和表格。
+    table.remove();
+    doc.body.querySelectorAll("script,style").forEach(el => el.remove());
+    if (doc.body.textContent.trim() || doc.body.querySelector("img,video,audio,svg,canvas")) return null;
     const rows = [];
     for (const tr of table.querySelectorAll("tr")) {
       const cells = [];
@@ -43,9 +47,10 @@ export function rowsFromMarkdownTable(text){
   while (lines.length && !lines[0]) lines.shift();
   while (lines.length && !lines[lines.length - 1]) lines.pop();
   if (lines.length < 2 || !lines[0].startsWith("|")) return null;
-  if (!/^\|?[\s:-]+\|/.test(lines[1]) || !lines[1].includes("-")) return null;
-  const parse = l => l.replace(/^\||\|$/g, "").split("|").map(s => s.trim());
-  const rows = [parse(lines[0])];
+  const parse = l => l.replace(/^\||(?<!\\)\|$/g, "").split(/(?<!\\)\|/).map(s => s.trim().replace(/\\\|/g, "|"));
+  const header = parse(lines[0]), separators = parse(lines[1]);
+  if (separators.length !== header.length || !separators.every(s => /^:?-+:?$/.test(s))) return null;
+  const rows = [header];
   for (let i = 2; i < lines.length; i++) { if (!lines[i].startsWith("|")) return null; rows.push(parse(lines[i])); }
   const width = Math.max(...rows.map(r => r.length));
   for (const r of rows) while (r.length < width) r.push("");

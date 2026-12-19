@@ -280,6 +280,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     if(dirty) onDelta(visible);
   };
   let buf2 = "", finishReason = null, sseChunks = 0, sseParseFails = 0, toolCalls = null, providerStreamError = null;
+  let streamDone = false;
   const consumeSSELine = line => {
     line = line.trim();
     /* SSE 注释行（例如代理/模型的 : PROCESSING 心跳）不是错误，也不算模型进展。
@@ -289,7 +290,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
       return false;
     }
     const p = line.slice(5).trim();
-    if(p === "[DONE]") return true;
+    if(p === "[DONE]"){ streamDone = true; return true; }
     try{
       const j = JSON.parse(p);
       if(j.error){
@@ -313,8 +314,9 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
         }
       }
       const d = delta?.content;
-      if(d){ sseChunks++; feed(d); }
-      return true;
+      if(typeof d==='string' && d){ sseChunks++; feed(d); }
+      // 空 choices、用量统计和空 delta 都不是生成进展。
+      return !!(d || delta?.reasoning_content || delta?.reasoning || delta?.tool_calls?.length || j.choices?.[0]?.finish_reason);
     }catch(e){ sseParseFails++; dlogErr("SSE", "chunk解析失败#" + sseParseFails + ": " + p.slice(0, 120)); return false; }
   };
   const idleMs = Math.max(Number(options.streamIdleMs) || 60000, 1000);
@@ -325,11 +327,11 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
     try{
       packet = await Promise.race([
         reader.read(),
-        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("stream timeout")), idleMs); }),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("stream timeout")), Math.max(0, idleMs - (Date.now() - lastMeaningfulAt))); }),
       ]);
     }catch(err){
-      try{ await reader.cancel(err.message); }catch(e){}
       requestCtrl.abort(err);
+      reader.cancel(err.message).catch(()=>{});
       throw err;
     }finally{ clearTimeout(timer); }
     const {done, value} = packet;
@@ -338,7 +340,6 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
       buf2 += dec.decode();   // flush 解码器：多字节字符恰在流末尾被截时不再丢字
       if(buf2.trim()) consumeSSELine(buf2);   // 合法 SSE 可在无末尾换行时直接 EOF
       if(providerStreamError)throw providerStreamError;
-      if(raw){ if(!inThink){ visible += raw; onDelta(visible); }else think(raw); raw = ""; } // 思考不会混进正文；EOF 残余可见文本也要推给实时 UI（否则最后几个字从增量视图丢失）
       break;
     }
     buf2 += dec.decode(value, {stream:true});
@@ -347,14 +348,18 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
       if(consumeSSELine(buf2.slice(0, nl))) lastMeaningfulAt = Date.now();
       if(providerStreamError){requestCtrl.abort();throw providerStreamError;}
       buf2 = buf2.slice(nl + 1);
+      if(streamDone) break;
     }
+    // [DONE] 即协议终点，部分代理仍会保持 HTTP 连接。
+    if(streamDone){ reader.cancel().catch(()=>{}); break; }
     if(Date.now() - lastMeaningfulAt >= idleMs){
       const err = new Error("stream timeout");
-      try{ await reader.cancel(err.message); }catch(e){}
       requestCtrl.abort(err);
+      reader.cancel(err.message).catch(()=>{});
       throw err;
     }
   }
+  if(raw){ if(!inThink){ visible += raw; onDelta(visible); }else think(raw); raw = ""; }
   }finally{
     // Flush before resolving OR rejecting: stop/error handlers persist the last
     // reasoning snapshot, and no delayed callback may mutate a finished turn.

@@ -37,10 +37,11 @@
 
   window.__alongsidePasteFromClipboard = async (plainOnly) => {
     try {
+      const target = document.activeElement;
       if (!plainOnly && document.execCommand('paste')) return;
       if (navigator.clipboard?.readText) {
         const text = await navigator.clipboard.readText();
-        if (text) document.execCommand('insertText', false, text);
+        if (text && target === document.activeElement) document.execCommand('insertText', false, text);
       }
     } catch (_) {}
   };
@@ -49,15 +50,18 @@
     const x = e.clientX, y = e.clientY;
     const el = document.elementFromPoint(x, y);
     window.__alongsideContextTarget = el || e.target || null;
-    const editable = !!(
-      el && (el.isContentEditable || el.closest?.('[contenteditable="true"]') || /^(INPUT|TEXTAREA)$/i.test(el.tagName))
-    );
+    const field = el?.closest?.('textarea,input');
+    const editable = field
+      ? !field.readOnly && !field.disabled && /^(textarea|text|search|password|email|url|tel|number)$/i.test(field.type)
+      : !!el?.isContentEditable;
     const readerSelectAll = !!el?.closest?.('#referenceReader');
     let ticket = null, linkTicket = null, mediaTicket = null;
     try { ticket = window.__alongsideSelectionMenu?.capture(x, y) || null; } catch (_) {}
     try { linkTicket = window.__alongsidePageLinksMenu?.capture(x, y) || null; } catch (_) {}
     try { mediaTicket = window.__alongsideMediaMenu?.capture(x, y) || null; } catch (_) {}
-    const hasSel = String(getSelection() || '').length > 0;
+    const hasSel = field && field.selectionStart != null
+      ? field.selectionEnd > field.selectionStart
+      : String(getSelection() || '').length > 0;
     const payload = {
       ticket, linkTicket, mediaTicket, readerSelectAll, editable,
       canCut: editable && hasSel, canCopy: hasSel, canPaste: editable, canSelectAll: true,

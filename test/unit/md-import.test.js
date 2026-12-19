@@ -218,3 +218,9 @@ test("mdToNoteHTMLSafe 与 markdownToBlockNoteHTML 回归：&gt; 不死循环、
   assert.equal(rowsFromMarkdownTable("| A | B |\n| --- | --- |\n| 1 | 2 |\n\n## 后续段落\n不能丢"), null);
   assert.deepEqual(rowsFromMarkdownTable("\n| A | B |\n| --- | --- |\n| 1 | 2 |\n"), [["A", "B"], ["1", "2"]]);
 });
+
+test("表格粘贴保留转义竖线，拒绝把有正文的行当成分隔符吞掉", async () => {
+  const { rowsFromMarkdownTable } = await import("../../src/bn/core/table-paste.js");
+  assert.deepEqual(rowsFromMarkdownTable("| 名称 | 值 |\n| :--- | ---: |\n| a\\|b | c |"), [["名称", "值"], ["a|b", "c"]]);
+  assert.equal(rowsFromMarkdownTable("| A | B |\n| --- | 这段必须保留 |"), null);
+});
