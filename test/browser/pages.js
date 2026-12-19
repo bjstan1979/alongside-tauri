@@ -1817,6 +1817,16 @@ const harness=require('./_harness');
       assert.equal(await page.locator('.wc-source-wrap').isVisible(), true, 'source mode editor should be visible');
       const mathMd = '# 数学与源码测试\n\n行内公式 $E = mc^2$ 渲染正常。\n\n$$\\frac{a}{b} = c$$\n\n尾行文字。';
       await page.locator('.wc-source-textarea').fill(mathMd);
+      await page.waitForTimeout(80);
+      const srcHighlight = await page.evaluate(() => ({
+        lines: document.querySelectorAll('.wc-source-backdrop .wc-src-line').length,
+        lns: document.querySelectorAll('.wc-source-backdrop .wc-src-ln').length,
+        headings: document.querySelectorAll('.wc-source-backdrop .md-heading').length,
+        maths: document.querySelectorAll('.wc-source-backdrop .md-math').length,
+      }));
+      assert.equal(srcHighlight.lines >= 7 && srcHighlight.lns === srcHighlight.lines, true, 'source mode should render line-numbered lines: ' + JSON.stringify(srcHighlight));
+      assert.equal(srcHighlight.headings >= 1, true, 'source mode should highlight headings');
+      assert.equal(srcHighlight.maths >= 2, true, 'source mode should highlight inline and display math');
       await page.locator('#sourceModeBtn').click();
       await page.waitForTimeout(250);
       assert.equal(await page.locator('.wc-source-wrap').isVisible(), false, 'source mode should close back to preview');

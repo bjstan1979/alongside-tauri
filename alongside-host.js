@@ -34922,6 +34922,119 @@ ${d.content || ""}` };
   init_editor_adapter();
   init_dom();
   init_i18n();
+
+  // src/host/md-source-highlight.js
+  function escHtml(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  var INLINE_RE = /(`[^`\n]+`)|(\$\$[^$\n]+\$\$)|(\$(?!\s)[^$\n]+?(?<!\s)\$)|(!?\[[^\]\n]*\]\([^)\n]*\))|(\*\*[^*\n]+?\*\*|__[^_\n]+?__)|(~~[^~\n]+?~~)|(\*(?!\s)[^*\n]+?(?<!\s)\*)|(<!--[\s\S]*?-->)/g;
+  function highlightInline(raw) {
+    let out = "";
+    let last = 0;
+    INLINE_RE.lastIndex = 0;
+    let m;
+    while ((m = INLINE_RE.exec(raw)) !== null) {
+      if (m.index > last) out += escHtml(raw.slice(last, m.index));
+      const tok = m[0];
+      if (m[1]) {
+        const inner = escHtml(tok.slice(1, -1));
+        out += `<span class="md-code-inline"><span class="md-punct">\`</span>${inner}<span class="md-punct">\`</span></span>`;
+      } else if (m[2]) {
+        const inner = escHtml(tok.slice(2, -2));
+        out += `<span class="md-math"><span class="md-punct">$$</span>${inner}<span class="md-punct">$$</span></span>`;
+      } else if (m[3]) {
+        const inner = escHtml(tok.slice(1, -1));
+        out += `<span class="md-math"><span class="md-punct">$</span>${inner}<span class="md-punct">$</span></span>`;
+      } else if (m[4]) {
+        const isImg = tok.startsWith("!");
+        const openIdx = isImg ? 1 : 0;
+        const closeBracket = tok.indexOf("](");
+        const label2 = escHtml(tok.slice(openIdx + 1, closeBracket));
+        const url = escHtml(tok.slice(closeBracket + 2, -1));
+        out += `<span class="md-punct">${isImg ? "![" : "["}</span><span class="md-link">${label2}</span><span class="md-punct">](</span><span class="md-url">${url}</span><span class="md-punct">)</span>`;
+      } else if (m[5]) {
+        const d = escHtml(tok.slice(0, 2));
+        const inner = escHtml(tok.slice(2, -2));
+        out += `<span class="md-punct">${d}</span><span class="md-strong">${inner}</span><span class="md-punct">${d}</span>`;
+      } else if (m[6]) {
+        const inner = escHtml(tok.slice(2, -2));
+        out += `<span class="md-punct">~~</span><span class="md-del">${inner}</span><span class="md-punct">~~</span>`;
+      } else if (m[7]) {
+        const inner = escHtml(tok.slice(1, -1));
+        out += `<span class="md-punct">*</span><span class="md-em">${inner}</span><span class="md-punct">*</span>`;
+      } else if (m[8]) {
+        out += `<span class="md-comment">${escHtml(tok)}</span>`;
+      }
+      last = INLINE_RE.lastIndex;
+    }
+    if (last < raw.length) out += escHtml(raw.slice(last));
+    return out;
+  }
+  function highlightMarkdownLines(source2, activeLine = -1) {
+    const lines = String(source2 ?? "").split("\n");
+    let inFence = false;
+    let fenceChar = "";
+    let inMathBlock = false;
+    const html = new Array(lines.length);
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const activeCls = i === activeLine ? " is-active" : "";
+      let lineCls = "";
+      let body2;
+      const fenceMatch = line.match(/^(\s*)(`{3,}|~{3,})(.*)$/);
+      if (fenceMatch && (!inFence || fenceMatch[2][0] === fenceChar)) {
+        lineCls = " is-fence";
+        const lead = escHtml(fenceMatch[1]);
+        const ticks = escHtml(fenceMatch[2]);
+        const lang = escHtml(fenceMatch[3]);
+        if (!inFence) {
+          inFence = true;
+          fenceChar = fenceMatch[2][0];
+          body2 = `${lead}<span class="md-fence-delim">${ticks}</span><span class="md-fence-lang">${lang}</span>`;
+        } else {
+          inFence = false;
+          fenceChar = "";
+          body2 = `${lead}<span class="md-fence-delim">${ticks}${lang}</span>`;
+        }
+      } else if (inFence) {
+        lineCls = " is-fence";
+        body2 = line ? `<span class="md-fence-code">${escHtml(line)}</span>` : "\u200B";
+      } else if (/^\s*\$\$\s*$/.test(line)) {
+        inMathBlock = !inMathBlock;
+        lineCls = " is-math-block";
+        body2 = `<span class="md-punct">${escHtml(line)}</span>`;
+      } else if (inMathBlock) {
+        lineCls = " is-math-block";
+        body2 = line ? `<span class="md-math-block-code">${escHtml(line)}</span>` : "\u200B";
+      } else if (!line) {
+        body2 = "\u200B";
+      } else if (/^\s*([-*_])(?:\s*\1){2,}\s*$/.test(line)) {
+        body2 = `<span class="md-hr">${escHtml(line)}</span>`;
+      } else {
+        const hMatch = line.match(/^(#{1,6})(\s+)(.*)$/);
+        const qMatch = !hMatch && line.match(/^(\s*(?:>\s*)+)(.*)$/);
+        const lMatch = !hMatch && !qMatch && line.match(/^(\s*)([-*+]|\d+\.)(\s+)(\[[ xX]\]\s+)?(.*)$/);
+        if (hMatch) {
+          lineCls = ` is-h is-h${hMatch[1].length}`;
+          body2 = `<span class="md-punct">${escHtml(hMatch[1])}${escHtml(hMatch[2])}</span><span class="md-heading">${highlightInline(hMatch[3])}</span>`;
+        } else if (qMatch) {
+          lineCls = " is-quote";
+          body2 = `<span class="md-punct">${escHtml(qMatch[1])}</span><span class="md-quote">${highlightInline(qMatch[2])}</span>`;
+        } else if (lMatch) {
+          const task = lMatch[4] ? `<span class="md-task">${escHtml(lMatch[4])}</span>` : "";
+          body2 = `${escHtml(lMatch[1])}<span class="md-marker">${escHtml(lMatch[2])}</span>${escHtml(lMatch[3])}${task}${highlightInline(lMatch[5])}`;
+        } else if (/^\s*\|.*\|\s*$/.test(line)) {
+          body2 = line.split("|").map((cell) => highlightInline(cell)).join('<span class="md-punct">|</span>');
+        } else {
+          body2 = highlightInline(line);
+        }
+      }
+      html[i] = `<div class="wc-src-line${lineCls}${activeCls}"><span class="wc-src-ln">${i + 1}</span><span class="wc-src-code">${body2}</span></div>`;
+    }
+    return html.join("");
+  }
+
+  // src/host/writing-craft.js
   var TW_KEY = "alongside.typewriter";
   var ZOOM_KEY = "alongside.docZoom";
   var ZOOM_STEPS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.75, 2];
@@ -34945,8 +35058,10 @@ ${d.content || ""}` };
   var leadingButtons = {};
   var sourceMode = false;
   var sourceWrap = null;
+  var sourceBackdrop = null;
   var sourceTextarea = null;
   var sourceInitialMd = "";
+  var sourceActiveLine = -1;
   var findBar = null;
   var findInput = null;
   var replaceRow = null;
@@ -35429,34 +35544,84 @@ ${d.content || ""}` };
     applyPaperWidth(curWidth, false);
     applyPaperLeading(curLeading, false);
   }
+  function getSourceActiveLine() {
+    if (!sourceTextarea || document.activeElement !== sourceTextarea) return -1;
+    const pos = sourceTextarea.selectionStart || 0;
+    return sourceTextarea.value.slice(0, pos).split("\n").length - 1;
+  }
+  function renderSourceHighlight(forceFull = false) {
+    if (!sourceBackdrop || !sourceTextarea) return;
+    const active = getSourceActiveLine();
+    if (!forceFull && sourceBackdrop.dataset.val === sourceTextarea.value) {
+      if (active !== sourceActiveLine) {
+        const prev = sourceBackdrop.children[sourceActiveLine];
+        if (prev) prev.classList.remove("is-active");
+        const cur = sourceBackdrop.children[active];
+        if (cur) cur.classList.add("is-active");
+        sourceActiveLine = active;
+      }
+      return;
+    }
+    sourceBackdrop.dataset.val = sourceTextarea.value;
+    sourceActiveLine = active;
+    sourceBackdrop.innerHTML = highlightMarkdownLines(sourceTextarea.value, active);
+  }
   function buildSourceEditor() {
     if (sourceWrap) return;
     sourceWrap = el("div", "wc-source-wrap");
     sourceWrap.hidden = true;
     const inner = el("div", "wc-source-inner");
-    const bar = el("div", "wc-source-bar");
-    const backBtn = el("button", "", t("\u8FD4\u56DE\u9884\u89C8"));
+    const head = el("div", "wc-source-head");
+    const backBtn = el("button", "wc-source-back", t("\u8FD4\u56DE\u9884\u89C8"));
     backBtn.type = "button";
+    backBtn.title = t("\u5207\u6362 Markdown \u6E90\u7801\u6A21\u5F0F\uFF08Ctrl+Shift+/\uFF09");
     backBtn.addEventListener("click", () => toggleSourceMode(false));
-    bar.append(el("span", "", t("Markdown \u6E90\u7801\u6A21\u5F0F")), backBtn);
+    head.append(el("span", "wc-source-tag", t("Markdown \u6E90\u7801\u6A21\u5F0F")), backBtn);
+    const stage = el("div", "wc-source-stage");
+    sourceBackdrop = el("div", "wc-source-backdrop");
+    sourceBackdrop.setAttribute("aria-hidden", "true");
     sourceTextarea = el("textarea", "wc-source-textarea");
     sourceTextarea.spellcheck = false;
+    sourceTextarea.setAttribute("autocomplete", "off");
+    sourceTextarea.setAttribute("autocorrect", "off");
+    sourceTextarea.setAttribute("autocapitalize", "off");
     sourceTextarea.setAttribute("aria-label", t("Markdown \u6E90\u7801\u7F16\u8F91\u5668"));
-    sourceTextarea.addEventListener("input", () => refreshStats());
+    const syncCaret = () => renderSourceHighlight(false);
+    sourceTextarea.addEventListener("input", () => {
+      renderSourceHighlight(true);
+      refreshStats();
+    });
+    sourceTextarea.addEventListener("click", syncCaret);
+    sourceTextarea.addEventListener("keyup", syncCaret);
+    sourceTextarea.addEventListener("mouseup", syncCaret);
+    sourceTextarea.addEventListener("focus", syncCaret);
+    sourceTextarea.addEventListener("blur", syncCaret);
     sourceTextarea.addEventListener("keydown", (e) => {
       if (e.key === "Tab") {
         e.preventDefault();
         const start = sourceTextarea.selectionStart;
         const end = sourceTextarea.selectionEnd;
-        sourceTextarea.value = sourceTextarea.value.slice(0, start) + "  " + sourceTextarea.value.slice(end);
-        sourceTextarea.selectionStart = sourceTextarea.selectionEnd = start + 2;
+        const val = sourceTextarea.value;
+        if (e.shiftKey) {
+          const lineStart = val.lastIndexOf("\n", Math.max(0, start - 1)) + 1;
+          if (val.slice(lineStart, lineStart + 2) === "  ") {
+            sourceTextarea.value = val.slice(0, lineStart) + val.slice(lineStart + 2);
+            sourceTextarea.selectionStart = Math.max(lineStart, start - 2);
+            sourceTextarea.selectionEnd = Math.max(lineStart, end - 2);
+          }
+        } else {
+          sourceTextarea.value = val.slice(0, start) + "  " + val.slice(end);
+          sourceTextarea.selectionStart = sourceTextarea.selectionEnd = start + 2;
+        }
+        renderSourceHighlight(true);
         refreshStats();
       } else if (e.key === "Escape") {
         e.preventDefault();
         toggleSourceMode(false);
       }
     });
-    inner.append(bar, sourceTextarea);
+    stage.append(sourceBackdrop, sourceTextarea);
+    inner.append(head, stage);
     sourceWrap.append(inner);
     const pmHost = $("#pmHost");
     if (pmHost?.parentNode) pmHost.parentNode.insertBefore(sourceWrap, pmHost.nextSibling);
@@ -35489,6 +35654,7 @@ ${d.content || ""}` };
         btn.setAttribute("aria-pressed", "true");
       }
       sourceTextarea.focus();
+      renderSourceHighlight(true);
       refreshStats();
     } else {
       syncSourceModeIfOpen();

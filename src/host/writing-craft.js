@@ -2,6 +2,7 @@
 import * as editorAdapter from './editor-adapter.js';
 import { $, el, showToast } from './dom.js';
 import { t } from './i18n.js';
+import { highlightMarkdownLines } from './md-source-highlight.js';
 
 const TW_KEY = 'alongside.typewriter';
 const ZOOM_KEY = 'alongside.docZoom';
@@ -26,8 +27,10 @@ let widthButtons = {};
 let leadingButtons = {};
 let sourceMode = false;
 let sourceWrap = null;
+let sourceBackdrop = null;
 let sourceTextarea = null;
 let sourceInitialMd = '';
+let sourceActiveLine = -1;
 
 let findBar = null;
 let findInput = null;
@@ -535,34 +538,89 @@ function bindPaperPrefs() {
   applyPaperLeading(curLeading, false);
 }
 
+function getSourceActiveLine() {
+  if (!sourceTextarea || document.activeElement !== sourceTextarea) return -1;
+  const pos = sourceTextarea.selectionStart || 0;
+  return sourceTextarea.value.slice(0, pos).split('\n').length - 1;
+}
+
+function renderSourceHighlight(forceFull = false) {
+  if (!sourceBackdrop || !sourceTextarea) return;
+  const active = getSourceActiveLine();
+  if (!forceFull && sourceBackdrop.dataset.val === sourceTextarea.value) {
+    if (active !== sourceActiveLine) {
+      const prev = sourceBackdrop.children[sourceActiveLine];
+      if (prev) prev.classList.remove('is-active');
+      const cur = sourceBackdrop.children[active];
+      if (cur) cur.classList.add('is-active');
+      sourceActiveLine = active;
+    }
+    return;
+  }
+  sourceBackdrop.dataset.val = sourceTextarea.value;
+  sourceActiveLine = active;
+  sourceBackdrop.innerHTML = highlightMarkdownLines(sourceTextarea.value, active);
+}
+
 function buildSourceEditor() {
   if (sourceWrap) return;
   sourceWrap = el('div', 'wc-source-wrap');
   sourceWrap.hidden = true;
   const inner = el('div', 'wc-source-inner');
-  const bar = el('div', 'wc-source-bar');
-  const backBtn = el('button', '', t('返回预览'));
+  const head = el('div', 'wc-source-head');
+  const backBtn = el('button', 'wc-source-back', t('返回预览'));
   backBtn.type = 'button';
+  backBtn.title = t('切换 Markdown 源码模式（Ctrl+Shift+/）');
   backBtn.addEventListener('click', () => toggleSourceMode(false));
-  bar.append(el('span', '', t('Markdown 源码模式')), backBtn);
+  head.append(el('span', 'wc-source-tag', t('Markdown 源码模式')), backBtn);
+
+  const stage = el('div', 'wc-source-stage');
+  sourceBackdrop = el('div', 'wc-source-backdrop');
+  sourceBackdrop.setAttribute('aria-hidden', 'true');
   sourceTextarea = el('textarea', 'wc-source-textarea');
   sourceTextarea.spellcheck = false;
+  sourceTextarea.setAttribute('autocomplete', 'off');
+  sourceTextarea.setAttribute('autocorrect', 'off');
+  sourceTextarea.setAttribute('autocapitalize', 'off');
   sourceTextarea.setAttribute('aria-label', t('Markdown 源码编辑器'));
-  sourceTextarea.addEventListener('input', () => refreshStats());
+
+  const syncCaret = () => renderSourceHighlight(false);
+  sourceTextarea.addEventListener('input', () => {
+    renderSourceHighlight(true);
+    refreshStats();
+  });
+  sourceTextarea.addEventListener('click', syncCaret);
+  sourceTextarea.addEventListener('keyup', syncCaret);
+  sourceTextarea.addEventListener('mouseup', syncCaret);
+  sourceTextarea.addEventListener('focus', syncCaret);
+  sourceTextarea.addEventListener('blur', syncCaret);
   sourceTextarea.addEventListener('keydown', e => {
     if (e.key === 'Tab') {
       e.preventDefault();
       const start = sourceTextarea.selectionStart;
       const end = sourceTextarea.selectionEnd;
-      sourceTextarea.value = sourceTextarea.value.slice(0, start) + '  ' + sourceTextarea.value.slice(end);
-      sourceTextarea.selectionStart = sourceTextarea.selectionEnd = start + 2;
+      const val = sourceTextarea.value;
+      if (e.shiftKey) {
+        const lineStart = val.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+        if (val.slice(lineStart, lineStart + 2) === '  ') {
+          sourceTextarea.value = val.slice(0, lineStart) + val.slice(lineStart + 2);
+          sourceTextarea.selectionStart = Math.max(lineStart, start - 2);
+          sourceTextarea.selectionEnd = Math.max(lineStart, end - 2);
+        }
+      } else {
+        sourceTextarea.value = val.slice(0, start) + '  ' + val.slice(end);
+        sourceTextarea.selectionStart = sourceTextarea.selectionEnd = start + 2;
+      }
+      renderSourceHighlight(true);
       refreshStats();
     } else if (e.key === 'Escape') {
       e.preventDefault();
       toggleSourceMode(false);
     }
   });
-  inner.append(bar, sourceTextarea);
+
+  stage.append(sourceBackdrop, sourceTextarea);
+  inner.append(head, stage);
   sourceWrap.append(inner);
   const pmHost = $('#pmHost');
   if (pmHost?.parentNode) pmHost.parentNode.insertBefore(sourceWrap, pmHost.nextSibling);
@@ -596,6 +654,7 @@ export function toggleSourceMode(force) {
     sourceMode = true;
     if (btn) { btn.classList.add('on'); btn.setAttribute('aria-pressed', 'true'); }
     sourceTextarea.focus();
+    renderSourceHighlight(true);
     refreshStats();
   } else {
     syncSourceModeIfOpen();

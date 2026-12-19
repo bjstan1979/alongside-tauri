@@ -38,6 +38,7 @@ import './host/workspace-review.css';
 import './host/chat-tidy.css';
 import './host/editor-markdown.css';
 import './host/writing-craft.css';
+import './host/md-source.css';
 import {bindNotePages} from './host/note-pages.js';
 import {bindTaskSession} from './host/task-session.js';
 import {bindWritingCraft} from './host/writing-craft.js';
