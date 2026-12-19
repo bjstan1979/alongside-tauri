@@ -157,6 +157,12 @@ export function bindShortcuts() {
     if (helpDialog) { const wasOpen = helpDialog.open; helpDialog.remove(); helpDialog = null; if (wasOpen) openShortcutsHelp(); }
   });
   document.addEventListener('contextmenu', e => { window.__alongsideContextTarget = e.target || null; }, true);
+  document.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey) return;
+    const tEl = e.target instanceof Element ? e.target : null;
+    if (!tEl || tEl.closest('#pmHost, button, a, input, textarea, select, [role=button], .topbar, .fmt-bar, dialog')) return;
+    editorAdapter.clearSelection();
+  });
   document.addEventListener('keydown', e => {
     if (e.isComposing || e.keyCode === 229) return;
     if ((e.key === 'Delete' || e.key === 'Backspace') && !e.ctrlKey && !e.metaKey && !e.altKey) {

@@ -106,6 +106,11 @@ export function bindAppearance(){
     if(!(handHeld||e.altKey||blank(e))||handDrag||e.pointerType==="touch"||e.button!==0||handInteractive(e))return;
     const scroller=scrollHost();
     handDrag={pointerId:e.pointerId,startY:e.clientY,startTop:scroller.scrollTop,scroller,moved:false};
+    if(!handHeld&&!e.altKey&&blank(e)){
+      editorAdapter.clearSelection();
+      const sel=window.getSelection?.();
+      if(sel&&!sel.isCollapsed)sel.removeAllRanges();
+    }
     e.preventDefault();
     try{surface.setPointerCapture(e.pointerId);}catch{}
   });

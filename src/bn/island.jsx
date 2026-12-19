@@ -894,6 +894,22 @@ const api = {
       try { editor.focus(); return document.execCommand("selectAll"); } catch { return false; }
     }
   }, false),
+  pmClearSelection: () => withEditor(editor => {
+    try {
+      const view = editor?._tiptapEditor?.view;
+      let cleared = false;
+      if (view && !view.state.selection.empty) {
+        view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)));
+        cleared = true;
+      }
+      const domSel = window.getSelection?.();
+      if (domSel && !domSel.isCollapsed) {
+        domSel.removeAllRanges();
+        cleared = true;
+      }
+      return cleared;
+    } catch { return false; }
+  }, false),
   pmClearIfAllSelected: () => withEditor(editor => {
     try {
       const view = editor?._tiptapEditor?.view;
@@ -902,6 +918,9 @@ const api = {
       const docSize = view.state.doc.content.size;
       const isAll = sel instanceof AllSelection || (!sel.empty && sel.from <= 4 && sel.to >= Math.max(0, docSize - 4));
       if (!isAll) return false;
+      const domSel = window.getSelection?.();
+      const domInEditor = !!(domSel && !domSel.isCollapsed && domSel.rangeCount > 0 && view.dom.contains(domSel.anchorNode));
+      if (!view.hasFocus() && !domInEditor) return false;
       const docs = editor.document;
       if (!docs || !docs.length) return false;
       const res = editor.replaceBlocks(docs, [{ type: "paragraph" }]);

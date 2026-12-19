@@ -3569,6 +3569,7 @@
   __export(editor_adapter_exports, {
     captureSelection: () => captureSelection,
     clearIfAllSelected: () => clearIfAllSelected,
+    clearSelection: () => clearSelection,
     contractVersion: () => contractVersion,
     default: () => editor_adapter_default,
     docToHTML: () => docToHTML,
@@ -3682,6 +3683,9 @@
   function selectAll() {
     return pm()?.pmSelectAll?.() ?? false;
   }
+  function clearSelection() {
+    return pm()?.pmClearSelection?.() ?? false;
+  }
   function clearIfAllSelected() {
     return pm()?.pmClearIfAllSelected?.() ?? false;
   }
@@ -3730,6 +3734,7 @@
         moveCursorToEnd,
         focusTrailing,
         selectAll,
+        clearSelection,
         clearIfAllSelected,
         setWorkspaceLocked,
         isWorkspaceLocked,
@@ -32370,6 +32375,11 @@ ${d.content || ""}` };
       if (!(handHeld || e.altKey || blank(e)) || handDrag || e.pointerType === "touch" || e.button !== 0 || handInteractive(e)) return;
       const scroller = scrollHost();
       handDrag = { pointerId: e.pointerId, startY: e.clientY, startTop: scroller.scrollTop, scroller, moved: false };
+      if (!handHeld && !e.altKey && blank(e)) {
+        clearSelection();
+        const sel = window.getSelection?.();
+        if (sel && !sel.isCollapsed) sel.removeAllRanges();
+      }
       e.preventDefault();
       try {
         surface.setPointerCapture(e.pointerId);
@@ -34981,6 +34991,12 @@ ${d.content || ""}` };
     document.addEventListener("contextmenu", (e) => {
       window.__alongsideContextTarget = e.target || null;
     }, true);
+    document.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey) return;
+      const tEl = e.target instanceof Element ? e.target : null;
+      if (!tEl || tEl.closest("#pmHost, button, a, input, textarea, select, [role=button], .topbar, .fmt-bar, dialog")) return;
+      clearSelection();
+    });
     document.addEventListener("keydown", (e) => {
       if (e.isComposing || e.keyCode === 229) return;
       if ((e.key === "Delete" || e.key === "Backspace") && !e.ctrlKey && !e.metaKey && !e.altKey) {

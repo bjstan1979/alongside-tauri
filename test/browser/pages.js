@@ -1665,6 +1665,32 @@ const harness=require('./_harness');
       assert.equal(blankSel.hasChat, false, 'selectAll must NOT select right-hand Agent chat: ' + JSON.stringify(blankSel));
       assert.equal(blankSel.activeInsidePM, true, 'editor should be focused after selectAll');
 
+      // 1b. 全选后点击主页面空白处，应立即取消全选且后续按 Delete 不会误删全文
+      const blankPt = await page.evaluate(() => {
+        const col = document.querySelector('.workspace-note-column') || document.querySelector('.page');
+        const r = col.getBoundingClientRect();
+        return { x: Math.round(r.left + 12), y: Math.round(r.bottom - 24) };
+      });
+      await page.mouse.click(blankPt.x, blankPt.y);
+      await page.waitForTimeout(100);
+      const afterBlankClick = await page.evaluate(() => {
+        const s = window.getSelection();
+        const pmSel = window.__alongsidePM?.editor?._tiptapEditor?.view?.state?.selection;
+        return {
+          domCollapsed: !s || s.isCollapsed || String(s).length === 0,
+          pmEmpty: !pmSel || !!pmSel.empty,
+        };
+      });
+      assert.equal(afterBlankClick.domCollapsed, true, 'clicking blank area should clear DOM selection: ' + JSON.stringify(afterBlankClick));
+      assert.equal(afterBlankClick.pmEmpty, true, 'clicking blank area should collapse editor selection: ' + JSON.stringify(afterBlankClick));
+
+      await page.keyboard.press('Delete');
+      await page.waitForTimeout(150);
+      const stillIntact = await page.evaluate(() => (window.__alongsidePM.docToMarkdown(window.pmView) || '').trim());
+      assert.equal(stillIntact.includes('第一段文字'), true, 'Delete after deselecting on blank area must NOT wipe note: ' + stillIntact);
+
+      // 1c. 重新全选后按 Delete 应清空全文
+      await page.evaluate(() => window.__alongsideSelectAll());
       await page.keyboard.press('Delete');
       await page.waitForTimeout(200);
       const afterDel = await page.evaluate(() => (window.__alongsidePM.docToMarkdown(window.pmView) || '').trim());
