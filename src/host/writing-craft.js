@@ -771,9 +771,18 @@ function renderScrapList() {
     const meta = el('div', 'wc-scrap-meta', `${item.time || ''} · ${item.text.length} ${t('字')}`);
     const body = el('div', 'wc-scrap-text', item.text);
     const bar = el('div', 'wc-scrap-card-actions');
-    const insBtn = el('button', '', t('插回光标处'));
+    const insBtn = el('button', '', t('插回原处'));
     insBtn.type = 'button';
-    insBtn.addEventListener('click', () => { if (editorAdapter.insertText(item.text)) showToast(t('已插回正文')); });
+    insBtn.addEventListener('click', () => {
+      if (sourceMode) { showToast(t('请切回预览模式再插回原处')); return; }
+      const res = editorAdapter.restoreScrap(item.text, item.anchor);
+      if (res && res.ok) {
+        const next = loadScraps();
+        const curIdx = next.findIndex(x => x.id === item.id);
+        if (curIdx >= 0) { next.splice(curIdx, 1); saveScraps(next); renderScrapList(); }
+        showToast(res.mode === 'origin' ? t('已插回原处') : t('原位置已变动，已插回光标处'));
+      }
+    });
     const cpBtn = el('button', '', t('复制'));
     cpBtn.type = 'button';
     cpBtn.addEventListener('click', async () => { try { await navigator.clipboard.writeText(item.text); showToast(t('已复制废稿片段')); } catch {} });
@@ -819,7 +828,7 @@ export function cutToScrap() {
   const items = loadScraps();
   const now = new Date();
   const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  items.unshift({ id: Date.now(), text: trimmed, time });
+  items.unshift({ id: Date.now(), text: trimmed, time, anchor: (res && typeof res === 'object' && res.anchor) ? res.anchor : null });
   if (items.length > 80) items.length = 80;
   saveScraps(items);
   renderScrapList();

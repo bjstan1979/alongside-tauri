@@ -31,7 +31,8 @@ export function flashByQuote(quote){ return pm()?.pmFlashByQuote?.(getView(), qu
 export function setFocus(on){ return pm()?.pmSetFocus?.(getView(), on); }
 export function setFocusMode(mode){ return pm()?.pmSetFocusMode?.(getView(), mode) ?? 'off'; }
 export function moveSection(fromId, toId, place){ return pm()?.pmMoveSection?.(getView(), fromId, toId, place) ?? false; }
-export function cutSelectionText(){ return pm()?.pmCutSelectionText?.() ?? { ok: false, text: '' }; }
+export function cutSelectionText(){ return pm()?.pmCutSelectionText?.() ?? { ok: false, text: '', anchor: null }; }
+export function restoreScrap(text, anchor){ return pm()?.pmRestoreScrap?.(text, anchor) ?? { ok: false, mode: 'none' }; }
 export function insertText(text){ return pm()?.pmInsertText?.(text) ?? false; }
 export function moveCursorToEnd(){ return pm()?.pmMoveCursorToEnd?.(); }
 export function focusTrailing(){ return pm()?.pmFocusTrailing?.(); }

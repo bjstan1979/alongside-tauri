@@ -1950,6 +1950,61 @@ const harness=require('./_harness');
       assert.equal(scrapCheck.drawerText.includes('废稿按钮句'), true, 'button cut text must appear in scrap drawer');
       assert.equal(scrapCheck.stored.some(t => t.includes('废稿快捷键句')), true, 'Ctrl+Shift+X scrap must persist in localStorage');
       assert.equal(scrapCheck.stored.some(t => t.includes('废稿按钮句')), true, 'button scrap must persist in localStorage');
+      // 验证「插回原处」：把第一段中段文字剪走，将光标移到最后一段，再点插回原处，应精确回到第一段原位
+      await page.locator('#scrapDrawer .wc-find-btn').click();
+      await page.locator('#sourceModeBtn').click();
+      await page.waitForTimeout(80);
+      await page.locator('.wc-source-textarea').fill('# 回插测试\n\n甲段前原位待回插句甲段后\n\n乙段末尾');
+      await page.locator('#sourceModeBtn').click();
+      await page.waitForTimeout(150);
+      const selectedSub = await page.evaluate(() => {
+        const p1 = [...document.querySelectorAll('#pmHost .bn-block-content[data-content-type="paragraph"] .bn-inline-content')]
+          .find(n => (n.textContent || '').includes('原位待回插句'));
+        if (!p1 || !p1.firstChild) return false;
+        const tn = p1.firstChild;
+        const idx = tn.textContent.indexOf('原位待回插句');
+        if (idx < 0) return false;
+        p1.closest('.bn-editor')?.focus();
+        const r = document.createRange();
+        r.setStart(tn, idx);
+        r.setEnd(tn, idx + '原位待回插句'.length);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(r);
+        document.dispatchEvent(new Event('selectionchange'));
+        return true;
+      });
+      assert.equal(selectedSub, true, 'should select inline phrase for restore-in-place test');
+      await page.waitForTimeout(60);
+      await page.keyboard.press('Alt+X');
+      await page.waitForTimeout(100);
+      await page.evaluate(() => {
+        const p2 = [...document.querySelectorAll('#pmHost .bn-block-content[data-content-type="paragraph"] .bn-inline-content')]
+          .find(n => (n.textContent || '').includes('乙段末尾'));
+        if (!p2 || !p2.firstChild) return;
+        const r = document.createRange();
+        r.setStart(p2.firstChild, p2.firstChild.textContent.length);
+        r.collapse(true);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(r);
+        document.dispatchEvent(new Event('selectionchange'));
+      });
+      await page.waitForTimeout(60);
+      await page.locator('.wc-status-pill').click();
+      await page.waitForTimeout(60);
+      await page.locator('.wc-scrap-open-btn').click();
+      await page.waitForTimeout(60);
+      await page.locator('#scrapDrawer .wc-scrap-card').first().locator('button', { hasText: '插回原处' }).click();
+      await page.waitForTimeout(100);
+      const restoreCheck = await page.evaluate(() => {
+        const paras = [...document.querySelectorAll('#pmHost .bn-block-content[data-content-type="paragraph"] .bn-inline-content')]
+          .map(n => (n.textContent || '').trim());
+        return { paras, drawerText: document.querySelector('#scrapDrawer')?.innerText || '' };
+      });
+      assert.equal(restoreCheck.paras.some(t => t === '甲段前原位待回插句甲段后'), true, 'restore-in-place must restore text back into original paragraph');
+      assert.equal(restoreCheck.paras.some(t => t === '乙段末尾'), true, 'cursor paragraph must remain untouched');
+      assert.equal(restoreCheck.drawerText.includes('原位待回插句'), false, 'restored scrap item should be removed from drawer');
       await page.locator('#scrapDrawer .wc-find-btn').click();
 
       // Ctrl+Shift+C 打开发布排版与一键复制弹窗（覆盖源码同步、内联样式、Pangu 保护公式、深色模拟底色）

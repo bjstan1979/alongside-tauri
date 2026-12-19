@@ -1874,8 +1874,10 @@
         "\u526A\u5165\u5E9F\u7A3F": "Cut to Scrap",
         "\u5C06\u9009\u4E2D\u6587\u672C\u526A\u5165\u5E9F\u7A3F\u7BB1\uFF08Ctrl+Shift+X / Alt+X\uFF09": "Cut selection to Scrap Box (Ctrl+Shift+X / Alt+X)",
         "\u9009\u4E2D\u4E0D\u60F3\u5F7B\u5E95\u5220\u6389\u7684\u6BB5\u843D\uFF0C\u6309 Ctrl+Shift+X \u526A\u5165\u6B64\u5904\u6682\u5B58\u3002": "Select text you might reuse later and press Ctrl+Shift+X to stash it here.",
-        "\u63D2\u56DE\u5149\u6807\u5904": "Insert at cursor",
-        "\u5DF2\u63D2\u56DE\u6B63\u6587": "Inserted into note",
+        "\u63D2\u56DE\u539F\u5904": "Restore in place",
+        "\u5DF2\u63D2\u56DE\u539F\u5904": "Restored to original position",
+        "\u539F\u4F4D\u7F6E\u5DF2\u53D8\u52A8\uFF0C\u5DF2\u63D2\u56DE\u5149\u6807\u5904": "Original spot changed; inserted at cursor",
+        "\u8BF7\u5207\u56DE\u9884\u89C8\u6A21\u5F0F\u518D\u63D2\u56DE\u539F\u5904": "Switch back to preview mode to restore in place",
         "\u5DF2\u590D\u5236\u5E9F\u7A3F\u7247\u6BB5": "Copied scrap snippet",
         "\u8BF7\u5148\u9009\u4E2D\u8981\u79FB\u5165\u5E9F\u7A3F\u7BB1\u7684\u6587\u5B57": "Select text to move to Scrap Box first",
         "\u5DF2\u526A\u5165\u5E9F\u7A3F\u7BB1\uFF08\u53EF\u968F\u65F6\u63D2\u56DE\uFF09": "Moved to Scrap Box (insert back anytime)",
@@ -3772,6 +3774,7 @@
     ready: () => ready2,
     replaceDocument: () => replaceDocument,
     resetHistory: () => resetHistory,
+    restoreScrap: () => restoreScrap,
     selectAll: () => selectAll,
     setEditorHTML: () => setEditorHTML,
     setFocus: () => setFocus,
@@ -3865,7 +3868,10 @@
     return pm()?.pmMoveSection?.(getView(), fromId, toId, place) ?? false;
   }
   function cutSelectionText() {
-    return pm()?.pmCutSelectionText?.() ?? { ok: false, text: "" };
+    return pm()?.pmCutSelectionText?.() ?? { ok: false, text: "", anchor: null };
+  }
+  function restoreScrap(text2, anchor) {
+    return pm()?.pmRestoreScrap?.(text2, anchor) ?? { ok: false, mode: "none" };
   }
   function insertText(text2) {
     return pm()?.pmInsertText?.(text2) ?? false;
@@ -36877,10 +36883,24 @@ ${d.content || ""}` };
       const meta = el("div", "wc-scrap-meta", `${item.time || ""} \xB7 ${item.text.length} ${t("\u5B57")}`);
       const body2 = el("div", "wc-scrap-text", item.text);
       const bar = el("div", "wc-scrap-card-actions");
-      const insBtn = el("button", "", t("\u63D2\u56DE\u5149\u6807\u5904"));
+      const insBtn = el("button", "", t("\u63D2\u56DE\u539F\u5904"));
       insBtn.type = "button";
       insBtn.addEventListener("click", () => {
-        if (insertText(item.text)) showToast(t("\u5DF2\u63D2\u56DE\u6B63\u6587"));
+        if (sourceMode) {
+          showToast(t("\u8BF7\u5207\u56DE\u9884\u89C8\u6A21\u5F0F\u518D\u63D2\u56DE\u539F\u5904"));
+          return;
+        }
+        const res = restoreScrap(item.text, item.anchor);
+        if (res && res.ok) {
+          const next = loadScraps();
+          const curIdx = next.findIndex((x) => x.id === item.id);
+          if (curIdx >= 0) {
+            next.splice(curIdx, 1);
+            saveScraps(next);
+            renderScrapList();
+          }
+          showToast(res.mode === "origin" ? t("\u5DF2\u63D2\u56DE\u539F\u5904") : t("\u539F\u4F4D\u7F6E\u5DF2\u53D8\u52A8\uFF0C\u5DF2\u63D2\u56DE\u5149\u6807\u5904"));
+        }
       });
       const cpBtn = el("button", "", t("\u590D\u5236"));
       cpBtn.type = "button";
@@ -36944,7 +36964,7 @@ ${d.content || ""}` };
     const items2 = loadScraps();
     const now = /* @__PURE__ */ new Date();
     const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-    items2.unshift({ id: Date.now(), text: trimmed, time });
+    items2.unshift({ id: Date.now(), text: trimmed, time, anchor: res && typeof res === "object" && res.anchor ? res.anchor : null });
     if (items2.length > 80) items2.length = 80;
     saveScraps(items2);
     renderScrapList();

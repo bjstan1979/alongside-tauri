@@ -855,13 +855,133 @@ const api = {
   }, false),
   pmCutSelectionText: () => withEditor(editor => {
     const v = viewOf(editor);
-    if (!v || !v.editable || v.state.selection.empty) return { ok: false, text: "" };
-    const { from, to } = v.state.selection;
+    if (!v || !v.editable || v.state.selection.empty) return { ok: false, text: "", anchor: null };
+    const { from, to, $from, $to } = v.state.selection;
     const text = v.state.doc.textBetween(from, to, "\n\n", "\n").trim();
-    if (!text) return { ok: false, text: "" };
+    if (!text) return { ok: false, text: "", anchor: null };
+    const blocks = [];
+    v.state.doc.descendants((node, pos) => {
+      if (node.type.name === "blockContainer" && node.firstChild) {
+        blocks.push({ id: node.attrs?.id || "", pos, tb: node.firstChild, tbPos: pos + 1 });
+      }
+    });
+    const findBlockId = ($pos) => {
+      for (let d = $pos.depth; d > 0; d--) {
+        const n = $pos.node(d);
+        if (n.type.name === "blockContainer") return n.attrs?.id || "";
+      }
+      return "";
+    };
+    const blockId = findBlockId($from);
+    const endBlockId = findBlockId($to);
+    const sIdx = blocks.findIndex(b => b.id && b.id === blockId);
+    const eIdx = blocks.findIndex(b => b.id && b.id === endBlockId);
+    const prevBlockId = sIdx > 0 ? blocks[sIdx - 1].id : "";
+    const nextBlockId = eIdx >= 0 && eIdx + 1 < blocks.length ? blocks[eIdx + 1].id : "";
+    let before = "", after = "", offset = 0;
+    if (sIdx >= 0) {
+      const sb = blocks[sIdx];
+      const cs = sb.tbPos + 1;
+      const clampedFrom = Math.max(cs, Math.min(from, cs + sb.tb.content.size));
+      const fullBefore = v.state.doc.textBetween(cs, clampedFrom, "", "\n");
+      offset = fullBefore.length;
+      before = fullBefore.slice(-36);
+    }
+    if (eIdx >= 0) {
+      const eb = blocks[eIdx];
+      const cs = eb.tbPos + 1;
+      const ce = cs + eb.tb.content.size;
+      const clampedTo = Math.max(cs, Math.min(to, ce));
+      after = v.state.doc.textBetween(clampedTo, ce, "", "\n").slice(0, 36);
+    }
+    const anchor = { blockId, prevBlockId, nextBlockId, before, after, offset, from };
     v.dispatch(v.state.tr.deleteSelection().scrollIntoView());
-    return { ok: true, text };
-  }, { ok: false, text: "" }),
+    return { ok: true, text, anchor };
+  }, { ok: false, text: "", anchor: null }),
+  pmRestoreScrap: (text, anchor) => withEditor(editor => {
+    const v = viewOf(editor);
+    if (!v || !v.editable || !text) return { ok: false, mode: "none" };
+    const raw = String(text);
+    const paras = raw.split(/\n{2,}/).map(p => p.trim()).filter(Boolean);
+    const blocks = [];
+    v.state.doc.descendants((node, pos) => {
+      if (node.type.name === "blockContainer" && node.firstChild) {
+        blocks.push({ id: node.attrs?.id || "", pos, tb: node.firstChild, tbPos: pos + 1 });
+      }
+    });
+    const posAtTextOffset = (tb, contentStart, targetOff) => {
+      let acc = 0, resolved = contentStart + tb.content.size, done = false;
+      tb.descendants((child, relPos) => {
+        if (done) return false;
+        if (child.isText) {
+          const len = child.text.length;
+          if (acc + len >= targetOff) { resolved = contentStart + relPos + Math.max(0, targetOff - acc); done = true; return false; }
+          acc += len;
+        } else if (child.type.name === "hardBreak") {
+          if (acc + 1 >= targetOff) { resolved = contentStart + relPos + 1; done = true; return false; }
+          acc += 1;
+        }
+      });
+      return resolved;
+    };
+    const insertInBlock = (blk, insertOff) => {
+      const cs = blk.tbPos + 1;
+      const pmPos = posAtTextOffset(blk.tb, cs, insertOff);
+      const firstText = paras.length > 1 ? paras[0] : raw;
+      const tr = v.state.tr.insertText(firstText, pmPos);
+      tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(pmPos + firstText.length, tr.doc.content.size))));
+      v.dispatch(tr.scrollIntoView());
+      if (paras.length > 1 && typeof editor.insertBlocks === "function" && blk.id) {
+        try { editor.insertBlocks(paras.slice(1).map(p => ({ type: "paragraph", content: p })), blk.id, "after"); } catch {}
+      }
+      v.focus();
+      return { ok: true, mode: "origin" };
+    };
+    const findOff = (tbText, a) => {
+      if (a.before && a.after) { const i = tbText.indexOf(a.before + a.after); if (i >= 0) return i + a.before.length; }
+      if (a.before) { const i = tbText.indexOf(a.before); if (i >= 0) return i + a.before.length; }
+      if (a.after) { const i = tbText.indexOf(a.after); if (i >= 0) return i; }
+      return -1;
+    };
+    if (anchor && typeof anchor === "object") {
+      if (anchor.blockId) {
+        const blk = blocks.find(b => b.id === anchor.blockId);
+        if (blk && blk.tb.isTextblock) {
+          const cs = blk.tbPos + 1;
+          const tbText = v.state.doc.textBetween(cs, cs + blk.tb.content.size, "", "\n");
+          let off = findOff(tbText, anchor);
+          if (off < 0) off = tbText.trim() === "" ? 0 : Math.min(Math.max(0, anchor.offset || 0), tbText.length);
+          return insertInBlock(blk, off);
+        }
+      }
+      if (typeof editor.insertBlocks === "function") {
+        if (anchor.prevBlockId && blocks.some(b => b.id === anchor.prevBlockId)) {
+          try { editor.insertBlocks((paras.length ? paras : [raw]).map(p => ({ type: "paragraph", content: p })), anchor.prevBlockId, "after"); v.focus(); return { ok: true, mode: "origin" }; } catch {}
+        }
+        if (anchor.nextBlockId && blocks.some(b => b.id === anchor.nextBlockId)) {
+          try { editor.insertBlocks((paras.length ? paras : [raw]).map(p => ({ type: "paragraph", content: p })), anchor.nextBlockId, "before"); v.focus(); return { ok: true, mode: "origin" }; } catch {}
+        }
+      }
+      if ((anchor.before && anchor.after) || (anchor.before && anchor.before.length >= 4) || (anchor.after && anchor.after.length >= 4)) {
+        for (const blk of blocks) {
+          if (!blk.tb.isTextblock) continue;
+          const cs = blk.tbPos + 1;
+          const tbText = v.state.doc.textBetween(cs, cs + blk.tb.content.size, "", "\n");
+          const off = findOff(tbText, anchor);
+          if (off >= 0) return insertInBlock(blk, off);
+        }
+      }
+    }
+    if (paras.length > 1 && typeof editor.insertBlocks === "function") {
+      try {
+        const cur = editor.getTextCursorPosition()?.block;
+        if (cur) { editor.insertBlocks(paras.map(p => ({ type: "paragraph", content: p })), cur, "after"); v.focus(); return { ok: true, mode: "fallback" }; }
+      } catch {}
+    }
+    v.dispatch(v.state.tr.insertText(raw).scrollIntoView());
+    v.focus();
+    return { ok: true, mode: "fallback" };
+  }, { ok: false, mode: "none" }),
   pmInsertText: (text) => withEditor(editor => {
     const v = viewOf(editor);
     if (!v || !v.editable || !text) return false;
