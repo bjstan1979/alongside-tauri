@@ -47,3 +47,16 @@ test('跨次跟进、暂缓、重新打开和问题改写互不覆盖', () => {
   c.versions[0].openQuestion='有新问题？';
   assert.equal(flow.current(c,d).pending.length,2);
 });
+test('独立对照不发送先入判断，至少跨两次、两条不同原文', () => {
+  const c=makeCase(0);
+  const pack=review.prepare(c.sessions,'先入判断',{idea:'不应带入',reason:'私密理由'},true);
+  assert.doesNotMatch(pack.excerpt,/先入判断|不应带入|私密理由/);
+  const answer={decision:'可对照',idea:'在同事面前有过一次例外',reason:'尚不能认为稳定',
+    alternative:'对象不同',question:'这两次有何差别？',
+    items:[{id:'S13L1',why:'有过一次拒绝'},{id:'S1L1',why:'此前同意'}]};
+  const run=data=>review.parse(pack,pack.excerpt,JSON.stringify(data));
+  assert.deepEqual(run(answer).items.map(r=>r.id),['S1L1','S13L1']);
+  assert.throws(()=>run({...answer,items:answer.items.slice(1)}));
+  assert.throws(()=>run({...answer,alternative:''}));
+  assert.throws(()=>review.prepare(c.sessions.slice(0,1),'',null,true));
+});

@@ -11,9 +11,9 @@ const caseReview = (() => {
     return count;
   }
   const single = (value) => (value || '').trim().replace(/[\r\n]+/g, ' ');
-  function prepare(sessions, idea, previous) {
+  function prepare(sessions, idea, previous, independent = false) {
     const target = single(idea) || single(previous?.idea);
-    const heading = [
+    const heading = independent ? '按会谈顺序独立比较以下材料，保留例外及不确定性。' : [
       '本次假设：' + (target || '尚未形成，请谨慎初拟'),
       previous && '前版假设（非事实）：' + single(previous.idea),
       previous?.reason && single(previous.reason).length <= 1200 && '前版理由（待复核）：' + single(previous.reason),
@@ -58,7 +58,9 @@ const caseReview = (() => {
     if (!chosen.size) throw Error(all.length ? '单条记录太长，请分行后再试。' : '请先填写记录、速记或补充。');
     const rows = all.filter(row => chosen.has(row));
     const excerpt = heading + '\n\n' + rows.map(row => row.text).join('\n');
-    return { heading, target, rows, excerpt, total: all.length };
+    if (independent && new Set(rows.map(r=>r.item)).size < 2)
+      throw Error('独立对照至少需要两次有记录的会谈。');
+    return { heading, target: independent ? '' : target, rows, excerpt, total: all.length, independent };
   }
 
   function validSelection(excerpt, sent) {
@@ -86,7 +88,12 @@ const caseReview = (() => {
     // (not text inside quoted values) to detect merged evidence objects.
     const ids = [...reply.matchAll(/"(?:[^"\\]|\\.)*"\s*:?/g)]
       .filter(([token]) => token.endsWith(':') && JSON.parse(token.slice(0, -1)) === 'id');
-    if (!decisions.includes(data?.decision) || !Array.isArray(data.items) || data.items.length > 6 || ids.length !== data.items.length ||
+    if (pack.independent) {
+      if (!['可对照','材料不足'].includes(data?.decision) || !Array.isArray(data.items) || data.items.length > 5) fail();
+      data.items = data.items.map(item => ({id:item?.id, why:item?.why, side:'待核实'}));
+      data.refs = data.items.map(item => item.id);
+    }
+    if (!(pack.independent || decisions.includes(data?.decision)) || !Array.isArray(data.items) || data.items.length > 6 || ids.length !== data.items.length ||
         !Array.isArray(data.refs) || data.refs.length > 6) fail();
     const get = (v) => {
       if (typeof v !== 'string' || v.length > 1200) fail();
@@ -119,6 +126,12 @@ const caseReview = (() => {
     const refs = items.filter(r => !r.correctedBy && data.refs.includes(r.id));
     if (decision === '材料不足') return { items, decision, reason, question, refs };
     const idea = get(data.idea), alternative = get(data.alternative || '');
+    if (pack.independent) {
+      if (!idea || !alternative || new Set(refs.map(r => r.item)).size < 2 ||
+          new Set(refs.map(r=>r.line)).size < 2) fail();
+      items.sort((a,b) => pack.rows.indexOf(allowed.get(a.id))-pack.rows.indexOf(allowed.get(b.id)));
+      return { items, decision, idea, reason, alternative, question, refs };
+    }
     if (!idea || (decision === '初拟') !== !pack.target) fail();
     const required = ['收窄', '修正'].includes(decision) ? '反例' : '支持';
     const corrected = refs.some(r => items.some(old => old.correctedBy === r.id));

@@ -216,8 +216,9 @@ function mountCounterReview(host, { draft, versions, sourceLink, sourceButtons, 
   host.innerHTML = `<div class="row">
       <button id="findCounterLocal" type="button">本地找转折句</button>
       <button id="findCounterAI" type="button">AI 复核假设与反例</button>
+      <button id="trajectory" type="button">AI 独立对照历次会谈</button>
     </div>
-    <p class="muted">复核到第 ${active.sessions.indexOf(session) + 1} 次会谈为止的记录、速记和补充。可先写假设，也可从已有记录初拟。个人反思不参与。</p>
+    <p class="muted">复核到第 ${active.sessions.indexOf(session) + 1} 次会谈为止的记录、速记和补充。可先写假设，也可从已有记录初拟。独立对照只看原文，不带入假设或前版理由。个人反思不参与。</p>
     <label class="choice" id="previousChoice" hidden><input type="checkbox" id="withPrevious" checked>带上前版假设、理由和待了解问题（以预览为准）</label>
     <p id="counterStatus" class="muted" role="status"></p>
     <div id="counterHits"></div>`;
@@ -285,13 +286,16 @@ function mountCounterReview(host, { draft, versions, sourceLink, sourceButtons, 
       };
     }
   };
-  $('#findCounterAI').onclick = () => {
+  $('#findCounterAI').onclick = () => compare(false);
+  $('#trajectory').onclick = () => compare(true);
+  function compare(independent) {
     const run = ++ticket;
     hits.replaceChildren();
     let pack;
     try {
-      if (model.blocked(draft.idea)) throw Error('当前假设含已排除的材料，请先修改。');
-      pack = caseReview.prepare(scope, draft.idea, includePrevious.checked ? previous : null);
+      if (!independent && model.blocked(draft.idea)) throw Error('当前假设含已排除的材料，请先修改。');
+      pack = independent ? caseReview.prepare(scope, '', null, true) :
+        caseReview.prepare(scope, draft.idea, includePrevious.checked ? previous : null);
       for (const row of pack.rows) row.item = model.scope[scope.indexOf(row.item)];
     } catch (error) {
       status.textContent = error.message;
@@ -300,14 +304,15 @@ function mountCounterReview(host, { draft, versions, sourceLink, sourceButtons, 
     const coverage = (count) => '本次复核 ' + count + ' / ' + pack.total +
       ' 条材料。' + (count < pack.total ? '部分材料未纳入，不能据此判断其他会谈。' : '');
     status.textContent = coverage(pack.rows.length);
-    requestHelp($('#findCounterAI'), status, 'counter', pack.excerpt, (reply, sent) => {
+    requestHelp($(independent ? '#trajectory' : '#findCounterAI'), status,
+      independent ? 'trajectory' : 'counter', pack.excerpt, (reply, sent) => {
       if (ticket !== run) return;
       const result = caseReview.parse(pack, sent, reply);
       const sentLines = new Set(sent.split('\n'));
       status.textContent = coverage(pack.rows.filter(r => sentLines.has(r.text)).length);
       showCaseReview(hits, result, pack, draft, sourceLink, sourceButtons);
     }, coverage(pack.rows.length));
-  };
+  }
 }
 
 function reviewBasis(version) {
@@ -330,7 +335,7 @@ function showCaseReview(host, result, pack, draft, sourceLink, sourceButtons) {
   const guarded = refs.some(row => row.needsCheck);
   const line = (label, value) => value ? '<p><b>' + label + '</b> ' + esc(value) + '</p>' : '';
   host.innerHTML = '<article class="review-result"><h3>AI 建议 · ' + esc(decision) + (guarded ? ' · 依据待核实' : '') + '</h3>' +
-    line('复核前', pack.target) + line('暂定理解', idea) + line('判断理由', reason) +
+    line('复核前', pack.target) + line(pack.independent ? '独立观察' : '暂定理解', idea) + line('判断理由', reason) +
     line('另一种可能', alternative) + line('下次可问', question) +
     '<small>原文来自本次发送的记录，分类和解释由 AI 提出，请核对说话人和上下文。</small></article>' +
     items.map((row, i) => {

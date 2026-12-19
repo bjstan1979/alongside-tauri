@@ -282,7 +282,7 @@ function reviewMaterial(selection, mode, excerpt, coverage) {
     const dialog = document.createElement('dialog');
     dialog.className = 'workspace';
     dialog.id = 'materialReview';
-    const labels = { draft: '整理记录', reflect: '个人反思', review: '会前回顾', recall: '引导回忆', counter: '复核个案假设' };
+    const labels = { draft: '整理记录', reflect: '个人反思', review: '会前回顾', recall: '引导回忆', counter: '复核个案假设', trajectory: '跨会谈独立对照' };
     const target = selection.provider === 'local' ? '本机端口 ' + selection.port :
       selection.provider === 'api' ? new URL(selection.base).origin : 'ChatGPT';
     dialog.innerHTML = '<h2>' + labels[mode] + ' · 发送前核对</h2><p></p>' +
@@ -292,7 +292,7 @@ function reviewMaterial(selection, mode, excerpt, coverage) {
     dialog.querySelector('p').textContent = target + ' · ' + selection.model;
     const box = dialog.querySelector('textarea');
     const send = dialog.querySelector('#sendMaterial');
-    if (mode === 'counter') {
+    if (mode === 'counter' || mode === 'trajectory') {
       const hint = document.createElement('p');
       hint.className = 'muted';
       hint.textContent = coverage + '为保留原文出处，可整行删除编号材料。需要修改假设或原文时，请取消后返回编辑。';
@@ -302,9 +302,11 @@ function reviewMaterial(selection, mode, excerpt, coverage) {
     box.oninput = () => {
       const length = [...box.value.trim()].length;
       dialog.querySelector('small').textContent = length + ' / 12000 字';
-      const invalid = mode === 'counter' && !caseReview.validSelection(excerpt, box.value.trim());
-      if (invalid) dialog.querySelector('small').textContent += ' · 保留假设与至少一条完整编号材料';
-      send.disabled = invalid || !length || length > 12000;
+      const invalid = ['counter','trajectory'].includes(mode) && !caseReview.validSelection(excerpt, box.value.trim());
+      const tooFew = mode === 'trajectory' && new Set([...box.value.matchAll(/^\[(S\d+)L\d+ /gm)].map(m=>m[1])).size < 2;
+      if (tooFew) dialog.querySelector('small').textContent += ' · 请保留至少两次会谈的原文';
+      else if (invalid) dialog.querySelector('small').textContent += ' · 保留假设与至少一条完整编号材料';
+      send.disabled = tooFew || invalid || !length || length > 12000;
     };
     box.oninput();
     dialog.querySelector('#cancelSend').onclick = () => dialog.close();
