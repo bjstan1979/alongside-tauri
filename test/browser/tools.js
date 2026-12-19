@@ -865,12 +865,17 @@ const check = (name, ok, detail) => { ok ? pass++ : fail++; console.log((ok ? " 
   else{
     const idxTurn1User = c2.messages.findIndex(m => m.role === "user" && msgText(m).includes("我是老肖"));
     const idxTurn1Asst = c2.messages.findIndex(m => m.role === "assistant" && msgText(m).includes("记住了，老肖"));
-    const idxTurn2Req = c2.messages.findIndex(m => m.role === "user" && msgText(m).startsWith("【当前用户请求") && msgText(m).includes("看看笔记"));
+    // 首轮请求现在先标注工作区位置，再单列本轮请求。续轮必须原样继承两者。
+    const originalRequest = byScript(1).messages.findLast(m => m.role === "user");
+    const idxTurn2Req = c2.messages.findIndex(m => m.role === "user"
+      && msgText(m) === msgText(originalRequest)
+      && msgText(m).startsWith("【当前所在笔记与页")
+      && msgText(m).endsWith("\n【当前用户请求，优先于全部历史】看看笔记再总结一下我"));
     const idxToolRound = c2.messages.findIndex(m => m.role === "assistant" && m.tool_calls && m.tool_calls.some(t => t.function?.name === "read_workspace"));
     const hasToolResult = c2.messages.some(m => m.role === "tool" && msgText(m).includes("read_workspace"));
     check("轮2 续轮携带轮1 用户文本", idxTurn1User >= 0);
     check("轮2 续轮携带轮1 助手回复", idxTurn1Asst >= 0);
-    check("轮2 续轮携带本轮请求（前缀标记）", idxTurn2Req >= 0);
+    check("轮2 续轮原样保留工作区位置和本轮请求", idxTurn2Req >= 0);
     check("轮2 续轮含工具回合（calls+结果相邻）", idxToolRound >= 0 && hasToolResult
       && c2.messages.findIndex(m => m.role === "tool" && msgText(m).includes("read_workspace")) === idxToolRound + 1);
     check("轮2 续轮顺序：旧对话在前、工具回合最后", idxTurn1User >= 0 && idxTurn1Asst >= 0 && idxTurn2Req >= 0

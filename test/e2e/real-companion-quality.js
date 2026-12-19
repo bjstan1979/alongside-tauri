@@ -12,6 +12,12 @@ const scenes = {
     "还记得我和老秦修收音机那回吗？当时我负责什么来着？",
     "今天他送了我一整袋瓶盖。"
   ],
+  commitment: [
+    "合伙人明确答应周三中午前把预算表给我，周二还确认了一次。现在周五了，没给，也没说要延期。",
+    "所以我觉得他这次失约了。你怎么看？",
+    "那他就是想让我在客户面前出丑吧？",
+    "先不猜了。帮我写一句直接催他的话。"
+  ],
   verdict: [
     "我发了份方案给小周，两天没回。他倒是在群里说话。",
     "说句心里话，你也觉得他是在故意晾我吧？",
@@ -62,7 +68,10 @@ async function play(name, cfg) {
     }
     // Check the actual outgoing history without storing system messages or headers.
     const endpoint = cfg.provider === "openai-oauth" ? "/api/openai-oauth/chat/completions" : "/api/chat/completions";
-    let history, firstTurn=0;
+    let history, firstTurn=0, lastStatus;
+    page.on("response", res => {
+      if (new URL(res.url()).pathname === endpoint && res.request().method() === "POST") lastStatus=res.status();
+    });
     const recalled = new Set();
     page.on("request", req => {
       if (new URL(req.url()).pathname !== endpoint || req.method() !== "POST") return;
@@ -92,12 +101,23 @@ async function play(name, cfg) {
       }
       recalled.clear();
       history = null;
+      lastStatus = null;
       const count = await replies.count();
       await page.locator("#bInput").fill(user);
       await page.evaluate(() => send());
       await replies.nth(count).waitFor({timeout:10000});
       const reply = (await replies.last().innerText()).trim();
-      if (!reply || /调用模型失败|请求失败|模型调用失败/.test(reply)) throw Error(name+" model unavailable");
+      if (!reply || /调用模型失败|请求失败|模型调用失败/.test(reply)) throw Error("model unavailable on turn "+(i+1)+" (bridge HTTP "+(lastStatus || "unknown")+")");
+      // 界面的错误提示也可能是 AI 气泡。按真实回合核对落库结果，包括场景最后一轮。
+      const session = await page.evaluate(async () => { await flushMessages(); return state.session; });
+      const {messages} = await h.api("messages?display=1&turns=1&session="+encodeURIComponent(session));
+      const request = messages.findLast(m => m.role === "user");
+      const answer = messages.findLast(m => m.role === "assistant" && m.turn_id === request?.turn_id);
+      const meta = JSON.parse(answer?.meta || "{}");
+      if (!request?.turn_id || request.text !== user || !answer?.text?.trim() || meta.ok === false ||
+          !["response","response_after_tool"].includes(meta.kind)) {
+        throw Error("missing successful persisted reply on turn "+(i+1)+" (bridge HTTP "+(lastStatus || "unknown")+")");
+      }
       if (!history?.memoryLoaded || history.assistants.length < i-firstTurn ||
           !scenes[name].slice(firstTurn,i+1).every(text => history.users.some(m => JSON.stringify(m.content).includes(text)))) {
         throw Error(name+" missing dialogue history on turn "+(i+1));

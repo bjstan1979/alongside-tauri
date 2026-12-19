@@ -693,3 +693,51 @@ test('resolveThinkingModel 支持 reasoning_effort=none，且 no_thinking 重试
   const retryReq = buildRequest({ messages: [{ role: 'user', content: 'x' }], no_thinking: true }, resolveThinkingModel(catalog(), 'gpt-6.1-sol', ''));
   assert.equal(retryReq.reasoning, undefined);
 });
+
+test('OAuth 终帧已到但连接未关时，聊天和图片均及时结束并取消读取', async () => {
+  for (const image of [false, true]) {
+    let cancelled = false;
+    const response = new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(completed([image ? imageItem(PNG) : messageItem('完成')])));
+      },
+      cancel() { cancelled = true; },
+    }));
+    const signal = AbortSignal.timeout(800);
+    if (image) assert.equal(await collectImage(response, signal), PNG_URL);
+    else assert.equal((await collectResponses(response, {signal})).choices[0].message.content, '完成');
+    assert.equal(cancelled, true);
+  }
+});
+
+test('OAuth 工具参数可由单项或最终帧补齐，流式与非流式一致', async () => {
+  for (const itemDone of [false, true]) {
+    const item = callItem('read_workspace', '{"offset":12}');
+    const prefix = event({type:'response.output_item.added', output_index:2, item:{...item, arguments:''}})
+      + event({type:'response.function_call_arguments.delta', output_index:2, delta:'{"off'});
+    const frames = prefix + (itemDone ? event({type:'response.output_item.done', output_index:2, item}) : '') + completed([item]);
+    const parts = [];
+    const result = await collectResponses(sse(frames), {onChunk:c => parts.push(...(c.choices[0].delta.tool_calls || []))});
+    assert.equal(result.choices[0].message.tool_calls[0].function.arguments, item.arguments);
+    assert.equal(parts.map(p => p.function.arguments).join(''), item.arguments);
+    assert.equal(parts.filter(p => p.id).length, 1);
+    await assert.rejects(collectResponses(sse(prefix + completed([{...item, arguments:'{"page":1}'}]))), /不一致/);
+  }
+});
+
+test('OAuth 首帧自带参数片段时不丢前缀，重复调用按不同 ID 保留', async () => {
+  const item = callItem('read_workspace', '{"offset":12}');
+  const frames = event({type:'response.output_item.added', output_index:0, item:{...item, arguments:'{"off'}})
+    + event({type:'response.function_call_arguments.delta', output_index:0, delta:'set":12}'})
+    + completed([item,{...item,call_id:'call_other'}]);
+  const parts = [];
+  const result = await collectResponses(sse(frames), {onChunk:c => parts.push(...(c.choices[0].delta.tool_calls || []))});
+  assert.deepEqual(parts.map(p => p.function.arguments), [item.arguments,item.arguments]);
+  assert.deepEqual(result.choices[0].message.tool_calls.map(c => c.id), [item.call_id,'call_other']);
+});
+
+test('OAuth 只有终帧时保留服务端拒绝说明', async () => {
+  const item = {...messageItem(''), content:[{type:'refusal',refusal:'无法回答该请求。'}]};
+  const result = await collectResponses(sse(completed([item])));
+  assert.equal(result.choices[0].message.content, '无法回答该请求。');
+});

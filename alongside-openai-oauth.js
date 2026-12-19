@@ -290,8 +290,26 @@ async function collectResponses(response,{signal,onChunk}={}){
   const addCallArguments=(index,delta)=>{
     const slot=slots.get(index);if(!slot||slot.kind!=='call')return;
     slot.call.function.arguments+=delta;
-    return emitCall(index,slot.call,delta);
+    return emitCall(index,slot.call,slot.started?delta:slot.call.function.arguments);
   };
+  // 参数的完整副本可能首次出现在 arguments.done、item.done 或最终输出里。
+  // 三处共用前缀校验，浏览器拼接的增量必须与服务端拿到的参数完全相同。
+  const finishCall=async(index,item)=>{
+    if(!slots.has(index))itemAdded(index,{...item,type:'function_call',arguments:''});
+    const slot=slots.get(index);
+    if(slot.kind!=='call')throw new ProviderError('OpenAI 工具响应顺序不一致，请重试。');
+    const call=slot.call;
+    if(slot.started&&((item.call_id&&item.call_id!==call.id)||(item.name&&item.name!==call.function.name)))
+      throw new ProviderError('OpenAI 工具调用身份不一致，请重试。');
+    if(item.call_id)call.id=item.call_id;
+    if(item.name)call.function.name=item.name;
+    const prior=call.function.arguments;
+    const full=String(item.arguments||prior||'{}');
+    if(!full.startsWith(prior))throw new ProviderError('OpenAI 工具参数响应流不一致，请重试。');
+    call.function.arguments=full;
+    if(!slot.started || full.length>prior.length)await emitCall(index,call,slot.started?full.slice(prior.length):full);
+  };
+  const textPart=part=>part?.type==='refusal'?part.refusal||part.text||'':part?.type==='output_text'?part.text||'':'';
   const event=async frame=>{
     const d=dataOf(frame);if(!d)return false;
     if(d.type==='error'||d.type==='response.failed'||d.type==='response.incomplete'&&d.response?.error)throw parseErrorEvent(d.type==='error'?d:d.response?.error||d);
@@ -308,17 +326,12 @@ async function collectResponses(response,{signal,onChunk}={}){
     if(d.type==='response.function_call_arguments.delta'){await addCallArguments(d.output_index,String(d.delta||''));return;}
     if(d.type==='response.function_call_arguments.done'){
       const slot=slots.get(d.output_index);if(!slot||slot.kind!=='call')return;
-      const full=String(d.arguments||'{}'),prior=slot.call.function.arguments;
-      if(!full.startsWith(prior))throw new ProviderError('OpenAI 工具参数响应流不一致，请重试。');
-      const delta=full.slice(prior.length);
-      if(delta)await addCallArguments(d.output_index,delta);
-      else if(!slot.started)await emitCall(d.output_index,slot.call,full);
-      slot.call.function.arguments=full;return;
+      await finishCall(d.output_index,d);return;
     }
     if(d.type==='response.output_item.done'){
       const item=d.item;
       if(item?.type==='message'){
-        const full=String((item.content||[]).map(part=>part?.type==='output_text'||part?.type==='refusal'?part.text||'':'').join(''));
+        const full=String((item.content||[]).map(textPart).join(''));
         if(full&&full.startsWith(content)&&full.length>content.length){const suffix=full.slice(content.length);content=full;await emit({content:suffix});}
         else if(full&&!content){content=full;await emit({content:full});}
       }
@@ -327,13 +340,7 @@ async function collectResponses(response,{signal,onChunk}={}){
         if(full&&full.startsWith(reasoning)&&full.length>reasoning.length){const suffix=full.slice(reasoning.length);reasoning=(reasoning+suffix).slice(0,64000);await emit({reasoning_content:suffix});}
         else if(full&&!reasoning){reasoning=full.slice(0,64000);await emit({reasoning_content:full.slice(0,64000)});}
       }
-      if(item?.type==='function_call'){
-        const slot=slots.get(d.output_index)||{kind:'call',started:false,call:{id:item.call_id||'call_'+crypto.randomBytes(8).toString('hex'),type:'function',function:{name:item.name||'',arguments:''}}};
-        if(!calls.has(d.output_index))calls.set(d.output_index,slot.call);
-        slot.call.id=item.call_id||slot.call.id;slot.call.function.name=item.name||slot.call.function.name;slot.call.function.arguments=String(item.arguments||slot.call.function.arguments||'{}');
-        if(!slot.started)await emitCall(d.output_index,slot.call);
-        slots.set(d.output_index,slot);
-      }
+      if(item?.type==='function_call')await finishCall(d.output_index,item);
       return;
     }
     if(d.type==='response.completed'||d.type==='response.incomplete'){
@@ -346,16 +353,13 @@ async function collectResponses(response,{signal,onChunk}={}){
          Emit only suffixes missing from the streamed deltas; never duplicate calls. */
       let finalText='',finalReasoning='';
       for(const item of r.output||[]){
-        if(item?.type==='message')for(const part of item.content||[])if(part?.type==='output_text'&&typeof part.text==='string')finalText+=part.text;
+        if(item?.type==='message')for(const part of item.content||[])finalText+=textPart(part);
         if(item?.type==='reasoning')for(const part of item.summary||[])if(typeof part?.text==='string')finalReasoning+=part.text;
-        if(item?.type==='function_call'&&!emittedCallIds.has(item.call_id)){
-          const call={id:item.call_id||'call_'+crypto.randomBytes(8).toString('hex'),type:'function',function:{name:item.name||'',arguments:String(item.arguments||'{}')}};
-          const duplicate=[...calls.values()].some(existing=>existing.id===call.id||existing.function.name===call.function.name&&existing.function.arguments===call.function.arguments);
-          if(!duplicate){
-            const index=Math.max(-1,...calls.keys(),...slots.keys())+1;
-            calls.set(index,call);slots.set(index,{kind:'call',started:true,call});
-            await emitCall(index,call);
-          }
+        if(item?.type==='function_call'){
+          const match=[...calls].find(([,c])=>item.call_id ? c.id===item.call_id :
+            c.function.name===item.name&&c.function.arguments===item.arguments);
+          const index=match?.[0]??(Math.max(-1,...slots.keys())+1);
+          await finishCall(index,item);
         }
       }
       if(finalText&&finalText.startsWith(content)&&finalText.length>content.length){const suffix=finalText.slice(content.length);content=finalText;await emit({content:suffix});}
@@ -376,7 +380,9 @@ async function collectResponses(response,{signal,onChunk}={}){
       while((match=/\r?\n\r?\n/.exec(buf))){
         const frame=buf.slice(0,match.index);buf=buf.slice(match.index+match[0].length);
         if((await event(frame))!==false)lastMeaningfulAt=Date.now();
+        if(terminal)break;
       }
+      if(terminal)break;
       if(Date.now()-lastMeaningfulAt>=120000)throw new ProviderError('OpenAI 响应超时，请重试。',504);
     }
   }finally{await reader.cancel().catch(()=>{});}
@@ -426,7 +432,8 @@ async function collectImage(response,signal){
       if(packet.done){buf+=decoder.decode();if(buf.trim())event(buf);break;}
       total+=packet.value.length;if(total>MAX_RESPONSE_BYTES)throw new ProviderError('OpenAI 图片响应超出大小限制。');
       buf+=decoder.decode(packet.value,{stream:true});
-      let match;while((match=/\r?\n\r?\n/.exec(buf))){if(event(buf.slice(0,match.index))!==false)lastMeaningfulAt=Date.now();buf=buf.slice(match.index+match[0].length);}
+      let match;while((match=/\r?\n\r?\n/.exec(buf))){if(event(buf.slice(0,match.index))!==false)lastMeaningfulAt=Date.now();buf=buf.slice(match.index+match[0].length);if(terminal)break;}
+      if(terminal)break;
       if(Date.now()-lastMeaningfulAt>=120000)throw new ProviderError('OpenAI 图片生成超时，请稍后重试。',504);
     }
   }finally{await reader.cancel().catch(()=>{});}
@@ -451,7 +458,7 @@ function createOpenAIOAuth({root,fetchImpl=globalThis.fetch,now=Date.now,listen=
     try{fs.writeFileSync(temp,JSON.stringify({schema:1,deviceId,accounts:stored}),{mode:0o600,flag:'wx'});fs.renameSync(temp,file);}
     finally{try{fs.unlinkSync(temp);}catch{/* ENOENT means rename succeeded */}}
   }
-  if(persistDevice){persist();persistDevice=false;}
+  if(persistDevice)persist();
   const epoch=user=>epochs.get(user)||0;
   const current=(user,e)=>{if(epoch(user)!==e)throw new ProviderError('授权已取消或账号已切换。',409);};
   function saveAccount(user,value){const old=stored[user];if(value)stored[user]=value;else delete stored[user];
