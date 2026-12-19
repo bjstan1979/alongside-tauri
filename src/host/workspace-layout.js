@@ -4,7 +4,7 @@ const DESKTOP_QUERY = '(min-width: 901px)';
 const SPLIT_KEY = 'alongside.workspace.split';
 const AI_HIDDEN_KEY = 'alongside.workspace.aiHidden';
 let aiHidden = false;
-const activeRightDocks = new Set();
+const activeRightDocks = new Map();
 
 function readAiHidden() {
   try { return localStorage.getItem(AI_HIDDEN_KEY) === '1'; } catch { return false; }
@@ -126,10 +126,19 @@ export function toggleAiPanel(force, persist = true) {
   return aiHidden;
 }
 
-export function setRightDockActive(key, active) {
+export function setRightDockActive(key, active, onDeactivate = null) {
   if (!key) return;
-  if (active) activeRightDocks.add(key);
-  else activeRightDocks.delete(key);
+  if (active) {
+    for (const [otherKey, closeFn] of Array.from(activeRightDocks.entries())) {
+      if (otherKey !== key) {
+        activeRightDocks.delete(otherKey);
+        if (typeof closeFn === 'function') { try { closeFn(); } catch {} }
+      }
+    }
+    activeRightDocks.set(key, typeof onDeactivate === 'function' ? onDeactivate : null);
+  } else {
+    activeRightDocks.delete(key);
+  }
   const shell = $('#workspaceShell');
   if (shell) syncSplit(shell);
 }

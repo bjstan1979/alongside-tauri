@@ -1894,13 +1894,35 @@ const harness=require('./_harness');
       assert.equal(await page.locator('#scrapDrawer').isVisible(), true, '#scrapDrawer should open');
       await page.locator('#scrapDrawer .wc-find-btn').click();
 
-      // Ctrl+Shift+C 打开发布排版与一键复制弹窗
+      // Ctrl+Shift+C 打开发布排版与一键复制弹窗（覆盖源码同步、内联样式、Pangu 保护公式、深色模拟底色）
+      await page.locator('#sourceModeBtn').click();
+      await page.waitForTimeout(80);
+      await page.locator('.wc-source-textarea').fill('# 发布测试\n\n中文ABC与公式$E=mc^2$以及[外链](https://example.com/a)。');
+      await page.locator('#sourceModeBtn').click();
+      await page.waitForTimeout(150);
       await page.keyboard.press('Control+Shift+C');
       await page.waitForTimeout(100);
       assert.equal(await page.locator('#publishDialog').isVisible(), true, 'Ctrl+Shift+C should open publish dialog');
       await page.locator('#publishDialog button[data-preset="tech"]').click();
+      const pubCheck = await page.evaluate(() => {
+        const p = document.getElementById('pubPreview');
+        const html = p?.innerHTML || '';
+        const text = p?.textContent || '';
+        return {
+          hasInlineStyle: html.includes('style="'),
+          hasPangu: text.includes('中文 ABC 与公式'),
+          keepsMath: text.includes('$E=mc^2$'),
+          hasFootnote: text.includes('https://example.com/a') && html.includes('[1]'),
+          noScript: !html.includes('<script'),
+        };
+      });
+      assert.equal(pubCheck.hasInlineStyle, true, 'publish preview should apply inline styles: ' + JSON.stringify(pubCheck));
+      assert.equal(pubCheck.hasPangu, true, 'publish preview should apply pangu spacing: ' + JSON.stringify(pubCheck));
+      assert.equal(pubCheck.keepsMath, true, 'publish preview should not mangle LaTeX math: ' + JSON.stringify(pubCheck));
+      assert.equal(pubCheck.hasFootnote, true, 'publish preview should convert external links to footnotes: ' + JSON.stringify(pubCheck));
       await page.locator('#pubDarkSim').check();
-      assert.equal(await page.locator('#pubPreview.pub-dark-sim').count(), 1, 'dark preview simulation should toggle');
+      const darkBg = await page.locator('#pubPreview').evaluate((n) => getComputedStyle(n).backgroundColor);
+      assert.equal(darkBg, 'rgb(255, 255, 255)', 'pre-filter dark-sim background must be white so invert(0.92) renders dark');
       await page.keyboard.press('Escape');
       await page.waitForTimeout(80);
       assert.equal(await page.locator('#publishDialog').isVisible(), false, 'Escape should close publish dialog');

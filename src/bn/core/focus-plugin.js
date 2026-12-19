@@ -4,6 +4,18 @@ import { Decoration, DecorationSet } from "prosemirror-view";
 
 export const focusKey = new PluginKey("alongsideFocus");
 
+function splitSentenceSpans(full) {
+  // Split on CJK sentence terminators, !/?/newline, or English '.' not inside decimals (e.g. 3.14 / v1.2)
+  const spans = [];
+  const re = /[^。！？!?\n.]+(?:\.(?=\d)[^。！？!?\n.]*)*(?:(?:[。！？!?\n]+|\.(?!\d)(?=\s|$|["”’」』）)]))+["”’」』）)]*)?|[。！？!?\n]+|\.(?!\d)/g;
+  let m;
+  while ((m = re.exec(full)) !== null) {
+    if (!m[0]) { re.lastIndex++; continue; }
+    spans.push({ start: m.index, end: m.index + m[0].length });
+  }
+  return spans;
+}
+
 function addSentenceDimDecos(doc, selPos, decos) {
   let targetBlock = null;
   let targetPos = -1;
@@ -19,62 +31,62 @@ function addSentenceDimDecos(doc, selPos, decos) {
   if (!targetBlock || targetPos < 0) return;
 
   const chunks = [];
+  const pieces = [];
   let full = "";
   targetBlock.forEach((child, offset) => {
+    const pmStart = targetPos + 1 + offset;
+    const pmEnd = pmStart + child.nodeSize;
     if (child.isText && child.text) {
-      chunks.push({ start: full.length, end: full.length + child.text.length, pmPos: targetPos + 1 + offset });
+      const start = full.length;
+      const end = start + child.text.length;
+      chunks.push({ start, end, pmPos: pmStart });
+      pieces.push({ start, end, pmStart, pmEnd });
       full += child.text;
     } else {
+      const start = full.length;
+      const end = start + 1;
+      pieces.push({ start, end, pmStart, pmEnd });
       full += "\uFFFC";
     }
   });
   if (!full.trim()) return;
 
-  // Map cursor pmPos -> character offset in `full`
+  // Map cursor pmPos -> character offset in `full` across both text and inline non-text nodes
   let caretIdx = full.length;
-  for (const c of chunks) {
-    if (selPos >= c.pmPos && selPos <= c.pmPos + (c.end - c.start)) {
-      caretIdx = c.start + (selPos - c.pmPos);
+  for (const p of pieces) {
+    if (selPos >= p.pmStart && selPos <= p.pmEnd) {
+      caretIdx = p.start + Math.min(p.end - p.start, selPos - p.pmStart);
       break;
     }
   }
 
-  // Split into sentences on Chinese/English sentence terminators
-  const spans = [];
-  const re = /[^。！？!?\n]+(?:[。！？!?\n]+["”’」』）)]*)?|[。！？!?\n]+/g;
-  let m;
-  while ((m = re.exec(full)) !== null) {
-    spans.push({ start: m.index, end: m.index + m[0].length });
-  }
+  const spans = splitSentenceSpans(full);
   if (spans.length <= 1) return;
 
+  // Half-open [start, end) for non-last spans so cursor right after a period highlights the next sentence
   let activeSpan = spans[spans.length - 1];
-  for (const sp of spans) {
-    if (caretIdx >= sp.start && caretIdx <= sp.end) {
+  for (let i = 0; i < spans.length; i++) {
+    const sp = spans[i];
+    const isLast = i === spans.length - 1;
+    if (caretIdx >= sp.start && (isLast ? caretIdx <= sp.end : caretIdx < sp.end)) {
       activeSpan = sp;
       break;
     }
   }
 
-  const mapStart = (idx) => {
-    for (const c of chunks) if (idx >= c.start && idx < c.end) return c.pmPos + (idx - c.start);
-    return -1;
+  // Emit per-chunk inline decorations intersecting [dimStart, dimEnd) — never breaks on \uFFFC nodes
+  const dimRange = (dimStart, dimEnd) => {
+    if (dimEnd <= dimStart) return;
+    for (const c of chunks) {
+      const s = Math.max(c.start, dimStart);
+      const e = Math.min(c.end, dimEnd);
+      if (e > s) {
+        decos.push(Decoration.inline(c.pmPos + (s - c.start), c.pmPos + (e - c.start), { class: "focus-dim" }));
+      }
+    }
   };
-  const mapEnd = (idx) => {
-    for (const c of chunks) if (idx > c.start && idx <= c.end) return c.pmPos + (idx - c.start);
-    return -1;
-  };
-
-  if (activeSpan.start > 0) {
-    const f = mapStart(0);
-    const t = mapEnd(activeSpan.start);
-    if (f >= 0 && t > f) decos.push(Decoration.inline(f, t, { class: "focus-dim" }));
-  }
-  if (activeSpan.end < full.length) {
-    const f = mapStart(activeSpan.end);
-    const t = mapEnd(full.length);
-    if (f >= 0 && t > f) decos.push(Decoration.inline(f, t, { class: "focus-dim" }));
-  }
+  dimRange(0, activeSpan.start);
+  dimRange(activeSpan.end, full.length);
 }
 
 export const focusPlugin = new Plugin({

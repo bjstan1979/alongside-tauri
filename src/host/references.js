@@ -435,7 +435,7 @@ function applyReaderDock(pane) {
     btn.setAttribute('aria-pressed', String(dock));
     btn.title = dock ? t('切换为浮窗阅读') : t('停靠右侧分屏对照');
   }
-  setRightDockActive('reader', dock);
+  setRightDockActive('reader', dock, () => { if (!$('#referenceReader')?.hidden) closeReaderAndSaveProgress(); });
 }
 export function getLoadedReferences() { return Array.isArray(materials) ? materials.slice() : []; }
 export async function openReference(id,chapter,block,illustration){

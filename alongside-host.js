@@ -1885,7 +1885,9 @@
         "\u526A\u5165\u5E9F\u7A3F\u7BB1\uFF08\u4FDD\u7559\u53EF\u968F\u65F6\u56DE\u63D2\uFF09": "Cut selection to Scrap Box",
         "\u6253\u5F00\u53D1\u5E03\u6392\u7248\u4E0E\u4E00\u952E\u590D\u5236": "Open Publish & One-Click Copy",
         "\u9690\u85CF / \u663E\u793A AI \u804A\u5929\u680F\uFF08Ctrl+\\\uFF09": "Hide / Show AI Chat Panel (Ctrl+\\)",
-        "\u9690\u85CF\u6216\u663E\u793A AI \u804A\u5929\u680F": "Hide or Show AI Chat Panel"
+        "\u9690\u85CF\u6216\u663E\u793A AI \u804A\u5929\u680F": "Hide or Show AI Chat Panel",
+        "\u68C0\u6D4B\u5230\u672C\u5730\u56FE\u7247\uFF0C\u7C98\u8D34\u5230\u516C\u4F17\u53F7\u6216\u77E5\u4E4E\u540E\u9700\u91CD\u65B0\u4E0A\u4F20\u56FE\u7247": "Local images detected; re-upload them after pasting into WeChat or Zhihu",
+        "\u8BF7\u5207\u56DE\u9884\u89C8\u6A21\u5F0F\u518D\u526A\u5165\u5E9F\u7A3F\u7BB1": "Switch back to preview mode before cutting to Scrap Box"
       };
     }
   });
@@ -2041,10 +2043,24 @@
     if (shell) syncSplit(shell);
     return aiHidden;
   }
-  function setRightDockActive(key, active) {
+  function setRightDockActive(key, active, onDeactivate = null) {
     if (!key) return;
-    if (active) activeRightDocks.add(key);
-    else activeRightDocks.delete(key);
+    if (active) {
+      for (const [otherKey, closeFn] of Array.from(activeRightDocks.entries())) {
+        if (otherKey !== key) {
+          activeRightDocks.delete(otherKey);
+          if (typeof closeFn === "function") {
+            try {
+              closeFn();
+            } catch {
+            }
+          }
+        }
+      }
+      activeRightDocks.set(key, typeof onDeactivate === "function" ? onDeactivate : null);
+    } else {
+      activeRightDocks.delete(key);
+    }
     const shell = $("#workspaceShell");
     if (shell) syncSplit(shell);
   }
@@ -2102,7 +2118,7 @@
       SPLIT_KEY = "alongside.workspace.split";
       AI_HIDDEN_KEY = "alongside.workspace.aiHidden";
       aiHidden = false;
-      activeRightDocks = /* @__PURE__ */ new Set();
+      activeRightDocks = /* @__PURE__ */ new Map();
       MIN_NOTE = 300;
       MIN_CHAT = 360;
     }
@@ -20605,7 +20621,9 @@
       btn.setAttribute("aria-pressed", String(dock));
       btn.title = dock ? t("\u5207\u6362\u4E3A\u6D6E\u7A97\u9605\u8BFB") : t("\u505C\u9760\u53F3\u4FA7\u5206\u5C4F\u5BF9\u7167");
     }
-    setRightDockActive("reader", dock);
+    setRightDockActive("reader", dock, () => {
+      if (!$("#referenceReader")?.hidden) closeReaderAndSaveProgress();
+    });
   }
   function getLoadedReferences() {
     return Array.isArray(materials) ? materials.slice() : [];
@@ -35224,10 +35242,51 @@ ${d.content || ""}` };
   init_workspace_layout();
   init_notes();
   var pane = null;
+  var tagEl = null;
   var selectEl = null;
   var bodyEl = null;
   var editBtn = null;
+  var closeBtn = null;
   var curUid = "";
+  var listSeq = 0;
+  var loadSeq = 0;
+  var bound2 = false;
+  function setStatusMessage(msg) {
+    if (!bodyEl) return;
+    bodyEl.replaceChildren(el("p", "split-pane-empty", msg));
+  }
+  function sanitizeSplitHtml(rawHtml) {
+    const wrap = document.createElement("div");
+    wrap.innerHTML = String(rawHtml || "");
+    wrap.querySelectorAll("script, iframe, object, embed, style, link, meta, base").forEach((n) => n.remove());
+    wrap.querySelectorAll("*").forEach((n) => {
+      for (const attr of Array.from(n.attributes)) {
+        const name50 = attr.name.toLowerCase();
+        const val = (attr.value || "").trim();
+        if (name50.startsWith("on") || name50 === "srcdoc") {
+          n.removeAttribute(attr.name);
+        } else if (name50 === "href" && !/^(https?:|mailto:|#)/i.test(val)) {
+          n.removeAttribute(attr.name);
+        } else if (name50 === "src") {
+          if (n.tagName === "IMG" && /^(https?:|data:image\/|\/api\/media\/)/i.test(val)) continue;
+          n.removeAttribute(attr.name);
+        }
+      }
+    });
+    return wrap.innerHTML;
+  }
+  function applyLocale() {
+    if (!pane) return;
+    pane.setAttribute("aria-label", t("\u53F3\u4FA7\u5206\u5C4F\u5BF9\u7167"));
+    if (tagEl) tagEl.textContent = t("\u53F3\u4FA7\u5BF9\u7167");
+    if (selectEl) selectEl.setAttribute("aria-label", t("\u9009\u62E9\u5BF9\u7167\u7B14\u8BB0"));
+    if (editBtn) editBtn.textContent = t("\u5207\u53BB\u7F16\u8F91");
+    if (closeBtn) {
+      closeBtn.title = t("\u5173\u95ED\u5206\u5C4F\u5BF9\u7167");
+      closeBtn.setAttribute("aria-label", t("\u5173\u95ED\u5206\u5C4F\u5BF9\u7167"));
+    }
+    if (isSplitNoteOpen()) refreshNoteOptions(curUid);
+  }
   function ensurePane() {
     if (pane) return pane;
     pane = el("aside", "split-note-pane");
@@ -35235,7 +35294,7 @@ ${d.content || ""}` };
     pane.hidden = true;
     pane.setAttribute("aria-label", t("\u53F3\u4FA7\u5206\u5C4F\u5BF9\u7167"));
     const head = el("div", "split-pane-head");
-    const tag = el("span", "split-pane-tag", t("\u53F3\u4FA7\u5BF9\u7167"));
+    tagEl = el("span", "split-pane-tag", t("\u53F3\u4FA7\u5BF9\u7167"));
     selectEl = el("select", "split-pane-select");
     selectEl.setAttribute("aria-label", t("\u9009\u62E9\u5BF9\u7167\u7B14\u8BB0"));
     selectEl.addEventListener("change", () => {
@@ -35246,34 +35305,40 @@ ${d.content || ""}` };
     editBtn.addEventListener("click", async () => {
       if (!curUid) return;
       const uid = curUid;
-      closeSplitNote();
       try {
         await toolLoadNote(uid);
+        closeSplitNote();
       } catch (e) {
         showToast(e?.message || t("\u52A0\u8F7D\u7B14\u8BB0\u5931\u8D25"));
       }
     });
-    const closeBtn = el("button", "split-pane-close", "\xD7");
+    closeBtn = el("button", "split-pane-close", "\xD7");
     closeBtn.type = "button";
     closeBtn.title = t("\u5173\u95ED\u5206\u5C4F\u5BF9\u7167");
     closeBtn.setAttribute("aria-label", t("\u5173\u95ED\u5206\u5C4F\u5BF9\u7167"));
     closeBtn.addEventListener("click", () => closeSplitNote());
-    head.append(tag, selectEl, editBtn, closeBtn);
+    head.append(tagEl, selectEl, editBtn, closeBtn);
     bodyEl = el("div", "split-pane-body");
     pane.append(head, bodyEl);
     document.body.append(pane);
     return pane;
   }
   async function refreshNoteOptions(selectedUid2) {
+    const seq = ++listSeq;
     try {
       const res = await apiFetch("/api/notes");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json().catch(() => ({}));
+      if (seq !== listSeq) return "";
       const list2 = Array.isArray(data) ? data : Array.isArray(data.notes) ? data.notes : [];
       selectEl.replaceChildren();
       if (!list2.length) {
         const opt = el("option", "", t("\u6682\u65E0\u53EF\u5BF9\u7167\u7B14\u8BB0"));
         opt.value = "";
         selectEl.append(opt);
+        curUid = "";
+        if (editBtn) editBtn.disabled = true;
+        setStatusMessage(t("\u6682\u65E0\u53EF\u5BF9\u7167\u7B14\u8BB0"));
         return "";
       }
       let pick = selectedUid2 || "";
@@ -35287,30 +35352,45 @@ ${d.content || ""}` };
       }
       if (!pick && selectEl.options.length) pick = selectEl.options[0].value;
       selectEl.value = pick;
+      if (selectEl.value !== pick && selectEl.options.length) {
+        pick = selectEl.options[0].value;
+        selectEl.value = pick;
+      }
       return pick;
     } catch {
-      return selectedUid2 || "";
+      if (seq !== listSeq) return "";
+      setStatusMessage(t("\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5"));
+      return "";
     }
   }
   async function loadSplitNoteContent(noteUid) {
     if (!noteUid) return;
+    const seq = ++loadSeq;
     curUid = noteUid;
     if (editBtn) editBtn.disabled = noteUid === state2.noteUid;
-    bodyEl.innerHTML = `<p class="split-pane-empty">${t("\u6B63\u5728\u52A0\u8F7D\u5BF9\u7167\u5185\u5BB9\u2026")}</p>`;
+    setStatusMessage(t("\u6B63\u5728\u52A0\u8F7D\u5BF9\u7167\u5185\u5BB9\u2026"));
     try {
       const res = await apiFetch("/api/notes/get", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ note_uid: noteUid })
       });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json().catch(() => ({}));
+      if (seq !== loadSeq || !isSplitNoteOpen()) return;
       const note = data.note || data;
       const md2 = note?.content_md || "";
-      const html = md2 && typeof window.mdToNoteHTMLSafe === "function" ? window.mdToNoteHTMLSafe(md2) : note?.content_html || `<p class="split-pane-empty">${t("\u8FD9\u7BC7\u7B14\u8BB0\u6682\u65E0\u5185\u5BB9")}</p>`;
-      bodyEl.innerHTML = html;
+      if (md2 && typeof window.mdToNoteHTMLSafe === "function") {
+        bodyEl.innerHTML = sanitizeSplitHtml(window.mdToNoteHTMLSafe(md2));
+      } else if (note?.content_html) {
+        bodyEl.innerHTML = sanitizeSplitHtml(note.content_html);
+      } else {
+        setStatusMessage(t("\u8FD9\u7BC7\u7B14\u8BB0\u6682\u65E0\u5185\u5BB9"));
+      }
       bodyEl.scrollTop = 0;
     } catch {
-      bodyEl.innerHTML = `<p class="split-pane-empty">${t("\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5")}</p>`;
+      if (seq !== loadSeq || !isSplitNoteOpen()) return;
+      setStatusMessage(t("\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5"));
     }
   }
   function isSplitNoteOpen() {
@@ -35319,14 +35399,16 @@ ${d.content || ""}` };
   async function openSplitNote(noteUid = "") {
     ensurePane();
     pane.hidden = false;
-    setRightDockActive("split", true);
+    setRightDockActive("split", true, () => closeSplitNote());
     $("#splitPaneBtn")?.classList.add("on");
     $("#splitPaneBtn")?.setAttribute("aria-pressed", "true");
     const pick = await refreshNoteOptions(noteUid);
+    if (!isSplitNoteOpen()) return;
     if (pick) await loadSplitNoteContent(pick);
   }
   function closeSplitNote() {
     if (!pane || pane.hidden) return;
+    loadSeq++;
     pane.hidden = true;
     setRightDockActive("split", false);
     $("#splitPaneBtn")?.classList.remove("on");
@@ -35337,7 +35419,21 @@ ${d.content || ""}` };
     else openSplitNote();
   }
   function bindSplitPane() {
+    if (bound2) return;
+    bound2 = true;
     $("#splitPaneBtn")?.addEventListener("click", () => toggleSplitNote());
+    document.addEventListener("alongside:locale", applyLocale);
+    document.addEventListener("alongside:workspace-revision", () => {
+      if (editBtn) editBtn.disabled = !curUid || curUid === state2.noteUid;
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !e.isComposing && !e.defaultPrevented && isSplitNoteOpen()) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeSplitNote();
+        $("#splitPaneBtn")?.focus();
+      }
+    });
   }
 
   // src/host/quick-open.js
@@ -35348,23 +35444,34 @@ ${d.content || ""}` };
   init_notes();
   init_references();
   var modal = null;
+  var boxEl = null;
   var inputEl = null;
   var listEl = null;
   var items = [];
   var activeIdx = 0;
   var searchTimer = null;
   var reqSeq = 0;
+  var isComposing = false;
+  var bound3 = false;
+  var prevFocusEl = null;
+  function extractHeadingText(h) {
+    const clone = h.cloneNode(true);
+    clone.querySelectorAll(".alongside-heading-toggle").forEach((n) => n.remove());
+    return (clone.textContent || "").trim();
+  }
   function getOutlineItems(q) {
     const host = $("#pmHost");
     if (!host) return [];
     const lower = q.toLowerCase();
     const out = [];
+    let idx = 0;
     host.querySelectorAll('[data-content-type="heading"]').forEach((h) => {
-      const text2 = (h.textContent || "").trim();
+      const text2 = extractHeadingText(h);
       if (!text2) return;
       if (lower && !text2.toLowerCase().includes(lower)) return;
       const lv = h.getAttribute("data-level") || "1";
       out.push({
+        key: `heading:${lv}:${idx++}:${text2}`,
         kind: "heading",
         badge: `H${lv}`,
         title: text2,
@@ -35385,6 +35492,7 @@ ${d.content || ""}` };
       const hay = `${title} ${r.name || ""} ${r.summary || ""}`.toLowerCase();
       if (lower && !hay.includes(lower)) continue;
       out.push({
+        key: `ref:${r.id}`,
         kind: "reference",
         badge: t("\u8D44\u6599"),
         title,
@@ -35396,23 +35504,29 @@ ${d.content || ""}` };
     }
     return out.slice(0, 10);
   }
+  function makeNoteItem(uid, title, snippet) {
+    return {
+      key: `note:${uid}`,
+      kind: "note",
+      badge: t("\u7B14\u8BB0"),
+      title: title || t("\u672A\u547D\u540D\u7B14\u8BB0"),
+      snippet,
+      canSplit: true,
+      onOpen: () => toolLoadNote(uid).catch((e) => showToast(e?.message || t("\u52A0\u8F7D\u7B14\u8BB0\u5931\u8D25"))),
+      onSplit: () => Promise.resolve(openSplitNote(uid)).catch((e) => showToast(e?.message || t("\u52A0\u8F7D\u7B14\u8BB0\u5931\u8D25")))
+    };
+  }
   async function fetchNoteMatches(q) {
     try {
       if (!q) {
         const res2 = await apiFetch("/api/notes");
+        if (!res2.ok) return [];
         const data2 = await res2.json().catch(() => ({}));
         const list2 = Array.isArray(data2) ? data2 : Array.isArray(data2.notes) ? data2.notes : [];
-        return list2.slice(0, 10).map((n) => {
-          const uid = n.note_uid || n.uid || "";
-          return {
-            kind: "note",
-            badge: t("\u7B14\u8BB0"),
-            title: n.title || t("\u672A\u547D\u540D\u7B14\u8BB0"),
-            snippet: uid === state2.noteUid ? t("\u5F53\u524D\u6B63\u5728\u7F16\u8F91") : n.updated_at ? String(n.updated_at).slice(0, 16) : "",
-            canSplit: true,
-            onOpen: () => toolLoadNote(uid).catch((e) => showToast(e?.message || t("\u52A0\u8F7D\u7B14\u8BB0\u5931\u8D25"))),
-            onSplit: () => openSplitNote(uid)
-          };
+        return list2.filter((n) => n.note_uid || n.uid).slice(0, 10).map((n) => {
+          const uid = n.note_uid || n.uid;
+          const snip = uid === state2.noteUid ? t("\u5F53\u524D\u6B63\u5728\u7F16\u8F91") : n.updated_at ? String(n.updated_at).slice(0, 16) : "";
+          return makeNoteItem(uid, n.title, snip);
         });
       }
       const res = await apiFetch("/api/notes/search", {
@@ -35420,31 +35534,33 @@ ${d.content || ""}` };
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ q, note_uid: state2.noteUid })
       });
+      if (!res.ok) return [];
       const data = await res.json().catch(() => ({}));
       const seen = /* @__PURE__ */ new Set();
       const out = [];
       const pushNote = (uid, title, snippet) => {
         if (!uid || seen.has(uid)) return;
         seen.add(uid);
-        out.push({
-          kind: "note",
-          badge: t("\u7B14\u8BB0"),
-          title: title || t("\u672A\u547D\u540D\u7B14\u8BB0"),
-          snippet: String(snippet || "").replace(/\s+/g, " ").slice(0, 110),
-          canSplit: true,
-          onOpen: () => toolLoadNote(uid).catch((e) => showToast(e?.message || t("\u52A0\u8F7D\u7B14\u8BB0\u5931\u8D25"))),
-          onSplit: () => openSplitNote(uid)
-        });
+        out.push(makeNoteItem(uid, title, String(snippet || "").replace(/\s+/g, " ").slice(0, 110)));
       };
-      for (const n of data.notes || []) {
-        pushNote(n.note_uid || n.uid, n.title || n.note_title, n.snippet || n.match || "");
-      }
-      for (const s of data.semantic || []) {
-        pushNote(s.note_uid, s.note_title, s.snippet || "");
-      }
+      for (const n of data.notes || []) pushNote(n.note_uid || n.uid, n.title || n.note_title, n.snippet || n.match || "");
+      for (const s of data.semantic || []) pushNote(s.note_uid, s.note_title, s.snippet || "");
       return out.slice(0, 12);
     } catch {
       return [];
+    }
+  }
+  function setActiveIndex(nextIdx, { scroll = true } = {}) {
+    if (!items.length || !listEl) return;
+    activeIdx = (nextIdx + items.length) % items.length;
+    const rows = listEl.querySelectorAll(".qo-item");
+    rows.forEach((n, i) => {
+      const active = i === activeIdx;
+      n.classList.toggle("active", active);
+      n.setAttribute("aria-selected", String(active));
+    });
+    if (scroll && rows[activeIdx]) {
+      rows[activeIdx].scrollIntoView({ block: "nearest" });
     }
   }
   function renderResults() {
@@ -35475,10 +35591,7 @@ ${d.content || ""}` };
         });
         row.append(splitBtn);
       }
-      row.addEventListener("mouseenter", () => {
-        activeIdx = idx;
-        listEl.querySelectorAll(".qo-item").forEach((n, i) => n.classList.toggle("active", i === idx));
-      });
+      row.addEventListener("mouseenter", () => setActiveIndex(idx, { scroll: false }));
       row.addEventListener("click", () => {
         closeQuickOpen();
         item.onOpen?.();
@@ -35495,19 +35608,29 @@ ${d.content || ""}` };
     activeIdx = 0;
     renderResults();
     const notes = await fetchNoteMatches(trimmed);
-    if (seq !== reqSeq) return;
+    if (seq !== reqSeq || !modal || modal.hidden) return;
+    const prevKey = items[activeIdx]?.key ?? null;
     items = [...headings, ...notes, ...refs];
-    activeIdx = 0;
+    const restored = prevKey ? items.findIndex((it) => it.key === prevKey) : -1;
+    activeIdx = restored >= 0 ? restored : 0;
     renderResults();
+  }
+  function applyLocale2() {
+    if (!modal || !boxEl || !inputEl) return;
+    boxEl.setAttribute("aria-label", t("\u5168\u5C40\u5FEB\u901F\u68C0\u7D22"));
+    inputEl.placeholder = t("\u641C\u7D22\u5F53\u524D\u5927\u7EB2\u3001\u5168\u5E93\u7B14\u8BB0\u6B63\u6587\u6216\u53C2\u8003\u8D44\u6599\u2026");
+    inputEl.setAttribute("aria-label", t("\u641C\u7D22\u5F53\u524D\u5927\u7EB2\u3001\u5168\u5E93\u7B14\u8BB0\u6B63\u6587\u6216\u53C2\u8003\u8D44\u6599"));
+    if (!modal.hidden) runSearch(inputEl.value);
   }
   function ensureModal() {
     if (modal) return modal;
     modal = el("div", "qo-backdrop");
     modal.id = "quickOpenModal";
     modal.hidden = true;
-    const box = el("div", "qo-box");
-    box.setAttribute("role", "dialog");
-    box.setAttribute("aria-label", t("\u5168\u5C40\u5FEB\u901F\u68C0\u7D22"));
+    boxEl = el("div", "qo-box");
+    boxEl.setAttribute("role", "dialog");
+    boxEl.setAttribute("aria-modal", "true");
+    boxEl.setAttribute("aria-label", t("\u5168\u5C40\u5FEB\u901F\u68C0\u7D22"));
     const head = el("div", "qo-head");
     inputEl = el("input", "qo-input");
     inputEl.type = "search";
@@ -35517,36 +35640,32 @@ ${d.content || ""}` };
     head.append(inputEl, hint);
     listEl = el("div", "qo-list");
     listEl.setAttribute("role", "listbox");
-    box.append(head, listEl);
-    modal.append(box);
+    boxEl.append(head, listEl);
+    modal.append(boxEl);
     document.body.append(modal);
     modal.addEventListener("click", (e) => {
       if (e.target === modal) closeQuickOpen();
+    });
+    inputEl.addEventListener("compositionstart", () => {
+      isComposing = true;
+    });
+    inputEl.addEventListener("compositionend", () => {
+      isComposing = false;
     });
     inputEl.addEventListener("input", () => {
       clearTimeout(searchTimer);
       searchTimer = setTimeout(() => runSearch(inputEl.value), 120);
     });
     inputEl.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        closeQuickOpen();
-        return;
-      }
+      if (isComposing || e.isComposing || e.keyCode === 229) return;
       if (e.key === "ArrowDown") {
         e.preventDefault();
-        if (items.length) {
-          activeIdx = (activeIdx + 1) % items.length;
-          renderResults();
-        }
+        setActiveIndex(activeIdx + 1);
         return;
       }
       if (e.key === "ArrowUp") {
         e.preventDefault();
-        if (items.length) {
-          activeIdx = (activeIdx - 1 + items.length) % items.length;
-          renderResults();
-        }
+        setActiveIndex(activeIdx - 1);
         return;
       }
       if (e.key === "Enter" && items[activeIdx]) {
@@ -35561,6 +35680,9 @@ ${d.content || ""}` };
   }
   function openQuickOpen() {
     ensureModal();
+    clearTimeout(searchTimer);
+    searchTimer = null;
+    prevFocusEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     modal.hidden = false;
     inputEl.value = "";
     inputEl.focus();
@@ -35568,14 +35690,35 @@ ${d.content || ""}` };
   }
   function closeQuickOpen() {
     if (!modal || modal.hidden) return;
+    clearTimeout(searchTimer);
+    searchTimer = null;
+    reqSeq++;
     modal.hidden = true;
+    if (prevFocusEl && prevFocusEl.isConnected) {
+      try {
+        prevFocusEl.focus();
+      } catch {
+      }
+    }
+    prevFocusEl = null;
   }
   function toggleQuickOpen() {
     if (modal && !modal.hidden) closeQuickOpen();
     else openQuickOpen();
   }
   function bindQuickOpen() {
+    if (bound3) return;
+    bound3 = true;
     $("#quickSearchBtn")?.addEventListener("click", () => openQuickOpen());
+    document.addEventListener("alongside:locale", applyLocale2);
+    document.addEventListener("keydown", (e) => {
+      if (isComposing || e.isComposing || e.keyCode === 229) return;
+      if (e.key === "Escape" && modal && !modal.hidden) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeQuickOpen();
+      }
+    });
   }
 
   // src/host/publish-dialog.js
@@ -35641,23 +35784,49 @@ ${d.content || ""}` };
     }
   };
   var modalEl = null;
+  var keyBound = false;
+  var localeBound = false;
+  var sourceSyncFn = null;
   var currentPreset = "paper";
   var panguEnabled = true;
   var darkSim = false;
   var footnotesEnabled = true;
+  function applyPanguSegment(text2) {
+    return text2.replace(/([\u4e00-\u9fa5])([A-Za-z0-9@&%])/g, "$1 $2").replace(/([A-Za-z0-9@&%])([\u4e00-\u9fa5])/g, "$1 $2");
+  }
   function applyPangu(text2) {
     if (!text2) return text2;
-    return text2.replace(/([\u4e00-\u9fa5])([A-Za-z0-9@&%$])/g, "$1 $2").replace(/([A-Za-z0-9@&%$])([\u4e00-\u9fa5])/g, "$1 $2");
+    return text2.split(/(\$\$[\s\S]*?\$\$|\$[^$\n]+\$)/g).map((part, i) => i % 2 === 1 ? part : applyPanguSegment(part)).join("");
   }
   function escapeHtml2(s) {
     return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function sanitizeDomTree(root) {
+    root.querySelectorAll("script, iframe, object, embed, style, link, meta, base, .diagram-toolbar, .bn-block-handle, button").forEach((el2) => el2.remove());
+    root.querySelectorAll("*").forEach((el2) => {
+      for (const attr of Array.from(el2.attributes)) {
+        const name50 = attr.name.toLowerCase();
+        const val = (attr.value || "").trim();
+        if (name50.startsWith("on") || name50 === "srcdoc") {
+          el2.removeAttribute(attr.name);
+        } else if (name50 === "href") {
+          if (!/^(https?:|mailto:|#)/i.test(val)) el2.removeAttribute(attr.name);
+        } else if (name50 === "src") {
+          if (el2.tagName === "IMG") {
+            if (!/^(https?:|data:image\/|\/api\/media\/)/i.test(val)) el2.removeAttribute(attr.name);
+          } else {
+            el2.removeAttribute(attr.name);
+          }
+        }
+      }
+    });
   }
   function walkTextNodes(root, fn) {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
         const parent = node.parentElement;
         if (!parent) return NodeFilter.FILTER_REJECT;
-        if (parent.closest("pre, code, script, style, .katex, .diagram-block")) {
+        if (parent.closest("pre, code, script, style, svg, .katex, .diagram-block")) {
           return NodeFilter.FILTER_REJECT;
         }
         return NodeFilter.FILTER_ACCEPT;
@@ -35669,13 +35838,42 @@ ${d.content || ""}` };
     nodes.forEach(fn);
   }
   function getSourceHtml() {
+    if (typeof sourceSyncFn === "function") sourceSyncFn();
     return docToHTML() || "";
+  }
+  function hydrateSpecialBlocks(wrap, p) {
+    const liveSvgs = Array.from(document.querySelectorAll('#pmHost [data-content-type="diagram"] svg, #pmHost [data-content-type="mindmap"] svg'));
+    let svgIdx = 0;
+    wrap.querySelectorAll("pre.alongside-mermaid").forEach((pre) => {
+      const svg = liveSvgs[svgIdx++];
+      if (!svg) return;
+      const figure = document.createElement("section");
+      figure.setAttribute("style", `margin:16px 0;text-align:center;overflow-x:auto;padding:10px;background:${p.codeBg};border-radius:6px;border:1px solid ${p.border};`);
+      const clone = svg.cloneNode(true);
+      clone.removeAttribute("id");
+      clone.style.maxWidth = "100%";
+      clone.style.height = "auto";
+      figure.appendChild(clone);
+      pre.replaceWith(figure);
+    });
+    wrap.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+      const mark = document.createElement("span");
+      const checked = cb.checked || cb.hasAttribute("checked");
+      mark.textContent = checked ? "\u2611 " : "\u2610 ";
+      mark.setAttribute("style", `color:${checked ? p.accent : p.muted};font-weight:600;margin-right:4px;`);
+      cb.replaceWith(mark);
+    });
   }
   function buildStyledHtml(mode) {
     const p = PRESETS[currentPreset] || PRESETS.paper;
     const wrap = document.createElement("div");
     wrap.innerHTML = getSourceHtml();
-    wrap.querySelectorAll(".diagram-toolbar, .bn-block-handle, button").forEach((el2) => el2.remove());
+    sanitizeDomTree(wrap);
+    hydrateSpecialBlocks(wrap, p);
+    const localImages = Array.from(wrap.querySelectorAll("img[src]")).filter((img) => {
+      const src = (img.getAttribute("src") || "").trim();
+      return src.startsWith("/api/media/") || src.startsWith("blob:") || src.startsWith("file:");
+    }).length;
     if (panguEnabled) {
       walkTextNodes(wrap, (node) => {
         node.nodeValue = applyPangu(node.nodeValue);
@@ -35693,16 +35891,21 @@ ${d.content || ""}` };
         }
         const span = document.createElement("span");
         span.setAttribute("style", `color:${p.accent};border-bottom:1px dashed ${p.accent};`);
-        span.innerHTML = `${a.innerHTML}<sup style="font-size:11px;color:${p.muted};">[${idx + 1}]</sup>`;
+        while (a.firstChild) span.appendChild(a.firstChild);
+        const sup = document.createElement("sup");
+        sup.setAttribute("style", `font-size:11px;color:${p.muted};`);
+        sup.textContent = `[${idx + 1}]`;
+        span.appendChild(sup);
         a.replaceWith(span);
       });
     }
     if (mode === "clean") {
       wrap.querySelectorAll("[style],[class]").forEach((el2) => {
+        if (el2.closest("svg")) return;
         el2.removeAttribute("style");
         el2.removeAttribute("class");
       });
-      return wrap.innerHTML;
+      return { html: wrap.innerHTML, localImages };
     }
     const rootStyle = [
       `font-family:${p.font}`,
@@ -35716,6 +35919,7 @@ ${d.content || ""}` };
     wrap.querySelectorAll("h2").forEach((el2) => el2.setAttribute("style", `font-size:18px;font-weight:700;color:${p.text};margin:26px 0 12px;line-height:1.45;${p.hStyle}`));
     wrap.querySelectorAll("h3").forEach((el2) => el2.setAttribute("style", `font-size:16px;font-weight:600;color:${p.accent};margin:20px 0 10px;line-height:1.5;`));
     wrap.querySelectorAll("p").forEach((el2) => el2.setAttribute("style", `margin:0 0 14px;line-height:${p.lineHeight};color:${p.text};`));
+    wrap.querySelectorAll("a[href]").forEach((el2) => el2.setAttribute("style", `color:${p.accent};text-decoration:underline;word-break:break-all;`));
     wrap.querySelectorAll("blockquote").forEach((el2) => el2.setAttribute("style", `margin:16px 0;padding:12px 14px;background:${p.quoteBg};border-left:3.5px solid ${p.quoteBorder};color:${p.muted};border-radius:4px;font-size:14.5px;`));
     wrap.querySelectorAll("pre").forEach((el2) => el2.setAttribute("style", `margin:16px 0;padding:12px 14px;background:${p.codeBg};border:1px solid ${p.border};border-radius:6px;overflow-x:auto;font-family:Menlo,Consolas,monospace;font-size:13px;line-height:1.6;color:${p.text};`));
     wrap.querySelectorAll("code").forEach((el2) => {
@@ -35727,7 +35931,7 @@ ${d.content || ""}` };
     wrap.querySelectorAll("hr").forEach((el2) => el2.setAttribute("style", `border:none;border-top:1px solid ${p.border};margin:24px 0;`));
     wrap.querySelectorAll("img").forEach((el2) => el2.setAttribute("style", "max-width:100%;height:auto;border-radius:6px;display:block;margin:14px auto;"));
     wrap.querySelectorAll("table").forEach((el2) => el2.setAttribute("style", `width:100%;border-collapse:collapse;margin:16px 0;font-size:13.5px;border:1px solid ${p.border};`));
-    wrap.querySelectorAll("th,td").forEach((el2) => el2.setAttribute("style", `border:1px solid ${p.border};padding:8px 10px;text-align:left;`));
+    wrap.querySelectorAll("td").forEach((el2) => el2.setAttribute("style", `border:1px solid ${p.border};padding:8px 10px;text-align:left;`));
     wrap.querySelectorAll("th").forEach((el2) => el2.setAttribute("style", `border:1px solid ${p.border};padding:8px 10px;text-align:left;background:${p.codeBg};font-weight:600;`));
     if (footnotes.length > 0) {
       const sec = document.createElement("section");
@@ -35735,7 +35939,7 @@ ${d.content || ""}` };
       sec.innerHTML = `<p style="margin:0 0 8px;font-weight:600;color:${p.text};">${escapeHtml2(t("\u53C2\u8003\u94FE\u63A5"))}</p>` + footnotes.map((u, i) => `<p style="margin:2px 0;word-break:break-all;">[${i + 1}] ${escapeHtml2(u)}</p>`).join("");
       wrap.appendChild(sec);
     }
-    return `<section style="${rootStyle}">${wrap.innerHTML}</section>`;
+    return { html: `<section style="${rootStyle}">${wrap.innerHTML}</section>`, localImages };
   }
   async function copyRichHtml(html, plainText) {
     try {
@@ -35772,9 +35976,17 @@ ${d.content || ""}` };
   function renderPreview2() {
     if (!modalEl) return;
     const preview = modalEl.querySelector("#pubPreview");
+    const notice2 = modalEl.querySelector("#pubNotice");
     if (!preview) return;
-    preview.innerHTML = buildStyledHtml("wechat");
+    const { html, localImages } = buildStyledHtml("wechat");
+    preview.innerHTML = html;
     preview.classList.toggle("pub-dark-sim", darkSim);
+    if (notice2) {
+      notice2.hidden = localImages === 0;
+      if (localImages > 0) {
+        notice2.textContent = t("\u68C0\u6D4B\u5230\u672C\u5730\u56FE\u7247\uFF0C\u7C98\u8D34\u5230\u516C\u4F17\u53F7\u6216\u77E5\u4E4E\u540E\u9700\u91CD\u65B0\u4E0A\u4F20\u56FE\u7247");
+      }
+    }
     modalEl.querySelectorAll(".pub-preset-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.preset === currentPreset);
     });
@@ -35786,29 +35998,30 @@ ${d.content || ""}` };
     modalEl.className = "pub-backdrop";
     modalEl.hidden = true;
     modalEl.innerHTML = `
-    <div class="pub-modal" role="dialog" aria-modal="true" aria-label="${t("\u53D1\u5E03\u6392\u7248\u4E0E\u4E00\u952E\u590D\u5236")}">
+    <div class="pub-modal" role="dialog" aria-modal="true" aria-label="${escapeHtml2(t("\u53D1\u5E03\u6392\u7248\u4E0E\u4E00\u952E\u590D\u5236"))}">
       <div class="pub-head">
-        <h3>${t("\u53D1\u5E03\u6392\u7248\u4E0E\u4E00\u952E\u590D\u5236")}</h3>
-        <button type="button" class="pub-close" aria-label="${t("\u5173\u95ED")}">\xD7</button>
+        <h3>${escapeHtml2(t("\u53D1\u5E03\u6392\u7248\u4E0E\u4E00\u952E\u590D\u5236"))}</h3>
+        <button type="button" class="pub-close" aria-label="${escapeHtml2(t("\u5173\u95ED"))}">\xD7</button>
       </div>
       <div class="pub-controls">
         <div class="pub-presets">
-          ${Object.entries(PRESETS).map(([k, v]) => `<button type="button" class="pub-preset-btn" data-preset="${k}">${t(v.name)}</button>`).join("")}
+          ${Object.entries(PRESETS).map(([k, v]) => `<button type="button" class="pub-preset-btn" data-preset="${k}">${escapeHtml2(t(v.name))}</button>`).join("")}
         </div>
         <div class="pub-toggles">
-          <label><input type="checkbox" id="pubPangu" checked /> ${t("\u4E2D\u82F1\u6587\u81EA\u52A8\u52A0\u7A7A\u683C")}</label>
-          <label><input type="checkbox" id="pubFootnotes" checked /> ${t("\u5916\u94FE\u8F6C\u5E95\u90E8\u811A\u6CE8")}</label>
-          <label><input type="checkbox" id="pubDarkSim" /> ${t("\u6A21\u62DF\u6DF1\u8272\u9884\u89C8")}</label>
+          <label><input type="checkbox" id="pubPangu" ${panguEnabled ? "checked" : ""} /> ${escapeHtml2(t("\u4E2D\u82F1\u6587\u81EA\u52A8\u52A0\u7A7A\u683C"))}</label>
+          <label><input type="checkbox" id="pubFootnotes" ${footnotesEnabled ? "checked" : ""} /> ${escapeHtml2(t("\u5916\u94FE\u8F6C\u5E95\u90E8\u811A\u6CE8"))}</label>
+          <label><input type="checkbox" id="pubDarkSim" ${darkSim ? "checked" : ""} /> ${escapeHtml2(t("\u6A21\u62DF\u6DF1\u8272\u9884\u89C8"))}</label>
         </div>
       </div>
+      <div id="pubNotice" class="pub-notice" hidden></div>
       <div class="pub-body">
         <div class="pub-phone-frame">
           <div id="pubPreview" class="pub-preview"></div>
         </div>
       </div>
       <div class="pub-foot">
-        <button type="button" id="pubCopyWechat" class="pub-primary">${t("\u590D\u5236\u5230\u516C\u4F17\u53F7")}</button>
-        <button type="button" id="pubCopyClean" class="pub-secondary">${t("\u590D\u5236\u7ED9\u77E5\u4E4E / Substack")}</button>
+        <button type="button" id="pubCopyWechat" class="pub-primary">${escapeHtml2(t("\u590D\u5236\u5230\u516C\u4F17\u53F7"))}</button>
+        <button type="button" id="pubCopyClean" class="pub-secondary">${escapeHtml2(t("\u590D\u5236\u7ED9\u77E5\u4E4E / Substack"))}</button>
       </div>
     </div>
   `;
@@ -35835,13 +36048,13 @@ ${d.content || ""}` };
       renderPreview2();
     });
     modalEl.querySelector("#pubCopyWechat").addEventListener("click", async () => {
-      const html = buildStyledHtml("wechat");
+      const { html } = buildStyledHtml("wechat");
       const plain = docToMarkdown() || "";
       const ok = await copyRichHtml(html, plain);
       showToast(ok ? t("\u5DF2\u590D\u5236\u516C\u4F17\u53F7\u6392\u7248\uFF0C\u53EF\u76F4\u63A5\u7C98\u8D34") : t("\u590D\u5236\u5931\u8D25\uFF0C\u8BF7\u624B\u52A8\u9009\u4E2D\u9884\u89C8\u5185\u5BB9"));
     });
     modalEl.querySelector("#pubCopyClean").addEventListener("click", async () => {
-      const html = buildStyledHtml("clean");
+      const { html } = buildStyledHtml("clean");
       const plain = docToMarkdown() || "";
       const ok = await copyRichHtml(html, plain);
       showToast(ok ? t("\u5DF2\u590D\u5236\u7EAF\u51C0\u6392\u7248\uFF0C\u53EF\u76F4\u63A5\u7C98\u8D34\u5230\u77E5\u4E4E\u6216 Substack") : t("\u590D\u5236\u5931\u8D25\uFF0C\u8BF7\u624B\u52A8\u9009\u4E2D\u9884\u89C8\u5185\u5BB9"));
@@ -35856,7 +36069,8 @@ ${d.content || ""}` };
   function closePublishDialog() {
     if (modalEl) modalEl.hidden = true;
   }
-  function bindPublishDialog() {
+  function bindPublishDialog(opts = {}) {
+    if (typeof opts.syncSource === "function") sourceSyncFn = opts.syncSource;
     const btn = document.getElementById("publishCopyBtn");
     if (btn && !btn.dataset.pubBound) {
       btn.dataset.pubBound = "1";
@@ -35866,12 +36080,26 @@ ${d.content || ""}` };
         openPublishDialog();
       });
     }
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && modalEl && !modalEl.hidden) {
-        e.preventDefault();
-        closePublishDialog();
-      }
-    });
+    if (!keyBound) {
+      keyBound = true;
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && modalEl && !modalEl.hidden) {
+          e.preventDefault();
+          e.stopPropagation();
+          closePublishDialog();
+        }
+      });
+    }
+    if (!localeBound) {
+      localeBound = true;
+      document.addEventListener("alongside:locale", () => {
+        if (!modalEl) return;
+        const wasOpen = !modalEl.hidden;
+        modalEl.remove();
+        modalEl = null;
+        if (wasOpen) openPublishDialog();
+      });
+    }
   }
 
   // src/host/writing-craft.js
@@ -36017,10 +36245,10 @@ ${d.content || ""}` };
     const nextBtn = el("button", "wc-find-btn", "\u2193");
     nextBtn.type = "button";
     nextBtn.title = t("\u4E0B\u4E00\u4E2A\u5339\u914D");
-    const closeBtn = el("button", "wc-find-btn", "\u2715");
-    closeBtn.type = "button";
-    closeBtn.title = t("\u5173\u95ED");
-    row1.append(toggleRepBtn, findInput, findCountEl, caseBtn, prevBtn, nextBtn, closeBtn);
+    const closeBtn2 = el("button", "wc-find-btn", "\u2715");
+    closeBtn2.type = "button";
+    closeBtn2.title = t("\u5173\u95ED");
+    row1.append(toggleRepBtn, findInput, findCountEl, caseBtn, prevBtn, nextBtn, closeBtn2);
     replaceRow = el("div", "wc-find-row");
     replaceRow.hidden = true;
     replaceInput = el("input", "wc-find-input");
@@ -36065,7 +36293,7 @@ ${d.content || ""}` };
     });
     prevBtn.addEventListener("click", () => updateFindBadge(findStep(-1)));
     nextBtn.addEventListener("click", () => updateFindBadge(findStep(1)));
-    closeBtn.addEventListener("click", closeFindBar);
+    closeBtn2.addEventListener("click", closeFindBar);
     repOneBtn.addEventListener("click", () => updateFindBadge(findReplace(replaceInput.value)));
     repAllBtn.addEventListener("click", () => {
       const res = findReplaceAll(replaceInput.value);
@@ -36204,11 +36432,11 @@ ${d.content || ""}` };
     outlinePanel.hidden = true;
     const head = el("div", "wc-outline-head");
     const title = el("span", "", t("\u6587\u6863\u5927\u7EB2"));
-    const closeBtn = el("button", "wc-find-btn", "\u2715");
-    closeBtn.type = "button";
-    closeBtn.title = t("\u6536\u8D77");
-    closeBtn.addEventListener("click", () => toggleOutline(false));
-    head.append(title, closeBtn);
+    const closeBtn2 = el("button", "wc-find-btn", "\u2715");
+    closeBtn2.type = "button";
+    closeBtn2.title = t("\u6536\u8D77");
+    closeBtn2.addEventListener("click", () => toggleOutline(false));
+    head.append(title, closeBtn2);
     outlineList = el("div", "wc-outline-list");
     outlinePanel.append(head, outlineList);
     outlineWrap.append(outlineBtn, outlinePanel);
@@ -36537,6 +36765,9 @@ ${d.content || ""}` };
     if (pmHost?.parentNode) pmHost.parentNode.insertBefore(sourceWrap, pmHost.nextSibling);
     else getNoteColumn()?.append(sourceWrap);
   }
+  function isSourceMode() {
+    return sourceMode;
+  }
   function syncSourceModeIfOpen() {
     if (!sourceMode || !sourceTextarea) return false;
     const md2 = sourceTextarea.value;
@@ -36664,11 +36895,11 @@ ${d.content || ""}` };
     scrapDrawer.setAttribute("aria-label", t("\u5E9F\u7A3F\u7BB1"));
     const head = el("div", "wc-scrap-head");
     const title = el("strong", "", t("\u5E9F\u7A3F\u7BB1"));
-    const closeBtn = el("button", "wc-find-btn", "\u2715");
-    closeBtn.type = "button";
-    closeBtn.setAttribute("aria-label", t("\u5173\u95ED"));
-    closeBtn.addEventListener("click", () => toggleScrapDrawer(false));
-    head.append(title, closeBtn);
+    const closeBtn2 = el("button", "wc-find-btn", "\u2715");
+    closeBtn2.type = "button";
+    closeBtn2.setAttribute("aria-label", t("\u5173\u95ED"));
+    closeBtn2.addEventListener("click", () => toggleScrapDrawer(false));
+    head.append(title, closeBtn2);
     scrapListEl = el("div", "wc-scrap-list");
     scrapDrawer.append(head, scrapListEl);
     document.body.append(scrapDrawer);
@@ -36682,6 +36913,10 @@ ${d.content || ""}` };
     return next;
   }
   function cutToScrap() {
+    if (sourceMode) {
+      showToast(t("\u8BF7\u5207\u56DE\u9884\u89C8\u6A21\u5F0F\u518D\u526A\u5165\u5E9F\u7A3F\u7BB1"));
+      return false;
+    }
     const cut = cutSelectionText();
     if (!cut || !cut.trim()) {
       showToast(t("\u8BF7\u5148\u9009\u4E2D\u8981\u79FB\u5165\u5E9F\u7A3F\u7BB1\u7684\u6587\u5B57"));
@@ -36713,7 +36948,7 @@ ${d.content || ""}` };
     if (scrapCountBadge) scrapCountBadge.textContent = String(loadScraps().length);
     bindSplitPane();
     bindQuickOpen();
-    bindPublishDialog();
+    bindPublishDialog({ syncSource: syncSourceModeIfOpen });
     $("#sourceModeBtn")?.addEventListener("click", () => toggleSourceMode());
     syncFloatingRight();
     let refreshTimer = null;
@@ -36885,11 +37120,11 @@ ${d.content || ""}` };
       Object.assign(head.style, { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "12px" });
       const h = el("strong", "", t("\u5FEB\u6377\u952E\u6307\u5357"));
       h.style.fontSize = "15px";
-      const closeBtn = el("button", "icon-btn", "\u2715");
-      closeBtn.type = "button";
-      closeBtn.setAttribute("aria-label", t("\u5173\u95ED"));
-      closeBtn.onclick = () => helpDialog.close();
-      head.append(h, closeBtn);
+      const closeBtn2 = el("button", "icon-btn", "\u2715");
+      closeBtn2.type = "button";
+      closeBtn2.setAttribute("aria-label", t("\u5173\u95ED"));
+      closeBtn2.onclick = () => helpDialog.close();
+      head.append(h, closeBtn2);
       helpDialog.append(head);
       for (const group of SHORTCUT_GROUPS) {
         const gt = el("div", "", t(group.title));
@@ -37104,11 +37339,13 @@ ${d.content || ""}` };
           return;
         }
         if (key === "x") {
+          if (isAnyField(e.target) || isSourceMode()) return;
           e.preventDefault();
           cutToScrap();
           return;
         }
         if (key === "c") {
+          if (isAnyField(e.target)) return;
           e.preventDefault();
           openPublishDialog();
           return;

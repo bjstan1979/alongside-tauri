@@ -12208,11 +12208,24 @@ body[data-theme=night] #pmHost .alongside-find-match.current {
   padding: 20px 18px;
   height: fit-content;
 }
+.pub-notice {
+  padding: 7px 18px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--paper));
+  color: var(--accent);
+  font-size: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.pub-notice[hidden] {
+  display: none !important;
+}
 .pub-preview.pub-dark-sim {
-  background: #191919;
+  background: #ffffff;
   filter: invert(0.92) hue-rotate(180deg);
-  padding: 10px;
+  padding: 12px;
   border-radius: 8px;
+}
+.pub-preview.pub-dark-sim img {
+  filter: invert(1) hue-rotate(180deg);
 }
 .pub-foot {
   display: flex;
@@ -12331,6 +12344,13 @@ body[data-theme=night] #pmHost .alongside-find-match.current {
   border: none;
   border-top: 1px solid var(--line);
   margin: 18px 0;
+}
+@media (max-width: 900px) {
+  .split-note-pane,
+  #referenceReader.docked-right {
+    left: 0 !important;
+    right: 0 !important;
+  }
 }
 
 /* src/host/md-source.css */

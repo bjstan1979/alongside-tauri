@@ -855,7 +855,7 @@ const api = {
   }, false),
   pmCutSelectionText: () => withEditor(editor => {
     const v = viewOf(editor);
-    if (!v || v.state.selection.empty) return { ok: false, text: "" };
+    if (!v || !v.editable || v.state.selection.empty) return { ok: false, text: "" };
     const { from, to } = v.state.selection;
     const text = v.state.doc.textBetween(from, to, "\n\n", "\n").trim();
     if (!text) return { ok: false, text: "" };
@@ -864,8 +864,20 @@ const api = {
   }, { ok: false, text: "" }),
   pmInsertText: (text) => withEditor(editor => {
     const v = viewOf(editor);
-    if (!v || !text) return false;
-    const tr = v.state.tr.insertText(String(text));
+    if (!v || !v.editable || !text) return false;
+    const raw = String(text);
+    const paras = raw.split(/\n{2,}/).map(p => p.trim()).filter(Boolean);
+    if (paras.length > 1 && typeof editor.insertBlocks === "function") {
+      try {
+        const cur = editor.getTextCursorPosition()?.block;
+        if (cur) {
+          editor.insertBlocks(paras.map(p => ({ type: "paragraph", content: p })), cur, "after");
+          v.focus();
+          return true;
+        }
+      } catch {}
+    }
+    const tr = v.state.tr.insertText(raw);
     v.dispatch(tr.scrollIntoView());
     v.focus();
     return true;

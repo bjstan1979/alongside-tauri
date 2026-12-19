@@ -5,7 +5,7 @@ import { t } from './i18n.js';
 import { state } from './state.js';
 import { toggleBubble } from './bubble.js';
 import { turnNotePage } from './note-pages.js';
-import { cutToScrap, openFindBar, syncSourceModeIfOpen, toggleOutline, toggleSourceMode, zoomIn, zoomOut, zoomReset } from './writing-craft.js';
+import { cutToScrap, isSourceMode, openFindBar, syncSourceModeIfOpen, toggleOutline, toggleSourceMode, zoomIn, zoomOut, zoomReset } from './writing-craft.js';
 import { toggleAiPanel } from './workspace-layout.js';
 import { toggleQuickOpen } from './quick-open.js';
 import { openPublishDialog } from './publish-dialog.js';
@@ -226,8 +226,8 @@ export function bindShortcuts() {
       if (key === 't') { e.preventDefault(); toggleOutline(); return; }
       if (key === 'd') { e.preventDefault(); $('#focusBtn')?.click(); return; }
       if (key === '/' || key === '?' || e.code === 'Slash') { e.preventDefault(); toggleSourceMode(); return; }
-      if (key === 'x') { e.preventDefault(); cutToScrap(); return; }
-      if (key === 'c') { e.preventDefault(); openPublishDialog(); return; }
+      if (key === 'x') { if (isAnyField(e.target) || isSourceMode()) return; e.preventDefault(); cutToScrap(); return; }
+      if (key === 'c') { if (isAnyField(e.target)) return; e.preventDefault(); openPublishDialog(); return; }
     }
   }, true);
 }

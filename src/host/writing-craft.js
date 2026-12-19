@@ -809,6 +809,7 @@ export function toggleScrapDrawer(force) {
   return next;
 }
 export function cutToScrap() {
+  if (sourceMode) { showToast(t('请切回预览模式再剪入废稿箱')); return false; }
   const cut = editorAdapter.cutSelectionText();
   if (!cut || !cut.trim()) { showToast(t('请先选中要移入废稿箱的文字')); return false; }
   const items = loadScraps();
@@ -834,7 +835,7 @@ export function bindWritingCraft() {
   if (scrapCountBadge) scrapCountBadge.textContent = String(loadScraps().length);
   bindSplitPane();
   bindQuickOpen();
-  bindPublishDialog();
+  bindPublishDialog({ syncSource: syncSourceModeIfOpen });
   $('#sourceModeBtn')?.addEventListener('click', () => toggleSourceMode());
   syncFloatingRight();
 

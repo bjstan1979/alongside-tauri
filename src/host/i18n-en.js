@@ -1713,4 +1713,6 @@ export const EN = {
   '打开发布排版与一键复制': 'Open Publish & One-Click Copy',
   '隐藏 / 显示 AI 聊天栏（Ctrl+\\）': 'Hide / Show AI Chat Panel (Ctrl+\\)',
   '隐藏或显示 AI 聊天栏': 'Hide or Show AI Chat Panel',
+  '检测到本地图片，粘贴到公众号或知乎后需重新上传图片': 'Local images detected; re-upload them after pasting into WeChat or Zhihu',
+  '请切回预览模式再剪入废稿箱': 'Switch back to preview mode before cutting to Scrap Box',
 };
