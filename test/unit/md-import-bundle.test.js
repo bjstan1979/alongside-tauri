@@ -132,3 +132,21 @@ test('extractMarkdownFromZip：无 Markdown 文件时给出明确报错', async 
   const archive = zip({ 'only-image.png': TINY_PNG }, { deflate: false });
   await assert.rejects(() => extractMarkdownFromZip(new Uint8Array(archive)), /没有找到 Markdown/);
 });
+
+test('Tauri commands in main.rs are declared in build.rs and allowed in capabilities/default.json', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.resolve(__dirname, '../..');
+  const mainRs = fs.readFileSync(path.join(root, 'src-tauri/src/main.rs'), 'utf8');
+  const buildRs = fs.readFileSync(path.join(root, 'src-tauri/build.rs'), 'utf8');
+  const cap = JSON.parse(fs.readFileSync(path.join(root, 'src-tauri/capabilities/default.json'), 'utf8'));
+  const m = mainRs.match(/generate_handler!\[([\s\S]*?)\]/);
+  assert.ok(m, 'generate_handler! present');
+  const cmds = m[1].split(',').map(s => s.trim()).filter(Boolean);
+  assert.ok(cmds.includes('pick_import_file') && cmds.includes('read_import_file') && cmds.includes('read_local_image'));
+  for (const cmd of cmds) {
+    assert.ok(buildRs.includes(`"${cmd}"`), `src-tauri/build.rs missing command "${cmd}"`);
+    const perm = `allow-${cmd.replace(/_/g, '-')}`;
+    assert.ok(cap.permissions.includes(perm), `src-tauri/capabilities/default.json missing permission "${perm}"`);
+  }
+});

@@ -10,6 +10,9 @@
     "core:default",
     "allow-fetch-image",
     "allow-pick-folder",
+    "allow-pick-import-file",
+    "allow-read-import-file",
+    "allow-read-local-image",
     "allow-open-folder",
     "allow-relaunch-app",
     "allow-show-context-menu"

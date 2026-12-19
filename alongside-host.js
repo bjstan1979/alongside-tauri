@@ -31568,7 +31568,8 @@ ${d.content || ""}` };
           preloaded: loaded
         });
       } catch (e) {
-        showToast(t("\u6587\u4EF6\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5") + (e && e.message ? "\uFF1A" + e.message : ""));
+        const msg = typeof e === "string" ? e : e && e.message ? e.message : "";
+        showToast(t("\u6587\u4EF6\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5") + (msg ? "\uFF1A" + msg : ""));
       }
       return;
     }
@@ -31645,7 +31646,8 @@ ${d.content || ""}` };
             preloaded: loaded
           });
         } catch (e) {
-          showToast(t("\u6587\u4EF6\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5") + (e && e.message ? "\uFF1A" + e.message : ""));
+          const msg = typeof e === "string" ? e : e && e.message ? e.message : "";
+          showToast(t("\u6587\u4EF6\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5") + (msg ? "\uFF1A" + msg : ""));
           return false;
         }
       };

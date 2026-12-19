@@ -190,7 +190,8 @@ async function loadMDFile(){
         preloaded: loaded,
       });
     }catch(e){
-      showToast(t("文件读取失败，请重试") + (e && e.message ? "：" + e.message : ""));
+      const msg = typeof e === "string" ? e : (e && e.message ? e.message : "");
+      showToast(t("文件读取失败，请重试") + (msg ? "：" + msg : ""));
     }
     return;
   }
@@ -270,7 +271,8 @@ function bindMarkdownDrop(){
           preloaded: loaded,
         });
       }catch(e){
-        showToast(t("文件读取失败，请重试") + (e && e.message ? "：" + e.message : ""));
+        const msg = typeof e === "string" ? e : (e && e.message ? e.message : "");
+      showToast(t("文件读取失败，请重试") + (msg ? "：" + msg : ""));
         return false;
       }
     };
