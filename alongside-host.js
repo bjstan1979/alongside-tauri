@@ -23838,11 +23838,14 @@ ${md2}
   }
   async function loadShelfSessions() {
     const list2 = $("#bookshelfSessionList");
-    if (!selectedUid) return;
+    const uid = selectedUid;
+    if (!uid) return;
+    const seq = ++sessionLoadSeq;
     list2.replaceChildren(el("div", "bookshelf-empty", t("\u6B63\u5728\u8BFB\u53D6\u4F1A\u8BDD\u2026")));
-    const r = await apiFetch("/api/bookshelves/sessions?bookshelf_uid=" + encodeURIComponent(selectedUid));
+    const r = await apiFetch("/api/bookshelves/sessions?bookshelf_uid=" + encodeURIComponent(uid));
     const d = await r.json();
     if (!r.ok) throw Error(d.error || "HTTP " + r.status);
+    if (seq !== sessionLoadSeq || selectedUid !== uid || !sessionPanelOpen) return;
     sessionRows = d.sessions || [];
     renderSessions();
   }
@@ -24246,18 +24249,20 @@ ${md2}
   }
   async function refreshBookshelf() {
     const view2 = $("#bookshelfView");
+    const seq = ++shelfRefreshSeq;
     view2.dataset.loading = "1";
     try {
       const r = await apiFetch("/api/bookshelves");
       const d = await r.json();
       if (!r.ok) throw Error(d.error || "HTTP " + r.status);
+      if (seq !== shelfRefreshSeq) return;
       shelves = d.bookshelves || [];
       if (!findShelf(selectedUid)) selectedUid = state2.bookshelfUid || shelves[0]?.bookshelf_uid || "";
       renderShelf();
       if (sessionPanelOpen) loadShelfSessions().catch((e) => showToast(e.message || String(e)));
       else clearSessionDeleteArm();
     } finally {
-      delete view2.dataset.loading;
+      if (seq === shelfRefreshSeq) delete view2.dataset.loading;
     }
   }
   function setBookshelfVisible(visible2, fromHistory = false) {
@@ -24390,7 +24395,7 @@ ${md2}
     document.addEventListener("alongside:bookshelf-changed", () => refreshBookshelf().catch((e) => showToast(e.message || String(e))));
     if (location.hash === "#bookshelf") setBookshelfVisible(true, true);
   }
-  var ICONS, ICON_LABELS, shelves, selectedUid, viewMode, applyingHistory, noteFilter, noteDeleteArm, noteDeleteTimer, sessionPanelOpen, sessionRows, sessionDeleteArm, sessionDeleteTimer;
+  var ICONS, ICON_LABELS, shelves, selectedUid, viewMode, applyingHistory, noteFilter, noteDeleteArm, noteDeleteTimer, sessionPanelOpen, sessionRows, sessionDeleteArm, sessionDeleteTimer, sessionLoadSeq, shelfRefreshSeq;
   var init_bookshelf = __esm({
     "src/host/bookshelf.js"() {
       init_bridge();
@@ -24415,6 +24420,8 @@ ${md2}
       sessionRows = [];
       sessionDeleteArm = null;
       sessionDeleteTimer = 0;
+      sessionLoadSeq = 0;
+      shelfRefreshSeq = 0;
     }
   });
 
@@ -31834,6 +31841,17 @@ ${d.content || ""}` };
   var MAX_MD_DROP_BYTES = 10 * 1024 * 1024;
   var MAX_ZIP_IMPORT_BYTES = 100 * 1024 * 1024;
   function isWorkspaceEmpty() {
+    const bn2 = typeof getBN === "function" ? getBN() : null;
+    if (bn2 && typeof bn2.getDocument === "function") {
+      const hasBlock = (blocks) => Array.isArray(blocks) && blocks.some((b) => {
+        if (!b || typeof b !== "object") return false;
+        if (b.type !== "paragraph") return true;
+        if (typeof b.content === "string" && b.content.trim()) return true;
+        if (Array.isArray(b.content) && b.content.some((c) => (typeof c === "string" ? c : c?.text || "").trim())) return true;
+        return hasBlock(b.children);
+      });
+      return !hasBlock(bn2.getDocument());
+    }
     const text2 = getView()?.state?.doc?.textContent || "";
     return !text2.trim();
   }
@@ -32097,15 +32115,15 @@ ${d.content || ""}` };
       pre.alongside-mermaid{ font-family:var(--font-mono); font-size:13px; line-height:1.6; background:color-mix(in srgb, var(--ink) 5%, var(--paper)); border:1px solid var(--line); border-radius:10px; padding:12px 16px; white-space:pre-wrap; }
       footer{ margin-top:56px; text-align:center; color:var(--ink-3); font-size:12px; }`;
     const rawContent = getPM().docToHTML(getView().state.doc);
-    const diagramDomBlocks = Array.from(document.querySelectorAll(".bn-diagram-block, .bn-mindmap-block"));
+    const diagramDomBlocks = Array.from(document.querySelectorAll(".bn-diagram-block, .bn-mindmap-block")).filter((el2) => el2.classList.contains("bn-diagram-block") || (el2.textContent || "").trim().length > 0);
     let domIdx = 0;
-    const richContent = rawContent.replace(/<pre class="alongside-mermaid"[^>]*>([\s\S]*?)<\/pre>/g, (m, src) => {
+    const richContent = rawContent.replace(/<pre class="alongside-mermaid"[^>]*>([\s\S]*?)<\/pre>/g, (m) => {
       const domBlock = diagramDomBlocks[domIdx++];
       const svg = domBlock && domBlock.classList.contains("bn-diagram-block") ? domBlock.querySelector(".bn-diagram-preview svg") : null;
       return svg ? '<figure class="mermaid-fig">' + svg.cloneNode(true).outerHTML + "</figure>" : m;
     });
     const hasTitle = getPM().getTitleText(getView());
-    const content = hasTitle ? richContent.replace(/<h1([^>]*)>/, '<p class="note-title"$1>').replace(/<\/h1>/, "</p>") : richContent;
+    const content = hasTitle ? richContent.replace(/^\s*<h1([^>]*)>([\s\S]*?)<\/h1>/, '<p class="note-title"$1>$2</p>') : richContent;
     const head = hasTitle ? "" : '<p class="note-title">' + escT(title) + "</p>";
     const html = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escT(title) + " \xB7 \u5E76\u80A9</title><style>" + css + '</style></head><body data-theme="' + theme + '"><main>' + head + content + "<footer>\u5E76\u80A9 \xB7 AI\u966A\u4F34\u7B14\u8BB0</footer></main></body></html>";
     return { html, title };
@@ -35317,7 +35335,11 @@ ${d.content || ""}` };
       if (!curUid) return;
       const uid = curUid;
       try {
-        await toolLoadNote(uid);
+        const msg = await toolLoadNote(uid);
+        if (!String(msg || "").startsWith("\u300A")) {
+          showToast(String(msg || t("\u52A0\u8F7D\u7B14\u8BB0\u5931\u8D25")).slice(0, 100));
+          return;
+        }
         closeSplitNote();
       } catch (e) {
         showToast(e?.message || t("\u52A0\u8F7D\u7B14\u8BB0\u5931\u8D25"));
@@ -35523,7 +35545,9 @@ ${d.content || ""}` };
       title: title || t("\u672A\u547D\u540D\u7B14\u8BB0"),
       snippet,
       canSplit: true,
-      onOpen: () => toolLoadNote(uid).catch((e) => showToast(e?.message || t("\u52A0\u8F7D\u7B14\u8BB0\u5931\u8D25"))),
+      onOpen: () => toolLoadNote(uid).then((msg) => {
+        if (!String(msg || "").startsWith("\u300A")) showToast(String(msg || t("\u52A0\u8F7D\u7B14\u8BB0\u5931\u8D25")).slice(0, 100));
+      }).catch((e) => showToast(e?.message || t("\u52A0\u8F7D\u7B14\u8BB0\u5931\u8D25"))),
       onSplit: () => Promise.resolve(openSplitNote(uid)).catch((e) => showToast(e?.message || t("\u52A0\u8F7D\u7B14\u8BB0\u5931\u8D25")))
     };
   }

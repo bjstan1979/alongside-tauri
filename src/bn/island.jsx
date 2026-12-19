@@ -932,12 +932,27 @@ const api = {
       const tbEnd = cs + blk.tb.content.size;
       const pmPos = posAtTextOffset(blk.tb, cs, insertOff);
       if (paras.length > 1 && typeof editor.insertBlocks === "function" && blk.id && pmPos < tbEnd) {
-        const tail = v.state.doc.textBetween(pmPos, tbEnd, "", "\n");
-        const tr = v.state.tr.delete(pmPos, tbEnd).insertText(paras[0], pmPos);
+        const tailSlice = v.state.doc.slice(pmPos, tbEnd);
+        let inserted;
+        try {
+          inserted = editor.insertBlocks(paras.slice(1).map(p => ({ type: "paragraph", content: p })), blk.id, "after");
+        } catch {
+          return { ok: false, mode: "none" };
+        }
+        const lastId = Array.isArray(inserted) && inserted.length ? inserted[inserted.length - 1]?.id : "";
+        let tr = v.state.tr.delete(pmPos, tbEnd).insertText(paras[0], pmPos);
+        if (lastId && tailSlice.size > 0) {
+          let lastEnd = -1;
+          tr.doc.descendants((node, pos) => {
+            if (lastEnd >= 0) return false;
+            if (node.type.name === "blockContainer" && node.attrs?.id === lastId && node.firstChild) {
+              lastEnd = pos + 1 + 1 + node.firstChild.content.size;
+              return false;
+            }
+          });
+          if (lastEnd >= 0) tr = tr.replace(lastEnd, lastEnd, tailSlice);
+        }
         v.dispatch(tr.scrollIntoView());
-        const rest = paras.slice(1);
-        rest[rest.length - 1] = rest[rest.length - 1] + tail;
-        try { editor.insertBlocks(rest.map(p => ({ type: "paragraph", content: p })), blk.id, "after"); } catch {}
         v.focus();
         return { ok: true, mode: "origin" };
       }
@@ -946,7 +961,7 @@ const api = {
       tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(pmPos + firstText.length, tr.doc.content.size))));
       v.dispatch(tr.scrollIntoView());
       if (paras.length > 1 && typeof editor.insertBlocks === "function" && blk.id) {
-        try { editor.insertBlocks(paras.slice(1).map(p => ({ type: "paragraph", content: p })), blk.id, "after"); } catch {}
+        try { editor.insertBlocks(paras.slice(1).map(p => ({ type: "paragraph", content: p })), blk.id, "after"); } catch { return { ok: false, mode: "none" }; }
       }
       v.focus();
       return { ok: true, mode: "origin" };

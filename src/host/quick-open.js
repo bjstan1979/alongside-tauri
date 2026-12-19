@@ -78,7 +78,7 @@ function makeNoteItem(uid, title, snippet) {
     title: title || t('未命名笔记'),
     snippet,
     canSplit: true,
-    onOpen: () => toolLoadNote(uid).catch(e => showToast(e?.message || t('加载笔记失败'))),
+    onOpen: () => toolLoadNote(uid).then(msg => { if (!String(msg || '').startsWith('《')) showToast(String(msg || t('加载笔记失败')).slice(0, 100)); }).catch(e => showToast(e?.message || t('加载笔记失败'))),
     onSplit: () => Promise.resolve(openSplitNote(uid)).catch(e => showToast(e?.message || t('加载笔记失败'))),
   };
 }

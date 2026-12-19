@@ -153,8 +153,8 @@ function adoptPending(root, log){
       fs.renameSync(path.join(pending, name), path.join(root, name));
       movedPending.push(name);
     }
-    fs.rmSync(pending, { recursive: true, force: true });
     fs.rmSync(markerPath);
+    fs.rmSync(pending, { recursive: true, force: true });
     log('[迁移] 已收编迁移包（来源 ' + (marker.source || '未知') + '），旧数据备份于 .pre-migrate-' + stamp);
     return { adopted: true, stamp, source: marker.source };
   }catch(e){

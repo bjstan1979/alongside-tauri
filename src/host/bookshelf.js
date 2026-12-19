@@ -145,13 +145,18 @@ function renderSessions(){
   if(!sessionRows.length)list.append(el('div','bookshelf-empty',t('这个书架还没有会话')));
 }
 
+let sessionLoadSeq=0;
+let shelfRefreshSeq=0;
 async function loadShelfSessions(){
   const list=$('#bookshelfSessionList');
-  if(!selectedUid)return;
+  const uid=selectedUid;
+  if(!uid)return;
+  const seq=++sessionLoadSeq;
   list.replaceChildren(el('div','bookshelf-empty',t('正在读取会话…')));
-  const r=await apiFetch('/api/bookshelves/sessions?bookshelf_uid='+encodeURIComponent(selectedUid));
+  const r=await apiFetch('/api/bookshelves/sessions?bookshelf_uid='+encodeURIComponent(uid));
   const d=await r.json();
   if(!r.ok)throw Error(d.error||'HTTP '+r.status);
+  if(seq!==sessionLoadSeq||selectedUid!==uid||!sessionPanelOpen)return;
   sessionRows=d.sessions||[];
   renderSessions();
 }
@@ -519,18 +524,20 @@ async function deleteEmptyShelf(targetUid,triggerButton){
 
 async function refreshBookshelf(){
   const view=$('#bookshelfView');
+  const seq=++shelfRefreshSeq;
   view.dataset.loading='1';
   try{
     const r=await apiFetch('/api/bookshelves');
     const d=await r.json();
     if(!r.ok)throw Error(d.error||'HTTP '+r.status);
+    if(seq!==shelfRefreshSeq)return;
     shelves=d.bookshelves||[];
     if(!findShelf(selectedUid))selectedUid=state.bookshelfUid||shelves[0]?.bookshelf_uid||'';
     renderShelf();
     if(sessionPanelOpen)loadShelfSessions().catch(e=>showToast(e.message||String(e)));
     else clearSessionDeleteArm();
   }finally{
-    delete view.dataset.loading;
+    if(seq===shelfRefreshSeq)delete view.dataset.loading;
   }
 }
 

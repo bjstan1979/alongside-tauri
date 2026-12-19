@@ -48,6 +48,17 @@ const MAX_MD_DROP_BYTES = 10 * 1024 * 1024;
 const MAX_ZIP_IMPORT_BYTES = 100 * 1024 * 1024;
 
 function isWorkspaceEmpty(){
+  const bn = typeof editorAdapter.getBN === "function" ? editorAdapter.getBN() : null;
+  if (bn && typeof bn.getDocument === "function") {
+    const hasBlock = (blocks) => Array.isArray(blocks) && blocks.some(b => {
+      if (!b || typeof b !== "object") return false;
+      if (b.type !== "paragraph") return true;
+      if (typeof b.content === "string" && b.content.trim()) return true;
+      if (Array.isArray(b.content) && b.content.some(c => (typeof c === "string" ? c : c?.text || "").trim())) return true;
+      return hasBlock(b.children);
+    });
+    return !hasBlock(bn.getDocument());
+  }
   const text = editorAdapter.getView()?.state?.doc?.textContent || "";
   return !text.trim();
 }
@@ -329,9 +340,10 @@ function buildPrettyExportHTML(){
     /* Mermaid 块：用编辑器里已渲染的真实 SVG 内联替换源码 pre（导出文件无需 mermaid 库）。
        DOM 中 .bn-diagram-block/.bn-mindmap-block 的文档序与导出 HTML 中 alongside-mermaid pre 顺序一一对应；
        尚未渲染出 SVG 的（如 mindmap 大纲块）退化为样式化源码块。 */
-    const diagramDomBlocks = Array.from(document.querySelectorAll(".bn-diagram-block, .bn-mindmap-block"));
+    const diagramDomBlocks = Array.from(document.querySelectorAll(".bn-diagram-block, .bn-mindmap-block"))
+      .filter(el => el.classList.contains("bn-diagram-block") || (el.textContent || "").trim().length > 0);
     let domIdx = 0;
-    const richContent = rawContent.replace(/<pre class="alongside-mermaid"[^>]*>([\s\S]*?)<\/pre>/g, (m, src) => {
+    const richContent = rawContent.replace(/<pre class="alongside-mermaid"[^>]*>([\s\S]*?)<\/pre>/g, (m) => {
       const domBlock = diagramDomBlocks[domIdx++];
       const svg = domBlock && domBlock.classList.contains("bn-diagram-block")
         ? domBlock.querySelector(".bn-diagram-preview svg") : null;
@@ -340,7 +352,7 @@ function buildPrettyExportHTML(){
         : m;
     });
     const hasTitle = editorAdapter.getPM().getTitleText(editorAdapter.getView());
-    const content = hasTitle ? richContent.replace(/<h1([^>]*)>/, '<p class="note-title"$1>').replace(/<\/h1>/, "</p>") : richContent;
+    const content = hasTitle ? richContent.replace(/^\s*<h1([^>]*)>([\s\S]*?)<\/h1>/, '<p class="note-title"$1>$2</p>') : richContent;
     /* 仅当文档标题为空时补 NOTE_NAME 兜底 */
     const head = hasTitle ? "" : '<p class="note-title">' + escT(title) + "</p>";
     const html = "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +

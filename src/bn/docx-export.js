@@ -108,9 +108,10 @@ function docxImageType(mime, buf){
     : (u.length >= 3 && at(0) === 0xff && at(1) === 0xd8 && at(2) === 0xff) ? "jpg"
     : (u.length >= 3 && at(0) === 0x47 && at(1) === 0x49 && at(2) === 0x46) ? "gif"
     : (u.length >= 12 && at(0) === 0x52 && at(1) === 0x49 && at(2) === 0x46 && at(3) === 0x46 && at(8) === 0x57 && at(9) === 0x45 && at(10) === 0x42 && at(11) === 0x50) ? "webp"
+    : (u.length >= 12 && at(4) === 0x66 && at(5) === 0x74 && at(6) === 0x79 && at(7) === 0x70 && at(8) === 0x61 && at(9) === 0x76 && at(10) === 0x69 && (at(11) === 0x66 || at(11) === 0x73)) ? "avif"
     : (u.length >= 2 && at(0) === 0x42 && at(1) === 0x4d) ? "bmp" : "";
   if(magic) return magic;
-  const m = /^image\/(png|jpeg|jpg|gif|bmp|webp)$/i.exec(mime || "");
+  const m = /^image\/(png|jpeg|jpg|gif|bmp|webp|avif)$/i.exec(mime || "");
   return m ? (m[1].toLowerCase() === "jpeg" ? "jpg" : m[1].toLowerCase()) : "png";
 }
 
@@ -126,7 +127,7 @@ async function imageBlockToDocx(block, ctx){
   try{
     bytes = await file.arrayBuffer();
     imgType = docxImageType(file.type, bytes);
-    if(imgType === "webp"){
+    if(imgType === "webp" || imgType === "avif"){
       /* docx@9.6.1 不会为 webp 写 [Content_Types].xml 的 Default 声明，Word 会报文件损坏；
          统一经 canvas 转成 PNG 再嵌入。 */
       const canvas = document.createElement("canvas");

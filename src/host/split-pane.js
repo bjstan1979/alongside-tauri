@@ -78,7 +78,8 @@ function ensurePane() {
     if (!curUid) return;
     const uid = curUid;
     try {
-      await toolLoadNote(uid);
+      const msg = await toolLoadNote(uid);
+      if (!String(msg || '').startsWith('《')) { showToast(String(msg || t('加载笔记失败')).slice(0, 100)); return; }
       closeSplitNote();
     } catch (e) {
       showToast(e?.message || t('加载笔记失败'));
