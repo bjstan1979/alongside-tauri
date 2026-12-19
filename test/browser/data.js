@@ -27,6 +27,7 @@ const assert=require('node:assert/strict');
 const checks={
  table_link(v){assert.match(v.md,/IMPORTANT REFERENCE/);assert.match(v.after,/IMPORTANT REFERENCE/);},
  guard_marks(v){assert.equal(v.guardActive,true);assert.ok(!v.block.content.some(c=>c.styles?.bold));assert.deepEqual(v.buttons,require('../src/host/ui-structure.json').proposalBarActions.map(a=>a.label));},
+ proposal_visual_highlights(v){assert.equal(v.shown.addBlocks,1);assert.equal(v.shown.modBlocks,1);assert.deepEqual(v.shown.delBlocks,['这段话一会儿会被删除。']);assert.deepEqual(v.shown.inlineDel,['天气很好','公园']);assert.deepEqual(v.shown.inlineIns,['阳光明媚','湖边']);assert.deepEqual(v.shown.chips,['新增 1','修改 1','删除 1']);assert.deepEqual(v.shown.buttons,require('../src/host/ui-structure.json').proposalBarActions.map(a=>a.label));assert.equal(v.hiddenTotal,0);assert.equal(v.reshownAdd,1);assert.equal(v.navPos,'1/3');assert.equal(v.afterApplyTotal,0);assert.ok(v.finalMd.includes('今天阳光明媚，适合去湖边散步。'));assert.ok(v.finalMd.includes('AI 新补充的一段总结。'));assert.ok(!v.finalMd.includes('天气很好'));assert.ok(!v.finalMd.includes('这段话一会儿会被删除'));},
  guard_steps(v){assert.equal(v.mixedUnchanged,true);assert.equal(v.allowedChanged,true);assert.equal(v.allowedBold,true);assert.equal(v.attributeBlocked,true);},
  nested_focus(v){assert.equal(v.cursor,'child-focus');assert.ok(!v.dimmed.includes('parent-focus'));assert.ok(v.dimmed.length>=1);},
  deleted_anchor(v){assert.equal(v.after.a,null);},
@@ -88,6 +89,45 @@ const record=(k,v)=>{results[k]=v;fs.writeFileSync(tmp+'/results.json',JSON.stri
    await new Promise(r=>setTimeout(r,100));
    const result={allowed,blocked,guardActive:__alongsideEditGuard.active,maps,block:__alongsideBN.getBlock(blocked),buttons:Array.from(document.querySelectorAll('#proposalBar button'),b=>b.textContent)};
    confirmProposal('test_cleanup');await savePreference('review',false);return result;
+  }));
+  record('proposal_visual_highlights',await page.evaluate(async()=>{
+   if(activeProposal) await undoProposal();
+   await setEditorHTML('<h1>测试文章</h1><p>今天天气很好，适合去公园散步。</p><p>这段话一会儿会被删除。</p><p>结尾保持不变。</p>');
+   await toolSaveNote(null,true);
+   await savePreference('review',true);
+   await prepareProposalMutation();
+   const ed=__alongsideBN._editor, modId=ed.document[1].id, delId=ed.document[2].id, tailId=ed.document[3].id;
+   await withGuardSuspended(()=>{
+    ed.updateBlock(modId,{content:'今天阳光明媚，适合去湖边散步。'});
+    ed.removeBlocks([delId]);
+    ed.insertBlocks([{type:'paragraph',content:'AI 新补充的一段总结。'}],tailId,'after');
+   });
+   await beginProposal({beforeSig:blocksSignature(),beforeHtml:workspaceHTML(),agentSig:blocksSignature(),summary:'highlight'});
+   await new Promise(r=>setTimeout(r,120));
+   const snap=()=>({
+    addBlocks:document.querySelectorAll('#pmHost .proposal-block-add').length,
+    modBlocks:document.querySelectorAll('#pmHost .proposal-block-mod').length,
+    delBlocks:Array.from(document.querySelectorAll('#pmHost .proposal-del-block .proposal-del-body'),e=>e.textContent),
+    inlineIns:Array.from(document.querySelectorAll('#pmHost .proposal-ins'),e=>e.textContent),
+    inlineDel:Array.from(document.querySelectorAll('#pmHost .proposal-del'),e=>e.textContent),
+    chips:Array.from(document.querySelectorAll('#proposalBar .pb-chip'),e=>e.textContent),
+    buttons:Array.from(document.querySelectorAll('#proposalBar button'),e=>e.textContent),
+   });
+   const shown=snap();
+   document.querySelector('#proposalBar .pb-toggle-hl').click();
+   await new Promise(r=>setTimeout(r,60));
+   const hid=snap(), hiddenTotal=hid.addBlocks+hid.modBlocks+hid.delBlocks.length;
+   document.querySelector('#proposalBar .pb-toggle-hl').click();
+   await new Promise(r=>setTimeout(r,60));
+   const reshownAdd=snap().addBlocks;
+   document.querySelectorAll('#proposalBar .pb-nav')[1]?.click();
+   const navPos=document.querySelector('#proposalBar .pb-nav-pos')?.textContent||null;
+   await applyProposal();
+   await new Promise(r=>setTimeout(r,120));
+   const after=snap(), afterApplyTotal=after.addBlocks+after.modBlocks+after.delBlocks.length;
+   const finalMd=noteToMarkdown();
+   await savePreference('review',false);
+   return {shown,hiddenTotal,reshownAdd,navPos,afterApplyTotal,finalMd};
   }));
   record('nested_focus',await page.evaluate(async()=>{
    await setEditorHTML('<h1>Focus fixture</h1><p>tail</p>');const ed=__alongsideBN._editor;

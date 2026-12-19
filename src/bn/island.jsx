@@ -22,6 +22,7 @@ import { similarIdHint } from "./block-id-hint.js";
 import { installDragMenuBoundarySense } from "./drag-menu-boundary.js";
 import { cellText, htmlTableRows, rowsFromTsv, rowsFromMarkdownTable } from "./core/table-paste.js";
 import { editGuardKey, editGuardPlugin } from "./core/edit-guard-plugin.js";
+import { proposalHighlightKey, proposalHighlightPlugin } from "./core/proposal-highlight-plugin.js";
 import { focusKey, focusPlugin } from "./core/focus-plugin.js";
 import { anchorPluginKey, anchorPlugin, blockIdAtPos, findBlockDeep } from "./core/anchor-plugin.js";
 import { normalizeLegacyHTML, htmlToBlocks, blockToPlainText } from "./core/html-normalize.js";
@@ -1154,6 +1155,16 @@ try{
 /* ---- 契约版本与能力探测：宿主可据此降级，方法增删/语义变更须递增 contractVersion 并同步 docs/upgrade-policy.md ---- */
 api.contractVersion = 5;   // v5：+setWorkspaceLocked / isWorkspaceLocked（生成中锁正文编辑，2026-10-08 用户反馈）；v4：+docxExportBlocks / docxExportPages
 api.supports = name => typeof api[name] === "function";
+api.setProposalHighlight = payload => {
+  ctx.proposalHighlight = payload && payload.active ? payload : null;
+  const view = getProseMirrorView(ctx.editor);
+  if(view){
+    try{
+      view.dispatch(view.state.tr.setMeta(proposalHighlightKey, ctx.proposalHighlight).setMeta("addToHistory", false));
+    }catch(e){}
+  }
+  return !!ctx.proposalHighlight;
+};
 
 /* Word .docx 导出（块结构直转，官方导出器）：宿主传块数组与标题，拿回 Blob。
    单页传当前文档，多页传各页 content_json 反序列化的 blocks。 */
@@ -1820,6 +1831,10 @@ function EditorIsland({ shell }){
         if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === collapseKey.key)) tt.registerPlugin(collapsePlugin);
         if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === editGuardKey.key)) tt.registerPlugin(editGuardPlugin);
         if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === anchorPluginKey.key)) tt.registerPlugin(anchorPlugin);
+        if(tt && tt.registerPlugin && !tt.view.state.plugins.some(p => p.key === proposalHighlightKey.key)) tt.registerPlugin(proposalHighlightPlugin);
+        if(ctx.proposalHighlight && tt && tt.view){
+          tt.view.dispatch(tt.view.state.tr.setMeta(proposalHighlightKey, ctx.proposalHighlight).setMeta("addToHistory", false));
+        }
       }catch(e){ console.error("[BN] decoration 插件注册失败: " + (e && e.message)); }
       if(ctx.remountCounter !== gen) return;   // 已被更新的 setEditorHTML 接管
       if(ctx.pendingHtml != null || ctx.pendingDocument){

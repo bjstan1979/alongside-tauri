@@ -2,23 +2,264 @@
 #pmHost {
   --pm-cinnabar: #c8372d;
   --pm-stone-blue: #2f5d73;
+  --pm-add: #1d7a59;
+  --pm-add-bg: rgba(29, 122, 89, 0.075);
+  --pm-add-ins-bg: rgba(29, 122, 89, 0.14);
+  --pm-add-ins-line: rgba(29, 122, 89, 0.55);
+  --pm-mod: #b86e14;
+  --pm-mod-bg: rgba(184, 110, 20, 0.055);
+  --pm-del: #c8372d;
+  --pm-del-bg: rgba(200, 55, 45, 0.055);
+  --pm-del-inline-bg: rgba(200, 55, 45, 0.10);
   color: var(--ink);
   font-family: var(--font-serif);
 }
+body[data-theme="night"] #pmHost {
+  --pm-add: #5ec99a;
+  --pm-add-bg: rgba(94, 201, 154, 0.10);
+  --pm-add-ins-bg: rgba(94, 201, 154, 0.18);
+  --pm-add-ins-line: rgba(94, 201, 154, 0.65);
+  --pm-mod: #e2a44b;
+  --pm-mod-bg: rgba(226, 164, 75, 0.08);
+  --pm-del: #ef7c74;
+  --pm-del-bg: rgba(239, 124, 116, 0.09);
+  --pm-del-inline-bg: rgba(239, 124, 116, 0.16);
+}
+@media (prefers-color-scheme: dark) {
+  body:not([data-theme]) #pmHost {
+    --pm-add: #5ec99a;
+    --pm-add-bg: rgba(94, 201, 154, 0.10);
+    --pm-add-ins-bg: rgba(94, 201, 154, 0.18);
+    --pm-add-ins-line: rgba(94, 201, 154, 0.65);
+    --pm-mod: #e2a44b;
+    --pm-mod-bg: rgba(226, 164, 75, 0.08);
+    --pm-del: #ef7c74;
+    --pm-del-bg: rgba(239, 124, 116, 0.09);
+    --pm-del-inline-bg: rgba(239, 124, 116, 0.16);
+  }
+}
+
 #pmHost .bn-editor { max-width: 68ch; margin-inline: auto; outline: none !important; }
 #pmHost .bn-block-content { line-height: 1.86; }
 #pmHost .bn-block-content:focus-within { outline: 0; }
 #pmHost .bn-block-content a[href*="reference"],
 #pmHost a[href*="/#reference="] { color: var(--pm-cinnabar); text-decoration-style: dashed; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+
+/* Editorial AI proposal highlights: paper-friendly margin bars + inline phrase track changes */
+#pmHost .proposal-block {
+  position: relative;
+  border-left: 3px solid transparent;
+  padding: 3px 38px 3px 12px !important;
+  margin-left: -15px;
+  margin-block: 3px;
+  border-radius: 0 7px 7px 0;
+  transition: background-color .2s ease, box-shadow .25s ease;
+}
+#pmHost .proposal-block::after {
+  content: attr(data-proposal-label);
+  position: absolute;
+  top: 5px;
+  right: 7px;
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 1px 6px;
+  border-radius: 999px;
+  pointer-events: none;
+  user-select: none;
+  letter-spacing: 0.02em;
+}
+#pmHost .proposal-block-add {
+  border-left-color: var(--pm-add);
+  background: var(--pm-add-bg);
+}
+#pmHost .proposal-block-add::after {
+  color: var(--pm-add);
+  background: color-mix(in srgb, var(--pm-add) 14%, transparent);
+}
+#pmHost .proposal-block-mod {
+  border-left-color: var(--pm-mod);
+  background: var(--pm-mod-bg);
+}
+#pmHost .proposal-block-mod::after {
+  color: var(--pm-mod);
+  background: color-mix(in srgb, var(--pm-mod) 14%, transparent);
+}
+
+/* Inline phrase marks inside modified blocks */
+#pmHost .proposal-ins {
+  background: var(--pm-add-ins-bg);
+  border-bottom: 2px solid var(--pm-add-ins-line);
+  border-radius: 3px;
+  padding: 0 1px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+#pmHost .proposal-del {
+  display: inline;
+  color: var(--pm-del);
+  background: var(--pm-del-inline-bg);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+  border-radius: 3px;
+  padding: 0 3px;
+  margin-right: 3px;
+  font-size: 0.94em;
+  opacity: 0.84;
+  user-select: none;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* Deleted block ghost card in original position */
+#pmHost .proposal-del-block {
+  position: relative;
+  border: 1px dashed color-mix(in srgb, var(--pm-del) 32%, transparent);
+  border-left: 3px solid var(--pm-del);
+  background: var(--pm-del-bg);
+  border-radius: 0 7px 7px 0;
+  padding: 7px 12px;
+  margin: 6px 0 6px -15px;
+  user-select: none;
+  font-family: var(--font-serif);
+  transition: box-shadow .25s ease, background-color .2s ease;
+}
+#pmHost .proposal-del-badge {
+  display: inline-block;
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--pm-del);
+  background: color-mix(in srgb, var(--pm-del) 13%, transparent);
+  padding: 1px 7px;
+  border-radius: 999px;
+  margin-bottom: 4px;
+}
+#pmHost .proposal-del-body {
+  color: color-mix(in srgb, var(--pm-del) 78%, var(--ink-2));
+  text-decoration: line-through;
+  text-decoration-thickness: 1.25px;
+  line-height: 1.72;
+  font-size: 0.95em;
+  opacity: 0.85;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+#pmHost .proposal-del-block.is-long {
+  cursor: pointer;
+}
+#pmHost .proposal-del-block.is-long:not(.expanded) .proposal-del-body {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+#pmHost .proposal-del-block.is-long:not(.expanded)::after {
+  content: "点击展开全文";
+  display: inline-block;
+  margin-top: 3px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  color: var(--pm-del);
+  opacity: 0.78;
+}
+
+@keyframes proposalFocusPulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent, #2f5d73) 45%, transparent); }
+  45% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent, #2f5d73) 22%, transparent); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+#pmHost .proposal-focus-pulse {
+  animation: proposalFocusPulse 0.9s ease-out;
+}
+
+/* Proposal review bar */
 #proposalBar {
-  border: 1px solid color-mix(in srgb, var(--pm-cinnabar) 28%, var(--line));
+  --pb-add: #1d7a59;
+  --pb-mod: #b86e14;
+  --pb-del: #c8372d;
+  border: 1px solid color-mix(in srgb, var(--pm-cinnabar, #c8372d) 28%, var(--line));
   border-radius: 10px;
   background: var(--surface-elevated, var(--paper));
   color: var(--ink);
+  flex-wrap: wrap;
+}
+body[data-theme="night"] #proposalBar {
+  --pb-add: #5ec99a;
+  --pb-mod: #e2a44b;
+  --pb-del: #ef7c74;
+}
+@media (prefers-color-scheme: dark) {
+  body:not([data-theme]) #proposalBar {
+    --pb-add: #5ec99a;
+    --pb-mod: #e2a44b;
+    --pb-del: #ef7c74;
+  }
 }
 #proposalBar.show { box-shadow: var(--shadow-md, 0 8px 24px rgba(35,38,43,.10)); }
+#proposalBar .pb-summary {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-family: var(--font-sans);
+}
+#proposalBar .pb-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+#proposalBar .pb-chip::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+#proposalBar .pb-chip-add { color: var(--pb-add); background: color-mix(in srgb, var(--pb-add) 12%, transparent); }
+#proposalBar .pb-chip-mod { color: var(--pb-mod); background: color-mix(in srgb, var(--pb-mod) 12%, transparent); }
+#proposalBar .pb-chip-del { color: var(--pb-del); background: color-mix(in srgb, var(--pb-del) 12%, transparent); }
+#proposalBar .pb-pages { font-size: 12px; color: var(--ink-3); }
+#proposalBar .pb-nav-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 2px;
+  padding-left: 6px;
+  border-left: 1px solid var(--line);
+}
+#proposalBar .pb-nav,
+#proposalBar .pb-toggle-hl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 6px;
+  color: var(--ink-2);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color .15s ease, color .15s ease;
+}
+#proposalBar .pb-nav:hover,
+#proposalBar .pb-toggle-hl:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink);
+}
+#proposalBar .pb-nav-pos {
+  font-size: 11px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  padding: 0 2px;
+}
 #proposalBar button.pb-apply { background: var(--accent, var(--pm-stone-blue)); color: var(--paper, #fff); border-color: var(--accent, var(--pm-stone-blue)); font-weight: 600; }
-#proposalBar button.pb-undo { color: var(--pm-cinnabar); border-color: color-mix(in srgb, var(--pm-cinnabar) 35%, var(--line)); }
+#proposalBar button.pb-undo { color: var(--pm-cinnabar, #c8372d); border-color: color-mix(in srgb, var(--pm-cinnabar, #c8372d) 35%, var(--line)); }
 @media (max-width: 900px) {
   #pmHost .bn-editor { padding-inline: 20px; }
 }
