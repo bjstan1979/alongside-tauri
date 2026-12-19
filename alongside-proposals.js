@@ -36,6 +36,15 @@ function installProposals({db,route,readBody,json,pages}){
       if(v!==undefined&&v!==null&&typeof v!=='string'&&!Array.isArray(v)&&!object(v))fail(400,'无效的 '+key);
       out[key]=v??null;
     }
+    if(value?.blockReasons!==undefined&&value?.blockReasons!==null){
+      if(!object(value.blockReasons))fail(400,'无效的 blockReasons');
+      const reasons={};let n=0;
+      for(const [k,v] of Object.entries(value.blockReasons)){
+        if(++n>200)break;
+        if(typeof k==='string'&&k.length<=100&&typeof v==='string'&&v.trim())reasons[k]=v.trim().slice(0,60);
+      }
+      out.blockReasons=reasons;
+    }else out.blockReasons=null;
     return out;
   };
   const decode=r=>({proposal_id:r.proposal_id,proposal_version:r.proposal_version,note_uid:r.note_uid,page_id:r.page_id,base:JSON.parse(r.base_json),draft:JSON.parse(r.draft_json),metadata:JSON.parse(r.metadata_json)});

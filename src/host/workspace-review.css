@@ -49,42 +49,103 @@ body[data-theme="night"] #pmHost {
 #pmHost .proposal-block {
   position: relative;
   border-left: 3px solid transparent;
-  padding: 3px 38px 3px 12px !important;
+  padding: 4px 10px 5px 12px !important;
   margin-left: -15px;
-  margin-block: 3px;
+  margin-block: 4px;
   border-radius: 0 7px 7px 0;
   transition: background-color .2s ease, box-shadow .25s ease;
-}
-#pmHost .proposal-block::after {
-  content: attr(data-proposal-label);
-  position: absolute;
-  top: 5px;
-  right: 7px;
-  font-family: var(--font-sans);
-  font-size: 10.5px;
-  font-weight: 600;
-  line-height: 1.4;
-  padding: 1px 6px;
-  border-radius: 999px;
-  pointer-events: none;
-  user-select: none;
-  letter-spacing: 0.02em;
 }
 #pmHost .proposal-block-add {
   border-left-color: var(--pm-add);
   background: var(--pm-add-bg);
 }
-#pmHost .proposal-block-add::after {
-  color: var(--pm-add);
-  background: color-mix(in srgb, var(--pm-add) 14%, transparent);
-}
 #pmHost .proposal-block-mod {
   border-left-color: var(--pm-mod);
   background: var(--pm-mod-bg);
 }
-#pmHost .proposal-block-mod::after {
+
+/* Per-hunk editorial header: tag + intent margin note + accept/reject controls */
+#pmHost .proposal-hunk-bar,
+#pmHost .proposal-del-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 3px;
+  font-family: var(--font-sans);
+  line-height: 1.3;
+  user-select: none;
+}
+#pmHost .proposal-del-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+#pmHost .proposal-hunk-tag {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+}
+#pmHost .proposal-hunk-bar-add .proposal-hunk-tag {
+  color: var(--pm-add);
+  background: color-mix(in srgb, var(--pm-add) 14%, transparent);
+}
+#pmHost .proposal-hunk-bar-mod .proposal-hunk-tag {
   color: var(--pm-mod);
   background: color-mix(in srgb, var(--pm-mod) 14%, transparent);
+}
+#pmHost .proposal-hunk-reason {
+  font-size: 11.5px;
+  color: var(--ink-2);
+  opacity: 0.88;
+  max-width: 34ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#pmHost .proposal-hunk-reason::before {
+  content: "· ";
+  opacity: 0.6;
+}
+#pmHost .proposal-hunk-acts {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0.72;
+  transition: opacity .15s ease;
+}
+#pmHost .proposal-block:hover .proposal-hunk-acts,
+#pmHost .proposal-del-block:hover .proposal-hunk-acts,
+#pmHost .proposal-hunk-acts:focus-within {
+  opacity: 1;
+}
+#pmHost .ph-btn {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  background: color-mix(in srgb, var(--paper) 82%, transparent);
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+}
+#pmHost .ph-btn.ph-accept:hover {
+  color: var(--pm-add);
+  border-color: color-mix(in srgb, var(--pm-add) 45%, transparent);
+  background: color-mix(in srgb, var(--pm-add) 12%, var(--paper));
+}
+#pmHost .ph-btn.ph-reject:hover {
+  color: var(--pm-del);
+  border-color: color-mix(in srgb, var(--pm-del) 45%, transparent);
+  background: color-mix(in srgb, var(--pm-del) 10%, var(--paper));
 }
 
 /* Inline phrase marks inside modified blocks */
@@ -134,7 +195,7 @@ body[data-theme="night"] #pmHost {
   background: color-mix(in srgb, var(--pm-del) 13%, transparent);
   padding: 1px 7px;
   border-radius: 999px;
-  margin-bottom: 4px;
+  margin-bottom: 0;
 }
 #pmHost .proposal-del-body {
   color: color-mix(in srgb, var(--pm-del) 78%, var(--ink-2));

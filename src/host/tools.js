@@ -101,7 +101,8 @@ const TOOL_REGISTRY = {
                 destination_id: { type: "string", description: "move_before/move_after 的终点块ID" },
                 markdown: { type: "string", description: "insert/replace/replace_range/prepend/append/replace_all 的新内容，可包含多个 Markdown 块" },
                 find_text: { type: "string", description: "replace_text 时目标块内逐字复制的唯一原文；若只改一个生僻错字且无法准确复述，可给出目标块内唯一近似的原句并用 text 给出正确写法" },
-                text: { type: "string", description: "replace_text 的替换文字" }
+                text: { type: "string", description: "replace_text 的替换文字" },
+                reason: { type: "string", description: "可选：给用户看的一句极简意图眉批（≤16字，如「收紧开头」「补强反例」「删除重复」），方便审阅时一眼看懂为何这么改" }
               },
               required: ["op"]
             }
@@ -126,11 +127,13 @@ const TOOL_REGISTRY = {
           if(i == null) return null;
           return { index:i, nextId: preTop[i+1]?.id || null, oldText: editorAdapter.getBN().blockToMarkdown(preTop[i]).slice(0, 60) };
         };
+        const singleReplyReason = args.operations.length === 1 && typeof args.reply === "string" && args.reply.trim().length > 0 && args.reply.trim().length <= 24 ? args.reply.trim() : "";
         const opsInfo = args.operations.map(o => ({
           op: String(o.op || ""),
           tid: o.target_id != null ? String(o.target_id) : null,
           t: o.target_id != null ? preInfo(o.target_id) : null,
           e: o.end_id != null ? preInfo(o.end_id) : null,
+          reason: (typeof o.reason === "string" && o.reason.trim() ? o.reason.trim().slice(0, 60) : "") || singleReplyReason,
         }));
         const preFirstBodyId = preTop[1]?.id || null;
         const preLastId = preTop[preTop.length - 1]?.id || null;
@@ -142,6 +145,38 @@ const TOOL_REGISTRY = {
           if(proposalModeOn()){
             /* beforeSig：改前文档（preTop 仍持有改前块对象）；带 raw 供撤销还原 */
             const beforeSig = blocksSignature(preTop, true);
+            const afterDoc = editorAdapter.getBN().getDocument();
+            const preIdSet = new Set(preTop.map(b => b.id).filter(Boolean));
+            const blockReasons = {};
+            const markReason = (id, r) => { if(id && r && !blockReasons[id]) blockReasons[id] = r; };
+            const rangeBetween = (startIdx, stopId) => {
+              const ids = [];
+              for(let i = Math.max(0, startIdx); i < afterDoc.length; i++){
+                const id = afterDoc[i]?.id;
+                if(i > Math.max(0, startIdx) && stopId && id === stopId) break;
+                if(id) ids.push(id);
+              }
+              return ids;
+            };
+            for(const { op, tid, t, e, reason } of opsInfo){
+              if(!reason) continue;
+              if(op === "delete" && tid) markReason(tid, reason);
+              else if(op === "replace_text" && tid) markReason(tid, reason);
+              else if((op === "insert_before" || op === "insert_after" || op === "replace") && t){
+                for(const id of rangeBetween(t.index, t.nextId)) if(!preIdSet.has(id) || id === tid) markReason(id, reason);
+              }else if(op === "replace_range" && t && e){
+                for(let i = t.index; i <= e.index && i < preTop.length; i++) markReason(preTop[i]?.id, reason);
+                for(const id of rangeBetween(t.index, e.nextId)) if(!preIdSet.has(id)) markReason(id, reason);
+              }else if(op === "prepend"){
+                for(const id of rangeBetween(1, preFirstBodyId)) if(!preIdSet.has(id)) markReason(id, reason);
+              }else if(op === "append"){
+                const li = afterDoc.findIndex(b => b.id === preLastId);
+                for(const id of rangeBetween(li >= 0 ? li + 1 : 0, null)) if(!preIdSet.has(id)) markReason(id, reason);
+              }else if(op === "replace_all"){
+                for(const b of afterDoc) if(b.id) markReason(b.id, reason);
+                for(const b of preTop) if(b.id) markReason(b.id, reason);
+              }
+            }
             await beginProposal({
               beforeHtml: snapshotBefore,
               turnId: state.activeTurn, requestId: state.activeRequest,
@@ -149,6 +184,7 @@ const TOOL_REGISTRY = {
               beforeSig,
               summary: args.reply || "已修改",
               tool: "edit_workspace",
+              blockReasons,
             });
           }
           showToast(args.reply || "已修改");

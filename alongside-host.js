@@ -23993,7 +23993,8 @@ ${md2}
                       destination_id: { type: "string", description: "move_before/move_after \u7684\u7EC8\u70B9\u5757ID" },
                       markdown: { type: "string", description: "insert/replace/replace_range/prepend/append/replace_all \u7684\u65B0\u5185\u5BB9\uFF0C\u53EF\u5305\u542B\u591A\u4E2A Markdown \u5757" },
                       find_text: { type: "string", description: "replace_text \u65F6\u76EE\u6807\u5757\u5185\u9010\u5B57\u590D\u5236\u7684\u552F\u4E00\u539F\u6587\uFF1B\u82E5\u53EA\u6539\u4E00\u4E2A\u751F\u50FB\u9519\u5B57\u4E14\u65E0\u6CD5\u51C6\u786E\u590D\u8FF0\uFF0C\u53EF\u7ED9\u51FA\u76EE\u6807\u5757\u5185\u552F\u4E00\u8FD1\u4F3C\u7684\u539F\u53E5\u5E76\u7528 text \u7ED9\u51FA\u6B63\u786E\u5199\u6CD5" },
-                      text: { type: "string", description: "replace_text \u7684\u66FF\u6362\u6587\u5B57" }
+                      text: { type: "string", description: "replace_text \u7684\u66FF\u6362\u6587\u5B57" },
+                      reason: { type: "string", description: "\u53EF\u9009\uFF1A\u7ED9\u7528\u6237\u770B\u7684\u4E00\u53E5\u6781\u7B80\u610F\u56FE\u7709\u6279\uFF08\u226416\u5B57\uFF0C\u5982\u300C\u6536\u7D27\u5F00\u5934\u300D\u300C\u8865\u5F3A\u53CD\u4F8B\u300D\u300C\u5220\u9664\u91CD\u590D\u300D\uFF09\uFF0C\u65B9\u4FBF\u5BA1\u9605\u65F6\u4E00\u773C\u770B\u61C2\u4E3A\u4F55\u8FD9\u4E48\u6539" }
                     },
                     required: ["op"]
                   }
@@ -24018,11 +24019,13 @@ ${md2}
                 if (i == null) return null;
                 return { index: i, nextId: preTop[i + 1]?.id || null, oldText: getBN().blockToMarkdown(preTop[i]).slice(0, 60) };
               };
+              const singleReplyReason = args.operations.length === 1 && typeof args.reply === "string" && args.reply.trim().length > 0 && args.reply.trim().length <= 24 ? args.reply.trim() : "";
               const opsInfo = args.operations.map((o) => ({
                 op: String(o.op || ""),
                 tid: o.target_id != null ? String(o.target_id) : null,
                 t: o.target_id != null ? preInfo(o.target_id) : null,
-                e: o.end_id != null ? preInfo(o.end_id) : null
+                e: o.end_id != null ? preInfo(o.end_id) : null,
+                reason: (typeof o.reason === "string" && o.reason.trim() ? o.reason.trim().slice(0, 60) : "") || singleReplyReason
               }));
               const preFirstBodyId = preTop[1]?.id || null;
               const preLastId = preTop[preTop.length - 1]?.id || null;
@@ -24031,6 +24034,40 @@ ${md2}
                 rememberWorkspaceSnapshot(snapshotBefore);
                 if (proposalModeOn()) {
                   const beforeSig = blocksSignature(preTop, true);
+                  const afterDoc = getBN().getDocument();
+                  const preIdSet = new Set(preTop.map((b) => b.id).filter(Boolean));
+                  const blockReasons = {};
+                  const markReason = (id, r) => {
+                    if (id && r && !blockReasons[id]) blockReasons[id] = r;
+                  };
+                  const rangeBetween = (startIdx, stopId) => {
+                    const ids = [];
+                    for (let i = Math.max(0, startIdx); i < afterDoc.length; i++) {
+                      const id = afterDoc[i]?.id;
+                      if (i > Math.max(0, startIdx) && stopId && id === stopId) break;
+                      if (id) ids.push(id);
+                    }
+                    return ids;
+                  };
+                  for (const { op, tid, t: t2, e, reason } of opsInfo) {
+                    if (!reason) continue;
+                    if (op === "delete" && tid) markReason(tid, reason);
+                    else if (op === "replace_text" && tid) markReason(tid, reason);
+                    else if ((op === "insert_before" || op === "insert_after" || op === "replace") && t2) {
+                      for (const id of rangeBetween(t2.index, t2.nextId)) if (!preIdSet.has(id) || id === tid) markReason(id, reason);
+                    } else if (op === "replace_range" && t2 && e) {
+                      for (let i = t2.index; i <= e.index && i < preTop.length; i++) markReason(preTop[i]?.id, reason);
+                      for (const id of rangeBetween(t2.index, e.nextId)) if (!preIdSet.has(id)) markReason(id, reason);
+                    } else if (op === "prepend") {
+                      for (const id of rangeBetween(1, preFirstBodyId)) if (!preIdSet.has(id)) markReason(id, reason);
+                    } else if (op === "append") {
+                      const li = afterDoc.findIndex((b) => b.id === preLastId);
+                      for (const id of rangeBetween(li >= 0 ? li + 1 : 0, null)) if (!preIdSet.has(id)) markReason(id, reason);
+                    } else if (op === "replace_all") {
+                      for (const b of afterDoc) if (b.id) markReason(b.id, reason);
+                      for (const b of preTop) if (b.id) markReason(b.id, reason);
+                    }
+                  }
                   await beginProposal({
                     beforeHtml: snapshotBefore,
                     turnId: state2.activeTurn,
@@ -24038,7 +24075,8 @@ ${md2}
                     agentSig: blocksSignature(),
                     beforeSig,
                     summary: args.reply || "\u5DF2\u4FEE\u6539",
-                    tool: "edit_workspace"
+                    tool: "edit_workspace",
+                    blockReasons
                   });
                 }
                 showToast(args.reply || "\u5DF2\u4FEE\u6539");
@@ -28450,9 +28488,72 @@ ${d.content || ""}` };
     if (typeof c === "string") return c;
     return typeof entry?.text === "string" ? entry.text : "";
   }
+  async function handleHunkAction(action2, blockId, kind) {
+    const p = activeProposal;
+    if (!p || !blockId || state2.generating || p.reviewing) return;
+    if (action2 === "accept") {
+      if (!p.acceptedIds) p.acceptedIds = /* @__PURE__ */ new Set();
+      p.acceptedIds.add(blockId);
+      syncProposalHighlight(p);
+      showProposalBar(p);
+      return;
+    }
+    if (action2 !== "reject") return;
+    const ed = getBN()?._editor;
+    if (!ed) return;
+    try {
+      await withGuardSuspended(() => {
+        if (kind === "add") {
+          if (ed.document.some((b) => b.id === blockId)) ed.removeBlocks([blockId]);
+        } else if (kind === "mod") {
+          const before = p.beforeSig?.find((x) => x.id === blockId);
+          if (before?.raw && ed.document.some((b) => b.id === blockId)) ed.updateBlock(blockId, before.raw);
+        } else if (kind === "del") {
+          const idx = (p.beforeSig || []).findIndex((x) => x.id === blockId);
+          const before = idx >= 0 ? p.beforeSig[idx] : null;
+          if (before?.raw && !ed.document.some((b) => b.id === blockId)) {
+            const curIds = new Set(ed.document.map((b) => b.id));
+            let anchorAfterId = null;
+            for (let j = idx + 1; j < p.beforeSig.length; j++) {
+              if (curIds.has(p.beforeSig[j].id)) {
+                anchorAfterId = p.beforeSig[j].id;
+                break;
+              }
+            }
+            let anchorBeforeId = null;
+            for (let j = idx - 1; j >= 0; j--) {
+              if (curIds.has(p.beforeSig[j].id)) {
+                anchorBeforeId = p.beforeSig[j].id;
+                break;
+              }
+            }
+            if (anchorAfterId) ed.insertBlocks([before.raw], anchorAfterId, "before");
+            else if (anchorBeforeId) ed.insertBlocks([before.raw], anchorBeforeId, "after");
+            else if (ed.document.length) ed.insertBlocks([before.raw], ed.document[0], "before");
+          }
+        }
+      });
+      if (p.acceptedIds) p.acceptedIds.delete(blockId);
+      p.agentSig = blocksSignature(void 0, true);
+      const rem = diffBlocks(p.beforeSig, p.agentSig) || { "\u6539": [], "\u589E": [], "\u5220": [] };
+      const remTotal = rem["\u589E"].length + rem["\u6539"].length + rem["\u5220"].length;
+      if (remTotal === 0) {
+        await undoProposal();
+        return;
+      }
+      restoreProposalGuard();
+      syncProposalHighlight(p);
+      showProposalBar(p);
+      stageCurrentProposal().catch((e) => showToast(e.message));
+    } catch (e) {
+      showToast("\u9000\u56DE\u6B64\u5904\u4FEE\u6539\u5931\u8D25\uFF1A" + (e.message || e));
+    }
+  }
   function buildHighlightPayload(p) {
     if (!p || !p.beforeSig || !p.agentSig) return null;
     const d = diffBlocks(p.beforeSig, p.agentSig) || { "\u6539": [], "\u589E": [], "\u5220": [] };
+    const acceptedIds = p.acceptedIds instanceof Set ? p.acceptedIds : /* @__PURE__ */ new Set();
+    const blockReasons = p.metadata && p.metadata.blockReasons && typeof p.metadata.blockReasons === "object" ? p.metadata.blockReasons : {};
     const addedIds = new Set(d["\u589E"].map((x) => x.id));
     const beforeMap = new Map(p.beforeSig.map((b) => [b.id, b]));
     const modifiedMap = /* @__PURE__ */ new Map();
@@ -28484,17 +28585,33 @@ ${d.content || ""}` };
         type: b.type,
         label: BLOCK_TYPE_LABEL[b.type] || "\u5185\u5BB9",
         text: fullBlockText(b),
+        reason: blockReasons[b.id] || "",
         anchorAfterId,
         anchorBeforeId
       });
     }
+    const pendingAdd = [...addedIds].filter((id) => !acceptedIds.has(id)).length;
+    const pendingMod = [...modifiedMap.keys()].filter((id) => !acceptedIds.has(id)).length;
+    const pendingDel = deletedItems.filter((x) => !acceptedIds.has(x.id)).length;
+    const allTotal = addedIds.size + modifiedMap.size + deletedItems.length;
     const counts = {
-      add: addedIds.size,
-      mod: modifiedMap.size,
-      del: deletedItems.length,
-      total: addedIds.size + modifiedMap.size + deletedItems.length
+      add: pendingAdd,
+      mod: pendingMod,
+      del: pendingDel,
+      total: pendingAdd + pendingMod + pendingDel,
+      allTotal
     };
-    return { active: counts.total > 0, visible: !p.highlightHidden, addedIds, modifiedMap, deletedItems, counts };
+    return {
+      active: counts.total > 0,
+      visible: !p.highlightHidden,
+      addedIds,
+      acceptedIds,
+      modifiedMap,
+      blockReasons,
+      deletedItems,
+      counts,
+      onAction: handleHunkAction
+    };
   }
   function syncProposalHighlight(p, { scrollFirst = false } = {}) {
     try {
@@ -28573,7 +28690,8 @@ ${d.content || ""}` };
     const pageCount = pendingProposalPages().length;
     const navIdx = Number.isInteger(p._navIdx) ? p._navIdx : -1;
     const hidden = !!p.highlightHidden;
-    const key = [counts.add, counts.mod, counts.del, pageCount, navIdx, hidden ? 1 : 0, state2.generating ? 1 : 0].join(":");
+    const allAccepted = (counts.allTotal || 0) > 0 && counts.total === 0;
+    const key = [counts.add, counts.mod, counts.del, allAccepted ? 1 : 0, pageCount, navIdx, hidden ? 1 : 0, state2.generating ? 1 : 0].join(":");
     if (bar._summaryKey !== key) {
       bar._summaryKey = key;
       const textEl = bar.querySelector(".pb-text");
@@ -28629,6 +28747,17 @@ ${d.content || ""}` };
           showProposalBar(p);
         }));
         wrap.appendChild(nav);
+        textEl.appendChild(wrap);
+      } else if (allAccepted) {
+        const wrap = document.createElement("span");
+        wrap.className = "pb-summary";
+        const chip = document.createElement("span");
+        chip.className = "pb-chip pb-chip-add";
+        chip.textContent = "\u5DF2\u9010\u9879\u786E\u8BA4";
+        const note = document.createElement("span");
+        note.className = "pb-pages";
+        note.textContent = "\u70B9\u300C\u5E94\u7528\u300D\u5199\u5165\u6B63\u5F0F\u7B14\u8BB0";
+        wrap.append(chip, note);
         textEl.appendChild(wrap);
       } else {
         textEl.textContent = "\u5F53\u524D\u9875\u5F85\u5BA1\u9605 \xB7 \u672C\u7B14\u8BB0\u5171 " + pageCount + " \u9875\u5F85\u5BA1\u9605\u2014\u2014\u6EE1\u610F\u5C31\u5E94\u7528";
@@ -28793,14 +28922,15 @@ ${d.content || ""}` };
     }
     setEditGuard(activeProposal);
   }
-  async function beginProposal({ agentSig, beforeSig, beforeHtml, summary, turnId, requestId, tool }) {
+  async function beginProposal({ agentSig, beforeSig, beforeHtml, summary, turnId, requestId, tool, blockReasons }) {
     const p = activeProposal;
     if (p) p._fresh = false;
     if (!p || !proposalIsCurrent(p)) throw new Error("\u4FEE\u6539\u524D\u987B\u5148\u51C6\u5907\u63D0\u6848\u3002");
     p.beforeSig = p.beforeSig || beforeSig;
     p.beforeHtml = p.base.content_html || beforeHtml;
     p.agentSig = blocksSignature(void 0, true);
-    p.metadata = { summary, tool_name: tool, turn_id: turnId, request_id: requestId };
+    const mergedReasons = { ...p.metadata?.blockReasons || {}, ...blockReasons || {} };
+    p.metadata = { summary, tool_name: tool, turn_id: turnId, request_id: requestId, blockReasons: Object.keys(mergedReasons).length ? mergedReasons : null };
     await persistProposal(p, captureProposalDraft(), p.metadata);
     if (activeProposal === p && proposalIsCurrent(p)) {
       restoreProposalGuard();

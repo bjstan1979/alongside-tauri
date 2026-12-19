@@ -66,9 +66,69 @@ function fullBlockText(entry){
   return typeof entry?.text === "string" ? entry.text : "";
 }
 
+async function handleHunkAction(action, blockId, kind){
+  const p = activeProposal;
+  if(!p || !blockId || state.generating || p.reviewing) return;
+  if(action === "accept"){
+    if(!p.acceptedIds) p.acceptedIds = new Set();
+    p.acceptedIds.add(blockId);
+    syncProposalHighlight(p);
+    showProposalBar(p);
+    return;
+  }
+  if(action !== "reject") return;
+  const ed = editorAdapter.getBN()?._editor;
+  if(!ed) return;
+  try{
+    await withGuardSuspended(() => {
+      if(kind === "add"){
+        if(ed.document.some(b => b.id === blockId)) ed.removeBlocks([blockId]);
+      }else if(kind === "mod"){
+        const before = p.beforeSig?.find(x => x.id === blockId);
+        if(before?.raw && ed.document.some(b => b.id === blockId)) ed.updateBlock(blockId, before.raw);
+      }else if(kind === "del"){
+        const idx = (p.beforeSig || []).findIndex(x => x.id === blockId);
+        const before = idx >= 0 ? p.beforeSig[idx] : null;
+        if(before?.raw && !ed.document.some(b => b.id === blockId)){
+          const curIds = new Set(ed.document.map(b => b.id));
+          let anchorAfterId = null;
+          for(let j = idx + 1; j < p.beforeSig.length; j++){
+            if(curIds.has(p.beforeSig[j].id)){ anchorAfterId = p.beforeSig[j].id; break; }
+          }
+          let anchorBeforeId = null;
+          for(let j = idx - 1; j >= 0; j--){
+            if(curIds.has(p.beforeSig[j].id)){ anchorBeforeId = p.beforeSig[j].id; break; }
+          }
+          if(anchorAfterId) ed.insertBlocks([before.raw], anchorAfterId, "before");
+          else if(anchorBeforeId) ed.insertBlocks([before.raw], anchorBeforeId, "after");
+          else if(ed.document.length) ed.insertBlocks([before.raw], ed.document[0], "before");
+        }
+      }
+    });
+    if(p.acceptedIds) p.acceptedIds.delete(blockId);
+    p.agentSig = blocksSignature(undefined, true);
+    const rem = diffBlocks(p.beforeSig, p.agentSig) || { "改": [], "增": [], "删": [] };
+    const remTotal = rem["增"].length + rem["改"].length + rem["删"].length;
+    if(remTotal === 0){
+      await undoProposal();
+      return;
+    }
+    restoreProposalGuard();
+    syncProposalHighlight(p);
+    showProposalBar(p);
+    stageCurrentProposal().catch(e => showToast(e.message));
+  }catch(e){
+    showToast("退回此处修改失败：" + (e.message || e));
+  }
+}
+
 function buildHighlightPayload(p){
   if(!p || !p.beforeSig || !p.agentSig) return null;
   const d = diffBlocks(p.beforeSig, p.agentSig) || { "改": [], "增": [], "删": [] };
+  const acceptedIds = p.acceptedIds instanceof Set ? p.acceptedIds : new Set();
+  const blockReasons = (p.metadata && p.metadata.blockReasons && typeof p.metadata.blockReasons === "object")
+    ? p.metadata.blockReasons
+    : {};
   const addedIds = new Set(d["增"].map(x => x.id));
   const beforeMap = new Map(p.beforeSig.map(b => [b.id, b]));
   const modifiedMap = new Map();
@@ -94,17 +154,33 @@ function buildHighlightPayload(p){
       type: b.type,
       label: BLOCK_TYPE_LABEL[b.type] || "内容",
       text: fullBlockText(b),
+      reason: blockReasons[b.id] || "",
       anchorAfterId,
       anchorBeforeId,
     });
   }
+  const pendingAdd = [...addedIds].filter(id => !acceptedIds.has(id)).length;
+  const pendingMod = [...modifiedMap.keys()].filter(id => !acceptedIds.has(id)).length;
+  const pendingDel = deletedItems.filter(x => !acceptedIds.has(x.id)).length;
+  const allTotal = addedIds.size + modifiedMap.size + deletedItems.length;
   const counts = {
-    add: addedIds.size,
-    mod: modifiedMap.size,
-    del: deletedItems.length,
-    total: addedIds.size + modifiedMap.size + deletedItems.length,
+    add: pendingAdd,
+    mod: pendingMod,
+    del: pendingDel,
+    total: pendingAdd + pendingMod + pendingDel,
+    allTotal,
   };
-  return { active: counts.total > 0, visible: !p.highlightHidden, addedIds, modifiedMap, deletedItems, counts };
+  return {
+    active: counts.total > 0,
+    visible: !p.highlightHidden,
+    addedIds,
+    acceptedIds,
+    modifiedMap,
+    blockReasons,
+    deletedItems,
+    counts,
+    onAction: handleHunkAction,
+  };
 }
 
 function syncProposalHighlight(p, { scrollFirst = false } = {}){
@@ -190,7 +266,8 @@ function showProposalBar(p){
   const pageCount = pendingProposalPages().length;
   const navIdx = Number.isInteger(p._navIdx) ? p._navIdx : -1;
   const hidden = !!p.highlightHidden;
-  const key = [counts.add, counts.mod, counts.del, pageCount, navIdx, hidden ? 1 : 0, state.generating ? 1 : 0].join(":");
+  const allAccepted = (counts.allTotal || 0) > 0 && counts.total === 0;
+  const key = [counts.add, counts.mod, counts.del, allAccepted ? 1 : 0, pageCount, navIdx, hidden ? 1 : 0, state.generating ? 1 : 0].join(":");
   if(bar._summaryKey !== key){
     bar._summaryKey = key;
     const textEl = bar.querySelector(".pb-text");
@@ -241,6 +318,17 @@ function showProposalBar(p){
         showProposalBar(p);
       }));
       wrap.appendChild(nav);
+      textEl.appendChild(wrap);
+    }else if(allAccepted){
+      const wrap = document.createElement("span");
+      wrap.className = "pb-summary";
+      const chip = document.createElement("span");
+      chip.className = "pb-chip pb-chip-add";
+      chip.textContent = "已逐项确认";
+      const note = document.createElement("span");
+      note.className = "pb-pages";
+      note.textContent = "点「应用」写入正式笔记";
+      wrap.append(chip, note);
       textEl.appendChild(wrap);
     }else{
       textEl.textContent = "当前页待审阅 · 本笔记共 " + pageCount + " 页待审阅——满意就应用";
@@ -375,14 +463,15 @@ export function restoreProposalGuard(){
   }
   setEditGuard(activeProposal);
 }
-async function beginProposal({agentSig,beforeSig,beforeHtml,summary,turnId,requestId,tool}){
+async function beginProposal({agentSig,beforeSig,beforeHtml,summary,turnId,requestId,tool,blockReasons}){
   const p=activeProposal;
   if(p)p._fresh=false;
   if(!p||!proposalIsCurrent(p))throw new Error('修改前须先准备提案。');
   p.beforeSig=p.beforeSig||beforeSig;
   p.beforeHtml=p.base.content_html||beforeHtml;
   p.agentSig=blocksSignature(undefined,true);
-  p.metadata={summary,tool_name:tool,turn_id:turnId,request_id:requestId};
+  const mergedReasons = { ...(p.metadata?.blockReasons || {}), ...(blockReasons || {}) };
+  p.metadata={summary,tool_name:tool,turn_id:turnId,request_id:requestId,blockReasons:Object.keys(mergedReasons).length?mergedReasons:null};
   await persistProposal(p,captureProposalDraft(),p.metadata);
   if(activeProposal===p&&proposalIsCurrent(p)){restoreProposalGuard();syncProposalHighlight(p,{scrollFirst:true});showProposalBar(p);}
 }

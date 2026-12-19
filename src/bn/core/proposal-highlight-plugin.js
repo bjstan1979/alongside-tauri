@@ -1,6 +1,7 @@
 // Editorial proposal highlight plugin: renders human-friendly track-changes
-// (soft margin bars, inline phrase insert/delete marks, and ghost cards for
-// deleted blocks) as pure ProseMirror Decorations without mutating the document.
+// (soft margin bars, inline phrase insert/delete marks, per-hunk intent notes,
+// per-hunk accept/reject controls, and ghost cards for deleted blocks) as pure
+// ProseMirror Decorations without mutating the document.
 import { Plugin, PluginKey } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import { diffRevisionText } from "../../revision-diff.js";
@@ -74,7 +75,64 @@ function makeInlineDeleteWidget(text){
   };
 }
 
-function makeDeletedBlockWidget(del, idx){
+function buildHunkActs(id, kind, onAction){
+  if(typeof onAction !== "function") return null;
+  const acts = document.createElement("span");
+  acts.className = "proposal-hunk-acts";
+
+  const mkBtn = (cls, label, title, action) => {
+    const btn = document.createElement("span");
+    btn.className = "ph-btn " + cls;
+    btn.setAttribute("role", "button");
+    btn.setAttribute("tabindex", "0");
+    btn.setAttribute("data-ph-action", action);
+    btn.title = title;
+    btn.textContent = label;
+    const fire = ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      onAction(action, id, kind);
+    };
+    btn.addEventListener("mousedown", ev => { ev.preventDefault(); ev.stopPropagation(); });
+    btn.addEventListener("click", fire);
+    btn.addEventListener("keydown", ev => { if(ev.key === "Enter" || ev.key === " ") fire(ev); });
+    return btn;
+  };
+
+  acts.append(
+    mkBtn("ph-accept", "✓ 留用", kind === "del" ? "确认删除此段" : "留用此处修改", "accept"),
+    mkBtn("ph-reject", "✕ 退回", kind === "del" ? "退回删除（恢复原文）" : "退回此处修改", "reject")
+  );
+  return acts;
+}
+
+function makeHunkBarWidget(id, kind, label, reason, onAction){
+  return () => {
+    const bar = document.createElement("span");
+    bar.className = "proposal-hunk-bar proposal-hunk-bar-" + kind;
+    bar.setAttribute("contenteditable", "false");
+    bar.setAttribute("data-proposal-hunk-id", id);
+
+    const tag = document.createElement("span");
+    tag.className = "proposal-hunk-tag";
+    tag.textContent = label;
+    bar.appendChild(tag);
+
+    if(reason){
+      const r = document.createElement("span");
+      r.className = "proposal-hunk-reason";
+      r.textContent = reason;
+      r.title = reason;
+      bar.appendChild(r);
+    }
+
+    const acts = buildHunkActs(id, kind, onAction);
+    if(acts) bar.appendChild(acts);
+    return bar;
+  };
+}
+
+function makeDeletedBlockWidget(del, idx, onAction){
   return () => {
     const wrap = document.createElement("div");
     wrap.className = "proposal-del-block";
@@ -82,9 +140,28 @@ function makeDeletedBlockWidget(del, idx){
     wrap.setAttribute("data-proposal-kind", "del");
     wrap.setAttribute("data-proposal-del-id", del.id || String(idx));
 
+    const head = document.createElement("div");
+    head.className = "proposal-del-head";
+
+    const meta = document.createElement("span");
+    meta.className = "proposal-del-meta";
+
     const badge = document.createElement("span");
     badge.className = "proposal-del-badge";
     badge.textContent = "已删 · " + (del.label || "内容");
+    meta.appendChild(badge);
+
+    if(del.reason){
+      const r = document.createElement("span");
+      r.className = "proposal-hunk-reason";
+      r.textContent = del.reason;
+      r.title = del.reason;
+      meta.appendChild(r);
+    }
+
+    head.appendChild(meta);
+    const acts = buildHunkActs(del.id, "del", onAction);
+    if(acts) head.appendChild(acts);
 
     const body = document.createElement("div");
     body.className = "proposal-del-body";
@@ -93,11 +170,11 @@ function makeDeletedBlockWidget(del, idx){
 
     if(text.length > 180){
       wrap.classList.add("is-long");
-      wrap.title = "点击展开或收起已删除内容";
-      wrap.addEventListener("click", () => wrap.classList.toggle("expanded"));
+      body.title = "点击展开或收起已删除内容";
+      body.addEventListener("click", () => wrap.classList.toggle("expanded"));
     }
 
-    wrap.append(badge, body);
+    wrap.append(head, body);
     return wrap;
   };
 }
@@ -106,10 +183,13 @@ export function computeProposalDecorations(doc, payload){
   if(!payload || !payload.active || payload.visible === false) return DecorationSet.empty;
 
   const addedIds = payload.addedIds instanceof Set ? payload.addedIds : new Set(payload.addedIds || []);
+  const acceptedIds = payload.acceptedIds instanceof Set ? payload.acceptedIds : new Set(payload.acceptedIds || []);
   const modifiedMap = payload.modifiedMap instanceof Map
     ? payload.modifiedMap
     : new Map(Object.entries(payload.modifiedMap || {}));
+  const blockReasons = payload.blockReasons && typeof payload.blockReasons === "object" ? payload.blockReasons : {};
   const deletedItems = Array.isArray(payload.deletedItems) ? payload.deletedItems : [];
+  const onAction = typeof payload.onAction === "function" ? payload.onAction : null;
 
   const curBlocks = [];
   const curById = new Map();
@@ -131,13 +211,19 @@ export function computeProposalDecorations(doc, payload){
 
   for(const entry of curBlocks){
     const { id, pos, size, node: bc } = entry;
-    if(!id) continue;
+    if(!id || acceptedIds.has(id)) continue;
 
     if(addedIds.has(id)){
+      const reason = blockReasons[id] || "";
       decos.push(Decoration.node(pos, pos + size, {
         class: "proposal-block proposal-block-add",
         "data-proposal-kind": "add",
-        "data-proposal-label": "新增",
+      }));
+      decos.push(Decoration.widget(pos + 1, makeHunkBarWidget(id, "add", "新增", reason, onAction), {
+        side: -2,
+        key: "phbar:add:" + id + ":" + reason,
+        stopEvent: () => true,
+        ignoreSelection: true,
       }));
       continue;
     }
@@ -145,10 +231,16 @@ export function computeProposalDecorations(doc, payload){
     const mod = modifiedMap.get(id);
     if(!mod) continue;
 
+    const reason = blockReasons[id] || "";
     decos.push(Decoration.node(pos, pos + size, {
       class: "proposal-block proposal-block-mod",
       "data-proposal-kind": "mod",
-      "data-proposal-label": "已改",
+    }));
+    decos.push(Decoration.widget(pos + 1, makeHunkBarWidget(id, "mod", "已改", reason, onAction), {
+      side: -2,
+      key: "phbar:mod:" + id + ":" + reason,
+      stopEvent: () => true,
+      ignoreSelection: true,
     }));
 
     const first = bc.firstChild;
@@ -183,6 +275,7 @@ export function computeProposalDecorations(doc, payload){
 
   for(let i = 0; i < deletedItems.length; i++){
     const del = deletedItems[i];
+    if(del.id && acceptedIds.has(del.id)) continue;
     let widgetPos = null;
     let side = -1000 + i;
     if(del.anchorAfterId && curById.has(del.anchorAfterId)){
@@ -197,9 +290,9 @@ export function computeProposalDecorations(doc, payload){
       side = -1000 + i;
     }
     if(widgetPos != null && widgetPos >= 0 && widgetPos <= doc.content.size){
-      decos.push(Decoration.widget(widgetPos, makeDeletedBlockWidget(del, i), {
+      decos.push(Decoration.widget(widgetPos, makeDeletedBlockWidget(del, i, onAction), {
         side,
-        key: "proposal-del-block:" + (del.id || i),
+        key: "proposal-del-block:" + (del.id || i) + ":" + (del.reason || ""),
         stopEvent: () => true,
         ignoreSelection: true,
       }));
