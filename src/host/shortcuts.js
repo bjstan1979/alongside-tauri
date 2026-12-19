@@ -111,7 +111,7 @@ export function toggleShortcutsHelp() {
     helpDialog.setAttribute('aria-label', t('快捷键指南'));
     Object.assign(helpDialog.style, {
       padding: '20px 24px', borderRadius: '14px', border: '1px solid var(--line, #e2e0d8)',
-      background: 'var(--surface, #fff)', color: 'var(--ink, #1f1f1f)', maxWidth: '520px',
+      background: 'var(--paper)', color: 'var(--ink, #1f1f1f)', maxWidth: '520px',
       width: 'calc(100vw - 32px)', boxShadow: '0 18px 48px rgba(0,0,0,0.18)', fontSize: '13px', lineHeight: '1.5',
     });
     const head = el('div');
@@ -132,7 +132,7 @@ export function toggleShortcutsHelp() {
         Object.assign(k.style, {
           fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: '11.5px',
           padding: '2px 7px', borderRadius: '6px', border: '1px solid var(--line, #d8d5cc)',
-          background: 'var(--bg-soft, #f6f5f0)', whiteSpace: 'nowrap', flexShrink: '0',
+          background: 'var(--bg)', whiteSpace: 'nowrap', flexShrink: '0',
         });
         row.append(el('span', '', t(desc)), k);
         helpDialog.append(row);

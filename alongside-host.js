@@ -36873,7 +36873,7 @@ ${d.content || ""}` };
         padding: "20px 24px",
         borderRadius: "14px",
         border: "1px solid var(--line, #e2e0d8)",
-        background: "var(--surface, #fff)",
+        background: "var(--paper)",
         color: "var(--ink, #1f1f1f)",
         maxWidth: "520px",
         width: "calc(100vw - 32px)",
@@ -36905,7 +36905,7 @@ ${d.content || ""}` };
             padding: "2px 7px",
             borderRadius: "6px",
             border: "1px solid var(--line, #d8d5cc)",
-            background: "var(--bg-soft, #f6f5f0)",
+            background: "var(--bg)",
             whiteSpace: "nowrap",
             flexShrink: "0"
           });
