@@ -1569,13 +1569,16 @@ function extractCustomBlocks(md){
   let i = 0;
   while(i < lines.length){
     const L = lines[i];
-    if(/^<!-- alongside-diagram-layout: (tree|radial) -->$/.test(L.trim()) && /^```mermaid\s*$/.test((lines[i + 1] || "").trim())){ i++; continue; }
-    if(/^```mermaid\s*$/.test(L.trim())){
+    if(/^<!-- alongside-diagram-layout: (tree|radial) -->$/.test(L.trim()) && /^(?:`{3,}|~{3,})\s*mermaid(?:\s.*)?$/i.test((lines[i + 1] || "").trim())){ i++; continue; }
+    const mf = L.trim().match(/^(`{3,}|~{3,})\s*mermaid(?:\s.*)?$/i);
+    if(mf){
+      const fChar = mf[1][0], fLen = mf[1].length;
+      const closeRe = new RegExp("^" + fChar + "{" + fLen + ",}\\s*$");
       const layout = (lines[i - 1] || "").trim() === "<!-- alongside-diagram-layout: radial -->" ? "radial" : "tree";
       const code = [];
       i++;
-      while(i < lines.length && !/^```\s*$/.test(lines[i].trim())){ code.push(lines[i]); i++; }
-      i++;   // 跳过收尾 ```
+      while(i < lines.length && !closeRe.test(lines[i].trim())){ code.push(lines[i]); i++; }
+      i++;   // 跳过收尾围栏
       out.push({ type: "diagram", props: { engine: "mermaid", layout }, content: code.join("\n") });
       continue;
     }

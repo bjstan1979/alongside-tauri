@@ -76,7 +76,8 @@ export async function htmlToBlocks(editor, html){
   const normalized = normalizeLegacyHTML(html);
   const tpl = document.createElement("template");
   tpl.innerHTML = normalized;
-  const hasCustom = tpl.content.querySelector("pre.alongside-mermaid, pre.alongside-mindmap");
+  const isMermaidCodePre = n => n && n.nodeType === 1 && n.tagName === "PRE" && n.children.length === 1 && n.firstElementChild.tagName === "CODE" && /\b(?:language|lang)-mermaid\b/i.test(n.firstElementChild.className || "");
+  const hasCustom = tpl.content.querySelector("pre.alongside-mermaid, pre.alongside-mindmap") || [...tpl.content.querySelectorAll("pre")].some(isMermaidCodePre);
   if(!hasCustom){
     let blocks = [];
     try{ blocks = await editor.tryParseHTMLToBlocks(normalized); }catch(e){ console.warn("[BN] HTML 解析失败，退回纯文本段落:", e.message); }
@@ -100,18 +101,18 @@ export async function htmlToBlocks(editor, html){
     const text = holder.textContent.trim();
     if(text) segs.push({ type: "paragraph", content: text });
   };
-  const isCustomPre = n => n.nodeType === 1 && n.tagName === "PRE" && (n.classList.contains("alongside-mermaid") || n.classList.contains("alongside-mindmap"));
+  const isCustomPre = n => n.nodeType === 1 && n.tagName === "PRE" && (n.classList.contains("alongside-mermaid") || n.classList.contains("alongside-mindmap") || isMermaidCodePre(n));
   const walk = async nodes => {
     for(const node of nodes){
       if(isCustomPre(node)){
         await flush();
         const src = node.textContent.trim();
-        if(node.classList.contains("alongside-mermaid")){
+        if(node.classList.contains("alongside-mermaid") || isMermaidCodePre(node)){
           const block = { type: "diagram", props: { engine: "mermaid" }, content: src };
           block.props.layout = node.getAttribute("data-layout") === "radial" ? "radial" : "tree";
           segs.push(block);
         } else segs.push({ type: "mindmap", content: src });
-      } else if(node.nodeType === 1 && node.querySelector && node.querySelector("pre.alongside-mermaid, pre.alongside-mindmap")){
+      } else if(node.nodeType === 1 && node.querySelector && (node.querySelector("pre.alongside-mermaid, pre.alongside-mindmap") || [...node.querySelectorAll("pre")].some(isMermaidCodePre))){
         await flush();
         await walk([...node.childNodes]);
       } else buf.push(node.cloneNode(true));
