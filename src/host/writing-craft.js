@@ -473,6 +473,7 @@ function buildStatusPill() {
   const cutScrapBtn = el('button', 'wc-scrap-cut-btn', t('剪入废稿'));
   cutScrapBtn.type = 'button';
   cutScrapBtn.title = t('将选中文本剪入废稿箱（Ctrl+Shift+X）');
+  cutScrapBtn.addEventListener('mousedown', e => e.preventDefault());
   cutScrapBtn.addEventListener('click', () => cutToScrap());
   scrapRow.append(openScrapBtn, cutScrapBtn);
   statusPop.append(scrapRow);
@@ -481,6 +482,7 @@ function buildStatusPill() {
   statusPill.type = 'button';
   statusPill.setAttribute('aria-expanded', 'false');
   statusPill.title = t('字数统计、版式与打字机模式');
+  statusPill.addEventListener('mousedown', e => e.preventDefault());
   if (typewriterOn) statusPill.classList.add('tw-on');
   const dot = el('span', 'wc-status-dot');
   statusText = el('span', '', '0 ' + t('字'));
@@ -810,12 +812,14 @@ export function toggleScrapDrawer(force) {
 }
 export function cutToScrap() {
   if (sourceMode) { showToast(t('请切回预览模式再剪入废稿箱')); return false; }
-  const cut = editorAdapter.cutSelectionText();
-  if (!cut || !cut.trim()) { showToast(t('请先选中要移入废稿箱的文字')); return false; }
+  const res = editorAdapter.cutSelectionText();
+  const raw = typeof res === 'string' ? res : (res && res.ok ? res.text : '');
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) { showToast(t('请先选中要移入废稿箱的文字')); return false; }
   const items = loadScraps();
   const now = new Date();
   const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  items.unshift({ id: Date.now(), text: cut.trim(), time });
+  items.unshift({ id: Date.now(), text: trimmed, time });
   if (items.length > 80) items.length = 80;
   saveScraps(items);
   renderScrapList();

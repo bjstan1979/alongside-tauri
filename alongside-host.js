@@ -36562,6 +36562,7 @@ ${d.content || ""}` };
     const cutScrapBtn = el("button", "wc-scrap-cut-btn", t("\u526A\u5165\u5E9F\u7A3F"));
     cutScrapBtn.type = "button";
     cutScrapBtn.title = t("\u5C06\u9009\u4E2D\u6587\u672C\u526A\u5165\u5E9F\u7A3F\u7BB1\uFF08Ctrl+Shift+X\uFF09");
+    cutScrapBtn.addEventListener("mousedown", (e) => e.preventDefault());
     cutScrapBtn.addEventListener("click", () => cutToScrap());
     scrapRow.append(openScrapBtn, cutScrapBtn);
     statusPop.append(scrapRow);
@@ -36569,6 +36570,7 @@ ${d.content || ""}` };
     statusPill.type = "button";
     statusPill.setAttribute("aria-expanded", "false");
     statusPill.title = t("\u5B57\u6570\u7EDF\u8BA1\u3001\u7248\u5F0F\u4E0E\u6253\u5B57\u673A\u6A21\u5F0F");
+    statusPill.addEventListener("mousedown", (e) => e.preventDefault());
     if (typewriterOn) statusPill.classList.add("tw-on");
     const dot = el("span", "wc-status-dot");
     statusText = el("span", "", "0 " + t("\u5B57"));
@@ -36932,15 +36934,17 @@ ${d.content || ""}` };
       showToast(t("\u8BF7\u5207\u56DE\u9884\u89C8\u6A21\u5F0F\u518D\u526A\u5165\u5E9F\u7A3F\u7BB1"));
       return false;
     }
-    const cut = cutSelectionText();
-    if (!cut || !cut.trim()) {
+    const res = cutSelectionText();
+    const raw = typeof res === "string" ? res : res && res.ok ? res.text : "";
+    const trimmed = String(raw || "").trim();
+    if (!trimmed) {
       showToast(t("\u8BF7\u5148\u9009\u4E2D\u8981\u79FB\u5165\u5E9F\u7A3F\u7BB1\u7684\u6587\u5B57"));
       return false;
     }
     const items2 = loadScraps();
     const now = /* @__PURE__ */ new Date();
     const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-    items2.unshift({ id: Date.now(), text: cut.trim(), time });
+    items2.unshift({ id: Date.now(), text: trimmed, time });
     if (items2.length > 80) items2.length = 80;
     saveScraps(items2);
     renderScrapList();
@@ -37214,7 +37218,7 @@ ${d.content || ""}` };
       clearSelection();
     });
     document.addEventListener("keydown", (e) => {
-      if (e.isComposing || e.keyCode === 229) return;
+      if (e.isComposing || !e.ctrlKey && !e.metaKey && e.keyCode === 229) return;
       if ((e.key === "Delete" || e.key === "Backspace") && !e.ctrlKey && !e.metaKey && !e.altKey) {
         if (!isAnyField(e.target) && !hasBlockingDialog() && clearIfAllSelected()) {
           e.preventDefault();
@@ -37353,15 +37357,17 @@ ${d.content || ""}` };
           toggleSourceMode();
           return;
         }
-        if (key === "x") {
+        if (key === "x" || e.code === "KeyX") {
           if (isAnyField(e.target) || isSourceMode()) return;
           e.preventDefault();
+          e.stopPropagation();
           cutToScrap();
           return;
         }
-        if (key === "c") {
+        if (key === "c" || e.code === "KeyC") {
           if (isAnyField(e.target)) return;
           e.preventDefault();
+          e.stopPropagation();
           openPublishDialog();
           return;
         }

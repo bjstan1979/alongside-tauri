@@ -369,7 +369,8 @@ body[data-theme="night"] #pmHost .alongside-find-match.current { background: rgb
   max-width: min(var(--paper-width, 780px), 100%) !important;
 }
 #pmHost .bn-editor,
-#pmHost .bn-block-outer {
+#pmHost .bn-block-outer,
+#pmHost .bn-block-content {
   line-height: var(--paper-leading, 1.82);
 }
 

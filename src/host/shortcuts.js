@@ -175,7 +175,7 @@ export function bindShortcuts() {
     editorAdapter.clearSelection();
   });
   document.addEventListener('keydown', e => {
-    if (e.isComposing || e.keyCode === 229) return;
+    if (e.isComposing || (!e.ctrlKey && !e.metaKey && e.keyCode === 229)) return;
     if ((e.key === 'Delete' || e.key === 'Backspace') && !e.ctrlKey && !e.metaKey && !e.altKey) {
       if (!isAnyField(e.target) && !hasBlockingDialog() && editorAdapter.clearIfAllSelected()) {
         e.preventDefault();
@@ -226,8 +226,8 @@ export function bindShortcuts() {
       if (key === 't') { e.preventDefault(); toggleOutline(); return; }
       if (key === 'd') { e.preventDefault(); $('#focusBtn')?.click(); return; }
       if (key === '/' || key === '?' || e.code === 'Slash') { e.preventDefault(); toggleSourceMode(); return; }
-      if (key === 'x') { if (isAnyField(e.target) || isSourceMode()) return; e.preventDefault(); cutToScrap(); return; }
-      if (key === 'c') { if (isAnyField(e.target)) return; e.preventDefault(); openPublishDialog(); return; }
+      if (key === 'x' || e.code === 'KeyX') { if (isAnyField(e.target) || isSourceMode()) return; e.preventDefault(); e.stopPropagation(); cutToScrap(); return; }
+      if (key === 'c' || e.code === 'KeyC') { if (isAnyField(e.target)) return; e.preventDefault(); e.stopPropagation(); openPublishDialog(); return; }
     }
   }, true);
 }

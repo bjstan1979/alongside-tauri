@@ -9864,7 +9864,7 @@ body[data-theme=night] #pmHost {
   outline: none !important;
 }
 #pmHost .bn-block-content {
-  line-height: 1.86;
+  line-height: var(--paper-leading, 1.82);
 }
 #pmHost .bn-block-content:focus-within {
   outline: 0;
@@ -10864,7 +10864,7 @@ body[data-theme=night] #proposalBar {
 }
 #pmHost .bn-editor {
   font-size: calc(var(--fs-body) * var(--efs, 1));
-  line-height: 1.82;
+  line-height: var(--paper-leading, 1.82);
   letter-spacing: 0.006em;
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
@@ -10874,7 +10874,7 @@ body[data-theme=night] #proposalBar {
   font-variant-numeric: tabular-nums;
 }
 #pmHost .bn-block-outer {
-  line-height: 1.82;
+  line-height: var(--paper-leading, 1.82);
 }
 #pmHost .bn-block-content[data-content-type=paragraph] {
   padding-top: 4px;
@@ -11051,7 +11051,7 @@ body[data-theme=night] #proposalBar {
 #pmHost .bn-block-content[data-content-type=bulletListItem]::before {
   color: var(--ink-3);
   font-size: 0.92em;
-  line-height: 1.82;
+  line-height: var(--paper-leading, 1.82);
   min-width: 22px;
   padding-right: 6px;
   align-items: flex-start;
@@ -11061,7 +11061,7 @@ body[data-theme=night] #proposalBar {
   font-size: 0.92em;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  line-height: 1.82;
+  line-height: var(--paper-leading, 1.82);
   min-width: 24px;
   padding-right: 6px;
   justify-content: flex-end;
@@ -11183,7 +11183,7 @@ body[data-theme=night] #pmHost .bn-block-content[data-content-type=codeBlock] {
 @media (max-width: 640px) {
   #pmHost .bn-editor {
     font-size: calc(15px * var(--efs, 1));
-    line-height: 1.78;
+    line-height: var(--paper-leading, 1.78);
   }
   #pmHost .bn-editor [data-content-type=table] th,
   #pmHost .bn-editor [data-content-type=table] td {
@@ -11669,7 +11669,8 @@ body[data-theme=night] #pmHost .alongside-find-match.current {
   max-width: min(var(--paper-width, 780px), 100%) !important;
 }
 #pmHost .bn-editor,
-#pmHost .bn-block-outer {
+#pmHost .bn-block-outer,
+#pmHost .bn-block-content {
   line-height: var(--paper-leading, 1.82);
 }
 #pmHost .alongside-math-hidden {

@@ -40,7 +40,7 @@ body[data-theme="night"] #pmHost {
 }
 
 #pmHost .bn-editor { max-width: 68ch; margin-inline: auto; outline: none !important; }
-#pmHost .bn-block-content { line-height: 1.86; }
+#pmHost .bn-block-content { line-height: var(--paper-leading, 1.82); }
 #pmHost .bn-block-content:focus-within { outline: 0; }
 #pmHost .bn-block-content a[href*="reference"],
 #pmHost a[href*="/#reference="] { color: var(--pm-cinnabar); text-decoration-style: dashed; text-decoration-thickness: 1px; text-underline-offset: 4px; }

@@ -1794,20 +1794,32 @@ const harness=require('./_harness');
       await page.locator('#zoomResetBtn').click();
       assert.equal((await page.locator('#zoomResetBtn').textContent()).trim(), '100%', 'clicking zoom label should reset to 100%');
 
-      // 5f. 纸张宽度与正文行距微调（位于字数统计弹层内并持久化）
+      // 5f. 纸张宽度与正文行距微调（位于字数统计弹层内并持久化，且实际生效于正文段落计算行高）
       await page.locator('.wc-status-pill').click();
+      await page.locator('.wc-status-pop button[data-paper-leading="compact"]').click();
+      const compactLh = await page.evaluate(() => {
+        const el = document.querySelector('#pmHost .bn-block-content[data-content-type="paragraph"] .bn-inline-content')
+          || document.querySelector('#pmHost .bn-block-content');
+        return el ? parseFloat(getComputedStyle(el).lineHeight) : 0;
+      });
       await page.locator('.wc-status-pop button[data-paper-width="wide"]').click();
       await page.locator('.wc-status-pop button[data-paper-leading="relaxed"]').click();
-      const layoutState = await page.evaluate(() => ({
-        wVar: getComputedStyle(document.documentElement).getPropertyValue('--paper-width').trim(),
-        lVar: getComputedStyle(document.documentElement).getPropertyValue('--paper-leading').trim(),
-        wLs: localStorage.getItem('alongside.paperWidth'),
-        lLs: localStorage.getItem('alongside.paperLeading'),
-      }));
+      const layoutState = await page.evaluate(() => {
+        const el = document.querySelector('#pmHost .bn-block-content[data-content-type="paragraph"] .bn-inline-content')
+          || document.querySelector('#pmHost .bn-block-content');
+        return {
+          wVar: getComputedStyle(document.documentElement).getPropertyValue('--paper-width').trim(),
+          lVar: getComputedStyle(document.documentElement).getPropertyValue('--paper-leading').trim(),
+          wLs: localStorage.getItem('alongside.paperWidth'),
+          lLs: localStorage.getItem('alongside.paperLeading'),
+          relaxedLh: el ? parseFloat(getComputedStyle(el).lineHeight) : 0,
+        };
+      });
       assert.equal(layoutState.wVar, '960px', 'paper width should switch to 960px');
       assert.equal(layoutState.lVar, '2.1', 'paper leading should switch to 2.1');
       assert.equal(layoutState.wLs, 'wide');
       assert.equal(layoutState.lLs, 'relaxed');
+      assert.equal(layoutState.relaxedLh > compactLh + 4, true, `relaxed computed lineHeight (${layoutState.relaxedLh}) should exceed compact (${compactLh})`);
       await page.locator('.wc-status-pill').click();
 
       // 5g. Markdown 源码模式一键切换 + 编辑回写 + KaTeX 数学公式渲染
@@ -1892,6 +1904,52 @@ const harness=require('./_harness');
       await page.locator('.wc-scrap-open-btn').click();
       await page.waitForTimeout(60);
       assert.equal(await page.locator('#scrapDrawer').isVisible(), true, '#scrapDrawer should open');
+      await page.locator('#scrapDrawer .wc-find-btn').click();
+
+      // 废稿箱实测：Ctrl+Shift+X 与点击「剪入废稿」均应从正文移除并写入废稿箱
+      await page.locator('#sourceModeBtn').click();
+      await page.waitForTimeout(80);
+      await page.locator('.wc-source-textarea').fill('# 废稿测试\n\n废稿快捷键句\n\n废稿按钮句');
+      await page.locator('#sourceModeBtn').click();
+      await page.waitForTimeout(150);
+      const selectParagraphText = async (needle) => {
+        return page.evaluate((target) => {
+          const nodes = [...document.querySelectorAll('#pmHost .bn-block-content[data-content-type="paragraph"] .bn-inline-content')];
+          const hit = nodes.find(n => (n.textContent || '').includes(target));
+          if (!hit || !hit.firstChild) return false;
+          hit.closest('.bn-editor')?.focus();
+          const range = document.createRange();
+          range.selectNodeContents(hit);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+          document.dispatchEvent(new Event('selectionchange'));
+          return true;
+        }, needle);
+      };
+      assert.equal(await selectParagraphText('废稿快捷键句'), true, 'should select first scrap test paragraph');
+      await page.waitForTimeout(80);
+      await page.keyboard.press('Control+Shift+X');
+      await page.waitForTimeout(100);
+      assert.equal(await selectParagraphText('废稿按钮句'), true, 'should select second scrap test paragraph');
+      await page.waitForTimeout(80);
+      await page.locator('.wc-status-pill').click();
+      await page.waitForTimeout(60);
+      await page.locator('.wc-scrap-cut-btn').click();
+      await page.waitForTimeout(100);
+      await page.locator('.wc-scrap-open-btn').click();
+      await page.waitForTimeout(60);
+      const scrapCheck = await page.evaluate(() => ({
+        editorText: document.querySelector('#pmHost')?.innerText || '',
+        drawerText: document.querySelector('#scrapDrawer')?.innerText || '',
+        stored: Object.keys(localStorage).filter(k => k.startsWith('alongside.scrap.')).flatMap(k => JSON.parse(localStorage.getItem(k) || '[]')).map(x => x.text),
+      }));
+      assert.equal(scrapCheck.editorText.includes('废稿快捷键句'), false, 'Ctrl+Shift+X should cut selected text from editor');
+      assert.equal(scrapCheck.editorText.includes('废稿按钮句'), false, 'cut-to-scrap button should cut selected text from editor');
+      assert.equal(scrapCheck.drawerText.includes('废稿快捷键句'), true, 'Ctrl+Shift+X cut text must appear in scrap drawer');
+      assert.equal(scrapCheck.drawerText.includes('废稿按钮句'), true, 'button cut text must appear in scrap drawer');
+      assert.equal(scrapCheck.stored.some(t => t.includes('废稿快捷键句')), true, 'Ctrl+Shift+X scrap must persist in localStorage');
+      assert.equal(scrapCheck.stored.some(t => t.includes('废稿按钮句')), true, 'button scrap must persist in localStorage');
       await page.locator('#scrapDrawer .wc-find-btn').click();
 
       // Ctrl+Shift+C 打开发布排版与一键复制弹窗（覆盖源码同步、内联样式、Pangu 保护公式、深色模拟底色）
