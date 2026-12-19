@@ -48,6 +48,7 @@
   window.addEventListener('contextmenu', (e) => {
     const x = e.clientX, y = e.clientY;
     const el = document.elementFromPoint(x, y);
+    window.__alongsideContextTarget = el || e.target || null;
     const editable = !!(
       el && (el.isContentEditable || el.closest?.('[contenteditable="true"]') || /^(INPUT|TEXTAREA)$/i.test(el.tagName))
     );

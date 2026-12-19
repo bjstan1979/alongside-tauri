@@ -1739,7 +1739,27 @@
         "\u91CD\u547D\u540D\u5931\u8D25\uFF1A": "Rename failed: ",
         "\u5220\u9664\u5F53\u524D\u6253\u5F00\u7684\u7B14\u8BB0\uFF08\u4E8C\u6B21\u786E\u8BA4\uFF0C\u5220\u9664\u540E\u81EA\u52A8\u5207\u6362\uFF09": "Delete current open note (confirm twice; switches automatically)",
         "\uFF0C\u5DF2\u81EA\u52A8\u5207\u6362\u5230": ", switched to ",
-        "\uFF0C\u5F53\u524D\u5DF2\u56DE\u5230\u7A7A\u767D\u9875": ", returned to a blank page"
+        "\uFF0C\u5F53\u524D\u5DF2\u56DE\u5230\u7A7A\u767D\u9875": ", returned to a blank page",
+        "\u5FEB\u6377\u952E\u901F\u67E5": "Keyboard shortcuts",
+        "\u7B14\u8BB0\u4E0E\u9875\u9762": "Notes & Pages",
+        "\u7F16\u8F91\u4E0E\u5168\u9009": "Editing & Selection",
+        "Agent \u4E0E\u9762\u677F": "Agent & Panels",
+        "\u4FDD\u5B58\u5F53\u524D\u9875\u5230\u6570\u636E\u5E93": "Save current page to database",
+        "\u5728\u5F53\u524D\u7B14\u8BB0\u65B0\u5F00\u4E00\u9875": "New page in current note",
+        "\u4E0A\u4E00\u9875 / \u4E0B\u4E00\u9875\uFF08\u4EA6\u652F\u6301 Ctrl+PageUp/Down\uFF09": "Previous / next page (also Ctrl+PageUp/Down)",
+        "\u6253\u5F00 / \u5173\u95ED\u4E66\u67B6\u7B14\u8BB0": "Toggle bookshelf",
+        "\u5BFC\u5165 Markdown / ZIP": "Import Markdown / ZIP",
+        "\u5BFC\u51FA Markdown\uFF08ZIP\uFF09": "Export Markdown (ZIP)",
+        "\u5206\u533A\u5168\u9009\uFF08\u4E3B\u9875\u9762\u4EC5\u9009\u5F53\u524D\u9875\uFF0C\u6309 Delete \u53EF\u6E05\u7A7A\uFF09": "Scoped select all (note page only; Delete clears)",
+        "\u64A4\u9500 / \u91CD\u505A": "Undo / Redo",
+        "\u52A0\u7C97 / \u659C\u4F53 / \u4E0B\u5212\u7EBF": "Bold / Italic / Underline",
+        "\u805A\u7126 Agent \u8F93\u5165\u6846\uFF08\u5DF2\u5728\u8F93\u5165\u6846\u65F6\u5207\u56DE\u6B63\u6587\uFF09": "Focus Agent input (or return to editor)",
+        "\u6536\u8D77 / \u5C55\u5F00\u53F3\u4FA7 Agent \u9762\u677F": "Collapse / expand Agent panel",
+        "\u6253\u5F00 / \u5173\u95ED\u6765\u8DEF\u5386\u53F2": "Toggle history drawer",
+        "\u6253\u5F00 / \u5173\u95ED\u53C2\u8003\u8D44\u6599": "Toggle references panel",
+        "\u5207\u6362\u4E13\u6CE8\u6A21\u5F0F\uFF08Esc \u9000\u51FA\uFF09": "Toggle focus mode (Esc to exit)",
+        "\u6253\u5F00 / \u5173\u95ED\u8BBE\u7F6E": "Toggle settings",
+        "\u6253\u5F00 / \u5173\u95ED\u5FEB\u6377\u952E\u901F\u67E5": "Toggle keyboard shortcuts"
       };
     }
   });
@@ -3532,6 +3552,7 @@
   var editor_adapter_exports = {};
   __export(editor_adapter_exports, {
     captureSelection: () => captureSelection,
+    clearIfAllSelected: () => clearIfAllSelected,
     contractVersion: () => contractVersion,
     default: () => editor_adapter_default,
     docToHTML: () => docToHTML,
@@ -3551,6 +3572,7 @@
     ready: () => ready2,
     replaceDocument: () => replaceDocument,
     resetHistory: () => resetHistory,
+    selectAll: () => selectAll,
     setEditorHTML: () => setEditorHTML,
     setFocus: () => setFocus,
     setTitleText: () => setTitleText,
@@ -3641,6 +3663,12 @@
   function focusTrailing() {
     return pm()?.pmFocusTrailing?.();
   }
+  function selectAll() {
+    return pm()?.pmSelectAll?.() ?? false;
+  }
+  function clearIfAllSelected() {
+    return pm()?.pmClearIfAllSelected?.() ?? false;
+  }
   function setWorkspaceLocked(locked, hint) {
     return pm()?.setWorkspaceLocked?.(locked, hint);
   }
@@ -3685,6 +3713,8 @@
         setFocus,
         moveCursorToEnd,
         focusTrailing,
+        selectAll,
+        clearIfAllSelected,
         setWorkspaceLocked,
         isWorkspaceLocked,
         supports,
@@ -27993,6 +28023,7 @@ ${d.content || ""}` };
         showToast(t("\u6B63\u6587\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u53F3\u952E\u64CD\u4F5C\u3002"));
         return;
       }
+      if (command === "selectAll" && window.__alongsideSelectAll?.(e?.target)) return;
       getView()?.focus();
       try {
         if (document.execCommand(command)) return;
@@ -28086,6 +28117,7 @@ ${d.content || ""}` };
           showToast(t("\u6B63\u6587\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u53F3\u952E\u64CD\u4F5C\u3002"));
           return;
         }
+        if (command === "selectAll" && window.__alongsideSelectAll?.(e?.target)) return;
         if (command === "selectAll" && info.readerSelectAll) {
           const r = document.querySelector("#referenceReader #readerContent");
           if (r) {
@@ -35227,6 +35259,282 @@ ${d.content || ""}` };
   // src/entry-host.js
   init_note_pages();
   init_task_session();
+
+  // src/host/shortcuts.js
+  init_editor_adapter();
+  init_dom();
+  init_i18n();
+  init_state();
+  init_bubble();
+  init_note_pages();
+  var IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || "");
+  var MOD = IS_MAC ? "\u2318" : "Ctrl";
+  var SHORTCUT_GROUPS = [
+    {
+      title: "\u7B14\u8BB0\u4E0E\u9875\u9762",
+      items: [
+        [`${MOD} + S`, "\u4FDD\u5B58\u5F53\u524D\u9875\u5230\u6570\u636E\u5E93"],
+        [`${MOD} + N`, "\u5728\u5F53\u524D\u7B14\u8BB0\u65B0\u5F00\u4E00\u9875"],
+        [`${MOD} + Alt + \u2190 / \u2192`, "\u4E0A\u4E00\u9875 / \u4E0B\u4E00\u9875\uFF08\u4EA6\u652F\u6301 Ctrl+PageUp/Down\uFF09"],
+        [`${MOD} + Shift + O`, "\u6253\u5F00 / \u5173\u95ED\u4E66\u67B6\u7B14\u8BB0"],
+        [`${MOD} + Shift + M`, "\u5BFC\u5165 Markdown / ZIP"],
+        [`${MOD} + Shift + E`, "\u5BFC\u51FA Markdown\uFF08ZIP\uFF09"],
+        [`${MOD} + P`, "\u6253\u5370 / \u5B58\u4E3A PDF"]
+      ]
+    },
+    {
+      title: "\u7F16\u8F91\u4E0E\u5168\u9009",
+      items: [
+        [`${MOD} + A`, "\u5206\u533A\u5168\u9009\uFF08\u4E3B\u9875\u9762\u4EC5\u9009\u5F53\u524D\u9875\uFF0C\u6309 Delete \u53EF\u6E05\u7A7A\uFF09"],
+        [`${MOD} + Z / ${MOD} + Shift + Z`, "\u64A4\u9500 / \u91CD\u505A"],
+        [`${MOD} + B / I / U`, "\u52A0\u7C97 / \u659C\u4F53 / \u4E0B\u5212\u7EBF"]
+      ]
+    },
+    {
+      title: "Agent \u4E0E\u9762\u677F",
+      items: [
+        [`${MOD} + L`, "\u805A\u7126 Agent \u8F93\u5165\u6846\uFF08\u5DF2\u5728\u8F93\u5165\u6846\u65F6\u5207\u56DE\u6B63\u6587\uFF09"],
+        [`${MOD} + \\`, "\u6536\u8D77 / \u5C55\u5F00\u53F3\u4FA7 Agent \u9762\u677F"],
+        [`${MOD} + Shift + F`, "\u641C\u7D22\u5BF9\u8BDD"],
+        [`${MOD} + Shift + H`, "\u6253\u5F00 / \u5173\u95ED\u6765\u8DEF\u5386\u53F2"],
+        [`${MOD} + Shift + R`, "\u6253\u5F00 / \u5173\u95ED\u53C2\u8003\u8D44\u6599"],
+        [`${MOD} + Shift + D`, "\u5207\u6362\u4E13\u6CE8\u6A21\u5F0F\uFF08Esc \u9000\u51FA\uFF09"],
+        [`${MOD} + ,`, "\u6253\u5F00 / \u5173\u95ED\u8BBE\u7F6E"],
+        [`${MOD} + /`, "\u6253\u5F00 / \u5173\u95ED\u5FEB\u6377\u952E\u901F\u67E5"]
+      ]
+    }
+  ];
+  function selectElementContents(node) {
+    if (!node) return false;
+    try {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const sel = window.getSelection();
+      if (!sel) return false;
+      sel.removeAllRanges();
+      sel.addRange(range);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  var isAnyField = (n) => !!(n && /^(INPUT|TEXTAREA)$/i.test(n.tagName) && !n.disabled);
+  function selectAllInScope(explicitTarget = null) {
+    const target = (explicitTarget?.nodeType === 1 ? explicitTarget : null) || (window.__alongsideContextTarget?.nodeType === 1 ? window.__alongsideContextTarget : null) || document.activeElement;
+    const field = target ? target.closest?.("input,textarea") : isAnyField(document.activeElement) ? document.activeElement : null;
+    if (isAnyField(field)) {
+      field.focus();
+      try {
+        field.select();
+        return true;
+      } catch {
+      }
+    }
+    if (target?.closest?.("#referenceReader")) {
+      return selectElementContents(document.querySelector("#referenceReader #readerContent"));
+    }
+    const openDialog = document.querySelector("dialog[open]");
+    if (openDialog && (!target || openDialog.contains(target))) return selectElementContents(openDialog);
+    if (target?.closest?.("#bubble, .bubble, #bThread")) {
+      return selectElementContents(bThread || target.closest("#bubble, .bubble"));
+    }
+    const sidePanel = target?.closest?.("#settings.open, #historyDrawer.open, #materialsPanel:not([hidden]), #bookshelfView:not([hidden])");
+    if (sidePanel) return selectElementContents(sidePanel);
+    if (selectAll()) return true;
+    const pmEl = document.querySelector("#workspace .ProseMirror, .bn-editor .ProseMirror");
+    if (pmEl) {
+      pmEl.focus();
+      return selectElementContents(pmEl);
+    }
+    return false;
+  }
+  var helpDialog = null;
+  function toggleShortcutsHelp() {
+    if (helpDialog?.open) {
+      helpDialog.close();
+      return;
+    }
+    if (!helpDialog) {
+      helpDialog = el("dialog", "shortcuts-dialog");
+      helpDialog.setAttribute("aria-label", t("\u5FEB\u6377\u952E\u901F\u67E5"));
+      Object.assign(helpDialog.style, {
+        padding: "20px 24px",
+        borderRadius: "14px",
+        border: "1px solid var(--line, #e2e0d8)",
+        background: "var(--surface, #fff)",
+        color: "var(--ink, #1f1f1f)",
+        maxWidth: "520px",
+        width: "calc(100vw - 32px)",
+        boxShadow: "0 18px 48px rgba(0,0,0,0.18)",
+        fontSize: "13px",
+        lineHeight: "1.5"
+      });
+      const head = el("div");
+      Object.assign(head.style, { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "12px" });
+      const h = el("strong", "", t("\u5FEB\u6377\u952E\u901F\u67E5"));
+      h.style.fontSize = "15px";
+      const closeBtn = el("button", "icon-btn", "\u2715");
+      closeBtn.type = "button";
+      closeBtn.setAttribute("aria-label", t("\u5173\u95ED"));
+      closeBtn.onclick = () => helpDialog.close();
+      head.append(h, closeBtn);
+      helpDialog.append(head);
+      for (const group of SHORTCUT_GROUPS) {
+        const gt = el("div", "", t(group.title));
+        Object.assign(gt.style, { fontWeight: "600", color: "var(--ink-2, #555)", margin: "12px 0 6px", fontSize: "12px" });
+        helpDialog.append(gt);
+        for (const [key, desc] of group.items) {
+          const row = el("div");
+          Object.assign(row.style, { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", padding: "4px 0", borderBottom: "1px dashed var(--line, #eceae2)" });
+          const k = el("kbd", "", key);
+          Object.assign(k.style, {
+            fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+            fontSize: "11.5px",
+            padding: "2px 7px",
+            borderRadius: "6px",
+            border: "1px solid var(--line, #d8d5cc)",
+            background: "var(--bg-soft, #f6f5f0)",
+            whiteSpace: "nowrap",
+            flexShrink: "0"
+          });
+          row.append(el("span", "", t(desc)), k);
+          helpDialog.append(row);
+        }
+      }
+      helpDialog.addEventListener("click", (e) => {
+        if (e.target === helpDialog) helpDialog.close();
+      });
+      document.body.append(helpDialog);
+    }
+    helpDialog.showModal();
+  }
+  function stepPage(delta) {
+    const list2 = state2.pageList || [];
+    if (list2.length <= 1) return;
+    const idx = list2.findIndex((p) => p.page_id === state2.pageId);
+    const next = idx >= 0 ? list2[idx + delta] : null;
+    if (next) turnNotePage("open", next.page_id);
+  }
+  function focusAgentOrEditor() {
+    if (document.activeElement === bInput) {
+      focus();
+      return;
+    }
+    if (state2.collapsed || bubble?.classList.contains("minimized")) toggleBubble(true);
+    bInput?.focus();
+  }
+  var hasBlockingDialog = () => {
+    const d = document.querySelector("dialog[open]");
+    return !!(d && d !== helpDialog);
+  };
+  function bindShortcuts() {
+    if (typeof window !== "undefined") window.__alongsideSelectAll = selectAllInScope;
+    document.addEventListener("contextmenu", (e) => {
+      window.__alongsideContextTarget = e.target || null;
+    }, true);
+    document.addEventListener("keydown", (e) => {
+      if (e.isComposing || e.keyCode === 229) return;
+      if ((e.key === "Delete" || e.key === "Backspace") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (!isAnyField(e.target) && !hasBlockingDialog() && clearIfAllSelected()) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+      }
+      const mod = IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+      if (!mod) return;
+      const key = (e.key || "").toLowerCase();
+      if (key === "a" && !e.shiftKey && !e.altKey) {
+        if (isAnyField(e.target)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        selectAllInScope(e.target);
+        return;
+      }
+      if ((key === "/" || e.code === "Slash") && !e.shiftKey && !e.altKey) {
+        if (hasBlockingDialog()) return;
+        e.preventDefault();
+        toggleShortcutsHelp();
+        return;
+      }
+      if (hasBlockingDialog()) return;
+      if (key === "s" && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        $("#archiveNoteBtn")?.click();
+        return;
+      }
+      if (key === "n" && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        $("#newNoteBtn")?.click();
+        return;
+      }
+      if (e.altKey && !e.shiftKey && e.key === "ArrowLeft" || !e.altKey && !e.shiftKey && e.key === "PageUp") {
+        e.preventDefault();
+        stepPage(-1);
+        return;
+      }
+      if (e.altKey && !e.shiftKey && e.key === "ArrowRight" || !e.altKey && !e.shiftKey && e.key === "PageDown") {
+        e.preventDefault();
+        stepPage(1);
+        return;
+      }
+      if (key === "l" && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        focusAgentOrEditor();
+        return;
+      }
+      if ((key === "\\" || e.code === "Backslash") && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        toggleBubble();
+        return;
+      }
+      if ((key === "," || e.code === "Comma") && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        $("#settingsBtn")?.click();
+        return;
+      }
+      if (e.shiftKey && !e.altKey) {
+        if (key === "o") {
+          e.preventDefault();
+          $("#bookshelfBtn")?.click();
+          return;
+        }
+        if (key === "h") {
+          e.preventDefault();
+          $("#historyBtn")?.click();
+          return;
+        }
+        if (key === "r") {
+          e.preventDefault();
+          $("#referencesBtn")?.click();
+          return;
+        }
+        if (key === "f") {
+          e.preventDefault();
+          if (state2.collapsed || bubble?.classList.contains("minimized")) toggleBubble(true);
+          $("#chatSearchToggle")?.click();
+          return;
+        }
+        if (key === "m") {
+          e.preventDefault();
+          $("#loadMdBtn")?.click();
+          return;
+        }
+        if (key === "e") {
+          e.preventDefault();
+          $("#saveMdBtn")?.click();
+          return;
+        }
+        if (key === "d") {
+          e.preventDefault();
+          $("#focusBtn")?.click();
+          return;
+        }
+      }
+    }, true);
+  }
+
+  // src/entry-host.js
   bindWorkspaceUI();
   bindWorkspaceLayout();
   bindLogging();
@@ -35253,6 +35561,7 @@ ${d.content || ""}` };
   bindGuide();
   bindNotePages();
   bindTaskSession();
+  bindShortcuts();
   startHost();
   bindTurnControls();
 })();

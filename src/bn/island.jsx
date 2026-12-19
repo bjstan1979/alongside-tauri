@@ -83,7 +83,7 @@ let undoBaseline = { done: 0, undone: 0 };
 
 /* 专注模式：PM decoration 实现（与旧内核 focusPlugin 同构）。
    React 重渲染会重置块 DOM className，DOM 手涂会被清——decoration 由 PM 渲染层管理，稳定。 */
-import { Plugin, PluginKey, TextSelection } from "prosemirror-state";
+import { AllSelection, Plugin, PluginKey, TextSelection } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import { addRowAfter } from "prosemirror-tables";
 import { closeHistory } from "prosemirror-history";
@@ -875,6 +875,42 @@ const api = {
     }
     return { ok: false };
   }, { ok: false }),
+
+  /* 分区全选：仅选中当前笔记页编辑器全部内容并聚焦，确保 Delete / Backspace 可直接删除 */
+  pmSelectAll: () => withEditor(editor => {
+    try {
+      const tt = editor?._tiptapEditor;
+      const view = tt?.view;
+      if (!view) return false;
+      view.dom?.focus?.();
+      view.focus();
+      if (tt?.commands?.selectAll) {
+        tt.commands.selectAll();
+      } else {
+        view.dispatch(view.state.tr.setSelection(new AllSelection(view.state.doc)));
+      }
+      return true;
+    } catch {
+      try { editor.focus(); return document.execCommand("selectAll"); } catch { return false; }
+    }
+  }, false),
+  pmClearIfAllSelected: () => withEditor(editor => {
+    try {
+      const view = editor?._tiptapEditor?.view;
+      if (!view) return false;
+      const sel = view.state.selection;
+      const docSize = view.state.doc.content.size;
+      const isAll = sel instanceof AllSelection || (!sel.empty && sel.from <= 4 && sel.to >= Math.max(0, docSize - 4));
+      if (!isAll) return false;
+      const docs = editor.document;
+      if (!docs || !docs.length) return false;
+      const res = editor.replaceBlocks(docs, [{ type: "paragraph" }]);
+      const empty = Array.isArray(res) ? res[0] : (res?.insertedBlocks?.[0] || editor.document?.[0]);
+      if (empty) editor.setTextCursorPosition(empty, "start");
+      editor.focus();
+      return true;
+    } catch { return false; }
+  }, false),
 
   /* 尾段续写：末块非空段落时在文档末尾追加段落并聚焦（旧 trailingParaPlugin + 点击空白的等价） */
   pmFocusTrailing: () => withEditor(editor => {

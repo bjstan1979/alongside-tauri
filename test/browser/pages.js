@@ -1524,6 +1524,7 @@ const harness=require('./_harness');
         const file = new File([u8], 'note-bundle.zip', { type: 'application/zip' });
         const dt = new DataTransfer();
         dt.items.add(file);
+        document.querySelectorAll('dialog[open]').forEach(d => d.close());
         const col = document.querySelector('.workspace-note-column') || document.querySelector('.page');
         col.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
       }, zipBuf.toString('base64'));
@@ -1603,6 +1604,101 @@ const harness=require('./_harness');
       assert.match(localBlocks[2].url, /^\/images\/img-[a-f0-9-]+\.png$/);
       assert.equal(localBlocks[3].text, '后文');
       console.log('PASS md-zip-image-import: ZIP + remote + data + Tauri local-md image import preserve exact positions');
+    } finally {
+      await browser?.close();
+      if (h.child && h.child.exitCode === null) { const d = new Promise(r => h.child.once('exit', r)); h.child.kill('SIGTERM'); await d; }
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  },
+},
+'scoped-select-all-and-shortcuts': {
+  origin: 'regression-scoped-select-all-and-shortcuts.js',
+  run: async () => {
+    const fs = require('node:fs'), assert = require('node:assert/strict');
+    const harness = require('../_harness');
+    const tmp = harness.fixtureDir({ kind: 'full', prefix: 'alongside-shortcuts-' });
+    const h = await harness.startBridge({ cwd: tmp, token: 'shortcuts-tok', stdio: 'ignore' });
+    let browser;
+    try {
+      browser = await harness.launchBrowser();
+      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      const page = await ctx.newPage();
+      await page.addInitScript(tok => {
+        localStorage.setItem('alongside_bridge_token', tok);
+        localStorage.setItem('alongside.eula.v1', 'accepted');
+      }, 'shortcuts-tok');
+      await page.goto(h.base + '/alongside-notes.html', { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => !!window.__alongsideBN?.ready?.() && typeof window.__alongsideSelectAll === 'function', null, { timeout: 20000 });
+
+      // 填充测试正文与右侧对话区内容
+      await page.evaluate(async () => {
+        document.getElementById('welcomeWrite')?.click();
+        await window.__alongsidePM.setEditorHTML('<h1>测试标题</h1><p>第一段文字</p><p>第二段文字</p>');
+        await window.__alongsidePM.settle();
+        const bt = document.getElementById('bThread');
+        if (bt) {
+          const d = document.createElement('div');
+          d.className = 'b-msg ai';
+          d.textContent = '这是右侧Agent对话内容';
+          bt.appendChild(d);
+        }
+      });
+
+      // 1. 点击主页面空白处 → 右键“全选”（调用 __alongsideSelectAll）→ 绝不选中右侧 Agent 对话，且按 Delete 可清空
+      const blankSel = await page.evaluate(() => {
+        document.querySelectorAll('dialog[open]').forEach(d => d.close());
+        const col = document.querySelector('.workspace-note-column') || document.querySelector('.page');
+        window.__alongsideContextTarget = col;
+        document.body.focus();
+        const ok = window.__alongsideSelectAll();
+        const selText = String(window.getSelection() || '');
+        return {
+          ok,
+          selText,
+          hasNote: selText.includes('第一段文字') && selText.includes('第二段文字'),
+          hasChat: selText.includes('这是右侧Agent对话内容'),
+          activeInsidePM: !!document.activeElement?.closest?.('.ProseMirror'), activeTag: document.activeElement?.tagName + '#' + document.activeElement?.id + '.' + document.activeElement?.className, openDlg: document.querySelector('dialog[open]')?.className || '', pmHasSelectAll: typeof window.__alongsidePM?.pmSelectAll, docText: window.__alongsidePM?.docToMarkdown?.(window.pmView) || '',
+        };
+      });
+      assert.equal(blankSel.ok, true, 'selectAll should succeed');
+      assert.equal(blankSel.hasNote, true, 'selectAll should select note content: ' + JSON.stringify(blankSel));
+      assert.equal(blankSel.hasChat, false, 'selectAll must NOT select right-hand Agent chat: ' + JSON.stringify(blankSel));
+      assert.equal(blankSel.activeInsidePM, true, 'editor should be focused after selectAll');
+
+      await page.keyboard.press('Delete');
+      await page.waitForTimeout(200);
+      const afterDel = await page.evaluate(() => (window.__alongsidePM.docToMarkdown(window.pmView) || '').trim());
+      assert.equal(afterDel.includes('第一段文字'), false, 'Delete should clear selected note content, got: ' + afterDel);
+      assert.equal(afterDel.includes('第二段文字'), false, 'Delete should clear second paragraph, got: ' + afterDel);
+
+      // 2. 恢复内容并测试 Ctrl+S 保存当前页、Ctrl+N 新开一页、Ctrl+Alt+ArrowLeft 切回上一页
+      await page.evaluate(async () => {
+        await window.__alongsidePM.setEditorHTML('<h1>第一页正文</h1><p>待保存内容</p>');
+        await window.__alongsidePM.settle();
+      });
+      await page.keyboard.press('Control+s');
+      await page.waitForTimeout(400);
+
+      await page.keyboard.press('Control+n');
+      await page.waitForFunction(() => !(window.__alongsidePM.docToMarkdown(window.pmView) || '').includes('待保存内容'), null, { timeout: 8000 });
+      await page.waitForTimeout(250);
+
+      await page.keyboard.press('Control+Alt+ArrowLeft');
+      await page.waitForFunction(() => (window.__alongsidePM.docToMarkdown(window.pmView) || '').includes('待保存内容'), null, { timeout: 8000 });
+
+      // 3. Ctrl+L 聚焦右侧 Agent 输入框；Ctrl+/ 打开快捷键速查弹窗并 Esc 关闭
+      await page.keyboard.press('Control+l');
+      const focusedChat = await page.evaluate(() => document.activeElement?.id === 'bInput');
+      assert.equal(focusedChat, true, 'Ctrl+L should focus #bInput');
+
+      await page.keyboard.press('Control+Slash');
+      const helpOpen = await page.evaluate(() => !!document.querySelector('dialog.shortcuts-dialog[open]'));
+      assert.equal(helpOpen, true, 'Ctrl+/ should open shortcuts help dialog');
+      await page.keyboard.press('Escape');
+      const helpClosed = await page.evaluate(() => !document.querySelector('dialog.shortcuts-dialog[open]'));
+      assert.equal(helpClosed, true, 'Escape should close shortcuts help dialog');
+
+      console.log('PASS scoped-select-all-and-shortcuts: scoped select-all + Delete + Ctrl+S/N/Alt+Arrow/L// verified');
     } finally {
       await browser?.close();
       if (h.child && h.child.exitCode === null) { const d = new Promise(r => h.child.once('exit', r)); h.child.kill('SIGTERM'); await d; }

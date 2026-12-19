@@ -209,6 +209,7 @@ function browserMenu(e,token){
   add(t('插入双向链接…'),()=>runMenu(token));
   for(const [name,command] of [[t('复制'),'copy'],[t('剪切'),'cut'],[t('粘贴'),'paste'],[t('全选'),'selectAll']])add(name,async()=>{
     if(!current(snapshot)){showToast(t('正文已变化，请重新右键操作。'));return;}
+    if(command==='selectAll'&&window.__alongsideSelectAll?.(e?.target))return;
     editorAdapter.getView()?.focus();
     try{if(document.execCommand(command))return;if(command==='paste'&&navigator.clipboard?.readText){const value=await navigator.clipboard.readText();if(value&&current(snapshot))document.execCommand('insertText',false,value);return;}}catch{}
     showToast(t('浏览器限制了剪贴板访问，请使用键盘快捷键或系统菜单。'));
@@ -253,6 +254,7 @@ export function bindBacklinks(){
     const isField=!!(originEl&&/^(INPUT|TEXTAREA)$/i.test(originEl.tagName)&&!originEl.disabled);
     const runEdit=async(command)=>{
       if(!isField&&snapshot&&!current(snapshot)){showToast(t('正文已变化，请重新右键操作。'));return;}
+      if(command==='selectAll'&&window.__alongsideSelectAll?.(e?.target))return;
       if(command==='selectAll'&&info.readerSelectAll){
         const r=document.querySelector('#referenceReader #readerContent');
         if(r){const g=document.createRange();g.selectNodeContents(r);const sel=getSelection();sel.removeAllRanges();sel.addRange(g);}

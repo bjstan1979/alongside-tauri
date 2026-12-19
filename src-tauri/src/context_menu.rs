@@ -101,7 +101,7 @@ pub fn dispatch_menu_event(app: &AppHandle, window: &WebviewWindow, id: &str) {
         "edit:copy" => Some("document.execCommand('copy')".into()),
         "edit:paste" => Some("window.__alongsidePasteFromClipboard?.(false)".into()),
         "edit:paste_plain" => Some("window.__alongsidePasteFromClipboard?.(true)".into()),
-        "edit:select_all" => Some("document.execCommand('selectAll')".into()),
+        "edit:select_all" => Some("window.__alongsideSelectAll ? window.__alongsideSelectAll() : document.execCommand('selectAll')".into()),
         "edit:select_all_reader" => Some(
             "(()=>{const r=document.querySelector('#referenceReader #readerContent');if(!r)return;const g=document.createRange();g.selectNodeContents(r);const s=getSelection();s.removeAllRanges();s.addRange(g);})()".into()
         ),

@@ -39,6 +39,7 @@ import './host/chat-tidy.css';
 import './host/editor-markdown.css';
 import {bindNotePages} from './host/note-pages.js';
 import {bindTaskSession} from './host/task-session.js';
+import {bindShortcuts} from './host/shortcuts.js';
 
 // Bind after every module is initialized; only then restore the session/editor.
 bindWorkspaceUI();
@@ -67,6 +68,7 @@ bindProtection();
 bindGuide();
 bindNotePages();
 bindTaskSession();
+bindShortcuts();
 startHost();
 
 bindTurnControls();

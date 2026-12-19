@@ -31,6 +31,8 @@ export function flashByQuote(quote){ return pm()?.pmFlashByQuote?.(getView(), qu
 export function setFocus(on){ return pm()?.pmSetFocus?.(getView(), on); }
 export function moveCursorToEnd(){ return pm()?.pmMoveCursorToEnd?.(); }
 export function focusTrailing(){ return pm()?.pmFocusTrailing?.(); }
+export function selectAll(){ return pm()?.pmSelectAll?.() ?? false; }
+export function clearIfAllSelected(){ return pm()?.pmClearIfAllSelected?.() ?? false; }
 export function setWorkspaceLocked(locked, hint){ return pm()?.setWorkspaceLocked?.(locked, hint); }
 export function isWorkspaceLocked(){ return !!pm()?.isWorkspaceLocked?.(); }
 export function supports(name){ return !!pm()?.supports?.(name); }
@@ -40,6 +42,6 @@ export function getEditor(){ return pm()?.editor || null; }
 export default {
   ready, contractVersion, validateContract, getPM, getBN, getView, setView, getDocument, getTitle, getTitleText, docToHTML,
   docToMarkdown, replaceDocument, setEditorHTML, settle, focus, undo, resetHistory,
-  captureSelection, flashByQuote, setFocus, moveCursorToEnd, focusTrailing,
+  captureSelection, flashByQuote, setFocus, moveCursorToEnd, focusTrailing, selectAll, clearIfAllSelected,
   setWorkspaceLocked, isWorkspaceLocked, supports, setTitleText, getEditor,
 };
