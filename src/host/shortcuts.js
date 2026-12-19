@@ -5,7 +5,10 @@ import { t } from './i18n.js';
 import { state } from './state.js';
 import { toggleBubble } from './bubble.js';
 import { turnNotePage } from './note-pages.js';
-import { openFindBar, syncSourceModeIfOpen, toggleOutline, toggleSourceMode, zoomIn, zoomOut, zoomReset } from './writing-craft.js';
+import { cutToScrap, openFindBar, syncSourceModeIfOpen, toggleOutline, toggleSourceMode, zoomIn, zoomOut, zoomReset } from './writing-craft.js';
+import { toggleAiPanel } from './workspace-layout.js';
+import { toggleQuickOpen } from './quick-open.js';
+import { openPublishDialog } from './publish-dialog.js';
 
 const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
 const MOD = IS_MAC ? '⌘' : 'Ctrl';
@@ -14,6 +17,7 @@ const SHORTCUT_GROUPS = [
   {
     title: '笔记与页面',
     items: [
+      [`${MOD} + K`, '全库快速搜索与跳转'],
       [`${MOD} + S`, '保存当前页到数据库'],
       [`${MOD} + N`, '在当前笔记新开一页'],
       [`${MOD} + Alt + ← / →`, '上一页 / 下一页（亦支持 Ctrl+PageUp/Down）'],
@@ -30,6 +34,8 @@ const SHORTCUT_GROUPS = [
       [`${MOD} + Shift + T`, '展开 / 收起文档大纲'],
       [`${MOD} + + / - / 0`, '视图放大 / 缩小 / 实际大小（不改字号）'],
       [`${MOD} + Shift + /`, '切换 Markdown 源码 / 预览模式'],
+      [`${MOD} + Shift + X`, '剪入废稿箱（保留可随时回插）'],
+      [`${MOD} + Shift + C`, '打开发布排版与一键复制'],
       [`${MOD} + A`, '分区全选（主页面仅选当前页，按 Delete 可清空）'],
       [`${MOD} + Z / ${MOD} + Shift + Z`, '撤销 / 重做'],
       [`${MOD} + B / I / U`, '加粗 / 斜体 / 下划线'],
@@ -202,7 +208,13 @@ export function bindShortcuts() {
     if ((e.altKey && !e.shiftKey && e.key === 'ArrowLeft') || (!e.altKey && !e.shiftKey && e.key === 'PageUp')) { e.preventDefault(); stepPage(-1); return; }
     if ((e.altKey && !e.shiftKey && e.key === 'ArrowRight') || (!e.altKey && !e.shiftKey && e.key === 'PageDown')) { e.preventDefault(); stepPage(1); return; }
     if (key === 'l' && !e.shiftKey && !e.altKey) { e.preventDefault(); focusAgentOrEditor(); return; }
-    if ((key === '\\' || e.code === 'Backslash') && !e.shiftKey && !e.altKey) { e.preventDefault(); toggleBubble(); return; }
+    if (key === 'k' && !e.shiftKey && !e.altKey) { e.preventDefault(); toggleQuickOpen(); return; }
+    if ((key === '\\' || e.code === 'Backslash') && !e.shiftKey && !e.altKey) {
+      e.preventDefault();
+      if (window.innerWidth >= 901) toggleAiPanel();
+      else toggleBubble();
+      return;
+    }
     if ((key === ',' || e.code === 'Comma') && !e.shiftKey && !e.altKey) { e.preventDefault(); $('#settingsBtn')?.click(); return; }
     if (e.shiftKey && !e.altKey) {
       if (key === 'o') { e.preventDefault(); $('#bookshelfBtn')?.click(); return; }
@@ -214,6 +226,8 @@ export function bindShortcuts() {
       if (key === 't') { e.preventDefault(); toggleOutline(); return; }
       if (key === 'd') { e.preventDefault(); $('#focusBtn')?.click(); return; }
       if (key === '/' || key === '?' || e.code === 'Slash') { e.preventDefault(); toggleSourceMode(); return; }
+      if (key === 'x') { e.preventDefault(); cutToScrap(); return; }
+      if (key === 'c') { e.preventDefault(); openPublishDialog(); return; }
     }
   }, true);
 }

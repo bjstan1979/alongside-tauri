@@ -7,6 +7,7 @@ import { zipImageDataUrl } from './reference-zip.js';
 /* inlineMD 走页面全局（alongside-md.js 同步加载，src/bn/md-import.js 唯一实现）；
    宿主不直接 import 编辑器岛内部（依赖门禁 host-no-bn） */
 import { renderChatMarkdown } from './chat-markdown.js';
+import { setRightDockActive } from './workspace-layout.js';
 import { preference, savePreference } from './preferences.js';
 import { mountPDFReader, pdfPageImage } from './reference-pdf.js';
 import { mountEPUBReader } from './reference-epub.js';
@@ -250,7 +251,8 @@ export function closeReader(){
   clearReaderSearch();$('#readerSearchInput').value='';readerSearchQuery='';readerDoc=null;readerSearchPreserve=null;
   $('#readerPdfControls').hidden=true;$('#readerPdfControls').replaceChildren();
   for(const canvas of $('#readerContent').querySelectorAll('canvas'))canvas.width=canvas.height=0;
-  document.body.classList.remove('reading-open');const pane=$('#referenceReader');if(pane)pane.hidden=true;
+  document.body.classList.remove('reading-open');const pane=$('#referenceReader');if(pane){pane.hidden=true;pane.classList.remove('docked-right');}
+  setRightDockActive('reader', false);
   document.dispatchEvent(new Event('alongside:reader-closed'));
 }
 export function closeReaderAndSaveProgress(){
@@ -416,6 +418,26 @@ function updateReaderPosition(){
   if(visible){reader.chapter=Number(visible.dataset.chapter);reader.block=Number(visible.dataset.block);}
   $('#readerLocation').textContent=nodes.length?'第 '+(reader.chapter+1)+' / '+reader.chapterCount+' 章 · 第 '+(reader.block+1)+' 段':'';
 }
+const READER_DOCK_KEY = 'alongside.reader.dock';
+function isReaderDockRight() {
+  try { return localStorage.getItem(READER_DOCK_KEY) !== 'float'; } catch { return true; }
+}
+function applyReaderDock(pane) {
+  if (!pane || pane.hidden) { setRightDockActive('reader', false); return; }
+  const dock = window.innerWidth >= 901 && isReaderDockRight();
+  pane.classList.toggle('docked-right', dock);
+  if (dock) {
+    pane.style.left = ''; pane.style.top = ''; pane.style.right = ''; pane.style.bottom = '';
+    pane.style.width = ''; pane.style.height = ''; pane.style.transform = '';
+  }
+  const btn = $('#readerDockBtn');
+  if (btn) {
+    btn.setAttribute('aria-pressed', String(dock));
+    btn.title = dock ? t('切换为浮窗阅读') : t('停靠右侧分屏对照');
+  }
+  setRightDockActive('reader', dock);
+}
+export function getLoadedReferences() { return Array.isArray(materials) ? materials.slice() : []; }
 export async function openReference(id,chapter,block,illustration){
   if(bubble.ownerDocument!==document)window.focus();
   if(reader&&!reader.loading){updateReaderPosition();persistProgress(reader).catch(e=>showToast(e.message));}
@@ -439,7 +461,7 @@ export async function openReference(id,chapter,block,illustration){
       ||!Number.isInteger(block)||block<0||block>Math.max(0,(chapters[chapter]?.blocks.length||1)-1))throw new Error('阅读位置超出范围。');
     reader={ref:data.reference,uid:scope.bookshelfUid,noteUid:scope.noteUid,chapter,block,seq,nodes:[],chapterCount:chapters.length,loading:true};
     const snapshot=reader,pane=$('#referenceReader'),content=$('#readerContent');
-    pane.hidden=false;document.body.classList.add('reading-open');
+    pane.hidden=false;document.body.classList.add('reading-open');applyReaderDock(pane);
     document.dispatchEvent(new CustomEvent('alongside:reader-open',{detail:data.reference}));
     $('#readerTitle').textContent=data.reference.title;$('#readerMeta').textContent=data.reference.origin_task_run?t('任务成果 · 原文只读'):image?t('图片资料'):data.reference.kind==='webpage'?t('网页快照 · 原文只读'):data.reference.kind==='zip'?t('ZIP 资料 · 原文只读'):t('文字阅读版 · 原文只读');
     if(data.reference.kind==='webpage'&&data.reference.source_url){
@@ -666,6 +688,7 @@ export function bindReferences(){
     head2.addEventListener('pointercancel',stop);
   }
   $('#readerClose').addEventListener('click',closeReaderAndSaveProgress);
+  $('#readerDockBtn')?.addEventListener('click', () => { const next = !isReaderDockRight(); try { localStorage.setItem(READER_DOCK_KEY, next ? 'right' : 'float'); } catch {} applyReaderDock($('#referenceReader')); });
   /* 灯箱：点击 .reader-inline-img 放大（渲染时已绑 click），Esc/点背景关 */
   const lightbox=$('#readerLightbox');
   window.__openReaderLightbox=(src,alt)=>{$('#readerLightboxImg').src=src;$('#readerLightboxImg').alt=alt||'';lightbox.hidden=false;};

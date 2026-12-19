@@ -3,6 +3,10 @@ import * as editorAdapter from './editor-adapter.js';
 import { $, el, showToast } from './dom.js';
 import { t } from './i18n.js';
 import { highlightMarkdownLines } from './md-source-highlight.js';
+import { state } from './state.js';
+import { bindSplitPane } from './split-pane.js';
+import { bindQuickOpen } from './quick-open.js';
+import { bindPublishDialog } from './publish-dialog.js';
 
 const TW_KEY = 'alongside.typewriter';
 const ZOOM_KEY = 'alongside.docZoom';
@@ -25,6 +29,14 @@ let curWidth = 'standard';
 let curLeading = 'comfort';
 let widthButtons = {};
 let leadingButtons = {};
+const FOCUS_DIM_KEY = 'alongside.focusDim';
+const FOCUS_DIM_PRESETS = [['off', '关'], ['paragraph', '段落'], ['sentence', '句子']];
+let curFocusDim = 'off';
+let focusDimButtons = {};
+let dragFromBlockId = null;
+let scrapDrawer = null;
+let scrapListEl = null;
+let scrapCountBadge = null;
 let sourceMode = false;
 let sourceWrap = null;
 let sourceBackdrop = null;
@@ -221,7 +233,8 @@ function collectHeadings() {
     const text = (clone.textContent || '').trim();
     if (!text) continue;
     const level = Math.min(4, Math.max(1, Number(node.getAttribute('data-level')) || 1));
-    list.push({ node, text, level });
+    const blockId = node.closest?.('[data-id]')?.getAttribute('data-id') || null;
+    list.push({ node, text, level, blockId });
   }
   return list;
 }
@@ -258,7 +271,41 @@ function refreshOutline() {
     const btn = el('button', 'wc-outline-item', h.text);
     btn.type = 'button';
     btn.dataset.level = String(h.level);
-    btn.title = h.text;
+    btn.title = h.text + (h.blockId ? ' — ' + t('拖拽可重排章节') : '');
+    if (h.blockId) {
+      btn.draggable = true;
+      btn.dataset.blockId = h.blockId;
+      btn.addEventListener('dragstart', e => {
+        dragFromBlockId = h.blockId;
+        btn.classList.add('dragging');
+        try { e.dataTransfer.setData('text/plain', h.blockId); e.dataTransfer.effectAllowed = 'move'; } catch {}
+      });
+      btn.addEventListener('dragend', () => {
+        dragFromBlockId = null;
+        btn.classList.remove('dragging');
+        outlineList.querySelectorAll('.drag-over-top,.drag-over-bottom').forEach(x => x.classList.remove('drag-over-top', 'drag-over-bottom'));
+      });
+      btn.addEventListener('dragover', e => {
+        if (!dragFromBlockId || dragFromBlockId === h.blockId) return;
+        e.preventDefault();
+        const r = btn.getBoundingClientRect();
+        const place = (e.clientY - r.top) < r.height / 2 ? 'before' : 'after';
+        btn.classList.toggle('drag-over-top', place === 'before');
+        btn.classList.toggle('drag-over-bottom', place === 'after');
+      });
+      btn.addEventListener('dragleave', () => btn.classList.remove('drag-over-top', 'drag-over-bottom'));
+      btn.addEventListener('drop', e => {
+        e.preventDefault();
+        const fromId = dragFromBlockId || (() => { try { return e.dataTransfer.getData('text/plain'); } catch { return null; } })();
+        const r = btn.getBoundingClientRect();
+        const place = (e.clientY - r.top) < r.height / 2 ? 'before' : 'after';
+        btn.classList.remove('drag-over-top', 'drag-over-bottom');
+        if (fromId && fromId !== h.blockId && editorAdapter.moveSection(fromId, h.blockId, place)) {
+          showToast(t('章节顺序已调整（可 Ctrl+Z 撤销）'));
+          setTimeout(refreshOutline, 80);
+        }
+      });
+    }
     btn.addEventListener('click', () => {
       h.node.scrollIntoView({ behavior: 'smooth', block: 'start' });
       h.node.classList.remove('wc-jump-pulse');
@@ -411,6 +458,24 @@ function buildStatusPill() {
   };
   makeSegRow('纸张宽度', WIDTH_PRESETS, 'paperWidth', k => setPaperWidth(k), widthButtons);
   makeSegRow('正文行距', LEADING_PRESETS, 'paperLeading', k => setPaperLeading(k), leadingButtons);
+  makeSegRow('聚焦淡化', FOCUS_DIM_PRESETS, 'focusDim', k => setFocusDim(k), focusDimButtons);
+
+  const scrapRow = el('div', 'wc-scrap-actions');
+  const openScrapBtn = el('button', 'wc-scrap-open-btn');
+  openScrapBtn.type = 'button';
+  scrapCountBadge = el('span', 'wc-scrap-badge', '0');
+  openScrapBtn.append(el('span', '', t('废稿箱')), scrapCountBadge);
+  openScrapBtn.addEventListener('click', () => {
+    statusPop.hidden = true;
+    statusPill.setAttribute('aria-expanded', 'false');
+    toggleScrapDrawer(true);
+  });
+  const cutScrapBtn = el('button', 'wc-scrap-cut-btn', t('剪入废稿'));
+  cutScrapBtn.type = 'button';
+  cutScrapBtn.title = t('将选中文本剪入废稿箱（Ctrl+Shift+X）');
+  cutScrapBtn.addEventListener('click', () => cutToScrap());
+  scrapRow.append(openScrapBtn, cutScrapBtn);
+  statusPop.append(scrapRow);
 
   statusPill = el('button', 'wc-status-pill');
   statusPill.type = 'button';
@@ -669,12 +734,107 @@ export function toggleSourceMode(force) {
   return sourceMode;
 }
 
+export function setFocusDim(mode, persist = true) {
+  const valid = FOCUS_DIM_PRESETS.some(([k]) => k === mode) ? mode : 'off';
+  curFocusDim = valid;
+  for (const [k, btn] of Object.entries(focusDimButtons)) {
+    btn.classList.toggle('active', k === valid);
+    btn.setAttribute('aria-pressed', String(k === valid));
+  }
+  editorAdapter.setFocusMode(valid);
+  if (persist) { try { localStorage.setItem(FOCUS_DIM_KEY, valid); } catch {} }
+  return valid;
+}
+
+function scrapKey() { return 'alongside.scrap.' + (state.noteUid || 'default'); }
+function loadScraps() {
+  try { const arr = JSON.parse(localStorage.getItem(scrapKey()) || '[]'); return Array.isArray(arr) ? arr : []; }
+  catch { return []; }
+}
+function saveScraps(items) {
+  try { localStorage.setItem(scrapKey(), JSON.stringify(items)); } catch {}
+  if (scrapCountBadge) scrapCountBadge.textContent = String(items.length);
+}
+function renderScrapList() {
+  const items = loadScraps();
+  if (scrapCountBadge) scrapCountBadge.textContent = String(items.length);
+  if (!scrapListEl) return;
+  scrapListEl.textContent = '';
+  if (!items.length) {
+    scrapListEl.append(el('div', 'wc-scrap-empty', t('选中不想彻底删掉的段落，按 Ctrl+Shift+X 剪入此处暂存。')));
+    return;
+  }
+  items.forEach((item, idx) => {
+    const card = el('div', 'wc-scrap-card');
+    const meta = el('div', 'wc-scrap-meta', `${item.time || ''} · ${item.text.length} ${t('字')}`);
+    const body = el('div', 'wc-scrap-text', item.text);
+    const bar = el('div', 'wc-scrap-card-actions');
+    const insBtn = el('button', '', t('插回光标处'));
+    insBtn.type = 'button';
+    insBtn.addEventListener('click', () => { if (editorAdapter.insertText(item.text)) showToast(t('已插回正文')); });
+    const cpBtn = el('button', '', t('复制'));
+    cpBtn.type = 'button';
+    cpBtn.addEventListener('click', async () => { try { await navigator.clipboard.writeText(item.text); showToast(t('已复制废稿片段')); } catch {} });
+    const delBtn = el('button', 'danger', t('删除'));
+    delBtn.type = 'button';
+    delBtn.addEventListener('click', () => { const next = loadScraps(); next.splice(idx, 1); saveScraps(next); renderScrapList(); });
+    bar.append(insBtn, cpBtn, delBtn);
+    card.append(meta, body, bar);
+    scrapListEl.append(card);
+  });
+}
+function ensureScrapDrawer() {
+  if (scrapDrawer) return scrapDrawer;
+  scrapDrawer = el('aside', 'wc-scrap-drawer');
+  scrapDrawer.id = 'scrapDrawer';
+  scrapDrawer.hidden = true;
+  scrapDrawer.setAttribute('aria-label', t('废稿箱'));
+  const head = el('div', 'wc-scrap-head');
+  const title = el('strong', '', t('废稿箱'));
+  const closeBtn = el('button', 'wc-find-btn', '✕');
+  closeBtn.type = 'button';
+  closeBtn.setAttribute('aria-label', t('关闭'));
+  closeBtn.addEventListener('click', () => toggleScrapDrawer(false));
+  head.append(title, closeBtn);
+  scrapListEl = el('div', 'wc-scrap-list');
+  scrapDrawer.append(head, scrapListEl);
+  document.body.append(scrapDrawer);
+  return scrapDrawer;
+}
+export function toggleScrapDrawer(force) {
+  const drawer = ensureScrapDrawer();
+  const next = typeof force === 'boolean' ? force : drawer.hidden;
+  drawer.hidden = !next;
+  if (next) renderScrapList();
+  return next;
+}
+export function cutToScrap() {
+  const cut = editorAdapter.cutSelectionText();
+  if (!cut || !cut.trim()) { showToast(t('请先选中要移入废稿箱的文字')); return false; }
+  const items = loadScraps();
+  const now = new Date();
+  const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  items.unshift({ id: Date.now(), text: cut.trim(), time });
+  if (items.length > 80) items.length = 80;
+  saveScraps(items);
+  renderScrapList();
+  showToast(t('已剪入废稿箱（可随时插回）'));
+  return true;
+}
+
 export function bindWritingCraft() {
   bindDocZoom();
   buildFindBar();
   buildOutline();
   buildStatusPill();
   bindPaperPrefs();
+  try { const savedDim = localStorage.getItem(FOCUS_DIM_KEY); if (savedDim) curFocusDim = savedDim; } catch {}
+  setFocusDim(curFocusDim, false);
+  setTimeout(() => editorAdapter.setFocusMode(curFocusDim), 600);
+  if (scrapCountBadge) scrapCountBadge.textContent = String(loadScraps().length);
+  bindSplitPane();
+  bindQuickOpen();
+  bindPublishDialog();
   $('#sourceModeBtn')?.addEventListener('click', () => toggleSourceMode());
   syncFloatingRight();
 
@@ -712,7 +872,7 @@ export function bindWritingCraft() {
   }
   window.addEventListener('resize', syncFloatingRight, { passive: true });
   document.addEventListener('alongside:workspace-view', syncFloatingRight);
-  document.addEventListener('alongside:workspace-revision', scheduleRefresh);
+  document.addEventListener('alongside:workspace-revision', () => { scheduleRefresh(); renderScrapList(); });
 
   let twTimer = null;
   const scheduleTypewriter = () => {

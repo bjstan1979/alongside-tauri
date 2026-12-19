@@ -103,7 +103,10 @@ async function until(fn){for(let i=0;i<250;i++){if(await fn())return;await new P
     await page.waitForSelector('#readerTaskActions .reply-append button');await page.waitForSelector('#readerContent strong');assert.equal(await page.evaluate(()=>window.taskXSS),undefined);
     assert.equal(await page.locator('#readerTaskActions .reply-append svg').count(),1,'collection icon works without CDN fonts');
     assert.equal(await page.locator('#readerContent').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(255, 255, 255)');
-    assert.equal(await page.locator('.reference-reader').evaluate(n=>getComputedStyle(n).resize),'both');await page.screenshot({path:path.join(tmp,'desktop-results.png'),fullPage:true});
+    assert.equal(await page.locator('.reference-reader').evaluate(n=>n.classList.contains('docked-right')),true,'桌面端阅读器默认停靠右侧分屏');
+    await page.locator('#readerDockBtn').click();
+    assert.equal(await page.locator('.reference-reader').evaluate(n=>getComputedStyle(n).resize),'both','切回浮窗模式后可自由缩放');
+    await page.locator('#readerDockBtn').click();await page.screenshot({path:path.join(tmp,'desktop-results.png'),fullPage:true});
     const bounds=await page.evaluate(()=>({note:document.querySelector('#pmHost').getBoundingClientRect().right,panel:document.querySelector('#materialsPanel').getBoundingClientRect().left,overflow:document.documentElement.scrollWidth>innerWidth}));assert.ok(bounds.note<=bounds.panel);assert.equal(bounds.overflow,false);
     await page.locator('#readerTaskActions .reply-append button').click();await page.waitForFunction(()=>noteToMarkdown().includes('独立调研成果'));assert.match(await page.evaluate(()=>noteToMarkdown()),new RegExp(run.reference_id));
     await page.evaluate(()=>window.pmView.focus());await page.keyboard.press('Control+z');await page.waitForFunction(text=>noteToMarkdown()===text,before);

@@ -24,6 +24,7 @@ import { cellText, htmlTableRows, rowsFromTsv, rowsFromMarkdownTable } from "./c
 import { editGuardKey, editGuardPlugin } from "./core/edit-guard-plugin.js";
 import { proposalHighlightKey, proposalHighlightPlugin } from "./core/proposal-highlight-plugin.js";
 import { focusKey, focusPlugin } from "./core/focus-plugin.js";
+import { Fragment, Slice } from "prosemirror-model";
 import { findKey, findPlugin, findMatchesInDoc, codeCopyKey, codeCopyPlugin } from "./core/find-plugin.js";
 import { mathKey, mathPlugin } from "./core/math-plugin.js";
 import { anchorPluginKey, anchorPlugin, blockIdAtPos, findBlockDeep } from "./core/anchor-plugin.js";
@@ -233,9 +234,10 @@ function refreshFocusDecorations(){
   if(!view || !view.state) return;
   let curId = null;
   try{ curId = ctx.editor.getTextCursorPosition().block.id; }catch(e){}
+  const mode = ctx.focusMode || "paragraph";
   const prev = focusKey.getState(view.state) || {};
-  if(prev.on === !!ctx.focusOn && prev.curId === curId) return;
-  view.dispatch(view.state.tr.setMeta(focusKey, { on: !!ctx.focusOn, curId }).setMeta("addToHistory", false));
+  if(prev.on === !!ctx.focusOn && prev.curId === curId && prev.mode === mode) return;
+  view.dispatch(view.state.tr.setMeta(focusKey, { on: !!ctx.focusOn, mode, curId }).setMeta("addToHistory", false));
 }
 
 /* ---------- 锚点（块 id 引用版）---------- */
@@ -799,6 +801,75 @@ const api = {
     refreshFocusDecorations();
     return !!on;
   },
+  pmSetFocusMode: (view, mode) => {
+    const m = mode === "sentence" ? "sentence" : (mode === "paragraph" ? "paragraph" : "off");
+    ctx.focusOn = m !== "off";
+    if (m !== "off") ctx.focusMode = m;
+    if (ctx.focusOn && ctx.editor) {
+      let hasCursor = false;
+      try { hasCursor = !!ctx.editor.getTextCursorPosition().block.id; } catch {}
+      if (!hasCursor) ctx.editor.focus();
+    }
+    refreshFocusDecorations();
+    return m;
+  },
+  pmMoveSection: (view, fromId, toId, place = "before") => withEditor(editor => {
+    const v = viewOf(editor);
+    if (!v || !fromId || !toId || fromId === toId) return false;
+    const doc = v.state.doc;
+    let groupPos = -1, groupNode = null;
+    doc.forEach((n, off) => { if (!groupNode && n.type.name === "blockGroup") { groupNode = n; groupPos = off; } });
+    if (!groupNode) return false;
+    const items = [];
+    let pos = groupPos + 1;
+    groupNode.forEach(bc => {
+      const first = bc.firstChild;
+      const isH = first && first.type.name === "heading";
+      items.push({ id: bc.attrs?.id || "", node: bc, pos, end: pos + bc.nodeSize, isH, level: isH ? Number(first.attrs?.level || 1) : 99 });
+      pos += bc.nodeSize;
+    });
+    const srcIdx = items.findIndex(x => x.id === fromId);
+    const dstIdx = items.findIndex(x => x.id === toId);
+    if (srcIdx < 0 || dstIdx < 0) return false;
+    const srcLvl = items[srcIdx].level;
+    let srcEndIdx = srcIdx + 1;
+    while (srcEndIdx < items.length && items[srcEndIdx].level > srcLvl) srcEndIdx++;
+    if (dstIdx >= srcIdx && dstIdx < srcEndIdx) return false;
+    let targetIdx = dstIdx;
+    if (place === "after") {
+      const dstLvl = items[dstIdx].level;
+      targetIdx = dstIdx + 1;
+      while (targetIdx < items.length && items[targetIdx].level > dstLvl) targetIdx++;
+    }
+    if (targetIdx === srcIdx || targetIdx === srcEndIdx) return false;
+    const srcFrom = items[srcIdx].pos;
+    const srcTo = items[srcEndIdx - 1].end;
+    const insertPos = targetIdx < items.length ? items[targetIdx].pos : items[items.length - 1].end;
+    const sliceNodes = items.slice(srcIdx, srcEndIdx).map(x => x.node);
+    const slice = new Slice(Fragment.from(sliceNodes), 0, 0);
+    let tr = v.state.tr.delete(srcFrom, srcTo);
+    const mappedInsert = tr.mapping.map(insertPos);
+    tr = tr.replace(mappedInsert, mappedInsert, slice);
+    v.dispatch(tr.scrollIntoView());
+    return true;
+  }, false),
+  pmCutSelectionText: () => withEditor(editor => {
+    const v = viewOf(editor);
+    if (!v || v.state.selection.empty) return { ok: false, text: "" };
+    const { from, to } = v.state.selection;
+    const text = v.state.doc.textBetween(from, to, "\n\n", "\n").trim();
+    if (!text) return { ok: false, text: "" };
+    v.dispatch(v.state.tr.deleteSelection().scrollIntoView());
+    return { ok: true, text };
+  }, { ok: false, text: "" }),
+  pmInsertText: (text) => withEditor(editor => {
+    const v = viewOf(editor);
+    if (!v || !text) return false;
+    const tr = v.state.tr.insertText(String(text));
+    v.dispatch(tr.scrollIntoView());
+    v.focus();
+    return true;
+  }, false),
   pmSetCollapsedHeadings: (view, ids) => {
     ctx.collapsedHeadings = new Set(ids || []);
     try{

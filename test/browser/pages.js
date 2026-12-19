@@ -1850,6 +1850,61 @@ const harness=require('./_harness');
       await page.waitForTimeout(80);
       assert.equal(await page.locator('.wc-source-wrap').isVisible(), false, 'Escape should exit source mode');
 
+      // 5i. 隐藏 AI 聊天栏 Toggle + 右侧分屏对照 + Ctrl+K + 聚焦淡化 + 废稿箱 + 发布排版弹窗
+      await page.locator('#toggleAiBtn').click();
+      await page.waitForTimeout(80);
+      assert.equal(await page.evaluate(() => document.getElementById('workspaceShell')?.dataset.aiHidden), 'true', '#toggleAiBtn should hide AI panel');
+      assert.equal(await page.locator('#bubble').isVisible(), false, '#bubble should be hidden when AI panel is toggled off');
+
+      // 打开右侧分屏对照时，即使 AI 已隐藏也自动展开右栏
+      await page.locator('#splitPaneBtn').click();
+      await page.waitForTimeout(150);
+      assert.equal(await page.locator('#splitNotePane').isVisible(), true, '#splitNotePane should open on the right');
+      assert.equal(await page.evaluate(() => document.getElementById('workspaceShell')?.dataset.rightDock), 'true', 'rightDock should activate when split pane opens');
+      await page.locator('#splitNotePane .split-pane-close').click();
+      await page.waitForTimeout(80);
+      assert.equal(await page.locator('#splitNotePane').isVisible(), false, 'split pane should close');
+      assert.equal(await page.evaluate(() => document.getElementById('workspaceShell')?.dataset.rightDock), 'false', 'rightDock should deactivate on close');
+
+      // Ctrl+\ 恢复显示 AI 聊天栏
+      await page.keyboard.press('Control+Backslash');
+      await page.waitForTimeout(80);
+      assert.equal(await page.evaluate(() => document.getElementById('workspaceShell')?.dataset.aiHidden), 'false', 'Ctrl+\\ should restore AI panel');
+      assert.equal(await page.locator('#bubble').isVisible(), true, '#bubble should be visible again');
+
+      // Ctrl+K 全库快速搜索
+      await page.keyboard.press('Control+k');
+      await page.waitForTimeout(120);
+      assert.equal(await page.locator('#quickOpenModal').isVisible(), true, 'Ctrl+K should open quick-open modal');
+      await page.locator('#quickOpenModal .qo-input').fill('数学');
+      await page.waitForTimeout(120);
+      assert.equal(await page.locator('#quickOpenModal .qo-item').count() >= 1, true, 'quick-open should list matching heading/note');
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(80);
+      assert.equal(await page.locator('#quickOpenModal').isVisible(), false, 'Escape should close quick-open modal');
+
+      // 段落 / 句子聚焦淡化 + 废稿箱入口
+      await page.locator('.wc-status-pill').click();
+      await page.waitForTimeout(60);
+      await page.locator('.wc-status-pop button[data-focus-dim="sentence"]').click();
+      assert.equal(await page.evaluate(() => localStorage.getItem('alongside.focusDim')), 'sentence', 'focusDim should switch to sentence');
+      await page.locator('.wc-status-pop button[data-focus-dim="off"]').click();
+      await page.locator('.wc-scrap-open-btn').click();
+      await page.waitForTimeout(60);
+      assert.equal(await page.locator('#scrapDrawer').isVisible(), true, '#scrapDrawer should open');
+      await page.locator('#scrapDrawer .wc-find-btn').click();
+
+      // Ctrl+Shift+C 打开发布排版与一键复制弹窗
+      await page.keyboard.press('Control+Shift+C');
+      await page.waitForTimeout(100);
+      assert.equal(await page.locator('#publishDialog').isVisible(), true, 'Ctrl+Shift+C should open publish dialog');
+      await page.locator('#publishDialog button[data-preset="tech"]').click();
+      await page.locator('#pubDarkSim').check();
+      assert.equal(await page.locator('#pubPreview.pub-dark-sim').count(), 1, 'dark preview simulation should toggle');
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(80);
+      assert.equal(await page.locator('#publishDialog').isVisible(), false, 'Escape should close publish dialog');
+
       console.log('PASS scoped-select-all-and-shortcuts: all writing craft + KaTeX + paper layout + source mode checks verified');
     } finally {
       await browser?.close();

@@ -2,6 +2,20 @@ import { $ } from './dom.js';
 
 const DESKTOP_QUERY = '(min-width: 901px)';
 const SPLIT_KEY = 'alongside.workspace.split';
+const AI_HIDDEN_KEY = 'alongside.workspace.aiHidden';
+let aiHidden = false;
+const activeRightDocks = new Set();
+
+function readAiHidden() {
+  try { return localStorage.getItem(AI_HIDDEN_KEY) === '1'; } catch { return false; }
+}
+
+function updateToggleAiBtn() {
+  const btn = $('#toggleAiBtn');
+  if (!btn) return;
+  btn.classList.toggle('on', !aiHidden);
+  btn.setAttribute('aria-pressed', String(!aiHidden));
+}
 const MIN_NOTE = 300;
 const MIN_CHAT = 360;
 
@@ -78,11 +92,46 @@ function bindDivider(shell) {
 
 function syncSplit(shell) {
   if (!window.matchMedia(DESKTOP_QUERY).matches) return;
+  const hasDock = activeRightDocks.size > 0;
+  shell.dataset.aiHidden = aiHidden ? 'true' : 'false';
+  shell.dataset.rightDock = hasDock ? 'true' : 'false';
+  updateToggleAiBtn();
+  if (aiHidden && !hasDock) {
+    shell.style.gridTemplateColumns = '1fr';
+    document.documentElement.style.setProperty('--workspace-note-width', '100%');
+    document.dispatchEvent(new CustomEvent('alongside:workspace-view', { detail: 'note' }));
+    return;
+  }
   const saved = readSplit();
-  if (saved != null) { applySplit(shell, saved, false); return; }
-  /* 设计说明：空笔记先聊（对话栏宽），写进内容后笔记变宽；手动拖过就固定下来。 */
-  const written = (document.querySelector('.bn-editor')?.textContent || '').trim().length > 0;
-  applySplit(shell, shell.getBoundingClientRect().width * (written ? .48 : .38), false);
+  if (saved != null) {
+    applySplit(shell, saved, false);
+  } else {
+    /* 设计说明：空笔记先聊（对话栏宽），写进内容后笔记变宽；手动拖过就固定下来。 */
+    const written = (document.querySelector('.bn-editor')?.textContent || '').trim().length > 0;
+    applySplit(shell, shell.getBoundingClientRect().width * (written ? .48 : .38), false);
+  }
+  document.dispatchEvent(new CustomEvent('alongside:workspace-view', { detail: hasDock ? 'split' : 'chat' }));
+}
+
+export function isAiPanelHidden() { return aiHidden; }
+
+export function toggleAiPanel(force, persist = true) {
+  const next = typeof force === 'boolean' ? force : !aiHidden;
+  aiHidden = next;
+  if (persist) {
+    try { localStorage.setItem(AI_HIDDEN_KEY, aiHidden ? '1' : '0'); } catch {}
+  }
+  const shell = $('#workspaceShell');
+  if (shell) syncSplit(shell);
+  return aiHidden;
+}
+
+export function setRightDockActive(key, active) {
+  if (!key) return;
+  if (active) activeRightDocks.add(key);
+  else activeRightDocks.delete(key);
+  const shell = $('#workspaceShell');
+  if (shell) syncSplit(shell);
 }
 
 function setView(view) {
@@ -102,6 +151,8 @@ function setView(view) {
 export function bindWorkspaceLayout() {
   const shell = $('#workspaceShell');
   if (!shell) return;
+  aiHidden = readAiHidden();
+  $('#toggleAiBtn')?.addEventListener('click', () => toggleAiPanel());
   shell.querySelectorAll('[data-workspace-view]').forEach(button => {
     button.addEventListener('click', () => setView(button.dataset.workspaceView));
   });
