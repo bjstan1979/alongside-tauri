@@ -33,5 +33,20 @@ function webSearch(query, maxResults = 5, signal, user){
 function webExtract(input,signal,user){
   return runTvly('extract',typeof input==='string'?{url:input}:input,signal,user);
 }
-  return { runTvly, webSearch, webExtract };
+async function webExtractText(url,signal,user='owner',fallback=null){
+  try{
+    const raw=await webExtract({url},signal,user);
+    const data=JSON.parse(raw);
+    const item=Array.isArray(data?.results)?data.results[0]:null;
+    const text=String(item?.raw_content||item?.content||'').trim();
+    if(text)return {url:item.url||url,text:text.slice(0,18000),truncated:text.length>18000||!!data.truncated};
+    throw Object.assign(new Error('Tavily 未能提取该网页正文。'),{code:'EXTRACT_EMPTY',status:502});
+  }catch(err){
+    if(signal?.aborted)throw err;
+    if(['CONTENT_BLOCKED','INVALID_SEARCH_ARGUMENTS'].includes(err?.code))throw err;
+    if(typeof fallback==='function')return fallback(url,signal);
+    throw err;
+  }
+}
+  return { runTvly, webSearch, webExtract, webExtractText };
 };

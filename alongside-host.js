@@ -22874,8 +22874,9 @@
       function searchError(error2, stderr = "", stdout = "") {
         const raw = [error2?.code, stderr, stdout].join(" ");
         const argError = /cannot be the same|invalid (?:start|end)_?date|must be (?:a )?valid|no such option|usage: tvly/i.test(raw);
-        const code3 = argError ? "SEARCH_ARGUMENT" : /content.?filter|content.?policy|safety|moderation|sensitive|敏感|内容审核|content.*blocked/i.test(raw) ? "CONTENT_BLOCKED" : /429|rate.?limit|quota|limit.*exceed/i.test(raw) ? "SEARCH_RATE_LIMIT" : /401|403|unauthor|api.?key|authentic/i.test(raw) ? "SEARCH_AUTH" : /ENOENT/.test(raw) ? "SEARCH_NOT_INSTALLED" : /timeout|timed out|ETIMEDOUT/.test(raw) || error2?.killed ? "SEARCH_TIMEOUT" : "SEARCH_FAILED";
-        const labels = { CONTENT_BLOCKED: "\u641C\u7D22\u670D\u52A1\u62D2\u7EDD\u4E86\u672C\u6B21\u5185\u5BB9\u3002\u4E0D\u8981\u91CD\u590D\u6216\u6539\u5199\u8BF7\u6C42\u4EE5\u7ED5\u8FC7\u8FC7\u6EE4\uFF1B\u53EF\u4EE5\u7EE7\u7EED\u8BA8\u8BBA\u5176\u4ED6\u95EE\u9898\u3002", SEARCH_ARGUMENT: "\u641C\u7D22\u53C2\u6570\u88AB\u62D2\u7EDD\uFF08\u65E5\u671F\u533A\u95F4\u5FC5\u987B\u5305\u542B\u4E24\u5929\u4EE5\u4E0A\uFF1B\u53EA\u8981\u5355\u65E5\u8BF7\u53EA\u4F20 start_date\uFF0C\u6216\u6539\u7528 time_range\uFF09\u3002\u6362\u4E2A\u53C2\u6570\u518D\u8BD5\uFF0C\u4E0D\u8981\u539F\u6837\u91CD\u653E\u3002", SEARCH_RATE_LIMIT: "Tavily \u989D\u5EA6\u4E0D\u8DB3\u6216\u8BF7\u6C42\u8FC7\u5FEB\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002", SEARCH_AUTH: "Tavily CLI \u8BA4\u8BC1\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u8BBE\u7F6E\u4E2D\u7684 Tavily API Key\u3002", SEARCH_NOT_INSTALLED: "\u672A\u627E\u5230\u672C\u5730 tvly CLI\uFF0C\u8BF7\u5B89\u88C5\u5305\u542B\u641C\u7D22\u5DE5\u5177\u7684\u5B8C\u6574\u7248\u672C\u3002", SEARCH_TIMEOUT: "Tavily \u8BF7\u6C42\u8D85\u65F6\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002", SEARCH_FAILED: "Tavily \u8BF7\u6C42\u5931\u8D25\uFF1B\u672A\u53D6\u5F97\u7ED3\u679C\uFF0C\u4E0D\u8981\u7F16\u9020\u641C\u7D22\u7ED3\u8BBA\u3002" };
+        const http400 = String(error2?.code || "") === "400" || String(stderr || "").trim() === "400";
+        const code3 = /content.?filter|content.?policy|safety|moderation|sensitive|敏感|内容审核|content.*blocked/i.test(raw) ? "CONTENT_BLOCKED" : /429|rate.?limit|quota|limit.*exceed/i.test(raw) ? "SEARCH_RATE_LIMIT" : /401|403|unauthor|api.?key|authentic/i.test(raw) ? "SEARCH_AUTH" : argError || http400 ? "SEARCH_ARGUMENT" : /ENOENT/.test(raw) ? "SEARCH_NOT_INSTALLED" : /timeout|timed out|ETIMEDOUT/.test(raw) || error2?.killed ? "SEARCH_TIMEOUT" : "SEARCH_FAILED";
+        const labels = { CONTENT_BLOCKED: "\u641C\u7D22\u670D\u52A1\u62D2\u7EDD\u4E86\u672C\u6B21\u5185\u5BB9\u3002\u4E0D\u8981\u91CD\u590D\u6216\u6539\u5199\u8BF7\u6C42\u4EE5\u7ED5\u8FC7\u8FC7\u6EE4\uFF1B\u53EF\u4EE5\u7EE7\u7EED\u8BA8\u8BBA\u5176\u4ED6\u95EE\u9898\u3002", SEARCH_ARGUMENT: "\u641C\u7D22\u53C2\u6570\u88AB\u62D2\u7EDD\uFF08\u8BF7\u68C0\u67E5\u65E5\u671F\u533A\u95F4\u3001time_range\u3001topic \u4E0E country \u7EC4\u5408\uFF1B\u53EA\u8981\u5355\u65E5\u8BF7\u53EA\u4F20 start_date\uFF09\u3002\u6362\u4E2A\u53C2\u6570\u518D\u8BD5\uFF0C\u4E0D\u8981\u539F\u6837\u91CD\u653E\u3002", SEARCH_RATE_LIMIT: "Tavily \u989D\u5EA6\u4E0D\u8DB3\u6216\u8BF7\u6C42\u8FC7\u5FEB\uFF0C\u8BF7\u7A0D\u540E\u518D\u8BD5\u3002", SEARCH_AUTH: "Tavily CLI \u8BA4\u8BC1\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u8BBE\u7F6E\u4E2D\u7684 Tavily API Key\u3002", SEARCH_NOT_INSTALLED: "\u672A\u627E\u5230\u672C\u5730 tvly CLI\uFF0C\u8BF7\u5B89\u88C5\u5305\u542B\u641C\u7D22\u5DE5\u5177\u7684\u5B8C\u6574\u7248\u672C\u3002", SEARCH_TIMEOUT: "Tavily \u8BF7\u6C42\u8D85\u65F6\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002", SEARCH_FAILED: "Tavily \u8BF7\u6C42\u5931\u8D25\uFF1B\u672A\u53D6\u5F97\u7ED3\u679C\uFF0C\u4E0D\u8981\u7F16\u9020\u641C\u7D22\u7ED3\u8BBA\u3002" };
         return Object.assign(new Error(labels[code3]), { code: code3, status: code3 === "CONTENT_BLOCKED" ? 422 : code3 === "SEARCH_ARGUMENT" ? 400 : 502 });
       }
       function isContentBlocked(value) {
@@ -35156,7 +35157,12 @@ ${d.content || ""}` };
     if (r.events.length) {
       const log = el("details", "task-history");
       log.append(el("summary", "", r.events.length + " \u6761\u8FD0\u884C\u8BB0\u5F55"));
-      for (const e of r.events) log.append(el("p", "materials-help", date(e.at) + " \xB7 " + e.label + (e.ok === false ? " \xB7 " + t("\u672A\u5B8C\u6210") : "")));
+      for (const e of r.events) {
+        const target = e.query || e.url || "";
+        const reason = e.ok === false ? [e.code, e.detail].filter(Boolean).join("\uFF1A") : "";
+        const line = [date(e.at), e.label, target ? target.slice(0, 80) : "", e.ok === false ? t("\u672A\u5B8C\u6210") + (reason ? "\uFF08" + reason.slice(0, 100) + "\uFF09" : "") : ""].filter(Boolean).join(" \xB7 ");
+        log.append(el("p", "materials-help", line));
+      }
       box.append(log);
     }
     if (r.report) {

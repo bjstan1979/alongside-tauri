@@ -43,3 +43,28 @@ test('single-day date ranges are legal, and CLI argument rejections are not repo
   assert.equal(searchError({code:4},'','{"error":"429 rate limit exceeded"}').code,'SEARCH_RATE_LIMIT');
   assert.equal(searchError({code:4},'401 unauthorized','').code,'SEARCH_AUTH');
 });
+
+test('HTTP 400 from Tavily maps to SEARCH_ARGUMENT and webExtractText uses Tavily with safe fallback',async t=>{
+  assert.equal(searchError({code:'400'},'400','{"detail":{"error":"country is only available for general topic"}}').code,'SEARCH_ARGUMENT');
+  assert.equal(searchError({code:'400'},'400','{"detail":{"error":"country is only available for general topic"}}').status,400);
+  const createWebSearch=require('../../alongside-bridge-web');
+  const origFetch=global.fetch;
+  t.after(()=>{global.fetch=origFetch;});
+  const fakeDb=(key)=>({prepare:()=>({get:()=>({config:JSON.stringify(key?{tavilyKey:key}:{})})})});
+
+  // 1) Tavily extract succeeds -> returns normalized {url,text,truncated}, does not call fallback
+  global.fetch=async()=>({ok:true,status:200,text:async()=>JSON.stringify({results:[{url:'https://example.com/a',raw_content:'正文内容 A'}]})});
+  let fbCalled=0;
+  const okRes=await createWebSearch({db:fakeDb('tvly-test')}).webExtractText('https://example.com/a',new AbortController().signal,'owner',async()=>{fbCalled++;return {url:'https://example.com/a',text:'fallback'};});
+  assert.equal(okRes.text,'正文内容 A');assert.equal(fbCalled,0);
+
+  // 2) Tavily returns empty results -> falls back to publicText
+  global.fetch=async()=>({ok:true,status:200,text:async()=>JSON.stringify({results:[],failed_results:[{url:'https://example.com/b',error:'failed'}]})});
+  const fbRes=await createWebSearch({db:fakeDb('tvly-test')}).webExtractText('https://example.com/b',new AbortController().signal,'owner',async(u)=>{fbCalled++;return {url:u,text:'fallback正文'};});
+  assert.equal(fbRes.text,'fallback正文');assert.equal(fbCalled,1);
+
+  // 3) CONTENT_BLOCKED never falls back
+  global.fetch=async()=>({ok:false,status:422,text:async()=>JSON.stringify({error:'content_policy_violation'})});
+  await assert.rejects(()=>createWebSearch({db:fakeDb('tvly-test')}).webExtractText('https://example.com/c',new AbortController().signal,'owner',async()=>{fbCalled++;return {url:'x',text:'nope'};}),e=>e.code==='CONTENT_BLOCKED');
+  assert.equal(fbCalled,1);
+});

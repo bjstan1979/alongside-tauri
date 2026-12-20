@@ -79,8 +79,9 @@ function searchError(error,stderr='',stdout=''){
      bug / a bad argument, not a service outage: surfacing them as SEARCH_FAILED made
      callers retry the same doomed request and hid the real reason. */
   const argError=/cannot be the same|invalid (?:start|end)_?date|must be (?:a )?valid|no such option|usage: tvly/i.test(raw);
-  const code=argError?'SEARCH_ARGUMENT':/content.?filter|content.?policy|safety|moderation|sensitive|敏感|内容审核|content.*blocked/i.test(raw)?'CONTENT_BLOCKED':/429|rate.?limit|quota|limit.*exceed/i.test(raw)?'SEARCH_RATE_LIMIT':/401|403|unauthor|api.?key|authentic/i.test(raw)?'SEARCH_AUTH':/ENOENT/.test(raw)?'SEARCH_NOT_INSTALLED':/timeout|timed out|ETIMEDOUT/.test(raw)||error?.killed?'SEARCH_TIMEOUT':'SEARCH_FAILED';
-  const labels={CONTENT_BLOCKED:'搜索服务拒绝了本次内容。不要重复或改写请求以绕过过滤；可以继续讨论其他问题。',SEARCH_ARGUMENT:'搜索参数被拒绝（日期区间必须包含两天以上；只要单日请只传 start_date，或改用 time_range）。换个参数再试，不要原样重放。',SEARCH_RATE_LIMIT:'Tavily 额度不足或请求过快，请稍后再试。',SEARCH_AUTH:'Tavily CLI 认证失败，请检查设置中的 Tavily API Key。',SEARCH_NOT_INSTALLED:'未找到本地 tvly CLI，请安装包含搜索工具的完整版本。',SEARCH_TIMEOUT:'Tavily 请求超时，请稍后重试。',SEARCH_FAILED:'Tavily 请求失败；未取得结果，不要编造搜索结论。'};
+  const http400=String(error?.code||'')==='400'||String(stderr||'').trim()==='400';
+  const code=/content.?filter|content.?policy|safety|moderation|sensitive|敏感|内容审核|content.*blocked/i.test(raw)?'CONTENT_BLOCKED':/429|rate.?limit|quota|limit.*exceed/i.test(raw)?'SEARCH_RATE_LIMIT':/401|403|unauthor|api.?key|authentic/i.test(raw)?'SEARCH_AUTH':(argError||http400)?'SEARCH_ARGUMENT':/ENOENT/.test(raw)?'SEARCH_NOT_INSTALLED':/timeout|timed out|ETIMEDOUT/.test(raw)||error?.killed?'SEARCH_TIMEOUT':'SEARCH_FAILED';
+  const labels={CONTENT_BLOCKED:'搜索服务拒绝了本次内容。不要重复或改写请求以绕过过滤；可以继续讨论其他问题。',SEARCH_ARGUMENT:'搜索参数被拒绝（请检查日期区间、time_range、topic 与 country 组合；只要单日请只传 start_date）。换个参数再试，不要原样重放。',SEARCH_RATE_LIMIT:'Tavily 额度不足或请求过快，请稍后再试。',SEARCH_AUTH:'Tavily CLI 认证失败，请检查设置中的 Tavily API Key。',SEARCH_NOT_INSTALLED:'未找到本地 tvly CLI，请安装包含搜索工具的完整版本。',SEARCH_TIMEOUT:'Tavily 请求超时，请稍后重试。',SEARCH_FAILED:'Tavily 请求失败；未取得结果，不要编造搜索结论。'};
   return Object.assign(new Error(labels[code]),{code,status:code==='CONTENT_BLOCKED'?422:code==='SEARCH_ARGUMENT'?400:502});
 }
 function isContentBlocked(value){

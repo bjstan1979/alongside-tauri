@@ -36,7 +36,7 @@ const db = require('./alongside-bridge-schema.js')({
 });
 const secrets = createSecrets({ root: DATA, log });
 const antigravity = createOpenAIOAuth({ root: DATA });
-const { webSearch } = createWebSearch({ db, ROOT, secrets });
+const { webSearch, webExtractText } = createWebSearch({ db, ROOT, secrets });
 const { saveDataUrlImage } = createMedia({ db, IMG_DIR });
 const pages = createPages(db);
 const references = installReferences({ db, route: () => {}, readBody: async () => '{}', json: () => {} });
@@ -48,6 +48,7 @@ const tasks = installTasks({
   generate: (...args) => llm.generate(...args),
   connected: user => llm.connected(user),
   search: (q, signal, user) => webSearch(q, 5, signal, user),
+  extract: (url, signal, user, fallback) => webExtractText(url, signal, user, fallback),
   writeWake: createWakeWriter({ db, pages }),
   interval: 0,
 });

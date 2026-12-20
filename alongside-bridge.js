@@ -191,7 +191,7 @@ try{
 const { HttpError, CAS_MISS, readBody, teardownAfterAbort, json, literalLike, clampLimit } = require('./alongside-bridge-httputil.js')();
 
 /* ---------- 搜索/媒体/静态（见 alongside-bridge-web/media/static.js）---------- */
-const { webSearch, webExtract } = require('./alongside-bridge-web.js')({ db, ROOT, secrets });
+const { webSearch, webExtract, webExtractText } = require('./alongside-bridge-web.js')({ db, ROOT, secrets });
 const { saveDataUrlImage } = require('./alongside-bridge-media.js')({ db, IMG_DIR });
 const { serveStatic } = require('./alongside-bridge-static.js')({ ROOT });
 
@@ -204,7 +204,7 @@ const { serveStatic } = require('./alongside-bridge-static.js')({ ROOT });
 const ROUTES = new Map();   // method+' '+path → handler；查找 O(1)（旧数组 find 每请求线性扫 100+ 项）
 function route(method, pathname, handler){ ROUTES.set(method + " " + pathname, handler); }
 /* ---------- 域安装器装配与路由注册（拆分见 alongside-bridge-routes-*.js）---------- */
-const { pages, skills, protection, tasks, embed, noteSearch } = require('./alongside-bridge-routes-core.js')({ db, route, readBody, json, HttpError, CAS_MISS, log, ROOT, DATA, antigravity, authUser, webSearch, saveDataUrlImage, noteUid, shelfSession, secrets });
+const { pages, skills, protection, tasks, embed, noteSearch } = require('./alongside-bridge-routes-core.js')({ db, route, readBody, json, HttpError, CAS_MISS, log, ROOT, DATA, antigravity, authUser, webSearch, webExtractText, saveDataUrlImage, noteUid, shelfSession, secrets });
 const { deleteNote, countWords } = require('./alongside-bridge-notefns.js')({ db, log, getTasks: () => tasks });
 /* 任务 worker 监督：崩溃自动拉起；主进程退出时一并回收。 */
 let taskWorker=null, shuttingDown=false;

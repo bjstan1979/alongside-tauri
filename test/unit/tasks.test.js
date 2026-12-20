@@ -648,3 +648,25 @@ test('background task releases lease after 429 retry so another worker can pick 
   await worker2.tick();
   assert.equal(worker2Calls, 1, 'worker2 must immediately claim the retrying task after worker1 released lease');
 });
+
+test('search_web argument errors preserve code/query and extract_web failures log once without duplication',async t=>{
+  let round=0;
+  const f=fixture(t,{
+    search:async()=>{throw new Error('should not invoke upstream search on invalid args');},
+    extract:async()=>{throw new Error('private raw error');},
+    generate:async()=>!round++
+      ?calls({name:'search_web',args:{query:'今日新闻',include_domains:['https://bad.example']}},{name:'extract_web',args:{url:'https://example.com/fail'}})
+      :final('已记录失败原因。')
+  });
+  const a=await f.create({web:true});await f.worker.tick();
+  const r=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;
+  assert.equal(r.status,'completed');
+  const searchFail=r.events.filter(e=>e.label==='search_web'&&e.ok===false);
+  assert.equal(searchFail.length,1);
+  assert.equal(searchFail[0].code,'INVALID_SEARCH_ARGUMENTS');
+  assert.equal(searchFail[0].query,'今日新闻');
+  const extractFails=r.events.filter(e=>e.ok===false&&(e.label==='extract_web'||e.label==='网页读取失败'));
+  assert.equal(extractFails.length,1,'single failure event for failed extract_web');
+  assert.equal(extractFails[0].label,'网页读取失败');
+  assert.equal(extractFails[0].url,'https://example.com/fail');
+});

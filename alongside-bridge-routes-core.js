@@ -18,7 +18,7 @@ const { installBookshelves } = require('./alongside-bookshelves.js');
 const { createLLM } = require('./alongside-llm.js');
 const { createWakeWriter } = require('./alongside-wake-writer.js');
 
-module.exports = function installRoutesCore({ db, route, readBody, json, HttpError, CAS_MISS, log, ROOT, DATA, antigravity, authUser, webSearch, saveDataUrlImage, noteUid, shelfSession, secrets }){
+module.exports = function installRoutesCore({ db, route, readBody, json, HttpError, CAS_MISS, log, ROOT, DATA, antigravity, authUser, webSearch, webExtractText, saveDataUrlImage, noteUid, shelfSession, secrets }){
 const pages=createPages(db);
 /* FTS5 trigram：notes 首页 + note_pages 后续页统一索引；不可用时各搜索端点自动回落 LIKE。 */
 const noteSearch=createNoteSearch({db,log});
@@ -250,7 +250,7 @@ const protection=installProtection({db,route,readBody,json,root:DATA,workerFile:
 installMigrate({route,readBody,json,root:DATA,backupDataPath:path.join(ROOT,'alongside-backup-data.js'),log});
 const tasks=installTasks({db,route,readBody,json,root:DATA,indexReference:references.indexReference,generate:(...args)=>llm.generate(...args),
   writeWake:createWakeWriter({db,pages}),
-  connected:user=>llm.connected(user),search:(q,signal,user)=>webSearch(q,5,signal,user),interval:process.env.ALONGSIDE_TASKS_IN_PROCESS==='0'?0:2000});
+  connected:user=>llm.connected(user),search:(q,signal,user)=>webSearch(q,5,signal,user),...(webExtractText?{extract:(url,signal,user,fallback)=>webExtractText(url,signal,user,fallback)}:{}),interval:process.env.ALONGSIDE_TASKS_IN_PROCESS==='0'?0:2000});
 const embed=installEmbed({db,route,readBody,json,root:DATA,log});
 refSemantic.fn=embed.semanticReferences;   // 资料语义检索回落（2026-10-08）
 require('./alongside-mcp.js').installMCP({route,readBody,json,db,embed,authUser,pages});
