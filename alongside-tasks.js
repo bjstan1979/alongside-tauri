@@ -503,6 +503,27 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
     db.prepare("UPDATE task_runs SET status='queued',due_at=?,error='',finished_at=NULL,lease_owner=NULL,lease_until=NULL WHERE id=? AND user=?").run(now(),r.id,USER);return {ok:true};
   });
   reg('POST','/archive',async({USER,req})=>{const b=await readTaskBody(req,4096),t=task(USER,b.id);if(busy(t.id))bad('请先停止任务再归档。',409);db.prepare('UPDATE planned_tasks SET archived=?,paused=CASE WHEN ? THEN 1 ELSE paused END,version=version+1 WHERE id=?').run(b.archived===false?0:1,parse(t.schedule).kind!=='once'?1:0,t.id);return {ok:true};});
+  reg('POST','/delete',async({USER,req})=>{
+    const b=await readTaskBody(req,4096),t=task(USER,b.id);
+    if(!t.archived)bad('只能删除已归档的任务，请先归档。',409);
+    if(busy(t.id))bad('请先停止任务再删除。',409);
+    const hasTable=name=>!!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name);
+    const hasNotif=hasTable('task_notifications'),hasCtx=hasTable('context_archives'),hasEpoch=hasTable('context_archive_epochs'),hasRef=hasTable('reference_assets');
+    const runIds=db.prepare('SELECT id FROM task_runs WHERE user=? AND task_id=?').all(USER,t.id).map(x=>x.id);
+    db.exec('BEGIN');
+    try{
+      for(const rid of runIds){
+        if(hasNotif)db.prepare('DELETE FROM task_notifications WHERE user=? AND run_id=?').run(USER,rid);
+        if(hasCtx)db.prepare('DELETE FROM context_archives WHERE user=? AND scope=?').run(USER,'task:'+rid);
+        if(hasEpoch)db.prepare('DELETE FROM context_archive_epochs WHERE user=? AND scope=?').run(USER,'task:'+rid);
+        if(hasRef)db.prepare('UPDATE reference_assets SET origin_task_run=NULL WHERE user=? AND origin_task_run=?').run(USER,rid);
+      }
+      db.prepare('DELETE FROM task_runs WHERE user=? AND task_id=?').run(USER,t.id);
+      db.prepare('DELETE FROM planned_tasks WHERE user=? AND id=?').run(USER,t.id);
+      db.exec('COMMIT');
+    }catch(e){try{db.exec('ROLLBACK');}catch{}throw e;}
+    return {ok:true};
+  });
   reg('GET','/run',({USER,u})=>{const r=run(USER,u.searchParams.get('id'));const {snapshot:raw,snapshot_meta,checkpoint,task_config,...rest}=r;const related=db.prepare("SELECT id,task_id,reference_id,status,created_at,task_config FROM task_runs WHERE user=? AND note_uid=? AND status='completed' ORDER BY created_at,rowid").all(USER,r.note_uid);return {...rest,recoverable:!!checkpoint,events:parse(r.events),task:config(parse(task_config)||task(USER,r.task_id)),snapshot:parse(snapshot_meta),related:related.map(x=>({...x,task_config:undefined,parent_run_id:parse(x.task_config)?.parent_run_id,title:parse(x.task_config)?.title||''})).filter(x=>x.id===r.previous_run_id||x.id===(parse(task_config)?.parent_run_id)||x.parent_run_id===r.id)};});
   reg('POST','/seen',async({USER,req})=>{const b=await readTaskBody(req,4096),r=run(USER,b.id);db.prepare('UPDATE task_runs SET seen=1 WHERE id=?').run(r.id);return {ok:true};});
   // Agent and form share the exact validation, CAS and scheduler operations.

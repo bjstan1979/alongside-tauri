@@ -670,3 +670,23 @@ test('search_web argument errors preserve code/query and extract_web failures lo
   assert.equal(extractFails[0].label,'网页读取失败');
   assert.equal(extractFails[0].url,'https://example.com/fail');
 });
+
+test('deleting tasks is restricted to archived owned tasks, cleans runs and preserves saved references',async t=>{
+  const f=fixture(t,{mainSession:true,generate:async()=>final('归档前的报告')});
+  const a=await f.create();await f.worker.tick();
+  const r=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;
+  assert.equal(r.status,'completed');assert.ok(r.reference_id);
+  // Active (unarchived) task cannot be deleted; other users get 404; agent action cannot delete
+  assert.equal((await f.api('POST','tasks/delete',{id:a.data.id})).status,409);
+  assert.equal((await f.api('POST','tasks/delete',{id:a.data.id},'bob')).status,404);
+  assert.equal((await f.api('POST','tasks/agent',{note_uid:'alice-note',session:'alice-session',action:'delete',options:{id:a.data.id}})).status,400);
+  // Archive then delete
+  assert.equal((await f.api('POST','tasks/archive',{id:a.data.id})).status,200);
+  assert.equal((await f.api('POST','tasks/delete',{id:a.data.id})).status,200);
+  const list=(await f.api('GET','tasks?note_uid=alice-note')).data;
+  assert.equal(list.tasks.length,0);assert.equal(list.runs.length,0);
+  // Reference report remains readable and its origin_task_run is cleared
+  const ref=f.db.prepare('SELECT id,origin_task_run FROM reference_assets WHERE user=? AND id=?').get('alice',r.reference_id);
+  assert.ok(ref,'saved reference asset is preserved');
+  assert.equal(ref.origin_task_run,null,'origin_task_run is cleared to avoid dangling 404');
+});

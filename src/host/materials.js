@@ -175,7 +175,29 @@ function renderTasks(){
     box.append(row);
   }
   const archived=tasks.filter(t=>t.archived);
-  if(archived.length){const d=el('details','task-history');d.append(el('summary','',archived.length+' 个已归档任务'));for(const t of archived){const row=el('div','task-actions');row.append(el('span','',t.title),button(tr('恢复'),async()=>{await request('/archive',{id:t.id,archived:false});await refresh();}));const last=runs.find(r=>r.task_id===t.id);if(last)row.append(button(tr('记录'),()=>showRun(last.id)));d.append(row);}box.append(d);}
+  if(archived.length){
+    const d=el('details','task-history');d.append(el('summary','',archived.length+' 个已归档任务'));
+    for(const t of archived){
+      const row=el('div','task-actions');
+      row.append(el('span','',t.title),button(tr('恢复'),async()=>{await request('/archive',{id:t.id,archived:false});await refresh();}));
+      const last=runs.find(r=>r.task_id===t.id);if(last)row.append(button(tr('记录'),()=>showRun(last.id)));
+      const armKey='task:'+t.id,consequence=tr('任务及运行记录会被删除，已存入资料库的成果保留。');
+      const resetDel=btn=>{btn.dataset.armed='0';btn.classList.remove('arm');btn.textContent=tr('删除');btn.title=tr('删除已归档任务')+'：'+t.title;btn.setAttribute('aria-label',tr('删除已归档任务')+'：'+t.title);};
+      const armDel=(btn,ms)=>{btn.dataset.armed='1';btn.classList.add('arm');btn.title=tr('再次点击确认删除。')+consequence;btn.textContent=tr('确认删除');btn.setAttribute('aria-label',tr('确认删除')+'：'+t.title);setTimeout(()=>{if(btn.isConnected&&btn.dataset.armed==='1'){resetDel(btn);if(armedDelete&&armedDelete.id===armKey)armedDelete=null;}},ms);};
+      const del=button(tr('删除'),async()=>{
+        if(del.dataset.armed!=='1'){armedDelete={id:armKey,expires:Date.now()+3000};armDel(del,3000);return;}
+        del.dataset.armed='0';if(armedDelete&&armedDelete.id===armKey)armedDelete=null;
+        await request('/delete',{id:t.id});
+        if(openedRun&&runs.some(r=>r.id===openedRun&&r.task_id===t.id)){openedRun=null;switchView('tasks');}
+        showToast(tr('已删除归档任务'));
+        await refresh();
+      },'material-delete');
+      del.title=tr('删除已归档任务')+'：'+t.title;del.setAttribute('aria-label',tr('删除已归档任务')+'：'+t.title);
+      if(armedDelete&&armedDelete.id===armKey){if(Date.now()<armedDelete.expires)armDel(del,armedDelete.expires-Date.now());else armedDelete=null;}
+      row.append(del);d.append(row);
+    }
+    box.append(d);
+  }
   if(!tasks.length)box.append(el('p','materials-empty',tr('留下一件想做的事：查资料、读一章书，或准备一份报告。你继续写，成果稍后在这里等你。')));
   $('#taskUnread').textContent='';
   $('#referencesBtn').classList.remove('has-task-results');

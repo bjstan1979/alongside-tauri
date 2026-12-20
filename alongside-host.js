@@ -1262,6 +1262,9 @@
         "\u4E0B\u8F7D": "Download",
         "\u4E0B\u8F7D Markdown": "Download Markdown",
         "\u5DF2\u4E0B\u8F7D\u300C{name}\u300D\u5230\u7CFB\u7EDF\u4E0B\u8F7D\u76EE\u5F55": 'Downloaded "{name}" to your Downloads folder',
+        "\u5220\u9664\u5DF2\u5F52\u6863\u4EFB\u52A1": "Delete archived task",
+        "\u4EFB\u52A1\u53CA\u8FD0\u884C\u8BB0\u5F55\u4F1A\u88AB\u5220\u9664\uFF0C\u5DF2\u5B58\u5165\u8D44\u6599\u5E93\u7684\u6210\u679C\u4FDD\u7559\u3002": "The task and its run history will be removed; reports saved in References remain.",
+        "\u5DF2\u5220\u9664\u5F52\u6863\u4EFB\u52A1": "Archived task deleted",
         "\u4E0D\u641C\u7F51\u9875": "no web search",
         "\u4E0E\u4E0A\u6B21\u6210\u679C\u5BF9\u7167": "Compare with previous output",
         "\u4E3B\u4F1A\u8BDD\u5524\u9192": "Main-session wake",
@@ -35033,6 +35036,50 @@ ${d.content || ""}` };
         }));
         const last = runs.find((r) => r.task_id === t2.id);
         if (last) row.append(button3(t("\u8BB0\u5F55"), () => showRun(last.id)));
+        const armKey = "task:" + t2.id, consequence = t("\u4EFB\u52A1\u53CA\u8FD0\u884C\u8BB0\u5F55\u4F1A\u88AB\u5220\u9664\uFF0C\u5DF2\u5B58\u5165\u8D44\u6599\u5E93\u7684\u6210\u679C\u4FDD\u7559\u3002");
+        const resetDel = (btn) => {
+          btn.dataset.armed = "0";
+          btn.classList.remove("arm");
+          btn.textContent = t("\u5220\u9664");
+          btn.title = t("\u5220\u9664\u5DF2\u5F52\u6863\u4EFB\u52A1") + "\uFF1A" + t2.title;
+          btn.setAttribute("aria-label", t("\u5220\u9664\u5DF2\u5F52\u6863\u4EFB\u52A1") + "\uFF1A" + t2.title);
+        };
+        const armDel = (btn, ms) => {
+          btn.dataset.armed = "1";
+          btn.classList.add("arm");
+          btn.title = t("\u518D\u6B21\u70B9\u51FB\u786E\u8BA4\u5220\u9664\u3002") + consequence;
+          btn.textContent = t("\u786E\u8BA4\u5220\u9664");
+          btn.setAttribute("aria-label", t("\u786E\u8BA4\u5220\u9664") + "\uFF1A" + t2.title);
+          setTimeout(() => {
+            if (btn.isConnected && btn.dataset.armed === "1") {
+              resetDel(btn);
+              if (armedDelete && armedDelete.id === armKey) armedDelete = null;
+            }
+          }, ms);
+        };
+        const del = button3(t("\u5220\u9664"), async () => {
+          if (del.dataset.armed !== "1") {
+            armedDelete = { id: armKey, expires: Date.now() + 3e3 };
+            armDel(del, 3e3);
+            return;
+          }
+          del.dataset.armed = "0";
+          if (armedDelete && armedDelete.id === armKey) armedDelete = null;
+          await request5("/delete", { id: t2.id });
+          if (openedRun && runs.some((r) => r.id === openedRun && r.task_id === t2.id)) {
+            openedRun = null;
+            switchView("tasks");
+          }
+          showToast(t("\u5DF2\u5220\u9664\u5F52\u6863\u4EFB\u52A1"));
+          await refresh();
+        }, "material-delete");
+        del.title = t("\u5220\u9664\u5DF2\u5F52\u6863\u4EFB\u52A1") + "\uFF1A" + t2.title;
+        del.setAttribute("aria-label", t("\u5220\u9664\u5DF2\u5F52\u6863\u4EFB\u52A1") + "\uFF1A" + t2.title);
+        if (armedDelete && armedDelete.id === armKey) {
+          if (Date.now() < armedDelete.expires) armDel(del, armedDelete.expires - Date.now());
+          else armedDelete = null;
+        }
+        row.append(del);
         d.append(row);
       }
       box.append(d);
