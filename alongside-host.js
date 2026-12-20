@@ -1261,6 +1261,7 @@
         "\u4E0B\u6B21\uFF08\u672C\u673A\uFF09": "Next (local)",
         "\u4E0B\u8F7D": "Download",
         "\u4E0B\u8F7D Markdown": "Download Markdown",
+        "\u5DF2\u4E0B\u8F7D\u300C{name}\u300D\u5230\u7CFB\u7EDF\u4E0B\u8F7D\u76EE\u5F55": 'Downloaded "{name}" to your Downloads folder',
         "\u4E0D\u641C\u7F51\u9875": "no web search",
         "\u4E0E\u4E0A\u6B21\u6210\u679C\u5BF9\u7167": "Compare with previous output",
         "\u4E3B\u4F1A\u8BDD\u5524\u9192": "Main-session wake",
@@ -35178,11 +35179,13 @@ ${d.content || ""}` };
     }
   }
   function download(title, body2) {
+    const name50 = (String(title || "").trim() || "\u62A5\u544A").replace(/[\\/:*?"<>|]/g, "_") + ".md";
     const blob = new Blob([body2], { type: "text/markdown;charset=utf-8" }), url = URL.createObjectURL(blob), a = el("a");
     a.href = url;
-    a.download = title.replace(/[\\/:*?"<>|]/g, "_") + ".md";
+    a.download = name50;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1e3);
+    showToast(t("\u5DF2\u4E0B\u8F7D\u300C{name}\u300D\u5230\u7CFB\u7EDF\u4E0B\u8F7D\u76EE\u5F55").replace("{name}", name50));
   }
   async function readerActions(ref) {
     const seq = ++readerSequence, scope2 = workspaceScope.capture({ document: false }), who = identity3();

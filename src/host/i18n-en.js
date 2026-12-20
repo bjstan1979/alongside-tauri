@@ -1080,6 +1080,7 @@ export const EN = {
   "下次（本机）": "Next (local)",
   "下载": "Download",
   "下载 Markdown": "Download Markdown",
+  "已下载「{name}」到系统下载目录": "Downloaded \"{name}\" to your Downloads folder",
   "不搜网页": "no web search",
   "与上次成果对照": "Compare with previous output",
   "主会话唤醒": "Main-session wake",

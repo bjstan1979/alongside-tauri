@@ -233,7 +233,7 @@ async function updateRun(rid){
   if(r.report){const report=el('article','chat-markdown task-report');report.innerHTML=renderChatMarkdown(r.report);box.append(report);if(r.status!=='completed')box.append(el('p','materials-help',tr('这是未完成内容，不代表任务已完成。')));box.append(button(tr('下载 Markdown'),()=>download(r.task.title,r.report)));}
   if(r.status==='completed'&&!r.seen){await request('/seen',{id:rid});if(scope.current()&&who===identity())markRunSeen(rid);}
 }
-function download(title,body){const blob=new Blob([body],{type:'text/markdown;charset=utf-8'}),url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download=title.replace(/[\\/:*?"<>|]/g,'_')+'.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function download(title,body){const name=(String(title||'').trim()||'报告').replace(/[\\/:*?"<>|]/g,'_')+'.md';const blob=new Blob([body],{type:'text/markdown;charset=utf-8'}),url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);showToast(tr('已下载「{name}」到系统下载目录').replace('{name}',name));}
 async function readerActions(ref){
   const seq=++readerSequence,scope=workspaceScope.capture({document:false}),who=identity();const box=$('#readerTaskActions');box.replaceChildren();box.hidden=true;
   if(!ref.origin_task_run)return;
