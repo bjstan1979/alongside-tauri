@@ -3,7 +3,7 @@ import { apiFetch } from './bridge.js';
 import { $, el, showToast } from './dom.js';
 import { t } from './i18n.js';
 import { state } from './state.js';
-import { toolLoadNote } from './notes.js';
+import { openSearchTarget } from './search-target.js';
 import { getLoadedReferences, openReference } from './references.js';
 import { openSplitNote } from './split-pane.js';
 
@@ -70,16 +70,16 @@ function getReferenceItems(q) {
   return out.slice(0, 10);
 }
 
-function makeNoteItem(uid, title, snippet) {
+function makeNoteItem(uid, title, snippet, target = {}) {
   return {
-    key: `note:${uid}`,
+    key: JSON.stringify(['note',uid,target.pageId]),
     kind: 'note',
-    badge: t('笔记'),
+    badge: target.page ? t('笔记') + ' · p.' + target.page : t('笔记'),
     title: title || t('未命名笔记'),
     snippet,
     canSplit: true,
-    onOpen: () => toolLoadNote(uid).then(msg => { if (!String(msg || '').startsWith('《')) showToast(String(msg || t('加载笔记失败')).slice(0, 100)); }).catch(e => showToast(e?.message || t('加载笔记失败'))),
-    onSplit: () => Promise.resolve(openSplitNote(uid)).catch(e => showToast(e?.message || t('加载笔记失败'))),
+    onOpen: () => openSearchTarget(uid,target).catch(e => showToast(e?.message || t('加载笔记失败'))),
+    onSplit: () => openSplitNote(uid,target).catch(e => showToast(e?.message || t('加载笔记失败'))),
   };
 }
 
@@ -108,13 +108,24 @@ async function fetchNoteMatches(q) {
     const data = await res.json().catch(() => ({}));
     const seen = new Set();
     const out = [];
-    const pushNote = (uid, title, snippet) => {
-      if (!uid || seen.has(uid)) return;
-      seen.add(uid);
-      out.push(makeNoteItem(uid, title, String(snippet || '').replace(/\s+/g, ' ').slice(0, 110)));
+    const lowerQuery = q.toLowerCase();
+    const pushNote = (hit, literal) => {
+      const uid = hit.note_uid || hit.uid;
+      // Both FTS and LIKE omit page_id on page one. Never infer it from
+      // the last page the writer visited, or de-duplicate different pages.
+      const pageId = hit.page_id || 'page-1';
+      const key = JSON.stringify([uid,pageId]);
+      if (!uid || seen.has(key)) return;
+      seen.add(key);
+      const snippet = String(hit.snippet || hit.match || '').replace(/\s+/g,' ');
+      const at = snippet.toLowerCase().indexOf(lowerQuery);
+      const start = Math.max(0,at - 35);
+      const preview = (start ? '…' : '') + snippet.slice(start,start + Math.max(110,q.length + 35));
+      out.push(makeNoteItem(uid, hit.ref || hit.note_title || hit.title, preview,
+        {pageId, page:hit.page || (pageId === 'page-1' ? 1 : null), query:q, blockId:hit.block_id, literal}));
     };
-    for (const n of (data.notes || [])) pushNote(n.note_uid || n.uid, n.title || n.note_title, n.snippet || n.match || '');
-    for (const s of (data.semantic || [])) pushNote(s.note_uid, s.note_title, s.snippet || '');
+    for (const hit of (data.notes || [])) pushNote(hit,true);
+    for (const hit of (data.semantic || [])) pushNote(hit,false);
     return out.slice(0, 12);
   } catch {
     return [];
@@ -229,6 +240,10 @@ function ensureModal() {
   inputEl.addEventListener('compositionstart', () => { isComposing = true; });
   inputEl.addEventListener('compositionend', () => { isComposing = false; });
   inputEl.addEventListener('input', () => {
+    // Don't let Enter open a previous query's page during the debounce.
+    reqSeq++;
+    items = [];
+    listEl.replaceChildren();
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => runSearch(inputEl.value), 120);
   });

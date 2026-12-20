@@ -4,7 +4,7 @@ import { $, el, showToast } from './dom.js';
 import { t } from './i18n.js';
 import { state } from './state.js';
 import { setRightDockActive } from './workspace-layout.js';
-import { toolLoadNote } from './notes.js';
+import { openSearchTarget } from './search-target.js';
 
 let pane = null;
 let tagEl = null;
@@ -13,6 +13,7 @@ let bodyEl = null;
 let editBtn = null;
 let closeBtn = null;
 let curUid = '';
+let curTarget = {};
 let listSeq = 0;
 let loadSeq = 0;
 let bound = false;
@@ -78,8 +79,7 @@ function ensurePane() {
     if (!curUid) return;
     const uid = curUid;
     try {
-      const msg = await toolLoadNote(uid);
-      if (!String(msg || '').startsWith('《')) { showToast(String(msg || t('加载笔记失败')).slice(0, 100)); return; }
+      await openSearchTarget(uid, curTarget);
       closeSplitNote();
     } catch (e) {
       showToast(e?.message || t('加载笔记失败'));
@@ -140,17 +140,18 @@ async function refreshNoteOptions(selectedUid) {
   }
 }
 
-async function loadSplitNoteContent(noteUid) {
+async function loadSplitNoteContent(noteUid, target = {}) {
   if (!noteUid) return;
   const seq = ++loadSeq;
   curUid = noteUid;
-  if (editBtn) editBtn.disabled = noteUid === state.noteUid;
+  curTarget = target;
+  if (editBtn) editBtn.disabled = noteUid === state.noteUid && (!target.pageId || target.pageId === state.pageId);
   setStatusMessage(t('正在加载对照内容…'));
   try {
     const res = await apiFetch('/api/notes/get', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ note_uid: noteUid }),
+      body: JSON.stringify({ note_uid: noteUid, page_id: target.pageId }),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json().catch(() => ({}));
@@ -165,6 +166,11 @@ async function loadSplitNoteContent(noteUid) {
       setStatusMessage(t('这篇笔记暂无内容'));
     }
     bodyEl.scrollTop = 0;
+    if (target.query) {
+      const q = target.query.toLowerCase();
+      const hit = [...bodyEl.querySelectorAll('p,li,td,th,h1,h2,h3,h4,h5,h6,pre')].find(n => n.textContent.toLowerCase().includes(q));
+      if (hit) bodyEl.scrollTop = hit.getBoundingClientRect().top - bodyEl.getBoundingClientRect().top - bodyEl.clientHeight / 2;
+    }
   } catch {
     if (seq !== loadSeq || !isSplitNoteOpen()) return;
     setStatusMessage(t('读取失败，请重试'));
@@ -175,7 +181,7 @@ export function isSplitNoteOpen() {
   return !!(pane && !pane.hidden);
 }
 
-export async function openSplitNote(noteUid = '') {
+export async function openSplitNote(noteUid = '', target = {}) {
   ensurePane();
   pane.hidden = false;
   setRightDockActive('split', true, () => closeSplitNote());
@@ -183,7 +189,7 @@ export async function openSplitNote(noteUid = '') {
   $('#splitPaneBtn')?.setAttribute('aria-pressed', 'true');
   const pick = await refreshNoteOptions(noteUid);
   if (!isSplitNoteOpen()) return;
-  if (pick) await loadSplitNoteContent(pick);
+  if (pick) await loadSplitNoteContent(pick, pick === noteUid ? target : {});
 }
 
 export function closeSplitNote() {

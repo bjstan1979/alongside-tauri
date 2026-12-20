@@ -7,7 +7,7 @@ SetCompressorDictSize 64
 !define APP_NAME "alongside"
 !define APP_DISPLAY "并肩 Alongside"
 !ifndef APP_VERSION
-!define APP_VERSION "1.8.1"
+!define APP_VERSION "1.8.2"
 !endif
 !define APP_PUBLISHER "bjstan1979"
 !define APP_EXE "alongside.exe"

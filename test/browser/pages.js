@@ -1,5 +1,5 @@
 "use strict";
-/* 浏览器回归 · 页面、多页与会话切换（13 个套件）
+/* 浏览器回归 · 页面、多页与会话切换（14 个套件）
    用法：node test/browser/pages.js [--suite 名称,名称] [--list]   （说明见 test/_domain.js）
    每个套件在独立子进程里执行，函数体即原独立脚本；本域共享一个浏览器进程。
    套件 ← 原文件：
@@ -19,6 +19,91 @@
 const { defineDomain } = require("../_domain");
 
 defineDomain(module, { browser: true }, {
+
+"quick-search-page": {origin:"quick-search-page.js",run:(require)=>{
+  const assert=require('node:assert/strict');
+  const harness=require('./_harness');
+  (async()=>{
+    const h=await harness.create({page:true,token:'quick-search-page',seed:{guide:true}});
+    const page=h.page;
+    page.setDefaultTimeout(6000);
+    try{
+      const {uid,second,other}=await page.evaluate(async()=>{
+        await toolNewNote('冬日手记');
+        await setEditorHTML('<h1>第一章</h1><p>窗外的雪停了。</p><p>两页都有的线索</p>');
+        await toolSaveNote(null,true);
+        const uid=state.noteUid;
+        const second=(await turnNotePage('create')).page_id;
+        await setEditorHTML('<h1>第二章</h1><p>两页都有的线索</p>'+'<p>走过石桥，山路一直向北。</p>'.repeat(85)+'<p>我还记得石头摸起来发冷。</p>'+'<p>日落。</p>'.repeat(20));
+        await turnNotePage('open','page-1');
+        await toolNewNote('另一本');
+        await setEditorHTML('<h1>随笔</h1><p>没有目标句。</p>');
+        await toolSaveNote(null,true);
+        const other=state.noteUid;
+        await toolLoadNote(uid,'page-1');
+        return {uid,second,other};
+      });
+      const search=async q=>{
+        await page.keyboard.press('Control+k');
+        const response=page.waitForResponse(r=>r.url().endsWith('/api/notes/search') && r.request().postDataJSON().q===q);
+        await page.locator('#quickOpenModal .qo-input').fill(q);
+        const data=await (await response).json();
+        const rows=page.locator('#quickOpenModal .qo-item').filter({has:page.locator('.qo-note')});
+        await rows.first().waitFor();
+        return {rows,data};
+      };
+      const cold='石头摸起来发冷', snow='窗外的雪停了';
+
+      for(const [from,q,target,last] of [[uid,cold,second,'page-1'],[other,cold,second,'page-1'],[other,snow,'page-1','page-1'],[other,snow,'page-1',second]]){
+        await page.evaluate(async({uid,from,last})=>{
+          if(state.noteUid!==uid) await toolLoadNote(uid,last);
+          if(state.pageId!==last) await turnNotePage('open',last);
+          if(from!==uid) await toolLoadNote(from);
+        },{uid,from,last});
+        assert.equal(await page.evaluate(()=>state.noteUid),from);
+        const {rows,data}=await search(q);
+        const hit=data.notes.find(n=>n.note_uid===uid);
+        assert.equal(hit.page_id||'page-1',target);
+        const title=await rows.first().locator('.qo-title').innerText();
+        const snippet=await rows.first().locator('.qo-snippet').innerText();
+        assert.equal(await rows.first().locator('.qo-note').innerText(),'笔记 · p.'+(target===second?2:1));
+        await page.keyboard.press('Enter');
+        await page.locator('#quickOpenModal').waitFor({state:'hidden'});
+        await page.waitForFunction(({uid,target})=>state.noteUid===uid && state.pageId===target && !state.turningPage && !state.switchingWorkspace,{uid,target});
+        assert.equal(await page.locator('#pageJumpSelect').inputValue(),target);
+        assert.equal(title,'冬日手记');
+        assert.ok(snippet.includes(q));
+        await page.waitForFunction(q=>{
+          const box=document.querySelector('.workspace-note-column').getBoundingClientRect();
+          const node=[...document.querySelectorAll('#pmHost .bn-block-content')].find(n=>n.textContent.includes(q));
+          const rect=node?.getBoundingClientRect();
+          return !!rect && rect.height>0 && rect.top>=Math.max(box.top,0) && rect.bottom<=Math.min(box.bottom,innerHeight);
+        },q);
+        console.log('PASS',from===uid?'same note':'other note','previous page',last===second?2:1,'hit',q);
+      }
+      const {rows}=await search('两页都有的线索');
+      assert.equal(await rows.count(),2);
+      await rows.nth(1).click();
+      await page.waitForFunction(second=>state.pageId===second && !state.turningPage,second);
+      assert.equal(await page.locator('#pageJumpSelect').inputValue(),second);
+      console.log('PASS distinct results for separate pages and click navigation');
+      await page.evaluate(other=>toolLoadNote(other),other);
+      await search(cold);
+      await page.keyboard.press('Shift+Enter');
+      const hit=page.locator('.split-pane-body p').filter({hasText:cold});
+      await hit.waitFor();
+      assert.ok(await hit.evaluate(n=>{
+        const r=n.getBoundingClientRect(), box=n.closest('.split-pane-body').getBoundingClientRect();
+        return r.top>=box.top && r.bottom<=box.bottom;
+      }));
+      assert.equal(await page.evaluate(()=>state.noteUid),other);
+      await page.locator('.split-pane-btn').click();
+      await page.waitForFunction(({uid,second})=>state.noteUid===uid && state.pageId===second && !state.switchingWorkspace,{uid,second});
+      assert.equal(await page.locator('#pageJumpSelect').inputValue(),second);
+      console.log('PASS split preview and switch to editing the matching page');
+    }finally{await h.close();}
+  })().catch(e=>{console.error(e);process.exitCode=1;});
+}},
 
 /* ═══ note-pages ══════════════════════════════════════════════════ */
 "note-pages": { origin: "regression-note-pages.js", run: (require, __dirname, __filename) => {

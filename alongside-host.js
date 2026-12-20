@@ -186,6 +186,7 @@
   var init_i18n_en = __esm({
     "src/host/i18n-en.js"() {
       EN = {
+        "\u5DF2\u6253\u5F00\u547D\u4E2D\u9875\uFF0C\u5F53\u524D\u6B63\u6587\u4E2D\u672A\u627E\u5230\u539F\u53E5\u3002": "Opened the matching page. The text could not be found in the current draft.",
         "\u6574\u672C\u5BA1\u7A3F": "Review all pages",
         "\u901A\u8BFB\u6574\u672C\u7B14\u8BB0\uFF0C\u68C0\u67E5\u9996\u5C3E\u547C\u5E94\u3001\u8DE8\u7AE0\u77DB\u76FE\u548C\u8BBA\u8BC1\u7F3A\u53E3\u3002\u8BF7\u6807\u51FA\u9875\u7801\u5E76\u5F15\u7528\u539F\u53E5\uFF0C\u53EA\u5BA1\u4E0D\u6539\u3002": "Review the whole notebook for unresolved openings, inconsistencies across chapters and gaps in the argument. Quote the text with page numbers. Do not edit.",
         "\u6574\u672C\u5BA1\u7A3F\u4F1A\u5C06\u5F53\u524D\u9875\u53CA\u5176\u4ED6\u9875\u7684\u6B63\u5F0F\u7A3F\u5206\u6BB5\u53D1\u9001\u7ED9\u6240\u9009\u6A21\u578B\u3002": "Review sends this page and the saved text of the other pages to the selected model in sections.",
@@ -35633,7 +35634,100 @@ ${d.content || ""}` };
   init_i18n();
   init_state();
   init_workspace_layout();
+
+  // src/find-matches.js
+  function findMatchesInDoc(doc, query2, caseSensitive2) {
+    const q = String(query2 || "");
+    if (!q) return [];
+    const needle = caseSensitive2 ? q : q.toLowerCase();
+    const matches = [];
+    doc.descendants((node, pos) => {
+      if (!node.isTextblock) return true;
+      const chunks = [];
+      let full = "";
+      node.forEach((child, offset) => {
+        if (child.isText && child.text) {
+          chunks.push({ start: full.length, end: full.length + child.text.length, pmPos: pos + 1 + offset });
+          full += child.text;
+        } else {
+          full += "\uFFFC";
+        }
+      });
+      if (!full) return false;
+      const hay = caseSensitive2 ? full : full.toLowerCase();
+      const mapStart = (idx) => {
+        for (let i = 0; i < chunks.length; i++) {
+          const c = chunks[i];
+          if (idx >= c.start && idx < c.end) return c.pmPos + (idx - c.start);
+        }
+        return -1;
+      };
+      const mapEnd = (idx) => {
+        for (let i = 0; i < chunks.length; i++) {
+          const c = chunks[i];
+          if (idx > c.start && idx <= c.end) return c.pmPos + (idx - c.start);
+        }
+        return -1;
+      };
+      let at = 0;
+      while (at <= hay.length - needle.length) {
+        const hit = hay.indexOf(needle, at);
+        if (hit < 0) break;
+        const from = mapStart(hit);
+        const to = mapEnd(hit + needle.length);
+        if (from >= 0 && to > from) matches.push({ from, to });
+        at = hit + Math.max(1, needle.length);
+      }
+      return false;
+    });
+    return matches;
+  }
+
+  // src/host/search-target.js
+  init_editor_adapter();
   init_notes();
+  init_note_pages();
+  init_state();
+  init_workspace_layout();
+  init_dom();
+  init_i18n();
+  async function openSearchTarget(uid, target = {}) {
+    const { pageId, query: query2, blockId } = target;
+    if ($("#pmHost")?.hidden) throw new Error(t("\u8BF7\u5148\u5207\u56DE\u6B63\u6587\u518D\u7EE7\u7EED\u3002"));
+    if (uid === state2.noteUid && pageId && pageId !== state2.pageId) {
+      await turnNotePage("open", pageId);
+    } else {
+      const result = await loadNoteResult(uid, pageId);
+      if (!result.ok) throw new Error(result.text);
+    }
+    if (uid !== state2.noteUid || pageId && pageId !== state2.pageId) return;
+    setView("note");
+    if (!query2) return;
+    const scope2 = workspaceScope.capture({ revision: true, lane: "search-reveal" });
+    const view2 = getView();
+    const { doc, selection } = view2.state;
+    const hit = findMatchesInDoc(doc, query2, false)[0];
+    let pos = hit?.from;
+    if (pos == null && blockId) doc.descendants((node, start) => {
+      if (node.type.name === "blockContainer" && node.attrs.id === blockId && node.firstChild?.inlineContent)
+        pos = start + 2;
+    });
+    if (pos == null) {
+      if (target.literal && !state2.bookTitle?.toLowerCase().includes(query2.toLowerCase()))
+        showToast(t("\u5DF2\u6253\u5F00\u547D\u4E2D\u9875\uFF0C\u5F53\u524D\u6B63\u6587\u4E2D\u672A\u627E\u5230\u539F\u53E5\u3002"));
+      return;
+    }
+    view2.dispatch(view2.state.tr.setSelection(selection.constructor.near(doc.resolve(pos))).setMeta("addToHistory", false));
+    view2.focus();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    if (!scope2.current() || view2.state.selection.from !== pos) return;
+    const page2 = $(".workspace-note-column") || $(".page");
+    const rect = page2.getBoundingClientRect();
+    const caret = view2.coordsAtPos(pos);
+    page2.scrollBy({ top: (caret.top + caret.bottom - rect.top - rect.bottom) / 2, behavior: "instant" });
+  }
+
+  // src/host/split-pane.js
   var pane = null;
   var tagEl = null;
   var selectEl = null;
@@ -35641,6 +35735,7 @@ ${d.content || ""}` };
   var editBtn = null;
   var closeBtn = null;
   var curUid = "";
+  var curTarget = {};
   var listSeq = 0;
   var loadSeq = 0;
   var bound2 = false;
@@ -35700,11 +35795,7 @@ ${d.content || ""}` };
       if (!curUid) return;
       const uid = curUid;
       try {
-        const msg = await toolLoadNote(uid);
-        if (!String(msg || "").startsWith("\u300A")) {
-          showToast(String(msg || t("\u52A0\u8F7D\u7B14\u8BB0\u5931\u8D25")).slice(0, 100));
-          return;
-        }
+        await openSearchTarget(uid, curTarget);
         closeSplitNote();
       } catch (e) {
         showToast(e?.message || t("\u52A0\u8F7D\u7B14\u8BB0\u5931\u8D25"));
@@ -35761,17 +35852,18 @@ ${d.content || ""}` };
       return "";
     }
   }
-  async function loadSplitNoteContent(noteUid) {
+  async function loadSplitNoteContent(noteUid, target = {}) {
     if (!noteUid) return;
     const seq = ++loadSeq;
     curUid = noteUid;
-    if (editBtn) editBtn.disabled = noteUid === state2.noteUid;
+    curTarget = target;
+    if (editBtn) editBtn.disabled = noteUid === state2.noteUid && (!target.pageId || target.pageId === state2.pageId);
     setStatusMessage(t("\u6B63\u5728\u52A0\u8F7D\u5BF9\u7167\u5185\u5BB9\u2026"));
     try {
       const res = await apiFetch("/api/notes/get", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ note_uid: noteUid })
+        body: JSON.stringify({ note_uid: noteUid, page_id: target.pageId })
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json().catch(() => ({}));
@@ -35786,6 +35878,11 @@ ${d.content || ""}` };
         setStatusMessage(t("\u8FD9\u7BC7\u7B14\u8BB0\u6682\u65E0\u5185\u5BB9"));
       }
       bodyEl.scrollTop = 0;
+      if (target.query) {
+        const q = target.query.toLowerCase();
+        const hit = [...bodyEl.querySelectorAll("p,li,td,th,h1,h2,h3,h4,h5,h6,pre")].find((n) => n.textContent.toLowerCase().includes(q));
+        if (hit) bodyEl.scrollTop = hit.getBoundingClientRect().top - bodyEl.getBoundingClientRect().top - bodyEl.clientHeight / 2;
+      }
     } catch {
       if (seq !== loadSeq || !isSplitNoteOpen()) return;
       setStatusMessage(t("\u8BFB\u53D6\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5"));
@@ -35794,7 +35891,7 @@ ${d.content || ""}` };
   function isSplitNoteOpen() {
     return !!(pane && !pane.hidden);
   }
-  async function openSplitNote(noteUid = "") {
+  async function openSplitNote(noteUid = "", target = {}) {
     ensurePane();
     pane.hidden = false;
     setRightDockActive("split", true, () => closeSplitNote());
@@ -35802,7 +35899,7 @@ ${d.content || ""}` };
     $("#splitPaneBtn")?.setAttribute("aria-pressed", "true");
     const pick = await refreshNoteOptions(noteUid);
     if (!isSplitNoteOpen()) return;
-    if (pick) await loadSplitNoteContent(pick);
+    if (pick) await loadSplitNoteContent(pick, pick === noteUid ? target : {});
   }
   function closeSplitNote() {
     if (!pane || pane.hidden) return;
@@ -35839,7 +35936,6 @@ ${d.content || ""}` };
   init_dom();
   init_i18n();
   init_state();
-  init_notes();
   init_references();
   var modal = null;
   var boxEl = null;
@@ -35902,18 +35998,16 @@ ${d.content || ""}` };
     }
     return out.slice(0, 10);
   }
-  function makeNoteItem(uid, title, snippet) {
+  function makeNoteItem(uid, title, snippet, target = {}) {
     return {
-      key: `note:${uid}`,
+      key: JSON.stringify(["note", uid, target.pageId]),
       kind: "note",
-      badge: t("\u7B14\u8BB0"),
+      badge: target.page ? t("\u7B14\u8BB0") + " \xB7 p." + target.page : t("\u7B14\u8BB0"),
       title: title || t("\u672A\u547D\u540D\u7B14\u8BB0"),
       snippet,
       canSplit: true,
-      onOpen: () => toolLoadNote(uid).then((msg) => {
-        if (!String(msg || "").startsWith("\u300A")) showToast(String(msg || t("\u52A0\u8F7D\u7B14\u8BB0\u5931\u8D25")).slice(0, 100));
-      }).catch((e) => showToast(e?.message || t("\u52A0\u8F7D\u7B14\u8BB0\u5931\u8D25"))),
-      onSplit: () => Promise.resolve(openSplitNote(uid)).catch((e) => showToast(e?.message || t("\u52A0\u8F7D\u7B14\u8BB0\u5931\u8D25")))
+      onOpen: () => openSearchTarget(uid, target).catch((e) => showToast(e?.message || t("\u52A0\u8F7D\u7B14\u8BB0\u5931\u8D25"))),
+      onSplit: () => openSplitNote(uid, target).catch((e) => showToast(e?.message || t("\u52A0\u8F7D\u7B14\u8BB0\u5931\u8D25")))
     };
   }
   async function fetchNoteMatches(q) {
@@ -35938,13 +36032,26 @@ ${d.content || ""}` };
       const data = await res.json().catch(() => ({}));
       const seen = /* @__PURE__ */ new Set();
       const out = [];
-      const pushNote = (uid, title, snippet) => {
-        if (!uid || seen.has(uid)) return;
-        seen.add(uid);
-        out.push(makeNoteItem(uid, title, String(snippet || "").replace(/\s+/g, " ").slice(0, 110)));
+      const lowerQuery = q.toLowerCase();
+      const pushNote = (hit, literal) => {
+        const uid = hit.note_uid || hit.uid;
+        const pageId = hit.page_id || "page-1";
+        const key = JSON.stringify([uid, pageId]);
+        if (!uid || seen.has(key)) return;
+        seen.add(key);
+        const snippet = String(hit.snippet || hit.match || "").replace(/\s+/g, " ");
+        const at = snippet.toLowerCase().indexOf(lowerQuery);
+        const start = Math.max(0, at - 35);
+        const preview = (start ? "\u2026" : "") + snippet.slice(start, start + Math.max(110, q.length + 35));
+        out.push(makeNoteItem(
+          uid,
+          hit.ref || hit.note_title || hit.title,
+          preview,
+          { pageId, page: hit.page || (pageId === "page-1" ? 1 : null), query: q, blockId: hit.block_id, literal }
+        ));
       };
-      for (const n of data.notes || []) pushNote(n.note_uid || n.uid, n.title || n.note_title, n.snippet || n.match || "");
-      for (const s of data.semantic || []) pushNote(s.note_uid, s.note_title, s.snippet || "");
+      for (const hit of data.notes || []) pushNote(hit, true);
+      for (const hit of data.semantic || []) pushNote(hit, false);
       return out.slice(0, 12);
     } catch {
       return [];
@@ -36053,6 +36160,9 @@ ${d.content || ""}` };
       isComposing = false;
     });
     inputEl.addEventListener("input", () => {
+      reqSeq++;
+      items = [];
+      listEl.replaceChildren();
       clearTimeout(searchTimer);
       searchTimer = setTimeout(() => runSearch(inputEl.value), 120);
     });

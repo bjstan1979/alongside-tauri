@@ -1,6 +1,6 @@
 [package]
 name = "alongside"
-version = "1.8.1"
+version = "1.8.2"
 description = "并肩 Alongside — 陪伴式 AI 笔记工作区（Tauri 2 桌面壳）"
 authors = ["bjstan1979"]
 edition = "2021"

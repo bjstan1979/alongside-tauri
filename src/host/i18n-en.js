@@ -2,6 +2,7 @@
 // 约定：目录里没有的键在 English 下原样显示中文，不破版；产品专名按 docs/i18n.md 术语表。
 // 本文件由人工/迁移批次维护：三批并行迁移（a/b/c）与 6 处跨批裁决已于 2026-09-28 合并。
 export const EN = {
+  "已打开命中页，当前正文中未找到原句。": "Opened the matching page. The text could not be found in the current draft.",
   "整本审稿": "Review all pages",
   "通读整本笔记，检查首尾呼应、跨章矛盾和论证缺口。请标出页码并引用原句，只审不改。": "Review the whole notebook for unresolved openings, inconsistencies across chapters and gaps in the argument. Quote the text with page numbers. Do not edit.",
   "整本审稿会将当前页及其他页的正式稿分段发送给所选模型。": "Review sends this page and the saved text of the other pages to the selected model in sections.",
