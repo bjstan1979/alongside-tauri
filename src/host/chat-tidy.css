@@ -295,7 +295,7 @@
 #resumePanel button:hover,
 #resumePanel .resume-choice[aria-pressed=true] { background: var(--chat-hover-bg); }
 #resumePanel {
-  flex: none; max-height: 52dvh; overflow: auto; overscroll-behavior: contain;
+  flex: none; max-height: 62dvh; overflow: auto; overscroll-behavior: contain;
   padding: 6px 20px 18px; border-bottom: 1px solid var(--line); background: var(--paper);
   font-size: var(--fs-sm); line-height: 1.6; color: var(--ink);
 }
@@ -318,3 +318,20 @@
 .voice-trace small { color: var(--ink-2); }
 #resumePanel .voice-trace p { font: var(--fs-body)/1.65 var(--font-sans); }
 #resumePanel .voice-trace button { color: var(--accent); padding: 4px 10px 4px 0; }
+
+#resumePanel .resume-place {
+  margin: 12px 0 6px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--chat-hover-bg);
+}
+#resumePanel .resume-place .resume-heading { margin: 0; }
+#resumePanel .resume-place > button { color: var(--accent); padding-left: 0; font-weight: 600; }
+
+#resumePanel .resume-review {
+  display: flex; align-items: center; gap: 10px; margin: 8px 0;
+}
+#resumePanel .resume-review button {
+  flex: none; border: 1px solid var(--accent-line); color: var(--accent); font-weight: 600;
+}
+#resumePanel .resume-review small { font-size: var(--fs-xs); }

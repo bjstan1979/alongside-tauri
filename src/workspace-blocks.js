@@ -35,11 +35,18 @@ export function verifyBlockVersions(snapshot, doc, ops){
   };
   for(const op of ops){
     if(op.op === "replace_all"){
+      if(snapshot.next != null) throw new Error("正文尚未读完，请按 next 继续 read_workspace 后再重写全文");
       if(JSON.stringify(snapshot.doc) !== JSON.stringify(doc)) conflict("全文");
       continue;
     }
     if(!op.target_id) continue;
     check(op.target_id);
+    if(snapshot.next != null && ["replace","delete","replace_range","move_before","move_after"].includes(op.op)){
+      const last = snapshot.index.get(op.op === "replace_range" ? op.end_id : op.target_id);
+      let tail = last?.block;
+      while(tail?.children?.length) tail = tail.children.at(-1);
+      if(tail && !snapshot.visible.has(tail.id)) throw new Error("目标子树尚未读完，请按 next 继续 read_workspace");
+    }
     if(op.op === "move_before" || op.op === "move_after") check(op.destination_id);
     if(op.op === "replace_range" && op.end_id){
       check(op.end_id);

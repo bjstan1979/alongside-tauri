@@ -2,6 +2,19 @@
 // 约定：目录里没有的键在 English 下原样显示中文，不破版；产品专名按 docs/i18n.md 术语表。
 // 本文件由人工/迁移批次维护：三批并行迁移（a/b/c）与 6 处跨批裁决已于 2026-09-28 合并。
 export const EN = {
+  "整本审稿": "Review all pages",
+  "通读整本笔记，检查首尾呼应、跨章矛盾和论证缺口。请标出页码并引用原句，只审不改。": "Review the whole notebook for unresolved openings, inconsistencies across chapters and gaps in the argument. Quote the text with page numbers. Do not edit.",
+  "整本审稿会将当前页及其他页的正式稿分段发送给所选模型。": "Review sends this page and the saved text of the other pages to the selected model in sections.",
+  "请先切回正文再继续。": "Switch back to the editor to continue.",
+  "整本读取中断，以下意见仅供局部参考。": "Reading stopped early. This review covers only part of the text.",
+  "已提供全部 {count} 页正文。": "All {count} pages were supplied for review.",
+  "仅提供了前 {next} / {total} 个字符，后文尚未读取。": "Only the first {next} of {total} characters were supplied. The rest is unread.",
+  "上次落笔": "Last edited",
+  "回到落笔处": "Resume writing",
+  "段落已改，回到段首": "Paragraph changed. Go to its start",
+  "清除位置": "Clear location",
+  "原段落已移除": "The paragraph was removed",
+  "位置已更新，请重新打开接着想。": "Location changed. Reopen Resume.",
   "这段已修改，请重新选择讨论的起点。": "This paragraph changed. Please select a starting point again.",
   "并肩改过这段，后来你又用回了这句": "After Alongside edited this paragraph, you brought this sentence back",
   "你改过这段，后来又用回了这句": "You brought this sentence back in a later edit",

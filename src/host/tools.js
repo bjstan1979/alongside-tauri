@@ -49,7 +49,7 @@ const TOOL_REGISTRY = {
   get_current_time:{schema:{description:'实时读取当前客户端的日期、时分秒、时区与UTC偏移。用户问现在几点、今天日期或当前时区时先调用，直接按结果报时，不自行推算分钟。',parameters:{type:'object',properties:{},additionalProperties:false}},run:()=>({ok:true,...timeContext.currentTime()})},
   task_status:{schema:taskTools.taskStatusSchema,run:args=>taskAgentTool(args,true)},
   task_manage:{schema:taskTools.taskManageSchema,run:args=>taskAgentTool(args)},
-  read_page:{schema:{description:'读取同一本笔记的页目录、指定页原文，或query搜索本笔记的所有页（只搜当前这本，跨笔记检索用 search_notes——这是设计如此）。不翻动用户的页面。page_id 若属于其他笔记，会以只读方式返回该页并注明所属笔记，供核对。当前页以屏幕正文为准；旧页块ID不得用于当前页修改。',parameters:{type:'object',properties:{page_id:{type:'string'},query:{type:'string'},offset:{type:'integer',minimum:0}}}},run:readNotePage},
+  read_page:{schema:{description:'整本审稿用 review=true，不翻页，按 next 传 offset 读到 null，当前页取屏幕稿，其他页取正式稿。普通模式读取同一本笔记的页目录、指定页原文，或query搜索本笔记的所有页（只搜当前这本，跨笔记检索用 search_notes——这是设计如此）。不翻动用户的页面。page_id 若属于其他笔记，会以只读方式返回该页并注明所属笔记，供核对。当前页以屏幕正文为准；旧页块ID不得用于当前页修改。',parameters:{type:'object',properties:{review:{type:'boolean'},page_id:{type:'string'},query:{type:'string'},offset:{type:'integer',minimum:0}}}},run:readNotePage},
   open_page:{schema:{description:'打开同一本笔记的任意已有页以继续编辑，会同步翻动用户眼前的页面。page_id从read_page目录或系统提示页目录获取；用户指定页号写入时优先用本工具到该页。传入属于其他笔记的 page_id 会报错并注明它属于哪篇笔记（那时应先 load_note）。先保存当前页，不改变session；成功后必须read_workspace获取该页最新正文和块ID再编辑。仅查资料用read_page，不必翻页。审阅模式独立暂存当前页提案，不等待应用；一页本轮成功edit_workspace后即标记完成，不要无用户新要求反复打开、读取和润色同一页；所有用户明确目标页各完成一轮后立即停止工具并汇报。',parameters:{type:'object',properties:{page_id:{type:'string',description:'read_page目录中的目标页ID'}},required:['page_id']}},run:args=>turnNotePage('open',args?.page_id,{agent:true})},
   new_page:{schema:{description:'根据当前写作任务需要，自行在同一本笔记文末创建并打开新页，然后read_workspace并用edit_workspace写入内容。用户指定页号写入时先对照系统提示页目录：该页已存在（尤其空页）改用open_page到该页写，不再新建。先保存当前页，不新建会话，不需要用户逐次指定新建页。遵守用户意图和写作约定；不能仅因篇幅长就自动切割、搬移或删减已有正文；当前页提案独立暂存，不等待应用；新页成功写入后即视为该页完成，不要回到已完成页面反复润色；完成用户明确的全部目标页后立即停止工具并汇报所有待审页。',parameters:{type:'object',properties:{}}},run:()=>turnNotePage('create',undefined,{agent:true})},
   reorder_pages:{schema:{description:'调整同一本笔记附加页（第2页起）的先后顺序，只改顺序不改内容，先保存当前页。order须为read_page目录中全部附加页page_id的完整数组：按新顺序列出，不可遗漏、重复或包含page-1（第1页恒为首页）。例：order:["p-cc","p-aa"]表示p-cc移到第2页、p-aa移到第3页。仅当用户明确要求调整页序时使用，调用后等待应用内明确确认，取消后不得重复请求；成功后页码变化，read_page目录即更新。有未处理提案时先等待应用或撤销。',parameters:{type:'object',properties:{order:{type:'array',items:{type:'string'},description:'全部附加页 page_id 的新顺序（第2页起）'}},required:['order']}},run:args=>reorderNotePages(args)},
@@ -359,16 +359,21 @@ const TOOL_REGISTRY = {
   read_workspace: {
     schema: {
       description: "读取当前笔记工作区的权威快照（全文 + 稳定块 id 索引，与用户屏幕完全一致）。本轮要修改、整理、移动、删除、格式化笔记内容，或要引用/回答笔记具体段落时必须先调用；系统提示微状态显示'自你上次读取后有修改'且本轮涉及文档时也必须调用。edit_workspace 的块 id 只以本工具返回为准。",
-      parameters: { type: "object", properties: {}, required: [] },
+      parameters: { type: "object", properties: {chunk:{type:"integer",minimum:0,description:"首次省略。长页按上次返回的 next 顺序继续，直到 null。"}}, required: [] },
     },
-    async run(){
-      const doc = structuredClone(editorAdapter.getBN().getDocument());
-      const snapshot = { doc, index:indexBlocks(doc), scope:editScope() };
-      const snap = workspaceSnapshotText(snapshot);
+    async run({chunk=0}={}){
+      let snapshot = readSnapshot;
+      if(chunk === 0){
+        const doc = structuredClone(editorAdapter.getBN().getDocument());
+        snapshot = {doc,index:indexBlocks(doc),scope:editScope(),revision:state.workspaceRevision,visible:new Set()};
+      }else if(!Number.isInteger(chunk) || snapshot?.next !== chunk || snapshot.scope !== editScope() || snapshot.revision !== state.workspaceRevision){
+        throw new Error("快照已变化或分段序号不连续，请从 read_workspace() 重新开始");
+      }
+      const snap = workspaceSnapshotText(snapshot,chunk);
       readSnapshot = snapshot;
-      saveAgentReadSeq(state.revisionSeq ?? 0);   // 微状态 M：记录 agent 已读到的修订号
+      if(snapshot.next === null) saveAgentReadSeq(state.revisionSeq ?? 0);
       agentReadIdentity = { noteUid: state.noteUid, pageId: state.pageId };   // 落点核对基准
-      return { ok: true, tool: "read_workspace", summary: "已读取工作区快照", result: snap };
+      return { ok: true, tool: "read_workspace", summary: "已读取工作区快照", chunk, chunks:snapshot.chunks.length, next:snapshot.next, result: snap };
     },
   },
   note_history: {

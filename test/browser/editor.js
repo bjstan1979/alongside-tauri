@@ -1,5 +1,5 @@
 "use strict";
-/* 浏览器回归 · 编辑器、格式与往返（9 个套件）
+/* 浏览器回归 · 编辑器、格式与往返（10 个套件）
    用法：node test/browser/editor.js [--suite 名称,名称] [--list]   （说明见 test/_domain.js）
    每个套件在独立子进程里执行，函数体即原独立脚本；本域共享一个浏览器进程。
    套件 ← 原文件：
@@ -15,6 +15,147 @@
 const { defineDomain } = require("../_domain");
 
 defineDomain(module, { browser: true }, {
+
+"long-writing": { origin: "long-writing.js", run: (require) => {
+const assert=require('node:assert/strict');
+const harness=require('./_harness');
+(async()=>{
+  const h=await harness.create({page:true,token:'isolated-writing',seed:{guide:true},
+    initScript:()=>localStorage.setItem('alongside.cfg',JSON.stringify({base:location.origin+'/model',key:'synthetic',model:'fixture'}))});
+  const page=h.page;
+  page.setDefaultTimeout(10000);
+  const tool=(name,args={})=>page.evaluate(({name,args})=>executeToolCall({function:{name,arguments:JSON.stringify(args)}}),{name,args});
+  const openPanel=async()=>{
+    if(await page.locator('#orb').isVisible()) await page.locator('#orb').click();
+    await page.locator('#resumeThink').click();
+  };
+  try{
+    await page.evaluate(async()=>{
+      await toolNewNote('长稿验证');
+      await savePreference('review',false);
+      await setEditorHTML('<h1>开篇</h1><p>这座桥究竟是谁建的？</p><p>这座桥究竟是谁建的？</p>');
+      await toolSaveNote(null,true);
+      const e=__alongsideBN._editor;
+      e.setTextCursorPosition(e.document[2],'end');pmView.focus();
+    });
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.insertText('呢');
+    const place=await page.evaluate(()=>({id:__alongsideBN._editor.getTextCursorPosition().block.id,offset:pmView.state.selection.$head.parentOffset}));
+    assert.equal((await tool('new_page')).ok,true);
+    await page.evaluate(async()=>{
+      await setEditorHTML('<h1>结尾</h1><p>是村民们一起建的。</p>');
+      await toolSaveNote(null,true);
+    });
+    await page.reload({waitUntil:'domcontentloaded'});
+    await require('./_tb').waitSettled(page);
+    await openPanel();
+    await page.locator('.resume-place > button').click();
+    await page.waitForFunction(()=>state.pageId==='page-1' && !state.turningPage && pmView.hasFocus());
+    assert.deepEqual(await page.evaluate(()=>({id:__alongsideBN._editor.getTextCursorPosition().block.id,offset:pmView.state.selection.$head.parentOffset})),place);
+    console.log('PASS exact caret after switching pages and reloading');
+    // Advance only the deadline clock. Event dispatch, persistence and the
+    // response still run on the actual browser and isolated SQLite bridge.
+    const saved=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/notes' &&
+      r.request().method()==='POST' && r.request().postDataJSON().content_md.includes('连写结束'),{timeout:3500});
+    await page.evaluate(()=>{
+      const clock=performance.now.bind(performance);
+      try{
+        pmView.dispatch(pmView.state.tr.insertText('连写开始'));
+        performance.now=()=>clock()+30001;
+        pmView.dispatch(pmView.state.tr.insertText('连写结束'));
+      }finally{delete performance.now;}
+    });
+    assert.equal((await saved).status(),200);
+    await page.waitForFunction(()=>document.querySelector('#autosave').dataset.sync==='synced');
+    console.log('PASS sustained editing triggers a database checkpoint before idle');
+    const probe=await page.evaluate(()=>{
+      const e=__alongsideBN._editor;
+      const blocks=Array.from({length:400},(_,i)=>({type:i%40?'paragraph':'heading',content:i+' 风过河岸。'.repeat(20)}));
+      blocks[10]={type:'bulletListItem',content:'父项',children:[{type:'bulletListItem',content:'子项'}]};
+      blocks[17]={type:'paragraph',content:[]};
+      blocks[26]={type:'paragraph',content:[{type:'text',text:'加粗',styles:{bold:true}}]};
+      blocks[75].content='长块开头'+'春🌸'.repeat(8000)+'长块结尾';
+      blocks.at(-1).content='末段标记';
+      e.replaceBlocks(e.document,blocks);
+      const times=[];
+      for(let i=0;i<10;i++){
+        const t=performance.now();
+        e.updateBlock(e.document[205],{content:'中途改动'+i});
+        times.push(Math.round(performance.now()-t));
+      }
+      const doc=e.document;
+      const local=JSON.parse(localStorage.getItem('alongside.current_note.v2'));
+      return {times,html:local.html===e.blocksToHTMLLossy(doc),md:local.md===e.blocksToMarkdownLossy(doc).trim()+'\n',
+        last:local.document.blocks[205].content[0].text,id:doc[1].id};
+    });
+    console.log(probe);
+    assert.ok(probe.html && probe.md && probe.last==='中途改动9');
+    let part=await tool('read_workspace');
+    assert.ok(part.ok && part.next && part.result.includes('风过河岸'));
+    const edit=operations=>tool('edit_workspace',{operations,reply:'校验'});
+    assert.equal((await edit([{op:'replace_all',markdown:'不应写入'}])).ok,false);
+    const firstChunk=part.result;
+    let all=firstChunk;
+    while(part.next!=null){
+      part=await tool('read_workspace',{chunk:part.next});
+      assert.equal(part.ok,true,part.error);
+      assert.ok(part.result.length<24500 && !part.result.includes('�'));
+      all+=part.result;
+    }
+    assert.ok(all.includes('长块开头') && all.includes('长块结尾') && all.includes('末段标记'));
+    assert.equal((all.match(/🌸/gu)||[]).length,8000);
+    assert.ok((await edit([{op:'replace',target_id:probe.id,markdown:'已校验首段'}])).ok);
+    part=await tool('read_workspace');
+    await page.evaluate(()=>__alongsideBN._editor.updateBlock(__alongsideBN.getDocument()[3],{content:'已变更'}));
+    assert.equal((await tool('read_workspace',{chunk:part.next})).ok,false);
+    console.log('PASS paged snapshot, hidden rewrite guard and stale continuation');
+    const before=await page.evaluate(()=>[state.pageId,noteToMarkdown(),state.workspaceRevision]);
+    const pieces=[];
+    let offset=0;
+    do{
+      const r=await tool('read_page',{review:true,offset});
+      assert.equal(r.ok,true,r.error);
+      pieces.push(...r.sections);
+      offset=r.next;
+    }while(offset!=null);
+    assert.equal(pieces.filter(p=>p.position===1).map(p=>p.text).join(''),before[1]);
+    assert.ok(pieces.at(-1).text.includes('是村民们一起建的'));
+    assert.deepEqual(await page.evaluate(()=>[state.pageId,noteToMarkdown(),state.workspaceRevision]),before);
+    console.log('PASS live and saved pages read in order without turning');
+    const seen=[];
+    let partial=false;
+    await page.route('**/api/chat/completions*',async route=>{
+      const body=route.request().postDataJSON();
+      const r=JSON.parse(body.messages.findLast(m=>m.role==='tool').content);
+      seen.push({r,write:body.tools.some(t=>t.function.name==='edit_workspace')});
+      const delta=partial?{content:'提前结束测试'}:r.next==null?{content:'审稿测试完成'}:{tool_calls:[{index:0,id:'review-'+seen.length,type:'function',function:{name:'read_page',arguments:JSON.stringify({review:true,offset:r.next})}}]};
+      const finish_reason=delta.tool_calls?'tool_calls':'stop';
+      if(body.stream)await route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({choices:[{delta,finish_reason}]})+'\n\ndata: [DONE]\n\n'});
+      else await route.fulfill({json:{choices:[{message:{role:'assistant',...delta},finish_reason}]}});
+    });
+    await openPanel();
+    await page.getByRole('button',{name:'整本审稿',exact:true}).click();
+    await page.waitForFunction(()=>!state.generating && document.querySelector('#bThread').textContent.includes('审稿测试完成'));
+    assert.ok(seen.length>=3 && seen.every(x=>x.r.review && !x.write));
+    assert.ok((await page.locator('#bThread').innerText()).includes('已提供全部 2 页正文'));
+    assert.deepEqual(await page.evaluate(()=>[state.pageId,noteToMarkdown(),state.workspaceRevision]),before);
+    console.log('PASS read-only review tool loop and coverage');
+    partial=true;
+    await openPanel();
+    await page.getByRole('button',{name:'整本审稿',exact:true}).click();
+    await page.waitForFunction(()=>!state.generating && document.querySelector('#bThread').textContent.includes('提前结束测试'));
+    assert.ok((await page.locator('#bThread').innerText()).includes('后文尚未读取'));
+    console.log('PASS incomplete review is explicitly labeled');
+    await openPanel();
+    await page.getByRole('button',{name:'清除位置',exact:true}).click();
+    assert.equal(await page.locator('.resume-place').count(),0);
+    await page.locator('#resumeThink').click();
+    await openPanel();
+    await page.getByRole('button',{name:'整本审稿',exact:true}).waitFor();
+    assert.equal(await page.locator('.resume-place').count(),0);
+  }finally{await h.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
+}},
 
 /* ═══ formatting ══════════════════════════════════════════════════ */
 "formatting": { origin: "regression-formatting.js", run: (require, __dirname, __filename) => {

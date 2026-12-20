@@ -928,7 +928,9 @@ export function bindWritingCraft() {
   }
   window.addEventListener('resize', syncFloatingRight, { passive: true });
   document.addEventListener('alongside:workspace-view', syncFloatingRight);
-  document.addEventListener('alongside:workspace-revision', () => { scheduleRefresh(); renderScrapList(); });
+  document.addEventListener('alongside:workspace-revision', scheduleRefresh);
+  // Scraps only change through their own actions or when switching notes.
+  document.addEventListener('alongside:page', renderScrapList);
 
   let twTimer = null;
   const scheduleTypewriter = () => {

@@ -1,3 +1,4 @@
+import { workspaceChunks } from './long-read.js';
 import { indexBlocks } from '../workspace-blocks.js';
 import * as editorAdapter from './editor-adapter.js';
 import core from '../../alongside-core.js';
@@ -76,6 +77,8 @@ const OPS_PROMPT = [
   "工具使用：",
   "- 本轮要修改、整理、引用笔记具体内容前，先调用 read_workspace 取当前快照与块 id（系统提示只带微状态，不带全文）；微状态显示'自你上次读取后有修改'且需要按块 id 定位、改写既有段落或引用具体原文时必须先重读。纯文末追加（append，不需要块 id）可直接进行，但不得引用历史快照里的旧块 id。read_workspace 之外的任何历史 id 一律作废。",
   "- 用户消息只要表达了让笔记内容变化的意图（加一条/删掉/改一下/整理/排个表，哪怕语气再轻松、内容再小），这就是修改请求：本轮必须实际调用工具完成（需要定位/改写既有段落时先 read_workspace 再 edit_workspace；纯文末追加可直接 edit_workspace），不允许只用嘴回应或答应着不做。",
+  "- 长篇审稿、跨章对照或检查首尾呼应时，用 read_page(review=true) 按页序只读整本，依次把 next 传给 offset 直到 null。核对开头提出的问题、各章论据与结尾回应，按页码和短原文指出冲突或缺口。只报告实际读过的范围，中断须说明未读部分。审稿不自动改稿。",
+  "- 当前页 read_workspace 分段时依次把 next 传给 chunk，长块按同一 ID 的 offset 拼接。阅读全文或重写全页要读到 next=null。编辑其他页仍需先打开该页再读取。",
   "- edit_workspace 按 read_workspace 返回的稳定 block ID 定位。嵌套块有 parent_id，直接用子块 ID 编辑。区间和移动只允许同一父块下的同级块。替换或删除父块会连同子块一起处理。系统自动校验读取时的块版本，冲突时重新 read_workspace 后再决定如何修改。局部改字用 replace_text；单块改写用 replace；改写横跨多个块的一整节（如一个大标题下的整节）用 replace_range（target_id=节首块ID，end_id=节尾块ID，一次换成新内容）；锚点插入用对应锚点块 ID 的 insert_before/insert_after；调序用 move_before/move_after；文首文末用 prepend/append；只有用户明确要求重写全文才用 replace_all。op 只能是这十一种之一；find_text 是 replace_text 的参数名，不是操作类型。",
   "- replace_text 的 find_text 必须逐字来自最新 read_workspace。原文重复时补足唯一上下文，不要猜位置。生僻字无法准确复述时不要连续试近似字：提供目标块内唯一的近似原句和正确 text，系统会保守识别一字差异；仍失败则改用 replace 重写该目标块。",
   "- 回答涉及笔记内容或其历史（写了什么/改成什么样/之前是什么/谁改的/什么时候改的）时，必须先 read_workspace 或 note_history 取事实再回答；手里没有事实就不作答、不猜测。",
@@ -111,18 +114,16 @@ function personaText(){
 
 /* 上下文组装：给模型完整笔记，并暴露稳定块 ID 与锚点坐标。 */
 /* 工作区权威快照（块 id 索引）：read_workspace 工具与开场白/翻篇内联共用（v2 拉取式） */
-function workspaceSnapshotText(snapshot){
+function snapshotChunks(snapshot){
   const PM = editorAdapter.getPM();
   const BN = editorAdapter.getBN();
   const bodyBlocks = [];
   const bnDoc = snapshot?.doc ?? BN.getDocument();
   const anchors = PM.pmGetAnchors ? PM.pmGetAnchors() : { a: null, b: null };
-  const ids = [];
   for(const {block:b, parent, position:i} of (snapshot?.index ?? indexBlocks(bnDoc)).values()){
     /* 文末常驻空段（BN trailing 节点）不进快照：对模型是纯噪音 */
     if(!parent && !b.children?.length && b.type === "paragraph" && !b.content?.length && i === bnDoc.length - 1) continue;
     const md0 = BN.blockToMarkdown({...b, children:[]});
-    ids.push(b.id);
     const bid = b.id || "";
     // 防注入：正文里的伪造 block 标签会让快照出现双层定位标记，模型按伪 id 定位就插错块。
     // 正文与元数据语法隔离：剥掉所有 [block ...] / [/block] 形式的行。
@@ -131,15 +132,23 @@ function workspaceSnapshotText(snapshot){
     if(anchors.a && anchors.a === bid) marks.push("anchor1");
     if(anchors.b && anchors.b === bid) marks.push("anchor2");
     const relation = parent ? ` parent_id="${parent.block.id}"` : "";
-    bodyBlocks.push(`[block id="${bid}" index="${bodyBlocks.length + 1}"${relation}${marks.length ? ` ${marks.join(" ")}` : ""}]\n${md}\n[/block]`);
+    const tag = `[block id="${bid}" index="${bodyBlocks.length + 1}"${relation}${marks.length ? ` ${marks.join(" ")}` : ""}`;
+    bodyBlocks.push({id:bid, tag, md});
   }
-  // Keep the newest blocks and record exactly which IDs were shown.
-  let start = 0, size = bodyBlocks.reduce((n, text) => n + text.length + 2, -2);
-  while(size > 24000 && bodyBlocks.length - start > 10) size -= bodyBlocks[start++].length + 2;
-  const blocks = bodyBlocks.slice(start);
-  if(snapshot) snapshot.visible = new Set(ids.slice(start));
-  const truncNote = start ? "\n【注意：文档过长，快照已省略开头部分旧段落；全文仍在编辑器里，可用 search_notes 检索】" : "";
-  return "【笔记正文当前全文（唯一权威快照，与用户屏幕完全一致；块 id 只在本快照里，历史对话/历史工具结果里的旧 id 一律作废）】block 标签是定位元数据，不是正文" + truncNote + "\n" + blocks.join("\n\n");
+  return workspaceChunks(bodyBlocks);
+}
+
+function workspaceSnapshotText(snapshot, chunk = 0){
+  const chunks = snapshot?.chunks ?? snapshotChunks(snapshot);
+  const current = chunks[chunk];
+  if(snapshot){
+    snapshot.chunks = chunks;
+    for(const id of current.ids) snapshot.visible.add(id);
+    snapshot.next = chunk + 1 < chunks.length ? chunk + 1 : null;
+  }
+  const coverage = chunks.length === 1 ? "当前全文" :
+    `第 ${chunk+1}/${chunks.length} 段` + (chunk+1 < chunks.length ? `，后文请用 read_workspace(chunk=${chunk+1}) 继续` : "，已到末尾");
+  return "【笔记正文"+coverage+"】block 标签是定位元数据。仅使用本轮本次快照的块 ID。\n"+current.text;
 }
 
 /* v2 拉取式系统提示：常驻=人格+纪律+身份+微状态；正文全文由 read_workspace 按需提供 */

@@ -1,3 +1,4 @@
+import { exportProse } from './prose-export.js';
 import { indexBlocks, siblingRange } from '../workspace-blocks.js';
 import { getTiptapEditor, getProseMirrorView, destroyBlockNoteEditor } from "./bn-adapter.js";
 import { MOBILE_SELECTION_QUERY, usesNativeTouchSelection } from '../selection-platform.js';
@@ -684,7 +685,8 @@ const api = {
 
     const flush = () => {
       if(!buf.length) return;
-      try{ parts.push(unescapeWikiLinks(fn.call(editor, buf).trim())); }
+      try{ parts.push(unescapeWikiLinks(exportProse(editor, buf, "md", group =>
+        fn.call(editor, group.map(highlightToText)).trim()))); }
       catch(e){
         // Never report a complete export after silently dropping a batch.
         parts.push(buf.map(b => plain(b.content)).filter(Boolean).join("\n\n"));
@@ -704,7 +706,7 @@ const api = {
         flush();
         const t = tableToMd(b);
         if(t) parts.push(t);
-      } else buf.push(highlightToText(b));
+      } else buf.push(b);
     }
     flush();
     return parts.filter(Boolean).join("\n\n") + "\n";
@@ -724,7 +726,7 @@ const api = {
     const flush = () => {
       if(!buf.length) return;
       try{
-        const html = fn.call(editor, buf.slice());
+        const html = exportProse(editor, buf, "html", group => fn.call(editor, group.slice()));
         if(html) parts.push(html);
       }catch(e){ parts.push(buf.map(b => "<p>" + escH(plain(b)) + "</p>").join("\n")); }
       buf = [];

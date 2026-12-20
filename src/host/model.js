@@ -152,7 +152,7 @@ async function callRealAPI(userText, quote, onDelta, options = {}){
   if(options.resume && options.readOnly && !options.continuation && !options.noTools){
     const call=(name,args)=>({id:'resume-'+createClientId(),type:'function',function:{name,arguments:JSON.stringify(args)}});
     const source=options.resume.source;
-    const toolCalls=[call('read_workspace',{})];
+    const toolCalls=[options.resume.review ? call('read_page',{review:true}) : call('read_workspace',{})];
     if(source){
       if(source.uid!==state.noteUid || (source.blockId && source.pageId!==state.pageId))throw new Error('笔记已切换，请重新打开接着想。');
       const earlier=options.resume.earlier;

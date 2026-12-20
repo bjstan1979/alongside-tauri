@@ -1,3 +1,4 @@
+import {rememberWritingPlace} from './writing-place.js';
 import * as editorAdapter from './editor-adapter.js';
 // revisions: host-page module. See docs/host-modules.md for ownership and startup.
 import { apiFetch } from './bridge.js';
@@ -130,18 +131,20 @@ function flushPendingUserRevision(){
   clearTimeout(userEditTimer); userEditTimer = null;
   const ctx = userEditCtx; userEditCtx = null;
   if(!ctx || !ctx.note_uid) return Promise.resolve(null);
-  return writeRevision({ origin: "user", summary: "手动编辑", noteUid: ctx.note_uid,pageId:ctx.page_id, contentMd: ctx.content_md, contentDocument:ctx.document, blocksSig: ctx.blocksSig, session:ctx.session });
+  return writeRevision({ origin: "user", summary: "手动编辑", noteUid: ctx.note_uid,pageId:ctx.page_id, contentMd: ctx.content_md, contentDocument:ctx.document, blocksSig: ctx.blocksSig ?? blocksSignature(ctx.document.blocks), session:ctx.session });
 }
 
 function onPossibleUserEdit(snapshot){
   /* 提案预览期的编辑属于"未定稿"：不单独入 user 修订，随提案应用/撤销一并处置 */
   if(!state.booted || state.toolExecuting || state.systemReplacing || activeProposal) return;
+  rememberWritingPlace();
   const current = snapshot?.noteUid===state.noteUid && snapshot?.pageId===state.pageId && snapshot?.session===state.session && typeof snapshot.md==='string' ? snapshot : null;
   const content_md = current ? current.md : editorAdapter.getPM().docToMarkdown(editorAdapter.getView());
   if(userEditCtx && (userEditCtx.note_uid !== state.noteUid || userEditCtx.page_id !== state.pageId || userEditCtx.session !== state.session))
     flushPendingUserRevision();
   let sig = null;
-  try{ sig = blocksSignature(); }catch(e){}
+  // The envelope already owns an immutable document. Diff only the final keystroke.
+  if(!current?.document?.blocks) sig = blocksSignature();
   userEditCtx = { note_uid: state.noteUid,page_id:state.pageId, session: state.session, content_md, document:current ? current.document : workspaceDocument(), blocksSig: sig };
   clearTimeout(userEditTimer);
   userEditTimer = setTimeout(flushPendingUserRevision, 800);

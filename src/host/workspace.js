@@ -54,6 +54,7 @@ export function acceptPageIdentity(note){
 const SEED = '<p class="note-title">第 1 页</p><p></p>';
 
 let dbSaveTimer = null;
+let saveWindow = null;
 
 let saveChain = Promise.resolve();
 
@@ -249,7 +250,12 @@ function saveAll(){
   // 保证 AI 随时能搜到用户写过的任何内容
   clearTimeout(dbSaveTimer);
   const scope = workspaceScope.capture();
+  // Keep the idle delay but bound the database lag while typing continuously.
+  const now = performance.now();
+  if(!saveWindow?.scope.current()) saveWindow = {scope,deadline:now + 30000};
+  const delay = Math.min(5000, Math.max(0, saveWindow.deadline - now));
   dbSaveTimer = setTimeout(() => {
+    saveWindow = null;
     const adopted = followsFirstSave(scope) && scope.docEpoch === state.docEpoch;
     if((!scope.current() && !adopted) || saveStatus.phase === 'conflict') return;
     // A proposal created during the debounce window is staged by toolSaveNote, never approved.
@@ -259,7 +265,7 @@ function saveAll(){
         dlogErr("autosave", result);
       }
     });
-  }, 5000);
+  }, delay);
   return snapshot;
 }
 
@@ -304,19 +310,19 @@ function loadNote(){
   if(saved && !envelope) persistCurrentWorkspace(editorSeed);
 }
 
-function noteParas(){
-  // PM doc 段落（title 除外），返回包装对象保持旧调用方兼容
+function paragraphCount(){
+  // Count top-level blocks without allocating each paragraph’s full text again.
   if(editorAdapter.getView()){
     const doc = editorAdapter.getView().state.doc;
     const container = doc.childCount === 1 && doc.firstChild?.type?.name === "blockGroup" ? doc.firstChild : doc;
-    return [...container.content.content]
-      .filter((n, idx) => n.type.name !== "title" && !(container !== doc && idx === 0 && n.firstChild?.type?.name === "heading" && n.firstChild?.attrs?.level === 1))
-      .map(n => ({ textContent: n.textContent }));
+    const first = container.firstChild;
+    const title = first?.type.name === "title" || (container !== doc && first?.firstChild?.type.name === "heading" && first.firstChild.attrs.level === 1);
+    return container.childCount - Number(title);
   }
   // PM 未就绪：从种子 HTML 提取
   const tpl = document.createElement("template");
   tpl.innerHTML = editorSeed;
-  return [...tpl.content.querySelectorAll("p")].filter(p => p.textContent.trim());
+  return [...tpl.content.querySelectorAll("p")].filter(p => p.textContent.trim()).length;
 }
 
 /* ---------- 「在看」状态：气泡知道自己看着什么 ---------- */
@@ -325,7 +331,7 @@ function updateWatch(){
   const chars = editorAdapter.getView()
     ? editorAdapter.getView().state.doc.textContent.replace(/\s/g,"").length
     : editor.textContent.replace(/\s/g,"").length;
-  const paras = noteParas().length;
+  const paras = paragraphCount();
   bWatch.textContent = "陪你写 · " + displayTitle + " · " + chars + " 字 " + paras + " 段";
   // 反链面板节流刷新：[[ ]] 增删、笔记标题变化都会影响
   clearTimeout(refreshBacklinks._t);

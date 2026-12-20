@@ -1,3 +1,4 @@
+import {t} from './i18n.js';
 // tool-runner: host-page module. See docs/host-modules.md for ownership and startup.
 import { apiFetch } from './bridge.js';
 import { showToast } from './dom.js';
@@ -186,6 +187,9 @@ async function handleToolCalls(toolCalls, context = null){
       dlogErr("tools", "工具执行抛异常: " + tc.function?.name + " — " + (err?.stack || err));
       result = { ok:false, tool:tc.function?.name || "unknown", error:"工具内部错误：" + (err?.message || String(err)) };
     }
+    if(tc.function.name==='read_page' && parsedArgs?.review===true){
+      ctx.reviewCoverage = result.ok ? {next:result.next,total:result.total,count:result.page_count} : {failed:true};
+    }
     ln?.done(result.ok !== false, result.summary || result.error || "");
     /* 命令工具生成的合成语音：在对话工具活动区直接出播放控件（用户不用去面板找） */
     /* OCR：renderVoiceList 是追加式的——同一运行在 run_command 返回与后续
@@ -293,7 +297,11 @@ async function continueToolCalls(ctx,normalized){
     if(followup.reasoning)addAIMsg({body:'',meta:{kind:'tool_calls',reasoning:followup.reasoning},skipLog:true});
     return handleToolCalls(followup.toolCalls, {...ctx,reasoning:followup.reasoning,assistantText:stripThink(followup.body||"")});
   }
-  const body = stripThink(followup.body || "").trim() || "工具执行完成，但模型没有生成说明。";
+  const coverage = ctx.reviewCoverage;
+  const notice = !coverage ? "" : coverage.failed ? t("整本读取中断，以下意见仅供局部参考。") :
+    coverage.next==null ? t("已提供全部 {count} 页正文。").replace("{count}",coverage.count) :
+    t("仅提供了前 {next} / {total} 个字符，后文尚未读取。").replace("{next}",coverage.next).replace("{total}",coverage.total);
+  const body = (notice ? notice+"\n\n" : "") + (stripThink(followup.body || "").trim() || "工具执行完成，但模型没有生成说明。");
   readoutReply(body);
   const finalMessage=addAIMsg({
     body,

@@ -1,7 +1,8 @@
+import {reviewSlice} from './long-read.js';
 import * as editorAdapter from './editor-adapter.js';
 import {apiFetch,bridgeAvailable,bridgeToken} from './bridge.js';
 import {$,askConfirm,showToast} from './dom.js';
-import {state,workspaceScope} from './state.js';
+import {state,workspaceScope,subscribeState} from './state.js';
 import {beginPageTransition,lockPageTransition,endPageTransition} from './actions.js';
 import {activeProposal,parkCurrentProposal,requestBarConfirm} from './proposals.js';
 import {fetchNoteProposals,pendingProposalPages} from './proposal-store.js';
@@ -90,7 +91,46 @@ export async function turnNotePage(action,pageId,{agent=false}={}){
     return {ok:true,page_id:state.pageId,page:note.position,pages:note.pages,session:state.session,summary:'已打开第 '+note.position+' 页；原笔记和对话会话保持不变，请重新 read_workspace 后编辑。'};
   }finally{endPageTransition();$('#pmHost').inert=false;renderPageNav();}
 }
+// Keep the original read view during continuation. Other pages come from one
+// read-only bridge response. Never call the export path, which saves first.
+let bookReview;
+subscribeState(()=>{
+  if(bookReview && !bookReview.current()) bookReview = null;
+},{keys:['activeTurn','workspaceGeneration','workspaceRevision','pageId','noteUid','session','docEpoch']});
+
+async function readBookReview(args){
+  if($('#pmHost')?.hidden) throw new Error(t('请先切回正文再继续。'));
+  const offset = args.offset ?? 0;
+  if(!Number.isSafeInteger(offset) || offset<0 || args.page_id || args.query)
+    throw new Error("整本审稿只传 review=true 和上次的 next 作为 offset");
+  if(offset===0){
+    bookReview = null;
+    const scope = workspaceScope.capture({revision:true,lane:'book-review'});
+    const turn = state.activeTurn, token = bridgeToken();
+    const current = ()=>scope.current() && turn===state.activeTurn && token===bridgeToken();
+    const data = state.noteId==null && state.pageList.length<=1
+      ? {documents:[{page_id:state.pageId,position:1}]}
+      : await request({note_uid:scope.noteUid,full:'pages'});
+    if(!current()) throw new Error('工作区已变化，请重新审稿');
+    const documents = data.documents;
+    const live = documents?.find(page=>page.page_id===scope.pageId);
+    if(!live) throw new Error('目录缺少当前页，请刷新后重试');
+    Object.assign(live,{content_md:noteToMarkdown(),title:currentPageTitle(),source:activeProposal?'preview':'editor'});
+    bookReview = {documents,current,version:data.version};
+  }
+  if(!bookReview?.current() || (offset && offset!==bookReview.next))
+    throw new Error('审稿已中断或位置不连续，请从 read_page(review=true) 重新开始');
+  const {documents,version} = bookReview;
+  const result = reviewSlice(documents,offset);
+  bookReview.next = result.next;
+  if(result.next===null) bookReview=null;
+  return {ok:true,review:true,note_uid:state.noteUid,version,page_count:documents.length,
+    ...result,notice:'当前页为屏幕内容，其余页为读取开始时的正式稿，不含其他页的待审提案。start/end 是页内位置。'+
+    (result.next===null?'本次读取已覆盖全本。':'还有未读内容，继续 read_page，传 review=true 和 offset='+result.next)};
+}
+
 export async function readNotePage(args={}){
+  if(args.review===true) return readBookReview(args);
   const scope=workspaceScope.capture(),data=await request({note_uid:state.noteUid,...(args.page_id?{page_id:args.page_id}:{}),...(args.query?{q:String(args.query).slice(0,200)}:{})});
   if(!scope.current())throw new Error('工作区已变化，请重读。');
   if(data.foreign_page){
