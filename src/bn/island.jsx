@@ -1,3 +1,4 @@
+import { indexBlocks, siblingRange } from '../workspace-blocks.js';
 import { getTiptapEditor, getProseMirrorView, destroyBlockNoteEditor } from "./bn-adapter.js";
 import { MOBILE_SELECTION_QUERY, usesNativeTouchSelection } from '../selection-platform.js';
 /* BlockNote 编辑器岛：React 只活在 #pmHost 内，气泡/桥接/会话层保持原生。
@@ -1273,13 +1274,12 @@ const api = {
   resetHistory: () => {},   /* 撤销栈隔离已由 setEditorHTML 硬重挂覆盖；独立调用无操作 */
   ensurePMBlockIds: () => false,   /* BN 块自带稳定 id */
   /* AI 工具批量操作管线：语义与旧 PM applyWorkspaceOps 一致，块身份用 BN 原生 id。
-     原子性：进入前快照全文档，任一 op 失败整体回滚（与 batch() 同方案）——
-     工具描述向模型承诺"失败不改变工作区"，BN 的逐 op 独立事务必须靠回滚兑现。
+     异步解析 Markdown 后核对块版本，全部操作在同一个编辑器事务中提交。
      返回 null=成功，字符串=给模型的错误。async：md 解析需要 await。 */
-  applyWorkspaceOps: (view, ops) => withEditor(async editor => {
+  applyWorkspaceOps: (view, ops, verify) => withEditor(async editor => {
     const doc = () => editor.document;
-    const findBlock = (id, i, what) => {
-      const b = doc().find(x => x.id === String(id));
+    const findBlock = (index, id, i, what) => {
+      const b = index.get(String(id))?.block;
       if(!b){
         const e = new Error("第 " + (i+1) + " 条" + what + "找不到目标块（id=" + id + "）。这个 id 来自历史消息（可能是已删除页面上的块，或审阅模式下被撤销提案的预览 id），重试同一个 id 必然再次失败；先 read_workspace 取当前页的权威块 id 再操作");
         e.wrongBlockId = id;   // catch 层有全文档，用它做相似 id 匹配
@@ -1332,6 +1332,9 @@ const api = {
     const blocksFor = i => parsedBlocks.get(i) || [];
     let activeTr = null;
     try{
+      // Markdown parsing can yield. Validate against the live tree immediately before dispatch.
+      if(ctx.editor !== editor) throw new Error("编辑器已切换，请重新 read_workspace");
+      verify?.(doc());
       editor.transact(tr => {
         activeTr = tr;
         for(let i = 0; i < ops.length; i++){
@@ -1350,7 +1353,8 @@ const api = {
         }
         const needsTarget = !["append", "prepend"].includes(kind);
         if(needsTarget && !op.target_id) throw new Error("第 " + (i+1) + " 条操作（" + kind + "）缺少 target_id");
-        const target = needsTarget ? findBlock(op.target_id, i, "操作") : null;
+        const index = needsTarget ? indexBlocks(doc()) : null;
+        const target = needsTarget ? findBlock(index, op.target_id, i, "操作") : null;
         if(kind === "replace"){
           const blocks = blocksFor(i);
           if(!blocks.length) throw new Error("第 " + (i+1) + " 条 replace 的 markdown 解析为空");
@@ -1364,11 +1368,10 @@ const api = {
         }
         if(kind === "replace_range"){
           if(!op.end_id) throw new Error("第 " + (i+1) + " 条 replace_range 缺少 end_id");
-          const a = doc().findIndex(x => x.id === target.id);
-          const b = doc().findIndex(x => x.id === String(op.end_id));
-          if(b < a) throw new Error("第 " + (i+1) + " 条 replace_range 终点在起点之前");
+          const last = findBlock(index, op.end_id, i, "终点");
+          const targets = siblingRange(index.get(target.id), index.get(last.id));
           const blocks = blocksFor(i);
-          editor.replaceBlocks(doc().slice(a, b + 1), blocks.length ? blocks : [{ type: "paragraph" }]);
+          editor.replaceBlocks(targets, blocks.length ? blocks : [{ type: "paragraph" }]);
           continue;
         }
         if(kind === "delete"){
@@ -1378,7 +1381,6 @@ const api = {
         if(kind === "replace_text"){
           // Operate on the exact PM inline range. Rebuilding the whole block
           // from a plain-text projection destroys unrelated links and marks.
-          const view = viewOf(editor);
           let inlineNode = null, contentStart = null;
           if(!activeTr) throw new Error("编辑事务未初始化");
           activeTr.doc.descendants((node, pos) => {
@@ -1391,10 +1393,13 @@ const api = {
           const text = inlineNode.textBetween(0, inlineNode.content.size, "\n", "\n");
           const find = String(op.find_text || "");
           const stripped = find.replace(/^(#{1,4})\s+/, "");
-          const candidates = find !== stripped && text.includes(stripped) ? [stripped, find] : [find];
-          let hitIdx = -1, hitLen = 0, used = null;
-          for(const cand of candidates){
-            if(cand && text.split(cand).length - 1 === 1){ hitIdx = text.indexOf(cand); hitLen = cand.length; used = cand; break; }
+          // Prefer literal text. Count overlapping matches too (e.g. "aa" in "aaa").
+          const needle = text.includes(find) ? find : stripped;
+          let hitIdx = needle ? text.indexOf(needle) : -1, hitLen = needle.length;
+          if(hitIdx >= 0){
+            let count = 1;
+            for(let pos = text.indexOf(needle, hitIdx + 1); pos >= 0; pos = text.indexOf(needle, pos + 1)) count++;
+            if(count > 1) throw new Error("第 " + (i+1) + " 条块内原文必须唯一命中，实际命中 " + count + " 处，请补充上下文");
           }
           const replacement = String(op.text ?? "");
           if(hitIdx === -1){
@@ -1402,12 +1407,11 @@ const api = {
             if(typo){ hitIdx=typo.start; hitLen=typo.length; }
             else{
               const preview=text.length>480 ? text.slice(0,480)+"…" : text;
-              throw new Error("第 " + (i+1) + " 条块内原文必须唯一命中，实际命中 " + (find ? text.split(find).length - 1 : 0) + " 处" +
+              throw new Error("第 " + (i+1) + " 条块内原文必须唯一命中，实际命中 0 处" +
                 (stripped !== find ? "（提示：标题在系统里不带 ## 前缀，请用标题纯文本作为 find_text）" : "") +
                 "。目标块[" + target.id + "]当前原文：「" + preview + "」；请逐字复制其中唯一原文，或改用 replace 提交整块新内容。");
             }
           }
-          if(!activeTr) throw new Error("编辑事务未初始化");
           activeTr.insertText(replacement, contentStart + hitIdx, contentStart + hitIdx + hitLen);
           continue;
         }
@@ -1419,10 +1423,12 @@ const api = {
         if(kind === "move_before" || kind === "move_after"){
           if(!op.destination_id) throw new Error("第 " + (i+1) + " 条移动操作缺少 destination_id");
           if(op.destination_id === op.target_id) throw new Error("移动起点和终点不能相同");
-          const dest = findBlock(op.destination_id, i, "移动");
+          const dest = findBlock(index, op.destination_id, i, "移动");
+          if(index.get(target.id).siblings !== index.get(dest.id).siblings)
+            throw new Error("移动仅支持同一父块下的同级块");
           const origId = target.id;
           editor.removeBlocks([target]);
-          const destNow = doc().find(x => x.id === op.destination_id);
+          const destNow = findBlockDeep(doc(), x => x.id === dest.id);
           if(!destNow) throw new Error("移动后目标块丢失");
           const [ins] = editor.insertBlocks([{ ...target }], destNow, kind === "move_before" ? "before" : "after");
           try{ editor.updateBlock(ins, { id: origId }); }catch(e){}

@@ -22726,6 +22726,58 @@
     }
   });
 
+  // src/workspace-blocks.js
+  function indexBlocks(doc) {
+    const index = /* @__PURE__ */ new Map();
+    function visit(siblings, parent = null) {
+      siblings.forEach((block2, position) => {
+        if (index.has(block2.id)) throw new Error("\u5757 ID \u91CD\u590D\uFF0C\u65E0\u6CD5\u5B89\u5168\u5B9A\u4F4D");
+        const entry = { block: block2, position, siblings, parent, root: parent?.root || block2 };
+        index.set(block2.id, entry);
+        if (block2.children?.length) visit(block2.children, entry);
+      });
+    }
+    visit(doc);
+    return index;
+  }
+  function siblingRange(first, last) {
+    if (!last || first.siblings !== last.siblings) throw new Error("\u533A\u95F4\u4E24\u7AEF\u5FC5\u987B\u662F\u540C\u4E00\u7236\u5757\u4E0B\u7684\u540C\u7EA7\u5757");
+    if (last.position < first.position) throw new Error("replace_range \u7EC8\u70B9\u5728\u8D77\u70B9\u4E4B\u524D");
+    return first.siblings.slice(first.position, last.position + 1);
+  }
+  function verifyBlockVersions(snapshot2, doc, ops) {
+    const live = indexBlocks(doc);
+    const conflict = (id) => {
+      throw new Error("\u5757\u7248\u672C\u51B2\u7A81\uFF08" + id + "\uFF09\uFF0C\u8BF7\u91CD\u65B0 read_workspace \u6838\u5BF9\u540E\u518D\u7F16\u8F91");
+    };
+    const check = (id) => {
+      const before = snapshot2.index.get(id), now = live.get(id);
+      if (!before && !now) return;
+      if (!before || !now || !snapshot2.visible.has(id) || JSON.stringify(before.block) !== JSON.stringify(now.block)) conflict(id);
+      for (let a = before.parent, b = now.parent; a || b; a = a.parent, b = b.parent) {
+        if (!a || !b || a.block.id !== b.block.id) conflict(id);
+      }
+    };
+    for (const op of ops) {
+      if (op.op === "replace_all") {
+        if (JSON.stringify(snapshot2.doc) !== JSON.stringify(doc)) conflict("\u5168\u6587");
+        continue;
+      }
+      if (!op.target_id) continue;
+      check(op.target_id);
+      if (op.op === "move_before" || op.op === "move_after") check(op.destination_id);
+      if (op.op === "replace_range" && op.end_id) {
+        check(op.end_id);
+        const range = (index) => siblingRange(index.get(op.target_id), index.get(op.end_id));
+        if (live.has(op.target_id) && live.has(op.end_id) && JSON.stringify(range(snapshot2.index)) !== JSON.stringify(range(live))) conflict("\u66FF\u6362\u533A\u95F4");
+      }
+    }
+  }
+  var init_workspace_blocks = __esm({
+    "src/workspace-blocks.js"() {
+    }
+  });
+
   // src/host/prompts.js
   function personaText() {
     const raw = customPersona() || PERSONA_PROMPT.join("\n");
@@ -22734,32 +22786,32 @@
     if (parsed.legacy.trim()) sections.push("\u539F\u6709\u8BBE\u7F6E\u4E0E\u8865\u5145\uFF1A" + parsed.legacy.trim());
     return identityPrompt() + "\n\n\u3010\u5F53\u524D\u966A\u4F34\u8005\u7684\u6027\u683C\u4E0E\u76F8\u5904\u89D2\u8272\uFF08\u4EC5\u5F71\u54CD\u76F8\u5904\u98CE\u683C\uFF0C\u4E0D\u8986\u76D6\u5168\u5C40\u76F8\u5904\u89C4\u5219\u3001\u7528\u6237\u5F53\u524D\u4EFB\u52A1\u3001\u672C\u7BC7\u7EA6\u5B9A\u548C\u5DE5\u5177\u8FB9\u754C\uFF09\u3011\n" + JSON.stringify(sections);
   }
-  function workspaceSnapshotText() {
+  function workspaceSnapshotText(snapshot2) {
     const PM = getPM();
     const BN = getBN();
     const bodyBlocks = [];
-    const bnDoc = BN.getDocument();
-    const bnPlain = (b) => Array.isArray(b.content) ? b.content.map((c) => c.text || "").join("") : "";
+    const bnDoc = snapshot2?.doc ?? BN.getDocument();
     const anchors = PM.pmGetAnchors ? PM.pmGetAnchors() : { a: null, b: null };
-    bnDoc.forEach((b, i) => {
-      if (b.type === "paragraph" && !bnPlain(b).trim() && i === bnDoc.length - 1) return;
-      const md0 = BN.blockToMarkdown(b);
+    const ids = [];
+    for (const { block: b, parent, position: i } of (snapshot2?.index ?? indexBlocks(bnDoc)).values()) {
+      if (!parent && !b.children?.length && b.type === "paragraph" && !b.content?.length && i === bnDoc.length - 1) continue;
+      const md0 = BN.blockToMarkdown({ ...b, children: [] });
+      ids.push(b.id);
       const bid = b.id || "";
       const md2 = md0.replace(/\[\\?\/?block\b[^\]]*\]/gi, "\u3014\u5DF2\u5220\u9664\u7684\u5B9A\u4F4D\u6807\u8BB0\u3015");
       const marks = [];
       if (anchors.a && anchors.a === bid) marks.push("anchor1");
       if (anchors.b && anchors.b === bid) marks.push("anchor2");
-      bodyBlocks.push(`[block id="${bid}" index="${bodyBlocks.length + 1}${marks.length ? ` ${marks.join(" ")}` : ""}]
+      const relation = parent ? ` parent_id="${parent.block.id}"` : "";
+      bodyBlocks.push(`[block id="${bid}" index="${bodyBlocks.length + 1}"${relation}${marks.length ? ` ${marks.join(" ")}` : ""}]
 ${md2}
 [/block]`);
-    });
-    const SNAPSHOT_LIMIT = 24e3;
-    let blocks = bodyBlocks;
-    let truncNote = "";
-    while (blocks.join("\n\n").length > SNAPSHOT_LIMIT && blocks.length > 10) {
-      blocks = blocks.slice(1);
-      truncNote = "\n\u3010\u6CE8\u610F\uFF1A\u6587\u6863\u8FC7\u957F\uFF0C\u4EE5\u4E0A\u5FEB\u7167\u5DF2\u7701\u7565\u5F00\u5934\u90E8\u5206\u65E7\u6BB5\u843D\uFF1B\u5168\u6587\u4ECD\u5728\u7F16\u8F91\u5668\u91CC\uFF0C\u53EF\u7528 search_notes \u68C0\u7D22\u3011";
     }
+    let start = 0, size = bodyBlocks.reduce((n, text2) => n + text2.length + 2, -2);
+    while (size > 24e3 && bodyBlocks.length - start > 10) size -= bodyBlocks[start++].length + 2;
+    const blocks = bodyBlocks.slice(start);
+    if (snapshot2) snapshot2.visible = new Set(ids.slice(start));
+    const truncNote = start ? "\n\u3010\u6CE8\u610F\uFF1A\u6587\u6863\u8FC7\u957F\uFF0C\u5FEB\u7167\u5DF2\u7701\u7565\u5F00\u5934\u90E8\u5206\u65E7\u6BB5\u843D\uFF1B\u5168\u6587\u4ECD\u5728\u7F16\u8F91\u5668\u91CC\uFF0C\u53EF\u7528 search_notes \u68C0\u7D22\u3011" : "";
     return "\u3010\u7B14\u8BB0\u6B63\u6587\u5F53\u524D\u5168\u6587\uFF08\u552F\u4E00\u6743\u5A01\u5FEB\u7167\uFF0C\u4E0E\u7528\u6237\u5C4F\u5E55\u5B8C\u5168\u4E00\u81F4\uFF1B\u5757 id \u53EA\u5728\u672C\u5FEB\u7167\u91CC\uFF0C\u5386\u53F2\u5BF9\u8BDD/\u5386\u53F2\u5DE5\u5177\u7ED3\u679C\u91CC\u7684\u65E7 id \u4E00\u5F8B\u4F5C\u5E9F\uFF09\u3011block \u6807\u7B7E\u662F\u5B9A\u4F4D\u5143\u6570\u636E\uFF0C\u4E0D\u662F\u6B63\u6587" + truncNote + "\n" + blocks.join("\n\n");
   }
   function buildSystemPrompt(agreement = state2.agreement) {
@@ -22823,6 +22875,7 @@ ${md2}
   var import_alongside_core2, import_alongside_history2, PERSONA_PROMPT, DENSITY_PROMPT, OPS_PROMPT;
   var init_prompts = __esm({
     "src/host/prompts.js"() {
+      init_workspace_blocks();
       init_editor_adapter();
       import_alongside_core2 = __toESM(require_alongside_core());
       import_alongside_history2 = __toESM(require_alongside_history());
@@ -22881,8 +22934,8 @@ ${md2}
         "\u5DE5\u5177\u4F7F\u7528\uFF1A",
         "- \u672C\u8F6E\u8981\u4FEE\u6539\u3001\u6574\u7406\u3001\u5F15\u7528\u7B14\u8BB0\u5177\u4F53\u5185\u5BB9\u524D\uFF0C\u5148\u8C03\u7528 read_workspace \u53D6\u5F53\u524D\u5FEB\u7167\u4E0E\u5757 id\uFF08\u7CFB\u7EDF\u63D0\u793A\u53EA\u5E26\u5FAE\u72B6\u6001\uFF0C\u4E0D\u5E26\u5168\u6587\uFF09\uFF1B\u5FAE\u72B6\u6001\u663E\u793A'\u81EA\u4F60\u4E0A\u6B21\u8BFB\u53D6\u540E\u6709\u4FEE\u6539'\u4E14\u9700\u8981\u6309\u5757 id \u5B9A\u4F4D\u3001\u6539\u5199\u65E2\u6709\u6BB5\u843D\u6216\u5F15\u7528\u5177\u4F53\u539F\u6587\u65F6\u5FC5\u987B\u5148\u91CD\u8BFB\u3002\u7EAF\u6587\u672B\u8FFD\u52A0\uFF08append\uFF0C\u4E0D\u9700\u8981\u5757 id\uFF09\u53EF\u76F4\u63A5\u8FDB\u884C\uFF0C\u4F46\u4E0D\u5F97\u5F15\u7528\u5386\u53F2\u5FEB\u7167\u91CC\u7684\u65E7\u5757 id\u3002read_workspace \u4E4B\u5916\u7684\u4EFB\u4F55\u5386\u53F2 id \u4E00\u5F8B\u4F5C\u5E9F\u3002",
         "- \u7528\u6237\u6D88\u606F\u53EA\u8981\u8868\u8FBE\u4E86\u8BA9\u7B14\u8BB0\u5185\u5BB9\u53D8\u5316\u7684\u610F\u56FE\uFF08\u52A0\u4E00\u6761/\u5220\u6389/\u6539\u4E00\u4E0B/\u6574\u7406/\u6392\u4E2A\u8868\uFF0C\u54EA\u6015\u8BED\u6C14\u518D\u8F7B\u677E\u3001\u5185\u5BB9\u518D\u5C0F\uFF09\uFF0C\u8FD9\u5C31\u662F\u4FEE\u6539\u8BF7\u6C42\uFF1A\u672C\u8F6E\u5FC5\u987B\u5B9E\u9645\u8C03\u7528\u5DE5\u5177\u5B8C\u6210\uFF08\u9700\u8981\u5B9A\u4F4D/\u6539\u5199\u65E2\u6709\u6BB5\u843D\u65F6\u5148 read_workspace \u518D edit_workspace\uFF1B\u7EAF\u6587\u672B\u8FFD\u52A0\u53EF\u76F4\u63A5 edit_workspace\uFF09\uFF0C\u4E0D\u5141\u8BB8\u53EA\u7528\u5634\u56DE\u5E94\u6216\u7B54\u5E94\u7740\u4E0D\u505A\u3002",
-        "- edit_workspace \u6309 read_workspace \u8FD4\u56DE\u7684\u7A33\u5B9A block ID \u5B9A\u4F4D\u3002\u5C40\u90E8\u6539\u5B57\u7528 replace_text\uFF1B\u5355\u5757\u6539\u5199\u7528 replace\uFF1B\u6539\u5199\u6A2A\u8DE8\u591A\u4E2A\u5757\u7684\u4E00\u6574\u8282\uFF08\u5982\u4E00\u4E2A\u5927\u6807\u9898\u4E0B\u7684\u6574\u8282\uFF09\u7528 replace_range\uFF08target_id=\u8282\u9996\u5757ID\uFF0Cend_id=\u8282\u5C3E\u5757ID\uFF0C\u4E00\u6B21\u6362\u6210\u65B0\u5185\u5BB9\uFF09\uFF1B\u951A\u70B9\u63D2\u5165\u7528\u5BF9\u5E94\u951A\u70B9\u5757 ID \u7684 insert_before/insert_after\uFF1B\u8C03\u5E8F\u7528 move_before/move_after\uFF1B\u6587\u9996\u6587\u672B\u7528 prepend/append\uFF1B\u53EA\u6709\u7528\u6237\u660E\u786E\u8981\u6C42\u91CD\u5199\u5168\u6587\u624D\u7528 replace_all\u3002op \u53EA\u80FD\u662F\u8FD9\u5341\u4E00\u79CD\u4E4B\u4E00\uFF1Bfind_text \u662F replace_text \u7684\u53C2\u6570\u540D\uFF0C\u4E0D\u662F\u64CD\u4F5C\u7C7B\u578B\u3002",
-        "- replace_text \u7684 find_text \u5FC5\u987B\u9010\u5B57\u6765\u81EA\u6700\u65B0 read_workspace\u3002\u751F\u50FB\u5B57\u65E0\u6CD5\u51C6\u786E\u590D\u8FF0\u65F6\u4E0D\u8981\u8FDE\u7EED\u8BD5\u8FD1\u4F3C\u5B57\uFF1A\u63D0\u4F9B\u76EE\u6807\u5757\u5185\u552F\u4E00\u7684\u8FD1\u4F3C\u539F\u53E5\u548C\u6B63\u786E text\uFF0C\u7CFB\u7EDF\u4F1A\u4FDD\u5B88\u8BC6\u522B\u4E00\u5B57\u5DEE\u5F02\uFF1B\u4ECD\u5931\u8D25\u5219\u6539\u7528 replace \u91CD\u5199\u8BE5\u76EE\u6807\u5757\u3002",
+        "- edit_workspace \u6309 read_workspace \u8FD4\u56DE\u7684\u7A33\u5B9A block ID \u5B9A\u4F4D\u3002\u5D4C\u5957\u5757\u6709 parent_id\uFF0C\u76F4\u63A5\u7528\u5B50\u5757 ID \u7F16\u8F91\u3002\u533A\u95F4\u548C\u79FB\u52A8\u53EA\u5141\u8BB8\u540C\u4E00\u7236\u5757\u4E0B\u7684\u540C\u7EA7\u5757\u3002\u66FF\u6362\u6216\u5220\u9664\u7236\u5757\u4F1A\u8FDE\u540C\u5B50\u5757\u4E00\u8D77\u5904\u7406\u3002\u7CFB\u7EDF\u81EA\u52A8\u6821\u9A8C\u8BFB\u53D6\u65F6\u7684\u5757\u7248\u672C\uFF0C\u51B2\u7A81\u65F6\u91CD\u65B0 read_workspace \u540E\u518D\u51B3\u5B9A\u5982\u4F55\u4FEE\u6539\u3002\u5C40\u90E8\u6539\u5B57\u7528 replace_text\uFF1B\u5355\u5757\u6539\u5199\u7528 replace\uFF1B\u6539\u5199\u6A2A\u8DE8\u591A\u4E2A\u5757\u7684\u4E00\u6574\u8282\uFF08\u5982\u4E00\u4E2A\u5927\u6807\u9898\u4E0B\u7684\u6574\u8282\uFF09\u7528 replace_range\uFF08target_id=\u8282\u9996\u5757ID\uFF0Cend_id=\u8282\u5C3E\u5757ID\uFF0C\u4E00\u6B21\u6362\u6210\u65B0\u5185\u5BB9\uFF09\uFF1B\u951A\u70B9\u63D2\u5165\u7528\u5BF9\u5E94\u951A\u70B9\u5757 ID \u7684 insert_before/insert_after\uFF1B\u8C03\u5E8F\u7528 move_before/move_after\uFF1B\u6587\u9996\u6587\u672B\u7528 prepend/append\uFF1B\u53EA\u6709\u7528\u6237\u660E\u786E\u8981\u6C42\u91CD\u5199\u5168\u6587\u624D\u7528 replace_all\u3002op \u53EA\u80FD\u662F\u8FD9\u5341\u4E00\u79CD\u4E4B\u4E00\uFF1Bfind_text \u662F replace_text \u7684\u53C2\u6570\u540D\uFF0C\u4E0D\u662F\u64CD\u4F5C\u7C7B\u578B\u3002",
+        "- replace_text \u7684 find_text \u5FC5\u987B\u9010\u5B57\u6765\u81EA\u6700\u65B0 read_workspace\u3002\u539F\u6587\u91CD\u590D\u65F6\u8865\u8DB3\u552F\u4E00\u4E0A\u4E0B\u6587\uFF0C\u4E0D\u8981\u731C\u4F4D\u7F6E\u3002\u751F\u50FB\u5B57\u65E0\u6CD5\u51C6\u786E\u590D\u8FF0\u65F6\u4E0D\u8981\u8FDE\u7EED\u8BD5\u8FD1\u4F3C\u5B57\uFF1A\u63D0\u4F9B\u76EE\u6807\u5757\u5185\u552F\u4E00\u7684\u8FD1\u4F3C\u539F\u53E5\u548C\u6B63\u786E text\uFF0C\u7CFB\u7EDF\u4F1A\u4FDD\u5B88\u8BC6\u522B\u4E00\u5B57\u5DEE\u5F02\uFF1B\u4ECD\u5931\u8D25\u5219\u6539\u7528 replace \u91CD\u5199\u8BE5\u76EE\u6807\u5757\u3002",
         "- \u56DE\u7B54\u6D89\u53CA\u7B14\u8BB0\u5185\u5BB9\u6216\u5176\u5386\u53F2\uFF08\u5199\u4E86\u4EC0\u4E48/\u6539\u6210\u4EC0\u4E48\u6837/\u4E4B\u524D\u662F\u4EC0\u4E48/\u8C01\u6539\u7684/\u4EC0\u4E48\u65F6\u5019\u6539\u7684\uFF09\u65F6\uFF0C\u5FC5\u987B\u5148 read_workspace \u6216 note_history \u53D6\u4E8B\u5B9E\u518D\u56DE\u7B54\uFF1B\u624B\u91CC\u6CA1\u6709\u4E8B\u5B9E\u5C31\u4E0D\u4F5C\u7B54\u3001\u4E0D\u731C\u6D4B\u3002",
         "- \u4E00\u6B21\u8BF7\u6C42\u53EF\u63D0\u4EA4\u591A\u6761 operations\u3002\u4E0D\u8981\u56E0\u4E3A\u4FEE\u6539\u8303\u56F4\u5927\u800C\u9000\u56DE\u7EAF\u6587\u672C\u5EFA\u8BAE\uFF1B\u53EA\u8981\u7528\u6237\u8981\u6C42\u6539\uFF0C\u5C31\u5B9E\u9645\u4FEE\u6539\u3002",
         "- markdown \u53C2\u6570\u91CC\u6C38\u8FDC\u4E0D\u8981\u5305\u542B [block ...] \u6216 [/block] \u6807\u7B7E\u2014\u2014\u5B83\u4EEC\u53EA\u662F\u7CFB\u7EDF\u63D0\u793A\u91CC\u7684\u5B9A\u4F4D\u6807\u8BB0\uFF0C\u4E0D\u662F\u7B14\u8BB0\u683C\u5F0F\u3002\u6E05\u7A7A\u7B14\u8BB0\u65F6 markdown \u76F4\u63A5\u4F20\u7A7A\u5B57\u7B26\u4E32\uFF0C\u4E0D\u8981\u4F20\u5B64\u7ACB\u7684 # \u53F7\u3002",
@@ -24525,6 +24578,9 @@ ${md2}
   });
 
   // src/host/tools.js
+  function editScope() {
+    return JSON.stringify([state2.noteUid, state2.pageId, state2.session, state2.workspaceGeneration, state2.activeTurn]);
+  }
   async function withProposalMutation(fn) {
     suspendProposalGuard();
     try {
@@ -24533,9 +24589,10 @@ ${md2}
       restoreProposalGuard();
     }
   }
-  var import_alongside_history3, import_alongside_contracts, import_alongside_web, import_alongside_task_tools, agentReadIdentity, TOOL_REGISTRY, TOOLS, TOOL_CONTRACT_ERRORS;
+  var import_alongside_history3, import_alongside_contracts, import_alongside_web, import_alongside_task_tools, agentReadIdentity, readSnapshot, TOOL_REGISTRY, TOOLS, TOOL_CONTRACT_ERRORS;
   var init_tools = __esm({
     "src/host/tools.js"() {
+      init_workspace_blocks();
       init_paragraph_history();
       init_editor_adapter();
       import_alongside_history3 = __toESM(require_alongside_history());
@@ -24559,6 +24616,10 @@ ${md2}
       init_task_session();
       init_workspace();
       agentReadIdentity = null;
+      readSnapshot = null;
+      subscribeState(() => {
+        if (readSnapshot && readSnapshot.scope !== editScope()) readSnapshot = null;
+      }, { keys: ["noteUid", "pageId", "session", "workspaceGeneration", "activeTurn"] });
       TOOL_REGISTRY = {
         get_current_time: { schema: { description: "\u5B9E\u65F6\u8BFB\u53D6\u5F53\u524D\u5BA2\u6237\u7AEF\u7684\u65E5\u671F\u3001\u65F6\u5206\u79D2\u3001\u65F6\u533A\u4E0EUTC\u504F\u79FB\u3002\u7528\u6237\u95EE\u73B0\u5728\u51E0\u70B9\u3001\u4ECA\u5929\u65E5\u671F\u6216\u5F53\u524D\u65F6\u533A\u65F6\u5148\u8C03\u7528\uFF0C\u76F4\u63A5\u6309\u7ED3\u679C\u62A5\u65F6\uFF0C\u4E0D\u81EA\u884C\u63A8\u7B97\u5206\u949F\u3002", parameters: { type: "object", properties: {}, additionalProperties: false } }, run: () => ({ ok: true, ...import_alongside_history3.default.currentTime() }) },
         task_status: { schema: import_alongside_task_tools.default.taskStatusSchema, run: (args) => taskAgentTool(args, true) },
@@ -24610,7 +24671,7 @@ ${md2}
         },
         edit_workspace: {
           schema: {
-            description: "\u76F4\u63A5\u7F16\u8F91\u7B14\u8BB0\u5DE5\u4F5C\u533A\u3002\u76EE\u6807\u7531\u7A33\u5B9A block ID \u6307\u5B9A\uFF1B\u652F\u6301\u4EFB\u610F\u4F4D\u7F6E\u63D2\u5165\u3001\u5C40\u90E8\u6539\u5B57\u3001\u6574\u5757\u66FF\u6362\u3001\u5220\u9664\u3001\u6587\u9996/\u6587\u672B\u63D2\u5165\u548C\u5168\u6587\u91CD\u5199\u3002\u64CD\u4F5C\u6279\u6B21\u539F\u5B50\u6267\u884C\uFF0C\u5931\u8D25\u4E0D\u6539\u53D8\u5DE5\u4F5C\u533A\u3002\u53EA\u4F5C\u7528\u4E8E\u7CFB\u7EDF\u63D0\u793A\u3010\u5F53\u524D\u53EF\u89C1\u5DE5\u4F5C\u533A\u552F\u4E00\u8EAB\u4EFD\u3011\u58F0\u660E\u7684\u90A3\u7BC7\u7B14\u8BB0\u90A3\u4E00\u9875\uFF1B\u7528\u6237\u8981\u6539\u7684\u662F\u53E6\u4E00\u7BC7\u7B14\u8BB0\u65F6\uFF0C\u5FC5\u987B\u5148 load_note \u5207\u6362\u5DE5\u4F5C\u533A\u518D read_workspace\uFF0C\u7EDD\u4E0D\u80FD\u628A\u5185\u5BB9\u76F4\u63A5\u8FFD\u52A0\u5230\u5F53\u524D\u9875\u2014\u2014\u7ED3\u679C\u4F1A\u8FD4\u56DE\u5B9E\u9645\u843D\u70B9 note_uid \u4F9B\u6838\u5BF9\u3002\u5199\u6B63\u6587\u65F6\u9075\u5B88\u7CFB\u7EDF\u63D0\u793A\u3010\u7B14\u8BB0\u5199\u4F5C\u5BC6\u5EA6\u3011\uFF1A\u540C\u6837\u5B57\u6570\u91CC\u88C5\u8FDB\u66F4\u591A\u4FE1\u606F\uFF1B\u7BC7\u5E45\u4E0D\u591F\u65F6\u5148\u5220\u4E0E\u4E8B\u5B9E\u65E0\u5173\u7684\u94FA\u57AB\u548C\u7EAF\u6C14\u6C1B\u63CF\u5199\uFF0C\u518D\u5220\u540C\u4E00\u610F\u601D\u7684\u91CD\u590D\u8868\u8FBE\uFF0C\u4FDD\u7559\u5177\u4F53\u4E8B\u5B9E\u4E0E\u6700\u80FD\u8BF4\u660E\u95EE\u9898\u7684\u539F\u53E5\uFF1B\u966A\u4F34\u8005\u7684\u89E3\u8BFB\u3001\u770B\u6CD5\u3001\u5173\u5207\u7167\u5199\u2014\u2014\u90A3\u662F\u966A\u4F34\u8005\u7684\u58F0\u97F3\uFF0C\u4E0D\u662F\u5197\u4F59\u3002",
+            description: "\u76F4\u63A5\u7F16\u8F91\u7B14\u8BB0\u5DE5\u4F5C\u533A\u3002\u9664 append/prepend \u5916\u987B\u5148 read_workspace\uFF1B\u81EA\u52A8\u6821\u9A8C\u672C\u8F6E\u6700\u8FD1\u4E00\u6B21\u8BFB\u53D6\u7684\u5757\u7248\u672C\uFF0C\u51B2\u7A81\u8BF7\u91CD\u8BFB\u3002\u76EE\u6807\u7531\u7A33\u5B9A block ID \u6307\u5B9A\uFF1B\u652F\u6301\u4EFB\u610F\u4F4D\u7F6E\u63D2\u5165\u3001\u5C40\u90E8\u6539\u5B57\u3001\u6574\u5757\u66FF\u6362\u3001\u5220\u9664\u3001\u6587\u9996/\u6587\u672B\u63D2\u5165\u548C\u5168\u6587\u91CD\u5199\u3002\u64CD\u4F5C\u6279\u6B21\u539F\u5B50\u6267\u884C\uFF0C\u5931\u8D25\u4E0D\u6539\u53D8\u5DE5\u4F5C\u533A\u3002\u53EA\u4F5C\u7528\u4E8E\u7CFB\u7EDF\u63D0\u793A\u3010\u5F53\u524D\u53EF\u89C1\u5DE5\u4F5C\u533A\u552F\u4E00\u8EAB\u4EFD\u3011\u58F0\u660E\u7684\u90A3\u7BC7\u7B14\u8BB0\u90A3\u4E00\u9875\uFF1B\u7528\u6237\u8981\u6539\u7684\u662F\u53E6\u4E00\u7BC7\u7B14\u8BB0\u65F6\uFF0C\u5FC5\u987B\u5148 load_note \u5207\u6362\u5DE5\u4F5C\u533A\u518D read_workspace\uFF0C\u7EDD\u4E0D\u80FD\u628A\u5185\u5BB9\u76F4\u63A5\u8FFD\u52A0\u5230\u5F53\u524D\u9875\u2014\u2014\u7ED3\u679C\u4F1A\u8FD4\u56DE\u5B9E\u9645\u843D\u70B9 note_uid \u4F9B\u6838\u5BF9\u3002\u5199\u6B63\u6587\u65F6\u9075\u5B88\u7CFB\u7EDF\u63D0\u793A\u3010\u7B14\u8BB0\u5199\u4F5C\u5BC6\u5EA6\u3011\uFF1A\u540C\u6837\u5B57\u6570\u91CC\u88C5\u8FDB\u66F4\u591A\u4FE1\u606F\uFF1B\u7BC7\u5E45\u4E0D\u591F\u65F6\u5148\u5220\u4E0E\u4E8B\u5B9E\u65E0\u5173\u7684\u94FA\u57AB\u548C\u7EAF\u6C14\u6C1B\u63CF\u5199\uFF0C\u518D\u5220\u540C\u4E00\u610F\u601D\u7684\u91CD\u590D\u8868\u8FBE\uFF0C\u4FDD\u7559\u5177\u4F53\u4E8B\u5B9E\u4E0E\u6700\u80FD\u8BF4\u660E\u95EE\u9898\u7684\u539F\u53E5\uFF1B\u966A\u4F34\u8005\u7684\u89E3\u8BFB\u3001\u770B\u6CD5\u3001\u5173\u5207\u7167\u5199\u2014\u2014\u90A3\u662F\u966A\u4F34\u8005\u7684\u58F0\u97F3\uFF0C\u4E0D\u662F\u5197\u4F59\u3002",
             parameters: {
               type: "object",
               properties: {
@@ -24622,7 +24683,7 @@ ${md2}
                     type: "object",
                     properties: {
                       op: { type: "string", enum: ["insert_before", "insert_after", "replace", "replace_range", "replace_text", "delete", "move_before", "move_after", "prepend", "append", "replace_all"] },
-                      target_id: { type: "string", description: "\u76EE\u6807\u5757ID\u3002\u79FB\u52A8\u65F6\u662F\u88AB\u79FB\u52A8\u5757\uFF1Bprepend/append/replace_all\u4E0D\u9700\u8981\uFF1Breplace_range \u65F6\u662F\u533A\u95F4\u8D77\u70B9" },
+                      target_id: { type: "string", description: "\u76EE\u6807\u5757ID\uFF0C\u53EF\u76F4\u63A5\u6307\u5B9A\u5D4C\u5957\u5B50\u5757\u3002\u66FF\u6362\u6216\u5220\u9664\u7236\u5757\u5305\u542B\u5176\u5B50\u6811\u3002\u533A\u95F4\u548C\u79FB\u52A8\u9650\u540C\u4E00\u7236\u5757\u4E0B\u7684\u540C\u7EA7\u5757\u3002\u79FB\u52A8\u65F6\u662F\u88AB\u79FB\u52A8\u5757\uFF1Bprepend/append/replace_all\u4E0D\u9700\u8981\uFF1Breplace_range \u65F6\u662F\u533A\u95F4\u8D77\u70B9" },
                       end_id: { type: "string", description: "replace_range \u7684\u533A\u95F4\u7EC8\u70B9\u5757ID\uFF08\u542B\uFF09\uFF0C\u5FC5\u987B\u4F4D\u4E8E target_id \u4E4B\u540E" },
                       destination_id: { type: "string", description: "move_before/move_after \u7684\u7EC8\u70B9\u5757ID" },
                       markdown: { type: "string", description: "insert/replace/replace_range/prepend/append/replace_all \u7684\u65B0\u5185\u5BB9\uFF0C\u53EF\u5305\u542B\u591A\u4E2A Markdown \u5757" },
@@ -24641,15 +24702,27 @@ ${md2}
             if (getView()) {
               if (!Array.isArray(args.operations) || !args.operations.length)
                 return { ok: false, tool: "edit_workspace", error: "operations \u5FC5\u987B\u662F\u975E\u7A7A\u6570\u7EC4\uFF0C\u6BCF\u9879\u662F\u4E00\u4E2A\u64CD\u4F5C\u5BF9\u8C61" };
+              const baseline = readSnapshot;
+              const scope2 = editScope();
+              const needsRead = args.operations.some((o) => !["prepend", "append"].includes(o?.op));
+              if (needsRead && baseline?.scope !== scope2)
+                return { ok: false, tool: "edit_workspace", error: "\u8BF7\u5148 read_workspace \u53D6\u5F97\u672C\u8F6E\u5F53\u524D\u9875\u7684\u5757\u7248\u672C" };
+              const verify = (doc) => {
+                if (scope2 !== editScope()) throw new Error("\u5DE5\u4F5C\u533A\u5DF2\u5207\u6362\uFF0C\u8BF7\u91CD\u65B0 read_workspace");
+                if (needsRead) verifyBlockVersions(baseline, doc, args.operations);
+              };
+              try {
+                verify(getBN().getDocument());
+              } catch (error2) {
+                return { ok: false, tool: "edit_workspace", error: error2.message };
+              }
               await prepareProposalMutation();
               const snapshotBefore = workspaceHTML();
               const preTop = getBN().getDocument();
-              const preIdxById = /* @__PURE__ */ new Map();
-              preTop.forEach((b, i) => {
-                if (b.id) preIdxById.set(b.id, i);
-              });
+              const tree = indexBlocks(preTop);
               const preInfo = (id) => {
-                const i = preIdxById.get(String(id));
+                const root = tree.get(String(id))?.root;
+                const i = tree.get(root?.id)?.position;
                 if (i == null) return null;
                 return { index: i, nextId: preTop[i + 1]?.id || null, oldText: getBN().blockToMarkdown(preTop[i]).slice(0, 60) };
               };
@@ -24663,7 +24736,7 @@ ${md2}
               }));
               const preFirstBodyId = preTop[1]?.id || null;
               const preLastId = preTop[preTop.length - 1]?.id || null;
-              const errMsg = await withProposalMutation(() => getPM().applyWorkspaceOps(getView(), args.operations));
+              const errMsg = await withProposalMutation(() => getPM().applyWorkspaceOps(getView(), args.operations, verify));
               if (errMsg === null) {
                 rememberWorkspaceSnapshot(snapshotBefore);
                 if (proposalModeOn()) {
@@ -24685,6 +24758,11 @@ ${md2}
                   };
                   for (const { op, tid, t: t2, e, reason } of opsInfo) {
                     if (!reason) continue;
+                    const nested = tree.get(tid);
+                    if (nested?.parent) {
+                      markReason(nested.root.id, reason);
+                      continue;
+                    }
                     if (op === "delete" && tid) markReason(tid, reason);
                     else if (op === "replace_text" && tid) markReason(tid, reason);
                     else if ((op === "insert_before" || op === "insert_after" || op === "replace") && t2) {
@@ -24730,6 +24808,11 @@ ${md2}
                 };
                 const parts = [];
                 for (const { op, tid, t: t2, e } of opsInfo) {
+                  if (tree.get(tid)?.parent) {
+                    const root = afterTop[afterIdxById.get(tree.get(tid).root.id)];
+                    if (root) parts.push(`[${root.id}] ` + getBN().blockToMarkdown(root).slice(0, 480));
+                    continue;
+                  }
                   if ((op === "insert_before" || op === "insert_after" || op === "replace" || op === "replace_text") && t2)
                     parts.push(...renderFrom(t2.index, /* @__PURE__ */ new Set([t2.nextId])));
                   else if (op === "replace_range" && t2 && e)
@@ -24846,7 +24929,10 @@ ${md2}
             parameters: { type: "object", properties: {}, required: [] }
           },
           async run() {
-            const snap = workspaceSnapshotText();
+            const doc = structuredClone(getBN().getDocument());
+            const snapshot2 = { doc, index: indexBlocks(doc), scope: editScope() };
+            const snap = workspaceSnapshotText(snapshot2);
+            readSnapshot = snapshot2;
             saveAgentReadSeq(state2.revisionSeq ?? 0);
             agentReadIdentity = { noteUid: state2.noteUid, pageId: state2.pageId };
             return { ok: true, tool: "read_workspace", summary: "\u5DF2\u8BFB\u53D6\u5DE5\u4F5C\u533A\u5FEB\u7167", result: snap };
@@ -29239,11 +29325,11 @@ ${d.content || ""}` };
     const out = [];
     for (let i = 0; i < doc.length; i++) {
       const b = doc[i];
-      if (b.type === "paragraph" && i === doc.length - 1 && !textOf(b).trim()) continue;
+      if (b.type === "paragraph" && !b.children?.length && i === doc.length - 1 && !textOf(b).trim()) continue;
       out.push({
         id: b.id,
         type: b.type,
-        text: textOf(b).slice(0, 400),
+        text: (b.children?.length ? fullBlockText(b) : textOf(b)).slice(0, 400),
         signature: JSON.stringify(b),
         ...includeRaw ? { raw: JSON.parse(JSON.stringify(b)) } : {}
       });
@@ -29268,6 +29354,7 @@ ${d.content || ""}` };
   function fullBlockText(entry) {
     const b = entry?.raw || entry;
     if (!b) return "";
+    if (b.children?.length) return [fullBlockText({ ...b, children: [] }), ...b.children.map(fullBlockText)].join("\n");
     const inlineText2 = (c2) => Array.isArray(c2) ? c2.map((x) => x.text ?? inlineText2(x.content)).join("") : "";
     const c = b.content;
     if (Array.isArray(c)) return inlineText2(c);

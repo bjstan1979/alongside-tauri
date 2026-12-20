@@ -1,3 +1,4 @@
+import { indexBlocks, verifyBlockVersions } from '../workspace-blocks.js';
 import { compareParagraph, canDiscussParagraph } from './paragraph-history.js';
 import * as editorAdapter from './editor-adapter.js';
 import timeContext from '../../alongside-history.js';
@@ -10,7 +11,7 @@ import { workspaceSnapshotText } from './prompts.js';
 import { BLOCK_TYPE_LABEL, abortFreshProposal, activeProposal, beginProposal, blocksSignature, prepareProposalMutation, suspendProposalGuard, restoreProposalGuard, proposalModeOn } from './proposals.js';
 import { saveAgentReadSeq } from './revisions.js';
 import {currentMemory,readCompanionMemory,saveCompanionMemory,recallCompanion,semanticRecallCompanion} from './companion-memory.js';
-import { state, workspaceScope } from './state.js';
+import { state, subscribeState, workspaceScope } from './state.js';
 import { readReferenceTool, searchReferencesTool } from './references.js';
 import { readContextTool } from './context.js';
 import { readBookshelf } from './bookshelf.js';
@@ -22,6 +23,13 @@ import { validateToolRegistry } from '../../alongside-contracts.js';
    “agent 以为在改笔记 X，实际追加到了屏幕上的笔记 Y”这类静默落错（用户切换
    笔记/加载新笔记后模型沿用旧上下文直接 append 的场景）。 */
 let agentReadIdentity = null;
+let readSnapshot = null;
+function editScope(){
+  return JSON.stringify([state.noteUid, state.pageId, state.session, state.workspaceGeneration, state.activeTurn]);
+}
+subscribeState(() => {
+  if(readSnapshot && readSnapshot.scope !== editScope()) readSnapshot = null;
+}, {keys:["noteUid","pageId","session","workspaceGeneration","activeTurn"]});
 import webContract from '../../alongside-web.js';
 import taskTools from '../../alongside-task-tools.js';
 import {taskAgentTool} from './task-session.js';
@@ -85,7 +93,7 @@ const TOOL_REGISTRY = {
   },
   edit_workspace: {
     schema: {
-      description: "直接编辑笔记工作区。目标由稳定 block ID 指定；支持任意位置插入、局部改字、整块替换、删除、文首/文末插入和全文重写。操作批次原子执行，失败不改变工作区。只作用于系统提示【当前可见工作区唯一身份】声明的那篇笔记那一页；用户要改的是另一篇笔记时，必须先 load_note 切换工作区再 read_workspace，绝不能把内容直接追加到当前页——结果会返回实际落点 note_uid 供核对。写正文时遵守系统提示【笔记写作密度】：同样字数里装进更多信息；篇幅不够时先删与事实无关的铺垫和纯气氛描写，再删同一意思的重复表达，保留具体事实与最能说明问题的原句；陪伴者的解读、看法、关切照写——那是陪伴者的声音，不是冗余。",
+      description: "直接编辑笔记工作区。除 append/prepend 外须先 read_workspace；自动校验本轮最近一次读取的块版本，冲突请重读。目标由稳定 block ID 指定；支持任意位置插入、局部改字、整块替换、删除、文首/文末插入和全文重写。操作批次原子执行，失败不改变工作区。只作用于系统提示【当前可见工作区唯一身份】声明的那篇笔记那一页；用户要改的是另一篇笔记时，必须先 load_note 切换工作区再 read_workspace，绝不能把内容直接追加到当前页——结果会返回实际落点 note_uid 供核对。写正文时遵守系统提示【笔记写作密度】：同样字数里装进更多信息；篇幅不够时先删与事实无关的铺垫和纯气氛描写，再删同一意思的重复表达，保留具体事实与最能说明问题的原句；陪伴者的解读、看法、关切照写——那是陪伴者的声音，不是冗余。",
       parameters: {
         type: "object",
         properties: {
@@ -96,7 +104,7 @@ const TOOL_REGISTRY = {
               type: "object",
               properties: {
                 op: { type: "string", enum: ["insert_before","insert_after","replace","replace_range","replace_text","delete","move_before","move_after","prepend","append","replace_all"] },
-                target_id: { type: "string", description: "目标块ID。移动时是被移动块；prepend/append/replace_all不需要；replace_range 时是区间起点" },
+                target_id: { type: "string", description: "目标块ID，可直接指定嵌套子块。替换或删除父块包含其子树。区间和移动限同一父块下的同级块。移动时是被移动块；prepend/append/replace_all不需要；replace_range 时是区间起点" },
                 end_id: { type: "string", description: "replace_range 的区间终点块ID（含），必须位于 target_id 之后" },
                 destination_id: { type: "string", description: "move_before/move_after 的终点块ID" },
                 markdown: { type: "string", description: "insert/replace/replace_range/prepend/append/replace_all 的新内容，可包含多个 Markdown 块" },
@@ -116,14 +124,26 @@ const TOOL_REGISTRY = {
       if(editorAdapter.getView()){
         if(!Array.isArray(args.operations) || !args.operations.length)
           return { ok:false, tool:"edit_workspace", error:"operations 必须是非空数组，每项是一个操作对象" };
+        const baseline = readSnapshot;
+        const scope = editScope();
+        const needsRead = args.operations.some(o => !["prepend","append"].includes(o?.op));
+        if(needsRead && baseline?.scope !== scope)
+          return { ok:false, tool:"edit_workspace", error:"请先 read_workspace 取得本轮当前页的块版本" };
+        const verify = doc => {
+          if(scope !== editScope()) throw new Error("工作区已切换，请重新 read_workspace");
+          if(needsRead) verifyBlockVersions(baseline, doc, args.operations);
+        };
+        // Reject stale reads before autosave/proposal setup, then recheck after async parsing.
+        try{ verify(editorAdapter.getBN().getDocument()); }
+        catch(error){ return {ok:false, tool:"edit_workspace", error:error.message}; }
         await prepareProposalMutation();
         const snapshotBefore = workspaceHTML();   // 撤销按钮用：AI 修改前完整快照
         /* 操作前记录定位块的旧邻居 id，操作后据此精确圈出受影响的新块（BN 原生块 id） */
         const preTop = editorAdapter.getBN().getDocument();
-        const preIdxById = new Map();
-        preTop.forEach((b, i) => { if(b.id) preIdxById.set(b.id, i); });
+        const tree = indexBlocks(preTop);
         const preInfo = id => {
-          const i = preIdxById.get(String(id));
+          const root = tree.get(String(id))?.root;
+          const i = tree.get(root?.id)?.position;
           if(i == null) return null;
           return { index:i, nextId: preTop[i+1]?.id || null, oldText: editorAdapter.getBN().blockToMarkdown(preTop[i]).slice(0, 60) };
         };
@@ -137,7 +157,7 @@ const TOOL_REGISTRY = {
         }));
         const preFirstBodyId = preTop[1]?.id || null;
         const preLastId = preTop[preTop.length - 1]?.id || null;
-        const errMsg = await withProposalMutation(() => editorAdapter.getPM().applyWorkspaceOps(editorAdapter.getView(), args.operations));
+        const errMsg = await withProposalMutation(() => editorAdapter.getPM().applyWorkspaceOps(editorAdapter.getView(), args.operations, verify));
         if(errMsg === null){
           rememberWorkspaceSnapshot(snapshotBefore);   // 撤销按钮可用：回到 AI 修改前
           /* 审阅模式（默认开）：这次修改以"提案"形态待确认——工作区已呈现改后样子，
@@ -160,6 +180,8 @@ const TOOL_REGISTRY = {
             };
             for(const { op, tid, t, e, reason } of opsInfo){
               if(!reason) continue;
+              const nested = tree.get(tid);
+              if(nested?.parent){ markReason(nested.root.id, reason); continue; }
               if(op === "delete" && tid) markReason(tid, reason);
               else if(op === "replace_text" && tid) markReason(tid, reason);
               else if((op === "insert_before" || op === "insert_after" || op === "replace") && t){
@@ -204,6 +226,11 @@ const TOOL_REGISTRY = {
           };
           const parts = [];
           for(const { op, tid, t, e } of opsInfo){
+            if(tree.get(tid)?.parent){
+              const root = afterTop[afterIdxById.get(tree.get(tid).root.id)];
+              if(root) parts.push(`[${root.id}] ` + editorAdapter.getBN().blockToMarkdown(root).slice(0, 480));
+              continue;
+            }
             /* 各 op 圈影响块：从旧 target 位置起渲染到旧邻居 id 为止，
                插入的新块（含新 id）与被改的旧块都落在该区间内 */
             if((op === "insert_before" || op === "insert_after" || op === "replace" || op === "replace_text") && t)
@@ -335,7 +362,10 @@ const TOOL_REGISTRY = {
       parameters: { type: "object", properties: {}, required: [] },
     },
     async run(){
-      const snap = workspaceSnapshotText();
+      const doc = structuredClone(editorAdapter.getBN().getDocument());
+      const snapshot = { doc, index:indexBlocks(doc), scope:editScope() };
+      const snap = workspaceSnapshotText(snapshot);
+      readSnapshot = snapshot;
       saveAgentReadSeq(state.revisionSeq ?? 0);   // 微状态 M：记录 agent 已读到的修订号
       agentReadIdentity = { noteUid: state.noteUid, pageId: state.pageId };   // 落点核对基准
       return { ok: true, tool: "read_workspace", summary: "已读取工作区快照", result: snap };

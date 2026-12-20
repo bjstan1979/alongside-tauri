@@ -110,7 +110,10 @@ const waitPort = async (port, tries = 50) => {
       },
       seedStd: () => window.__ops.seed('<p class="note-title">操作覆盖测试</p><p>甲段落一一一一</p><p>乙段落二二二二</p><p>丙段落三三三三</p><p>丁段落四四四四</p>'),
       call: (name, args) => executeToolCall({ function: { name, arguments: JSON.stringify(args) } }),
-      edit: (ops, reply) => window.__ops.call("edit_workspace", { operations: ops, reply: reply || "已修改" }),
+      edit: async (ops, reply) => {
+        await window.__ops.call("read_workspace", {});
+        return window.__ops.call("edit_workspace", { operations: ops, reply: reply || "已修改" });
+      },
       doc: () => window.__alongsideBN.getDocument().map(b => ({
         id: b.id, type: b.type,
         text: Array.isArray(b.content) ? b.content.map(c => c.text || "").join("") : String(b.content || ""),
@@ -128,6 +131,9 @@ const waitPort = async (port, tries = 50) => {
   console.log("— A. 11 种原子操作 —");
   {
     await page.evaluate(() => window.__ops.seedStd());
+    const unread = await page.evaluate(() => window.__ops.call("edit_workspace", {operations:[
+      {op:"replace",target_id:window.__ops.bid("甲段落"),markdown:"不应改写"}]}));
+    check("未读取版本不能直接覆盖正文", !unread.ok && unread.error.includes("read_workspace"), JSON.stringify(unread));
     let r = await page.evaluate(() => window.__ops.edit([{ op: "insert_after", target_id: window.__ops.bid("甲段落"), markdown: "插入的普通段落" }]));
     let doc = await page.evaluate(() => window.__ops.doc());
     const iJia = doc.findIndex(b => b.text.includes("甲段落"));
@@ -291,6 +297,71 @@ const waitPort = async (port, tries = 50) => {
     const rare = await page.evaluate(() => window.__ops.edit([{ op: "replace_text", target_id: window.__ops.bid("西门庆醉后"), find_text: "玩弄托子、吮嘅挑起", text: "玩弄托子、吮咕挑起" }]));
     const docRare = await page.evaluate(() => window.__ops.doc());
     check("C5 生僻字一字误读可唯一自愈", rare.ok && docRare.some(b => b.text === "西门庆醉后鼾睡，金莲赤身照蚊、玩弄托子、吮咕挑起。"), JSON.stringify(rare).slice(0, 200));
+
+    await page.evaluate(() => window.__ops.seed('<p>苹果、苹果、苹花</p><p>哈哈哈</p>'));
+    for(const [find_text, text] of [["苹果","苹梨"],["哈哈","哈呀"]]){
+      const result = await page.evaluate(async ({find_text,text}) => {
+        const ops = window.__ops, before = JSON.stringify(ops.doc());
+        const r = await ops.edit([{op:"replace_text",target_id:ops.bid(find_text),find_text,text}]);
+        return {r, unchanged:before === JSON.stringify(ops.doc())};
+      }, {find_text,text});
+      check("重复或重叠原文禁止近似替换 " + find_text, result.unchanged && !result.r.ok && result.r.error.includes("2 处"), JSON.stringify(result));
+    }
+
+    await page.evaluate(() => window.__ops.seedStd());
+    const versions = await page.evaluate(async () => {
+      const ops = window.__ops, editor = window.__alongsideBN._editor;
+      const a = ops.bid("甲段落"), b = ops.bid("乙段落"), c = ops.bid("丙段落");
+      const write = operations => ops.call("edit_workspace",{operations,reply:"校验"});
+      const replace = target_id => ({op:"replace",target_id,markdown:"新内容"});
+      await ops.call("read_workspace",{});
+      editor.updateBlock(b,{content:"用户的新内容"});
+      const before = JSON.stringify(editor.document);
+      const batch = await write([replace(a),replace(b)]);
+      const range = await write([{op:"replace_range",target_id:a,end_id:c,markdown:"合并"}]);
+      const all = await write([{op:"replace_all",markdown:"重写"}]);
+      const unchanged = before === JSON.stringify(editor.document);
+      const unrelated = await write([replace(a)]);
+      const retry = await ops.edit([replace(b)]);
+      return {batch,range,all,unchanged,unrelated,retry};
+    });
+    check("读取后用户改动受保护，整批、区间及全文替换均拒绝", versions.unchanged &&
+      [versions.batch,versions.range,versions.all].every(r => !r.ok && r.error.includes("版本冲突")), JSON.stringify(versions));
+    check("无关块仍可修改，重读后可重试", versions.unrelated.ok && versions.retry.ok, JSON.stringify(versions));
+
+    await page.evaluate(() => window.__ops.seedStd());
+    const nested = await page.evaluate(async () => {
+      const ops = window.__ops, editor = window.__alongsideBN._editor, root = ops.bid("甲段落");
+      editor.updateBlock(root,{type:"bulletListItem",children:[
+        {type:"bulletListItem",content:"子项重复"},
+        {type:"bulletListItem",content:"子项重复"},
+        {type:"bulletListItem",content:"保留兄弟"}
+      ]});
+      const children = () => editor.getBlock(root).children;
+      const [a,b,c] = children().map(x => x.id);
+      const snap = (await ops.call("read_workspace",{})).result;
+      const exposed = snap.includes('parent_id="'+root+'"') && snap.includes(b) && snap.split("子项重复").length === 3;
+      const changed = await ops.edit([{op:"replace_text",target_id:b,find_text:"子项重复",text:"精确改动"}]);
+      const texts = () => children().map(x => x.content[0]?.text);
+      const precise = texts().join("/") === "子项重复/精确改动/保留兄弟";
+      const before = JSON.stringify(editor.document);
+      const cross = await ops.edit([{op:"replace_range",target_id:a,end_id:root,markdown:"不应写入"}]);
+      const move = await ops.edit([{op:"move_after",target_id:root,destination_id:b}]);
+      const safe = before === JSON.stringify(editor.document);
+      const forward = await ops.edit([{op:"move_before",target_id:c,destination_id:a}]);
+      const moved = children()[0]?.id === c;
+      const back = await ops.edit([{op:"move_after",target_id:c,destination_id:b}]);
+      const restored = children()[2]?.id === c;
+      const single = await ops.edit([{op:"replace",target_id:b,markdown:"- 子项改写"}]);
+      const retained = children()[1]?.id === b && texts()[1] === "子项改写";
+      const range = await ops.edit([{op:"replace_range",target_id:a,end_id:b,markdown:"- 合并子项"}]);
+      return {moved,restored,forward,back,exposed,changed,precise,cross,move,safe,single,retained,range,final:texts(),sibling:children()[1]?.id === c};
+    });
+    check("嵌套快照不重复，精确修改第二个同名子块", nested.exposed && nested.changed.ok && nested.precise, JSON.stringify(nested));
+    check("跨层级区间与移动安全拒绝", !nested.cross.ok && !nested.move.ok && nested.safe, JSON.stringify(nested));
+    check("嵌套子块同级前移和后移保留 ID", nested.forward.ok && nested.back.ok && nested.moved && nested.restored, JSON.stringify(nested));
+    check("子块单换保留 ID，同级区间保留兄弟", nested.single.ok && nested.retained && nested.range.ok && nested.sibling &&
+      nested.final.join("/") === "合并子项/保留兄弟", JSON.stringify(nested));
 
     /* 原子性：批次中途失败整体回滚 */
     await page.evaluate(() => window.__ops.seedStd());
@@ -517,6 +588,20 @@ const waitPort = async (port, tries = 50) => {
     /* ── F 组：变更提案审阅流（工作区预览 + 应用/撤销 + 编辑守卫）── */
     // 恢复审阅模式（默认态）
     await page.evaluate(async () => await savePreference('review',true));
+    await page.evaluate(() => window.__ops.seedStd());
+    const reviewChild = await page.evaluate(async () => {
+      const editor = window.__alongsideBN._editor, root = window.__ops.bid("甲段落");
+      editor.updateBlock(root,{type:"bulletListItem",children:[{type:"bulletListItem",content:"嵌套原文"}]});
+      const child = editor.getBlock(root).children[0].id;
+      const result = await window.__ops.edit([{op:"replace_text",target_id:child,find_text:"嵌套原文",text:"嵌套修改"}]);
+      const before = activeProposal?.beforeSig.find(x => x.id === root)?.text;
+      const after = activeProposal?.agentSig.find(x => x.id === root)?.text;
+      if(activeProposal) await undoProposal();
+      const restored = window.__alongsideBN._editor.getBlock(child)?.content[0]?.text;
+      return {result,before,after,restored};
+    });
+    check("嵌套改字在审阅前后可见且撤销还原子块", reviewChild.result.ok && reviewChild.before?.includes("嵌套原文")
+      && reviewChild.after?.includes("嵌套修改") && reviewChild.restored === "嵌套原文", JSON.stringify(reviewChild));
     await page.evaluate(() => window.__ops.seedStd());
     // F1 提案条出现 + 工作区已呈现改后内容 + agent 修订未入账（未应用）
     const fUid = await page.evaluate(() => state.noteUid);

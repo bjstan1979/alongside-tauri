@@ -962,6 +962,7 @@ const model = http.createServer((req, res) => {
     const BN = window.__alongsideBN;
     const plain = b => Array.isArray(b.content) ? b.content.map(c => c.text || "").join("") : "";
     const target = BN.getDocument().find(b => plain(b).includes("定位段落"));
+    await executeToolCall({function:{name:"read_workspace",arguments:"{}"}});
     const res = await executeToolCall({ id:"ins-todo", type:"function", function:{ name:"edit_workspace", arguments: JSON.stringify({ operations:[{ op:"insert_after", target_id:target.id, markdown:"- [ ] 买牛奶\n- [x] 交稿" }], reply:"已插入" }) } });
     return { ok: res.ok, summary: res.summary || "", snapshot: buildSystemPrompt() };
   });
@@ -1074,6 +1075,7 @@ const model = http.createServer((req, res) => {
     const item = BN.getDocument().find(b => b.type === "checkListItem");
     if(!item) return { ok: false, err: "no-checkListItem" };
     const tid = item.id;
+    await executeToolCall({function:{name:"read_workspace",arguments:"{}"}});
     const res = await executeToolCall({ id:"rep-1", type:"function", function:{ name:"edit_workspace", arguments: JSON.stringify({
       operations:[{ op:"replace", target_id:tid, markdown:"- [x] 已完成A" }], reply:"ok" }) } });
     /* 单块 replace 走 updateBlock：块 id 身份保持（BN 原生语义）；多块 replace 走 replaceBlocks 产生新 id（快照刷新） */

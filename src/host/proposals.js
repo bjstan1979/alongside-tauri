@@ -30,9 +30,9 @@ function blocksSignature(doc = editorAdapter.getBN().getDocument(), includeRaw =
   const out = [];
   for(let i = 0; i < doc.length; i++){
     const b = doc[i];
-    if(b.type === "paragraph" && i === doc.length - 1 && !textOf(b).trim()) continue;   // 文末空段
+    if(b.type === "paragraph" && !b.children?.length && i === doc.length - 1 && !textOf(b).trim()) continue;   // 文末空段
     // Only the display excerpt is truncated; permissions compare full structure.
-    out.push({ id: b.id, type: b.type, text: textOf(b).slice(0, 400), signature: JSON.stringify(b),
+    out.push({ id: b.id, type: b.type, text: (b.children?.length ? fullBlockText(b) : textOf(b)).slice(0, 400), signature: JSON.stringify(b),
       ...(includeRaw ? {raw:JSON.parse(JSON.stringify(b))} : {}) });
   }
   return out;
@@ -57,6 +57,8 @@ function diffBlocks(prev, next){
 function fullBlockText(entry){
   const b = entry?.raw || entry;
   if(!b) return "";
+  // Review and rejection operate on the top-level subtree. Include its child edits in the preview.
+  if(b.children?.length) return [fullBlockText({...b, children:[]}), ...b.children.map(fullBlockText)].join("\n");
   const inlineText = c => Array.isArray(c) ? c.map(x => x.text ?? inlineText(x.content)).join("") : "";
   const c = b.content;
   if(Array.isArray(c)) return inlineText(c);
