@@ -125,12 +125,25 @@
 .reader-img-loading{ color:var(--ink-3); font-size:.85em; }
 .reader-img-failed{ color:var(--ink-3); font-size:.85em; }
 
+/* 资料与阅读器共用右栏时保留收起入口，避免阅读器挡住面板标题栏。 */
+body.materials-open:has(.reference-reader.docked-right) {
+  --reader-panel-head: 44px;
+}
+body:has(.reference-reader.docked-right) .materials-head {
+  box-sizing: border-box;
+  flex: 0 0 var(--reader-panel-head);
+  align-items: center;
+  padding: 0 14px 0 18px;
+}
+body:has(.reference-reader.docked-right) .materials-eyebrow { display: none; }
+.reference-reader.docked-right .reader-head { cursor: default; }
+
 /* 右侧分屏停靠模式：严丝合缝贴合右侧栏位，拖动中缝实时联动 */
 .reference-reader.docked-right {
   position: fixed !important;
   left: var(--workspace-note-width, 50%) !important;
   right: 0 !important;
-  top: var(--toolbar-height, 96px) !important;
+  top: calc(var(--toolbar-height, 96px) + var(--reader-panel-head, 0px)) !important;
   bottom: 0 !important;
   width: auto !important;
   height: auto !important;

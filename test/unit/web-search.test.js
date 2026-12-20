@@ -61,10 +61,29 @@ test('HTTP 400 from Tavily maps to SEARCH_ARGUMENT and webExtractText uses Tavil
   // 2) Tavily returns empty results -> falls back to publicText
   global.fetch=async()=>({ok:true,status:200,text:async()=>JSON.stringify({results:[],failed_results:[{url:'https://example.com/b',error:'failed'}]})});
   const fbRes=await createWebSearch({db:fakeDb('tvly-test')}).webExtractText('https://example.com/b',new AbortController().signal,'owner',async(u)=>{fbCalled++;return {url:u,text:'fallback正文'};});
-  assert.equal(fbRes.text,'fallback正文');assert.equal(fbCalled,1);
+  assert.equal(fbRes.fallbackReason,'EXTRACT_EMPTY');assert.equal(fbRes.text,'fallback正文');assert.equal(fbCalled,1);
 
   // 3) CONTENT_BLOCKED never falls back
   global.fetch=async()=>({ok:false,status:422,text:async()=>JSON.stringify({error:'content_policy_violation'})});
   await assert.rejects(()=>createWebSearch({db:fakeDb('tvly-test')}).webExtractText('https://example.com/c',new AbortController().signal,'owner',async()=>{fbCalled++;return {url:'x',text:'nope'};}),e=>e.code==='CONTENT_BLOCKED');
   assert.equal(fbCalled,1);
+});
+
+test('extract preserves Tavily rejections and only falls back for recoverable failures or missing configuration',async t=>{
+  const web=key=>require('../../alongside-bridge-web')({db:{prepare:()=>({get:()=>({config:JSON.stringify({tavilyKey:key})})})}});
+  const url='https://example.com/test',signal=new AbortController().signal;
+  let direct=0;
+  const read=key=>web(key).webExtractText(url,signal,'alice',async()=>{direct++;return {url,text:'direct'};});
+  for(const [status,code] of [[400,'SEARCH_ARGUMENT'],[401,'SEARCH_AUTH'],[403,'SEARCH_AUTH'],[422,'SEARCH_FAILED'],[429,'SEARCH_RATE_LIMIT']]){
+    t.mock.method(global,'fetch',async()=>new Response('{}',{status}));
+    await assert.rejects(read('dummy'),e=>e.code===code);
+    t.mock.restoreAll();
+  }
+  assert.equal(direct,0);
+  t.mock.method(global,'fetch',async()=>new Response('{}',{status:503}));
+  assert.equal((await read('dummy')).fallbackReason,'SEARCH_FAILED');
+  assert.equal((await read('')).fallbackReason,'NO_TAVILY_KEY');
+  assert.equal(direct,2);
+  await assert.rejects(web('dummy').webExtractText(url,signal,'alice',async()=>{throw new Error('offline');}),
+    e=>e.fallbackReason==='SEARCH_FAILED'&&e.message==='offline');
 });

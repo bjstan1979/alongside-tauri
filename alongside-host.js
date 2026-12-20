@@ -20799,6 +20799,7 @@
     const dock = window.innerWidth >= 901 && isReaderDockRight();
     pane2.classList.toggle("docked-right", dock);
     if (dock) {
+      pane2.classList.remove("dragged");
       pane2.style.left = "";
       pane2.style.top = "";
       pane2.style.right = "";
@@ -21227,12 +21228,13 @@
     } catch {
     }
     window.addEventListener("resize", syncReaderViewport);
+    matchMedia("(min-width: 901px)").addEventListener("change", () => applyReaderDock(pane2));
     syncReaderViewport();
     {
       const head2 = $(".reader-head");
       let sx = 0, sy = 0, ox = 0, oy = 0, moving = false;
       head2.addEventListener("pointerdown", (e) => {
-        if (e.target.closest("button,select,a,input")) return;
+        if (pane2.classList.contains("docked-right") || e.target.closest("button,select,a,input")) return;
         moving = true;
         sx = e.clientX;
         sy = e.clientY;
@@ -35711,6 +35713,14 @@ ${d.content || ""}` };
       });
       if (!full) return false;
       const hay = caseSensitive2 ? full : full.toLowerCase();
+      let original = null;
+      if (hay.length !== full.length) {
+        original = [];
+        for (let i = 0; i < full.length; i++) {
+          const length = full[i].toLowerCase().length;
+          for (let j = 0; j < length; j++) original.push(i);
+        }
+      }
       const mapStart = (idx) => {
         for (let i = 0; i < chunks.length; i++) {
           const c = chunks[i];
@@ -35729,8 +35739,12 @@ ${d.content || ""}` };
       while (at <= hay.length - needle.length) {
         const hit = hay.indexOf(needle, at);
         if (hit < 0) break;
-        const from = mapStart(hit);
-        const to = mapEnd(hit + needle.length);
+        if (original && original[hit] === original[hit - 1]) {
+          at = hit + 1;
+          continue;
+        }
+        const from = mapStart(original ? original[hit] : hit);
+        const to = mapEnd(original ? original[hit + needle.length - 1] + 1 : hit + needle.length);
         if (from >= 0 && to > from) matches.push({ from, to });
         at = hit + Math.max(1, needle.length);
       }

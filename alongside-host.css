@@ -6034,11 +6034,26 @@ body.bookshelf-open.bookshelf-chat-open .orb {
   color: var(--ink-3);
   font-size: .85em;
 }
+body.materials-open:has(.reference-reader.docked-right) {
+  --reader-panel-head: 44px;
+}
+body:has(.reference-reader.docked-right) .materials-head {
+  box-sizing: border-box;
+  flex: 0 0 var(--reader-panel-head);
+  align-items: center;
+  padding: 0 14px 0 18px;
+}
+body:has(.reference-reader.docked-right) .materials-eyebrow {
+  display: none;
+}
+.reference-reader.docked-right .reader-head {
+  cursor: default;
+}
 .reference-reader.docked-right {
   position: fixed !important;
   left: var(--workspace-note-width, 50%) !important;
   right: 0 !important;
-  top: var(--toolbar-height, 96px) !important;
+  top: calc(var(--toolbar-height, 96px) + var(--reader-panel-head, 0px)) !important;
   bottom: 0 !important;
   width: auto !important;
   height: auto !important;

@@ -6,7 +6,7 @@ async function runTvly(kind, input, signal, user='owner'){
   const saved=secrets?secrets.openConfig(JSON.parse(db.prepare('SELECT config FROM model_configs WHERE user=?').get(user)?.config||'{}')):JSON.parse(db.prepare('SELECT config FROM model_configs WHERE user=?').get(user)?.config||'{}');
   const {url,body}=buildPayload(kind,input);
   const apiKey=saved.tavilyKey||(user==='owner'?(process.env.TAVILY_API_KEY||''):'');
-  if(!apiKey)throw Object.assign(new Error('请在设置中配置当前账号的 Tavily API Key。'),{code:'SEARCH_AUTH',status:400});
+  if(!apiKey)throw Object.assign(new Error('请在设置中配置当前账号的 Tavily API Key。'),{code:'SEARCH_AUTH',status:400,missingKey:true});
   const timeoutSignal=AbortSignal.timeout(90000);
   const combined=signal?(AbortSignal.any?AbortSignal.any([signal,timeoutSignal]):signal):timeoutSignal;
   let res,text;
@@ -18,7 +18,7 @@ async function runTvly(kind, input, signal, user='owner'){
     if(err?.name==='TimeoutError'||timeoutSignal.aborted)throw searchError({code:'ETIMEDOUT',killed:true});
     throw searchError(err);
   }
-  if(!res.ok)throw searchError({code:String(res.status)},String(res.status),text);
+  if(!res.ok)throw Object.assign(searchError({code:String(res.status)},String(res.status),text),{httpStatus:res.status});
   let data;
   try{data=JSON.parse(text);}catch(e){throw searchError(e,'',text);}
   if(data.error)throw searchError(null,'',JSON.stringify(data.error));
@@ -43,9 +43,18 @@ async function webExtractText(url,signal,user='owner',fallback=null){
     throw Object.assign(new Error('Tavily 未能提取该网页正文。'),{code:'EXTRACT_EMPTY',status:502});
   }catch(err){
     if(signal?.aborted)throw err;
-    if(['CONTENT_BLOCKED','INVALID_SEARCH_ARGUMENTS'].includes(err?.code))throw err;
-    if(typeof fallback==='function')return fallback(url,signal);
-    throw err;
+    // Keep keyless public reads. Explicit rejections (including invalid
+    // credentials, quota and bad arguments) must reach the task log.
+    if(err?.httpStatus>=400&&err.httpStatus<500&&err.httpStatus!==408)throw err;
+    const reason=err?.missingKey?'NO_TAVILY_KEY':err?.code;
+    if(typeof fallback!=='function'||!['NO_TAVILY_KEY','EXTRACT_EMPTY','SEARCH_FAILED','SEARCH_TIMEOUT'].includes(reason))throw err;
+    try{
+      const result=await fallback(url,signal);
+      return {...result,fallbackReason:reason};
+    }catch(directError){
+      if(!signal?.aborted&&directError instanceof Error)directError.fallbackReason=reason;
+      throw directError;
+    }
   }
 }
   return { runTvly, webSearch, webExtract, webExtractText };

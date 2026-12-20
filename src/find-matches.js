@@ -17,6 +17,16 @@ export function findMatchesInDoc(doc, query, caseSensitive) {
     });
     if (!full) return false;
     const hay = caseSensitive ? full : full.toLowerCase();
+    // Lowercasing can expand a character (İ → i + combining dot). Only
+    // build an offset table when needed. Keep whole-string case context.
+    let original = null;
+    if (hay.length !== full.length) {
+      original = [];
+      for (let i = 0; i < full.length; i++) {
+        const length = full[i].toLowerCase().length;
+        for (let j = 0; j < length; j++) original.push(i);
+      }
+    }
     const mapStart = (idx) => {
       for (let i = 0; i < chunks.length; i++) {
         const c = chunks[i];
@@ -35,8 +45,13 @@ export function findMatchesInDoc(doc, query, caseSensitive) {
     while (at <= hay.length - needle.length) {
       const hit = hay.indexOf(needle, at);
       if (hit < 0) break;
-      const from = mapStart(hit);
-      const to = mapEnd(hit + needle.length);
+      // A synthetic combining mark is not a separate original character.
+      if (original && original[hit] === original[hit - 1]) {
+        at = hit + 1;
+        continue;
+      }
+      const from = mapStart(original ? original[hit] : hit);
+      const to = mapEnd(original ? original[hit + needle.length - 1] + 1 : hit + needle.length);
       if (from >= 0 && to > from) matches.push({ from, to });
       at = hit + Math.max(1, needle.length);
     }

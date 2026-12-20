@@ -1816,6 +1816,22 @@ const harness=require('./_harness');
       assert.equal(fromSettingsOpen, true, 'Settings -> 快捷键指南 should open shortcuts dialog');
       await page.keyboard.press('Escape');
 
+      // 大小写转换变长时，替换范围仍须指向原文，含跨格式和段尾命中。
+      const unicodeReplacements = await page.evaluate(async () => {
+        const pm = window.__alongsidePM;
+        const results = [];
+        for (const [html, query, all] of [['İabc', 'AB', false], ['İa<strong>b</strong>cİab', 'ab', true], ['İabc', 'İ', false], ['İabc', '\u0307', false]]) {
+          await pm.setEditorHTML('<h1>Title</h1><p>' + html + '</p>');
+          await pm.settle();
+          pm.pmFindSet(query);
+          const result = all ? pm.pmFindReplaceAll('X') : pm.pmFindReplace('X');
+          results.push([result.replaced, window.pmView.state.doc.textContent]);
+          pm.pmFindClear();
+        }
+        return results;
+      });
+      assert.deepEqual(unicodeReplacements, [[1, 'TitleİXc'], [2, 'TitleİXcİX'], [1, 'TitleXabc'], [0, 'Titleİabc']]);
+
       // 5. 写作与阅读手感：页内查找替换（Ctrl+H）、悬浮大纲（Ctrl+Shift+T）、代码块一键复制、字数统计胶囊与打字机模式
       await page.evaluate(async () => {
         await window.__alongsidePM.setEditorHTML('<h1>第一章 概述</h1><p>苹果和香蕉，还有另一个苹果。</p><h2>1.1 代码示例</h2><pre><code>const answer = 42;</code></pre>');

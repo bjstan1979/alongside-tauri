@@ -181,7 +181,10 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     await page.locator('#readerContent [data-chapter="1"][data-block="40"]').scrollIntoViewIfNeeded();
     await until(async()=>((await api('references?note_uid='+uid)).data.references.find(r=>r.id===book.id).block)>5);
     const progress=(await api('references?note_uid='+uid)).data.references.find(r=>r.id===book.id);
-    await page.locator('#materialsClose').click();await page.reload({waitUntil:'commit'});await tb.waitSettled(page);
+    assert.equal(await page.locator('#readerDockBtn').getAttribute('aria-pressed'),'true');
+    await page.locator('#materialsClose').click();
+    assert.equal(await page.locator('#referenceReader').isVisible(),false);
+    await page.reload({waitUntil:'commit'});await tb.waitSettled(page);
     if(await page.locator('#orb').isVisible())await page.locator('#orb').click();
     assert.equal(await page.locator('#materialsReopen').isVisible(),true);
     await page.locator('#materialsReopen').click();await page.locator('.material-item').filter({hasText:'在字里行间一起读'}).click();
@@ -218,6 +221,7 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     assert.ok(await visible(1,7));
     await page.locator('#readerStart').click();await page.waitForFunction(()=>document.querySelector('#readerContent').scrollTop===0);
     check('tool-read sources persist through reply collection and note reload, and return to exact chapter/paragraph');
+    await page.locator('#readerClose').click(); // 从正文链接打开时面板已收起，先退出阅读再操作右栏聊天。
     if(await page.locator('#materialsClose').isVisible())await page.locator('#materialsClose').click();   // 面板可能已收起（浮窗不再联动面板）
     // Invalid EPUB must show a clear error without corrupting existing refs.
     await page.locator('#referenceFile').setInputFiles({name:'损坏.epub',mimeType:'application/epub+zip',buffer:Buffer.from('not a zip')});await page.waitForFunction(()=>document.querySelector('#referenceStatus').textContent.includes('完整'));
@@ -230,6 +234,7 @@ async function until(fn){for(let i=0;i<180;i++){if(await fn())return;await new P
     await page.evaluate(()=>document.body.dataset.theme='night');await page.locator('#pmHost a[href*="'+book.id+'"]').click();await page.waitForSelector('#readerContent .reader-block');
     assert.equal(await page.locator('#referenceReader').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(34, 37, 41)');
     await page.screenshot({path:path.join(tmp,'night-reading.png'),fullPage:true});
+    await page.locator('#readerClose').click();
     const mobile=await browser.newPage({viewport:{width:390,height:844}});await tb(mobile,token);await mobile.route(/https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
     await mobile.addInitScript(()=>localStorage.setItem('alongside.epub.mode','text'));
     await mobile.goto(base,{waitUntil:'commit'});await tb.waitSettled(mobile);
@@ -474,6 +479,9 @@ const tinyPNG='data:image/png;base64,'+PNG;
     });
     check('图片块携带 alt 与块坐标（AI 引用可定位）',imgMeta.alt==='示意一'&&imgMeta.block!==undefined,JSON.stringify(imgMeta));
 
+    check('桌面阅读器默认右停靠',await page.locator('#readerDockBtn').getAttribute('aria-pressed')==='true');
+    await page.locator('#readerDockBtn').click();
+    check('可切换到浮窗模式',await page.locator('#readerDockBtn').getAttribute('aria-pressed')==='false');
     /* 4) 独立浮窗：几何 + 拖动 + 关闭 + 面板保持列表 + 字号持久化 */
     const floatNow=await page.evaluate(()=>{
       const pane=document.querySelector('#referenceReader'),cs=getComputedStyle(pane);

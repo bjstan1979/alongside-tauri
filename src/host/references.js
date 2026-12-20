@@ -427,6 +427,7 @@ function applyReaderDock(pane) {
   const dock = window.innerWidth >= 901 && isReaderDockRight();
   pane.classList.toggle('docked-right', dock);
   if (dock) {
+    pane.classList.remove('dragged');
     pane.style.left = ''; pane.style.top = ''; pane.style.right = ''; pane.style.bottom = '';
     pane.style.width = ''; pane.style.height = ''; pane.style.transform = '';
   }
@@ -671,13 +672,14 @@ export function bindReferences(){
   const syncReaderViewport=()=>{if(matchMedia('(max-width: 900px)').matches)resetReaderPosition();};
   try{const saved=JSON.parse(localStorage.getItem(POS_KEY)||'null');if(saved&&Number.isFinite(saved.x)&&Number.isFinite(saved.y)&&!matchMedia('(max-width: 900px)').matches){pane.classList.add('dragged');pane.style.left=saved.x+'px';pane.style.top=saved.y+'px';}}catch{}
   window.addEventListener('resize',syncReaderViewport);
+  matchMedia('(min-width: 901px)').addEventListener('change',()=>applyReaderDock(pane));
   syncReaderViewport();
   {
     /* 拖拽区=整个头部（标题长短/换行导致 handle 命中面漂移是"有的资料拖不动"的根因之一）；
        按钮仍归自身点击。move/up 挂 document——拖出头部也不丢。 */
     const head2=$('.reader-head');let sx=0,sy=0,ox=0,oy=0,moving=false;
     head2.addEventListener('pointerdown',e=>{
-      if(e.target.closest('button,select,a,input'))return;
+      if(pane.classList.contains('docked-right')||e.target.closest('button,select,a,input'))return;
       moving=true;sx=e.clientX;sy=e.clientY;
       const r=pane.getBoundingClientRect();ox=r.left;oy=r.top;
       head2.setPointerCapture(e.pointerId);

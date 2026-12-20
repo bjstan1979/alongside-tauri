@@ -690,3 +690,17 @@ test('deleting tasks is restricted to archived owned tasks, cleans runs and pres
   assert.ok(ref,'saved reference asset is preserved');
   assert.equal(ref.origin_task_run,null,'origin_task_run is cleared to avoid dangling 404');
 });
+
+test('extract_web logs Tavily 400 as a single failure and records the reason for direct reads',async t=>{
+  let round=0,direct=0;
+  const web=require('../../alongside-bridge-web')({db:{prepare:()=>({get:()=>({config:'{"tavilyKey":"dummy"}'})})}});
+  t.mock.method(global,'fetch',async(_url,opts)=>new Response('{}',{status:opts.body.includes('/bad')?400:503}));
+  const f=fixture(t,{
+    extract:(url,signal,user)=>web.webExtractText(url,signal,user,async()=>{direct++;return {url,text:'正文'};}),
+    generate:async()=>round++?final('完成'):calls(...['bad','good'].map(path=>({name:'extract_web',args:{url:'https://example.com/'+path}})))
+  });
+  const a=await f.create({web:true});await f.worker.tick();
+  const r=(await f.api('GET','tasks/run?id='+a.data.run_id)).data;
+  assert.equal(direct,1);
+  assert.deepEqual(r.events.filter(e=>e.kind==='source').map(e=>[e.ok,e.code||e.fallbackReason]),[[false,'SEARCH_ARGUMENT'],[true,'SEARCH_FAILED']]);
+});

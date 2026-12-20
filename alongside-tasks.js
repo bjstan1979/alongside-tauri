@@ -359,12 +359,15 @@ function installTasks({db,route,json,readBody,generate,connected,search,writeWak
                   try{result=await extract(a.url,ctrl.signal,t.user,publicText);break;}
                   catch(e){ctrl.signal.throwIfAborted();if(e.status||retries>=2||callCount>=toolsCap)throw e;retries++;callCount++;log('retry','只读网页暂时失败，有限重试');checkpoint('tools');await new Promise((resolve,reject)=>{const stop=()=>{clearTimeout(timer);reject(ctrl.signal.reason);},timer=setTimeout(()=>{ctrl.signal.removeEventListener('abort',stop);resolve();},retryDelay);ctrl.signal.addEventListener('abort',stop,{once:true});});}
                 }
-                log('source','读取公开网页',{url:result.url,ok:true});logged=true;
+                const {fallbackReason}=result;
+                log('source',fallbackReason?'直接读取公开网页（'+fallbackReason+'）':'读取公开网页',
+                  {url:result.url,ok:true,...(fallbackReason?{fallbackReason}:{})});logged=true;
               }catch(e){
                 ctrl.signal.throwIfAborted();
                 let url;try{const u=new URL(a.url);if(['http:','https:'].includes(u.protocol)&&!u.username&&!u.password)url=u.href;}catch{}
                 const safeDetail=e.status?String(e.message||'').slice(0,120):'';
-                log('source','网页读取失败',{...(url?{url}:{}),ok:false,...(e.code?{code:e.code}:{}),...(safeDetail?{detail:safeDetail}:{})});
+                log('source',e.fallbackReason?'直接读取网页失败（'+e.fallbackReason+'）':'网页读取失败',
+                  {...(url?{url}:{}),ok:false,...(e.fallbackReason?{fallbackReason:e.fallbackReason}:{}),...(e.code?{code:e.code}:{}),...(safeDetail?{detail:safeDetail}:{})});
                 logged=true;
                 result={ok:false,...(e.code?{code:e.code}:{}),error:safeDetail||'读取未完成，请尝试其他来源。'};
               }
